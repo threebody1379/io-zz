@@ -63,9 +63,7 @@ nbdist/
 ### JRebel ###
 rebel.xml
 
-application-my.yaml
-
-/yudao-ui-app/unpackage/
+# 本地开发配置（application-local.yaml 等）出于演示目的随仓库提交，按需自行忽略
 .DS_Store
 **/.DS_Store
 /zz-server-infra/server/infra.pid

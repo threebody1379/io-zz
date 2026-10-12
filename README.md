@@ -93,4 +93,4 @@ pnpm dev
 
 ## License
 
-前端子工程以 **MIT** 声明（基于 [vue-vben-admin](https://github.com/vbenjs/vue-vben-admin) 二次开发）。后端 License 见 [`io-zz-be`](./io-zz-be)。请在仓库根目录补充 LICENSE 文件以明确整体开源协议。
+前端子工程以 **MIT** 声明（基于 [vue-vben-admin](https://github.com/vbenjs/vue-vben-admin) 二次开发）。后端 License 见 [`io-zz-be`](./io-zz-be)。
