@@ -1,0 +1,124 @@
+### 分页（管理端全量）
+POST {{host}}/announce/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 列表（管理端全量，带阅读人数）
+POST {{host}}/announce/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "status": "PUBLISHED",
+  "needViewCount": true
+}
+
+### 列表（管理端查看某条公告谁读了，返回 viewLogs）
+POST {{host}}/announce/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needViewLogs": true
+}
+
+### 详情
+POST {{host}}/announce/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增公告（草稿）
+POST {{host}}/announce/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "bizType": "业务公告",
+  "title": "系统维护通知",
+  "content": "本周六 22:00-24:00 系统维护",
+  "status": "DRAFT",
+  "scope": "ALL",
+  "priority": 100,
+  "enabledFeatures": ["TOP"]
+}
+
+### 更新公告
+POST {{host}}/announce/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "title": "系统维护通知（更新）",
+  "content": "本周六 22:00-24:00 系统维护，请提前保存"
+}
+
+### 发布（状态流转收敛到 upsert：status 改为 PUBLISHED）
+POST {{host}}/announce/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "status": "PUBLISHED"
+}
+
+### 撤销（状态流转收敛到 upsert：status 改为 CANCELLED）
+POST {{host}}/announce/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "status": "CANCELLED"
+}
+
+### C 端可见公告（仅我可见，带已读标记）
+POST {{host}}/announce/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "onlyMine": true,
+  "onlyUnviewed": false,
+  "limitSize": 20
+}
+
+### C 端已读上报
+POST {{host}}/announce/view
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "announceId": 1
+}
+
+### 下拉选项
+POST {{host}}/announce/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}

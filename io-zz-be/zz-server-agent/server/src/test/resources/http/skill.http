@@ -1,0 +1,79 @@
+### 分页
+POST {{host}}/skill/page
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 20
+}
+
+### 列表
+POST {{host}}/skill/list
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "status": "ENABLE"
+}
+
+### 详情
+POST {{host}}/skill/detail
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增/更新（JSON）
+POST {{host}}/skill/upsert
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "my-skill",
+  "name": "我的技能",
+  "description": "示例技能",
+  "status": "ENABLE"
+}
+
+### 更新（disableTools 传入关联 id 即删除对应子表记录）
+POST {{host}}/skill/upsert
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "disableTools": [1, 2]
+}
+
+### 上传压缩包（zip）创建技能：解压到 zz.agent.skill.upload-dir 并回写 uri
+POST {{host}}/skill/upload
+Authorization: Raw {}
+Content-Type: multipart/form-data; boundary=skill-boundary
+
+--skill-boundary
+Content-Disposition: form-data; name="file"; filename="skill.zip"
+< ./skill.zip
+--skill-boundary
+Content-Disposition: form-data; name="code"
+
+my-skill
+--skill-boundary
+Content-Disposition: form-data; name="name"
+
+我的技能
+--skill-boundary
+Content-Disposition: form-data; name="description"
+
+示例技能描述
+--skill-boundary
+Content-Disposition: form-data; name="status"
+
+ENABLE
+--skill-boundary--
+
+### 下载技能（实时压缩为 zip 流式返回）
+GET {{host}}/skill/download?id=1
+Authorization: Raw {}

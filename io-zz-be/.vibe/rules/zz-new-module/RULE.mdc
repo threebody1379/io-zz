@@ -1,0 +1,83 @@
+---
+description: 一次性生成完整业务模块时使用，含文件清单、模板索引与验收清单
+alwaysApply: false
+enabled: true
+updatedAt: 2026-08-28T00:00:00.000Z
+provider:
+---
+
+# 新增业务模块脚手架
+
+一次性生成整个模块时按本文件执行。模板在 `.vibe/templates/`（文件名以 `.tpl` 结尾），复制后把 `Xxx`→实体大驼峰名、`xxx`→小写名、`xxx_item`→子表名。
+
+## 第 0 步：先读范式
+
+```
+.vibe/templates/        # 11 个代码模板：Entity/Service/ServiceImpl/Controller/Mapper/BeanConverter/EventCode/EventPayload/EventHandler/api.http
+.vibe/rules/            # zz-architecture / zz-persistence / zz-service-event / zz-web-api / zz-new-module 等主题规则
+```
+
+先读 `templates/*.tpl` 全部模板与上面相关规则，确认理解 upsert 流程、assemble 组装、事件收发后再生成。
+
+## 第 1 步：文件清单（按创建顺序）
+
+### server 模块 `zz-server-infra/server/src/main/java/io/zz/infra/<模块>/`
+
+| # | 文件 | 模板 |
+| --- | --- | --- |
+| 1 | `entity/Xxx.java` | `Entity.java.tpl` |
+| 2 | `entity/XxxItem.java`（有子表时） | `Entity.java.tpl` |
+| 3 | `dao/XxxMapper.java` | `Mapper.java.tpl` |
+| 4 | `dao/XxxItemMapper.java`（有子表时） | `Mapper.java.tpl` |
+| 5 | `service/XxxService.java` | `Service.java.tpl` |
+| 6 | `service/BeanConverter.java` | `BeanConverter.java.tpl` |
+| 7 | `service/impl/XxxServiceImpl.java` | `ServiceImpl.java.tpl` |
+| 8 | `controller/XxxController.java` | `Controller.java.tpl` |
+| 9 | `event/inner/XxxEventCode.java` | `EventCode.java.tpl` |
+| 10 | `event/inner/payload/XxxUpsertedPayload.java` | `EventPayload.java.tpl` |
+| 11 | `event/inner/handler/XxxHandler.java` | `EventHandler.java.tpl` |
+| 12 | `package-info.java` | 手写一句话 Javadoc |
+
+### api 模块 `zz-server-infra/api/src/main/java/io/zz/infra/<模块>/controller/`
+
+| # | 文件 | 说明 |
+| --- | --- | --- |
+| 13 | `XxxApi.java` | `@HttpExchange("http://server-infra/xxx")` |
+
+### 测试资源 `zz-server-infra/server/src/test/resources/http/`
+
+| # | 文件 | 模板 |
+| --- | --- | --- |
+| 14 | `xxx.http` | `api.http.tpl` |
+
+### 数据库
+
+| # | 文件 | 说明 |
+| --- | --- | --- |
+| 15 | 建表 SQL | 表名与 `@TableName` 一致；必须含基类字段 `tenant_id`、`feature`、`ext`、`creator_id`、`creator`、`create_time`、`modifier_id`、`modifier`、`modify_time` |
+
+## 第 2 步：命名替换规则
+
+| 占位符 | 含义 | 示例（Demo 模块） |
+| --- | --- | --- |
+| `Xxx` | 主实体大驼峰 | `Demo` |
+| `xxx` | 主实体小写（包路径、请求路径、变量名） | `demo` |
+| `XxxItem` | 子实体 | `DemoItem` |
+| `xxx_item` | 子表名 | `demo_item` |
+| `XXX_UPSERTED` | 事件常量 | `DEMO_UPSERTED` |
+
+## 第 3 步：验收清单（生成后逐条自检）
+
+- [ ] `mvn -o -q -pl zz-server-infra/server -am compile` 编译通过。
+- [ ] Controller 只注入 Service，没有注入 Mapper。
+- [ ] 查询条件字段符合规范：同名等值（EQ）不加注解，`@CriteriaField` 仅用于列名映射 / 非 EQ 操作符（如 `nameLike`→`LIKE`），非 DB 字段标 `ignore = true`。
+- [ ] `list` 有 `limit`，`assemble` 的子表查询有 `limit 10000`，循环内无数据库查询。
+- [ ] `updateById` 前有 `MybatisPlusHelper.nonNullContent`。
+- [ ] 写接口方法入参声明 `WebOperator operator`（框架从登录上下文注入，不进请求体），落库填充了 creator/modifier 四件套。
+- [ ] `upsert` 末尾回查用 `orElseThrow(ResultCode.INVALID_PARAMS::toException)`，且 `isChanged` 为真才发事件。
+- [ ] `BeanConverter` 方法带 `@BeanMapping(builder = @Builder(disableBuilder = true))`。
+- [ ] DTO 有 `@NoArgsConstructor` 与 `@EqualsAndHashCode(callSuper = true)`。
+- [ ] 事件 payload `implements Serializable`，handler 在 `@PostConstruct` 里注册，命名为 `onEvent@XxxHandler`。
+- [ ] api 模块 `XxxApi` 与 Controller 接口签名一致。
+- [ ] `xxx.http` 覆盖分页/列表/详情/新增/更新。
+- [ ] 没有 `import com.fasterxml.jackson...`。

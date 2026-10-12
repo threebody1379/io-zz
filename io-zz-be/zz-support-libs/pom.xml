@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>io.zz</groupId>
+        <artifactId>zz-parent</artifactId>
+        <version>${revision}</version>
+    </parent>
+
+    <artifactId>zz-support-libs</artifactId>
+    <packaging>pom</packaging>
+    <modules>
+        <module>web-support-lib</module>
+        <module>common-support-lib</module>
+        <module>dao-support-lib</module>
+        <module>event-support-lib</module>
+        <module>cloud-support-lib</module>
+        <module>redis-support-lib</module>
+        <module>excel-support-lib</module>
+    </modules>
+
+    <properties>
+        <maven.compiler.source>25</maven.compiler.source>
+        <maven.compiler.target>25</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+
+    <dependencies>
+
+        <dependency>
+            <groupId>com.google.guava</groupId>
+            <artifactId>guava</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-lang3</artifactId>
+        </dependency>
+    </dependencies>
+
+</project>

@@ -1,0 +1,74 @@
+### 分页
+POST {{host}}/mcp-tool/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 列表（按服务器）
+POST {{host}}/mcp-tool/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "mcpServerId": 1
+}
+
+### 详情
+POST {{host}}/mcp-tool/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增
+POST {{host}}/mcp-tool/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "mcpServerId": 1,
+  "type": "TOOLS",
+  "name": "maps_geo",
+  "title": "地理编码",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "address": {
+        "type": "string"
+      }
+    },
+    "required": ["address"]
+  },
+  "status": "ENABLE"
+}
+
+### 更新
+POST {{host}}/mcp-tool/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "title": "地理编码(高德)"
+}
+
+### 下拉选项
+POST {{host}}/mcp-tool/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}

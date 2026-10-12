@@ -1,0 +1,80 @@
+spring:
+  application:
+    name: zz-gateway
+    ## 应用编码, 自定义属性
+    code: "000"
+  profiles:
+    active: local
+  cloud:
+
+    nacos:
+      discovery:
+        server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+        username: ${NACOS_USERNAME:nacos}
+        password: ${NACOS_PASSWORD:nacos}
+        enabled: true
+    gateway:
+      server:
+        webflux:
+          # 命中多条路由时，避免 CORS 相关响应头重复
+          default-filters:
+            - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials Vary, RETAIN_UNIQUE
+          # 跨域统一在网关处理，下游服务不用各自配置
+          globalcors:
+            add-to-simple-url-handler-mapping: true
+            cors-configurations:
+              '[/**]':
+                allowed-origin-patterns: "*"
+                allowed-methods: "*"
+                allowed-headers: "*"
+                exposed-headers: "*"
+                allow-credentials: true
+                max-age: 3600
+    # Sentinel 网关适配由 spring-cloud-alibaba-sentinel-gateway 提供。
+    # 这里刻意不引入 spring-cloud-starter-alibaba-sentinel：它会传递 sentinel-spring-webmvc-v6x-adapter，
+    # 与 WebFlux 网关冲突（MvcFoundOnClasspathException）。因此由该 starter 处理的配置不再适用：
+    #   控制台接入改用 JVM 参数：-Dcsp.sentinel.dashboard.server=127.0.0.1:8858 -Dproject.name=zz-gateway
+    #   同一台机器部署多个实例时用 -Dcsp.sentinel.api.port 错开命令端口
+    #   规则持久化改用下方 io.zz.support.gateway.sentinel.datasource
+    # 需要让限流发生在鉴权之后（例如按用户维度限流）时可配置 spring.cloud.sentinel.scg.order
+
+server:
+  port: 8090
+
+# 网关鉴权：密钥必须与业务服务的 io.zz.support.web.context.secret 完全一致，否则解不开 uc 签发的令牌
+# ignore-auth-paths（匿名路径）使用代码内置默认值，需要调整时在此覆盖（列表属性不合并，必须写全量）
+io:
+  zz:
+    support:
+      gateway:
+        auth:
+          secret: ${JWT_SECRET:io-zz-web-jwt-secret-key-copyright-at-zengxiaobo}
+        sentinel:
+          # 规则从 Nacos 拉取，改规则无需重启；Nacos 不可用或 dataId 不存在时自动回退到内置兜底规则
+          datasource:
+            enabled: true
+            server-addr: ${NACOS_SERVER_ADDR:127.0.0.1:8848}
+            username: ${NACOS_USERNAME:nacos}
+            password: ${NACOS_PASSWORD:nacos}
+            group-id: SENTINEL_GROUP
+            flow-data-id: zz-gateway-gw-flow
+            degrade-data-id: zz-gateway-degrade
+          # 内置兜底规则已给默认值，需要覆盖时按下面格式配置（YAML 列表不合并，必须写全量）：
+          # flow:
+          #   - resource: uc-server
+          #     qps: 200
+          #     client-ip-qps: 20
+          # degrade:
+          #   - resource: uc-server
+          #     slow-ratio-threshold: 2000
+          #     slow-ratio: 0.5
+          #     time-window: 30
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+  endpoint:
+    gateway:
+      access: unrestricted

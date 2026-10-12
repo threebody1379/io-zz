@@ -1,0 +1,76 @@
+### 分页
+POST {{host}}/rag/knowledge/document/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 列表（按 Collection 过滤）
+POST {{host}}/rag/knowledge/document/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "knowledgeCollectionId": 1
+}
+
+### 详情
+POST {{host}}/rag/knowledge/document/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增
+POST {{host}}/rag/knowledge/document/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "knowledgeId": 1,
+  "knowledgeCollectionId": 1,
+  "title": "第一章 快速开始",
+  "fileUrl": "oss://bucket/kb/manual/ch01.pdf",
+  "rawContent": "本文介绍如何快速开始使用产品……",
+  "status": "ENABLE"
+}
+
+### 更新
+POST {{host}}/rag/knowledge/document/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "title": "第一章 快速开始(修订)"
+}
+
+### 重新解析（仅处理失败 FAILED 的文档）
+POST {{host}}/rag/knowledge/document/reprocess
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 下拉选项
+POST {{host}}/rag/knowledge/document/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}

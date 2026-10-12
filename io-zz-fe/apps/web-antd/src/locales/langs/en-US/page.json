@@ -1,0 +1,48 @@
+{
+  "auth": {
+    "login": "Login",
+    "register": "Register",
+    "codeLogin": "Code Login",
+    "qrcodeLogin": "Qr Code Login",
+    "forgetPassword": "Forget Password",
+    "profile": "Profile"
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "analytics": "Analytics",
+    "workspace": "Workspace"
+  },
+  "privacyPolicy": {
+    "title": "Privacy Policy & Terms of Service",
+    "lastUpdated": "Last updated: {date} (placeholder, replace with the actual effective date)",
+    "privacy": "Privacy Policy",
+    "terms": "Terms of Service",
+    "privacyIntro": "[Placeholder] This Privacy Policy explains how we collect, use, store and protect your personal information. The content below is a generic template; replace it with your official legal text.",
+    "collectTitle": "1. How We Collect Information",
+    "collectContent": "[Placeholder] We collect information you provide voluntarily (e.g. account, email, phone number) as well as device and log information when you register and use the service.",
+    "useTitle": "2. How We Use Information",
+    "useContent": "[Placeholder] We use your information solely to provide and improve the service, ensure security, and fulfill legal obligations.",
+    "shareTitle": "3. How We Share Information",
+    "shareContent": "[Placeholder] Except as required by law or with your authorization, we will not share your personal information with third parties.",
+    "protectTitle": "4. Information Protection",
+    "protectContent": "[Placeholder] We adopt reasonable technical and managerial measures to protect the security of your information against leakage, tampering or loss.",
+    "rightsTitle": "5. Your Rights",
+    "rightsContent": "[Placeholder] You have the right to access, correct and delete your personal information, and to withdraw any authorization you have granted.",
+    "contactTitle": "6. Contact Us",
+    "contactContent": "[Placeholder] If you have any questions about this policy, contact us at [email / address placeholder].",
+    "termsIntro": "[Placeholder] The following Terms of Service (the \"Terms\") constitute the agreement governing your use of the service. The content below is a generic template; replace it with your official legal text.",
+    "accountTitle": "1. Account Registration & Management",
+    "accountContent": "[Placeholder] You must ensure the registration information is true, accurate and complete, and keep your account and password safe; you are responsible for all activities under your account.",
+    "usageTitle": "2. Usage Rules",
+    "usageContent": "[Placeholder] You may not use the service for any unlawful, rights-infringing or service-disrupting activities.",
+    "ipTitle": "3. Intellectual Property",
+    "ipContent": "[Placeholder] All software, content, trademarks and other intellectual property related to the service are owned by the operator and may not be copied or used without permission.",
+    "disclaimerTitle": "4. Disclaimer",
+    "disclaimerContent": "[Placeholder] To the extent permitted by law, we are not liable for service interruptions or data loss caused by force majeure or third parties.",
+    "iprTitle": "5. Changes to the Terms",
+    "iprContent": "[Placeholder] We may revise these Terms from time to time; the revised Terms will be published and take effect on this page.",
+    "governingTitle": "6. Governing Law & Dispute Resolution",
+    "governingContent": "[Placeholder] These Terms are governed by [governing law placeholder]; disputes arising herefrom shall be resolved by [court / arbitration placeholder].",
+    "placeholderTip": "Note: This page is a generic placeholder template. Replace it with your official legal text before launch and add localized versions as needed."
+  }
+}

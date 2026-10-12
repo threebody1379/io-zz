@@ -1,0 +1,273 @@
+### 邮件供应商 分页
+POST {{host}}/email/provider/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 邮件供应商 列表
+POST {{host}}/email/provider/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "nameLike": "default"
+}
+
+### 邮件供应商 详情
+POST {{host}}/email/provider/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 邮件供应商 下拉选项
+POST {{host}}/email/provider/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 邮件供应商 新增
+POST {{host}}/email/provider/upsert
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+
+{
+  "name": "默认供应商",
+  "code": "default",
+  "bean": "defaultProvider",
+  "config": "{\"host\":\"smtp.example.com\",\"port\":465}",
+  "enabledFeatures": ["ENABLED"]
+}
+
+### 邮件供应商 更新
+POST {{host}}/email/provider/upsert
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+
+{
+  "id": 1,
+  "name": "默认供应商(改)"
+}
+
+### 邮件规则 分页
+POST {{host}}/email/rule/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "needProvider": true
+}
+
+### 邮件规则 列表
+POST {{host}}/email/rule/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "providerCode": "default",
+  "needProvider": true
+}
+
+### 邮件规则 详情
+POST {{host}}/email/rule/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needProvider": true
+}
+
+### 邮件规则 下拉选项
+POST {{host}}/email/rule/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 邮件规则 新增
+POST {{host}}/email/rule/upsert
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+
+{
+  "name": "注册验证码",
+  "code": "register-captcha",
+  "defaultSubject": "【测试】注册验证码",
+  "providerCode": "default",
+  "defaultRecipients": "ops@example.com",
+  "contentBuilder": "simpleBuilder",
+  "templateContent": "您的验证码是：${code}",
+  "priority": 100,
+  "enabledFeatures": ["ENABLED"]
+}
+
+### 邮件规则 更新
+POST {{host}}/email/rule/upsert
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+
+{
+  "id": 1,
+  "defaultSubject": "【测试】注册验证码(改)"
+}
+
+### 邮件发送日志 分页
+POST {{host}}/email/log/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "needRule": true
+}
+
+### 邮件发送日志 列表
+POST {{host}}/email/log/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "ruleCode": "register-captcha"
+}
+
+### 邮件发送日志 详情
+POST {{host}}/email/log/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needRule": true
+}
+
+### 邮件发送日志 下拉选项
+POST {{host}}/email/log/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 邮件发送日志 新增
+POST {{host}}/email/log/upsert
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+
+{
+  "ruleId": 1,
+  "ruleCode": "register-captcha",
+  "subject": "【测试】注册验证码",
+  "recipients": "user@example.com",
+  "ccMails": "ops@example.com",
+  "content": "您的验证码是：123456",
+  "params": {
+    "code": "123456"
+  },
+  "attachments": [
+    {
+      "fileName": "notice.txt",
+      "content": "aGVsbG8="
+    }
+  ],
+  "status": "PENDING",
+  "bizType": "REGISTER",
+  "bizNo": "R202608290001"
+}
+
+### 邮件发送日志 更新状态
+POST {{host}}/email/log/upsert
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+
+{
+  "id": 1,
+  "status": "SENT"
+}
+
+### 邮件 异步发送（入队 PENDING，等待任务消费）
+POST {{host}}/email/async-send
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "register-captcha",
+  "subject": "【测试】验证码 ${code}",
+  "recipients": ["user@example.com"],
+  "ccMails": ["ops@example.com"],
+  "params": {
+    "code": "123456"
+  },
+  "bitType": "REGISTER",
+  "bizNo": "R202608290002",
+  "operator": {
+    "operatorId": 1,
+    "operatorName": "Demo",
+    "operatorOrgId": 1,
+    "operatorOrgName": "Demo"
+  }
+}
+
+### 邮件 同步发送（入队后立即发送）
+POST {{host}}/email/sync-send
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "register-captcha",
+  "subject": "【测试】验证码 ${code}",
+  "recipients": ["user@example.com"],
+  "ccMails": ["ops@example.com"],
+  "params": {
+    "code": "654321"
+  },
+  "attachments": [
+    {
+      "fileName": "notice.txt",
+      "content": "aGVsbG8="
+    }
+  ],
+  "bitType": "REGISTER",
+  "bizNo": "R202608290003",
+  "operator": {
+    "operatorId": 1,
+    "operatorName": "Demo",
+    "operatorOrgId": 1,
+    "operatorOrgName": "Demo"
+  }
+}

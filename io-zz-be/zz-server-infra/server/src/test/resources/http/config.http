@@ -1,0 +1,206 @@
+### 配置分页
+POST {{host}}/config/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "needValues": true
+}
+
+### 配置列表（按状态查：仅后端系统参数配置）
+POST {{host}}/config/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "status": "ENABLE"
+}
+
+### 配置列表（按服务名模糊查）
+POST {{host}}/config/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "servernameLike": "io-zz",
+  "status": "ENABLE"
+}
+
+### 配置详情
+POST {{host}}/config/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needValues": true
+}
+
+### 配置下拉选项（归属端 / 结构类型 / 启用状态）
+POST {{host}}/config/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 后端服务列表（系统参数配置归属的后端服务下拉）
+POST {{host}}/config/owner/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 新增配置（后端服务系统参数：servername 即服务名）
+POST {{host}}/config/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "servername": "io-zz-infra",
+  "type": "LIST",
+  "status": "ENABLE",
+  "remark": "io-zz-infra 服务系统参数"
+}
+
+### 更新配置
+POST {{host}}/config/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "remark": "更新备注"
+}
+
+### 变更拉取（业务服务按自身 servername 拉配置，返回 null 表示本地缓存未过期）
+POST {{host}}/config/get-if-changed
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "serverName": "io-zz-infra",
+  "watermark": 0
+}
+
+### 配置项分页
+POST {{host}}/config-value/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["priority__ASC", "id__ASC"],
+  "configId": 1
+}
+
+### 配置项列表（按配置查全部配置项）
+POST {{host}}/config-value/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "configId": 1,
+  "status": "ENABLE"
+}
+
+### 配置项列表（按服务名定位配置后查配置项）
+POST {{host}}/config-value/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "configServername": "io-zz-infra",
+  "status": "ENABLE"
+}
+
+### 配置项树形（树形配置，configId 必填；不传 rootId 从顶级开始）
+POST {{host}}/config-value/tree
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "configId": 2,
+  "status": "ENABLE",
+  "limitSize": 1000
+}
+
+### 配置项详情
+POST {{host}}/config-value/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增配置项（文本配置）
+POST {{host}}/config-value/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "configId": 1,
+  "code": "max_retry",
+  "value": "3",
+  "valueType": "TEXT",
+  "priority": 10,
+  "status": "ENABLE",
+  "remark": "最大重试次数"
+}
+
+### 新增配置项（JSON 对象配置）
+POST {{host}}/config-value/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "configId": 1,
+  "code": "smtp",
+  "value": "{\"host\":\"smtp.example.com\",\"port\":465}",
+  "valueType": "JSON_OBJECT",
+  "priority": 20,
+  "status": "ENABLE"
+}
+
+### 更新配置项
+POST {{host}}/config-value/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "value": "5",
+  "remark": "更新为最大重试 5 次"
+}
+
+### 配置项下拉选项（取值类型 / 启用状态）
+POST {{host}}/config-value/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}

@@ -1,0 +1,230 @@
+# AGENT.md
+
+本文件沉淀 `apps/web-antd` 中 **system/uc 业务域**（组织/用户/角色/岗位/资源/应用）与 **system/infra 业务域**（验证码/邮件等）的页面结构与 API 编码规范。
+新增、修改、评审同类页面时，以本文约定为基准，保持风格统一。
+
+## 1. 工程上下文
+
+- Monorepo（pnpm workspace），核心应用为 `apps/web-antd`，技术栈：Vue 3 `<script setup lang="ts">` + Ant Design Vue 4 + Vben 5 全家桶（`@vben/*`）。
+- 后端为多个独立服务（infra-server / uc-server），接口一律 **POST + JSON body**；鉴权/拦截由 `src/api/request.ts` 的 `requestClient` 统一封装，页面不感知。
+- **接口定义获取**：编写 `system/infra` 相关代码时访问 `http://localhost:8091/v3/api-docs` 获取后端接口定义；编写 `system/uc` 相关代码时访问 `http://localhost:8092/v3/api-docs` 获取后端接口定义。
+- 路径别名：`#/xxx` => `src/xxx`（见 `apps/web-antd/package.json` imports 与 `tsconfig.json` paths）。
+- 代码规范：antfu 风格（import 排序由 oxlint/eslint 保证），中文注释；时间展示统一 `#/utils/time` 的 `formatDateTime`（`yyyy-MM-dd HH:mm:ss`）。
+
+## 2. 目录与文件组织
+
+```
+src/api/
+  common.ts            # 通用类型/字典（EnableStatus、PageParams、PageResult、BaseDTO、WebOption、cachedWebOptions）
+  system/index.ts      # barrel：按域 re-export（uc 下各模块 + menu）
+  system/uc/<domain>.ts  # 单个业务模块的全部接口（类型 + 字典 + API 函数）
+src/views/system/uc/<domain>/
+  index.vue            # 列表/主页面（承载查询、表格、抽屉编排）
+  detail.vue           # 详情抽屉内容组件（接收 :id prop，自加载详情）
+  upsert.vue           # 新增/修改表单抽屉内容组件（emit cancel/success）
+  (role 域另有) permission.vue / scope.vue / basic-info.vue   # 授权等子抽屉
+src/utils/
+  time.ts              # formatDateTime / DATE_TIME_FORMAT（详情展示时间必须用它）
+  org.ts               # normalizeOrgIds：将树节点对象或数字混合的 ID 列表归一化为 number[]
+```
+
+- 页面 import 一律从 `#/api` 顶层取类型与函数（barrel 已聚合），**不要**跨模块目录深层相对 import。
+- API 文件以「模块」为粒度：类型、web-options 字典、查询/详情/保存函数集中在一个 `<domain>.ts`，文件顶部用大段 `/** */` 记录后端契约要点。
+
+## 3. 页面形态（index.vue）
+
+按业务复杂度二选一，均在 `system` 模块内已有实现可参照：
+
+### 3.1 简单列表页（post / app / org 等）
+
+无头布局：`<Page>` 不传 `title/description`（头部自动不渲染，页面打开即卡片内容），结构为：
+
+```vue
+<Page>
+  <Card>
+    <!-- 查询区 -->
+    <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
+      <!-- Form.Item label + Input/Select(class="w-40~w-56"、allow-clear、@press-enter) -->
+      <!-- 尾部 Form.Item：Space 包 查询(primary) + 重置 -->
+    </Form>
+    <!-- 表头新增 -->
+    <div class="mb-3 flex justify-end"><Button type="primary">新增xxx</Button></div>
+    <!-- 表格 -->
+    <Table :columns="columns" :data-source="records" :loading="loading"
+      :pagination="{...}" :row-key="(r) => r.id" :scroll="{ x: ... }" @change="handleTableChange">
+      <template #bodyCell="{ column, record }"> ... </template>
+    </Table>
+  </Card>
+  <!-- 新增/修改/详情 Drawer（见 §5） -->
+</Page>
+```
+
+### 3.2 左右分栏页（user）
+
+容器不用 `Page`，改为满高双栏：
+
+```vue
+<div class="h-full p-4">
+  <Row :gutter="16" class="h-full">
+    <Col :span="6" class="h-full">  <!-- 左侧筛选树/筛选卡 -->
+      <Card class="h-full" title="组织机构"> ... </Card>
+    </Col>
+    <Col :span="18" class="h-full"> <!-- 右侧列表 -->
+      <Card class="h-full" title="用户列表"> ... </Card>
+    </Col>
+  </Row>
+  <!-- 抽屉们 -->
+</div>
+```
+
+要点：
+- 左侧 `a-tree`（FieldNames = `{ children, key: 'id', title: 'name' }`，`tree-data` 直接吃后端树结构），点选后列表以 `orgId: 节点.id` 过滤（直属部门精确匹配）；卡片 `#extra` 放“查看全部”。
+- 右侧卡片 `#extra` 展示当前过滤范围等文本（用 `text-text-tertiary`）。
+- 查询走**后端分页**：`pager = reactive({ current, pageSize })`，`handleTableChange` 同步回写；参数对象只放有值字段（见 §6.5）。
+- 分页配置统一：`showSizeChanger: true`、`showTotal: (t) => \`共 ${t} 条\``。
+
+### 3.3 树表 + 多抽屉（role）
+
+- `<Page><Card>` 内放 `a-table` 树形（`row-key="id"`、`:pagination="false"`、`:expanded-row-keys` 默认全展开）。
+- 数据量小/名称后端精确匹配时，查询可做**本地过滤**（`computed` 递归过滤树），过滤后仍保留含命中子节点的父节点。
+- 每个右侧抽屉独立 `openXxx/id` ref；行内操作**平铺 `type="link"` 小按钮**（勿用嵌套 Dropdown，避免树表行定位问题）。
+- 详情抽屉 footer 放“修改/授权”等跳转按钮，需“先关详情再开目标抽屉”（`goEditFromDetail` 模式）。
+
+## 4. 详情展示规范（detail.vue）
+
+### 4.1 结构约定
+
+- 子组件形态：`defineProps<{ id?: number }>()`，`watch(() => props.id, async (id) => {...}, { immediate: true })` 自加载；
+  `id` 非法（undefined/非正整数）时清空 `detailData`。外层套 `Spin :spinning="loading"`，主数据 `ref<null | DTO>(null)`。
+- 只读展示，**不再使用 `a-descriptions` 表格样式**。改用「分组 section + 信息块」展示：
+
+```vue
+<section>
+  <div class="mb-3 flex items-center gap-2">
+    <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
+    <span class="text-sm font-semibold">业务信息分组标题</span>
+  </div>
+  <div class="grid grid-cols-2 gap-x-6 gap-y-4">
+    <!-- 单个字段：占 1 格；希望独占一行加 col-span-2 -->
+    <div>
+      <div class="text-xs text-muted-foreground">字段名</div>
+      <div class="mt-1 break-all text-sm">{{ ... || '-' }}</div>
+    </div>
+  </div>
+</section>
+```
+
+- 分组间用**虚线分隔**（顶部写 `<div class="my-5 border-t border-dashed border-border"></div>`，首个分组前不加）。
+- 常见分组顺序：业务信息（名称/编码/状态等）→ 授权/关联信息（角色：权限信息；用户：机构/角色/岗位等）→ **系统信息**。
+
+### 4.2 约定清单（已在 uc 各详情页统一执行）
+
+- **不展示主键 ID**，也不展示 `creatorId/modifierId/tenantId` 等内部编号；业务关联只展示**名称**（上级部门/上级资源等通过加载树/列表建 `Map<id, name>` 反查，查不到回退 `-`）。
+- 分组标题前有 4px 主色竖条（`bg-primary` 样式块），标题 `text-sm font-semibold`。
+- 枚举字段不裸展示 code：状态用 `a-tag`（`ENABLE → success / DISABLE → error`）；其余枚举统一映射为字典中文文本（`xxText()` 函数）。
+- 时间字段一律 `formatDateTime(...)`（`-` 兜底）；空值统一显示 `-`。
+- 系统信息分组固定字段：创建人 / 创建时间 / 修改人 / 修改时间（无 ID、无租户）。
+- 信息块中换行长文本 `break-all`；标签/Tag 类信息可用 `flex flex-wrap items-center gap-1`。
+
+## 5. 表单规范（upsert.vue）
+
+- 子组件形态：`defineProps<{ id?: number }>()` + `defineEmits<{ cancel: []; success: [] }>()`。
+  `watch(() => props.id, ...)` 判断 `isEdit`（`id 合法正整数`）→ 编辑时拉详情回填；新增时重置默认值。
+  保存成功 `emit('success')`、取消 `emit('cancel')`，**关闭抽屉/刷新列表由父级负责**。
+- 外层 `Spin`，`Form` 统一 `:label-col="{ span: 5 }" :wrapper-col="{ span: 19 }"`；
+  按钮区 `Space`：保存（`:loading="saving"` type=primary）+ 取消；或右上右下 flex justify-end。
+- 校验 `editRules: Record<string, RuleObject | RuleObject[]>`（`required` + `trigger: 'blur'/'change'`）；
+  **编辑模式密码等字段可放宽为非必填**（computed 按 `isEdit` 生成 rules）。
+- 说明性文字用两种方式：表单上方 `a-alert`（show-icon info + `#description` 无序列表，如 post/org 的岗位说明）；字段 `#extra` 放 `text-xs text-text-tertiary` 提示（如“登录账号创建后不可修改”）。
+- 业务标识字段（编码/用户名/账号）**编辑模式禁用**（`:disabled="isEdit"`），并在 #extra 说明“创建后不可修改”。
+- 候选数据（应用/机构树/岗位/角色下拉）在 watch 内 `Promise.all` 并发加载，各自 try/catch，失败不影响主流程；加载中给 Select `:loading`。
+- 关联多选：机构树用 `a-tree-select`（递归转 `{ title: name, value: id, children }`，`tree-default-expand-all`）；岗位/角色量级不同分别用分页拉前 N 条或平铺全量做 `a-select mode="multiple"`。
+
+## 6. API 风格（src/api/system/uc/<domain>.ts）
+
+### 6.1 URL 与动词
+
+- 全部 **POST**，路径以资源语义命名：`/{domain}/page`、`/{domain}/list`、`/{domain}/tree`、`/{domain}/detail`、`/{domain}/upsert`、`/{domain}/web-options`。
+- `upsert` 为幂等新增/修改：**带 `id` 即更新、不带即新增**；对应后端无独立的 create/update。
+- 函数命名：`getXxxPageApi` / `getXxxListApi` / `getXxxTreeApi` / `getXxxDetailApi(id)` / `upsertXxxApi` / `getXxxXxxOptions`（字典）。
+
+### 6.2 类型体系
+
+- 公共基础类型见 `src/api/common.ts`：
+  - `EnableStatus = 'DISABLE' | 'ENABLE'`、`GenderType`、`PageParams { page, pageSize }`、`PageResult<T> { current, pages, records, size, total }`。
+  - DTO 继承 `BaseDTO`（含 `id/creator/creatorId/createTime/modifier/modifierId/modifyTime/tenantId/ext/feature`）。
+  - 保存参数继承 `BaseUpsertParams`（仅 `id?`）。
+- 模块内约定：`XxxDTO extends BaseDTO`、`XxxQuery` / `XxxPageQuery extends PageParams`、`XxxUpsertParams extends BaseUpsertParams`；每个字段配 `/** 中文注释 */` 并注明枚举/后端行为（如“全量覆盖”“精确匹配”）。
+
+### 6.3 字典（web-options）
+
+- 模块提供 `/{domain}/web-options` 返回 `WebOptionGroup`（如 `{ statuses, genders }`）。
+- 取数统一走 `cachedWebOptions(路径, loader)`：同路径全局只请求一次、失败自动移除缓存以便重试；获取函数形如 `getXxxStatusOptions()`，内部 `.then(命中 ? 后端组 : 内置兜底字典).catch(内置兜底字典)`。`loader` 内部直接 `return requestClient.post<T>(PATH)` 即可——请求层已剥离信封并返回 `data` 内业务载荷，无需再取内层字段。
+- 内置兜底字典写在模块文件顶部（`xxx_OPTIONS: WebOption[]`），与后端枚举 desc 对齐；跨模块通用枚举（Enable/Gender 等）放 `common.ts` 导出。
+- 页面字典选项统一转成 AntD 的 `{ label: item.name, value: item.code }`；枚举 code 是**大写业务码**，不是中文。
+
+### 6.4 审计字段与请求体
+
+- **新增/修改请求一律只含业务字段 + 可选 id**；严禁回传 `creator/createTime/modifier/modifyTime` 等审计字段（后端登录上下文注入）。
+- 多对多关联（postIds/roleIds/resourceIds）为**全量覆盖语义**：调用方固定携带并提交，传空数组表示“清空”。单值关联（如用户直属部门 `orgId`）为**按需覆盖语义**：有值则更新，传 null/缺省表示不更新（保持现状）。不要写“不传则保持”的假设。
+- detail 接口通过开关参数控制返回载荷，如 `needRoles/needPosts/needResources`；展示需要哪些明细就传哪些。
+
+### 6.5 参数发送约定（页面侧）
+
+- 空字符串/空数组会触发 uc-server 参数校验失败：查询/保存前**过滤空值**，`normalize` 去首尾空格后仅拼有值字段。
+- 详情展示侧的树/列表候选加载失败不阻塞主流程：`.catch(() => [])`。
+
+### 6.6 响应信封与取数规则
+
+- 后端（uc-server / infra-server / agent-server）所有接口统一返回信封 `{ code, msg, data }`：
+  - `code` 为业务码，`0000200` 表示成功；非 `0000200` 均为错误，`msg` 为错误描述。
+  - `data` 内为业务载荷（如 `PageResult<T>`、单个 DTO、`InvitationResp`、`WebOptionGroup` 等）。
+- 请求层 `src/api/request.ts` 已用 `defaultResponseInterceptor`（`codeField:'code'`、`dataField:'data'`、`successCode:'0000200'`）统一处理信封：
+  - 失败（`code !== 0000200`）：拦截器抛错，由 `errorMessageResponseInterceptor` 取 `msg` 统一 `message.error` 提示；业务代码一般无需自行 catch。
+  - 成功：拦截器直接返回 `data` 字段内容（业务载荷）。因此 `requestClient.post<T>(...)` 的返回值就是 `T`（业务载荷），可直接使用。
+- **前端取数规则（所有模块统一）**：API 函数里直接 `return requestClient.post<T>(...)`，拿到的是已剥离信封的 `data`，不要再取 `.data` / `res.data`：
+
+  ```ts
+  // 业务载荷（邀请、分页、详情、自定义结构）
+  export async function inviteRegisterApi(): Promise<InvitationResp> {
+    return requestClient.post<InvitationResp>('/uc/user/register/invitation', {});
+  }
+
+  // web-options 字典（loader 内同样直接返回）
+  async function xxxWebOptionsApi() {
+    return requestClient.post<WebOptionGroup>(PATH);
+  }
+  ```
+
+  - 切勿在 `requestClient.post` 之上再包一层 `.data` 提取——信封已由请求层剥离，再取会得到 `undefined` / 错误结构。
+  - 例外：SSE、WebSocket、文件 / 二进制流等数据流响应不经过该信封，按各自协议处理。
+  - 确需 catch 失败分支时，只处理异常，提示已由请求层统一完成。
+
+## 7. 近期统一约定（新增页面须遵守）
+
+- 页面头部：列表页 `<Page>` 不带 `title/description`（避免出现冗余页头）；如需页面级说明文字放在卡片内 `Alert`。
+- 详情：不用表格线框样式（Descriptions），用 §4 的分组色条 + 分隔线 + 信息块网格。
+- 详情/表单均不展示 ID、租户等内部编号；系统审计字段只保留 创建人/创建时间/修改人/修改时间。
+- 行内操作：`Button size="small" type="link"`，多入口时用 `Space size="small"` 平铺。
+- 参照文件优先级：需要新写同风格页面时，先看同模块已有实现——简单列表 `post/index.vue`、双栏 `user/index.vue`、树表多抽屉 `role/index.vue`、详情 `role/detail.vue`、表单 `post/upsert.vue` 与 `user/upsert.vue`。
+
+---
+
+## 8. Agent 模块后端 API
+
+agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新，故不在此固化，编写 agent 模块代码前请实时查看：
+
+- OpenAPI 文档：`http://localhost:8093/v3/api-docs`（OpenAPI 3.1.0，agent-server）
+- 代理前缀 `/api/agent` → `http://localhost:8093`；鉴权复用 uc 登录令牌。
+- 约定：除 `GET /skill/download`、`GET /list-apps`、`GET /apps/**/threads/**` 外均为 **POST + JSON body**；分页/列表/详情/upsert/web-options 与前端 `src/api/agent/*` 一一对应。
+- 前端封装位置：`apps/web-antd/src/api/agent/`（model / mcp / skill / **rag（knowledge）** 等子域）。
+- **知识域（rag/knowledge）**：后端路径统一前缀 `/rag/knowledge`，知识库（/rag/knowledge）→ 知识集合（/rag/knowledge/collection）→ 知识文档（/rag/knowledge/document）三级从属，知识库另关联一个向量数据源（/rag/knowledge/data-source，目前 type 仅 `QDRANT`）。
+  - 页面：`apps/web-antd/src/views/agent/rag/{knowledge, document, data-source, collection}/{index,detail,upsert}.vue`（各为独立列表页 + 详情/表单抽屉）。
+  - 知识库页内嵌抽屉（复用各子域的 detail/upsert）：`views/agent/rag/components/CollectionListDrawer.vue`（查看数据集，按 `knowledgeId` 查集合）、`DocumentListDrawer.vue`（查看文档，按 `knowledgeId` / `knowledgeCollectionId` / `titleLike` / `status` 查 `/rag/knowledge/document/page`）。
+  - 接口：`src/api/agent/rag/{knowledge, document, data-source, collection}.ts`，与后端 `/agent/rag/knowledge**` 一一对应（POST + JSON body，upsert 幂等、审计/operator 由后端登录上下文注入，前端不传）。
+  - 数据源下可查看数据集（向量集合）：`POST /rag/knowledge/data-source/collections`（按 `code` 查集合名列表，返回 `string[]`）、`POST /rag/knowledge/data-source/collection/detail`（按 `code` + `collectionName` 查集合详情，返回固定结构 `CollectionDetail`：status / pointsCount / segmentsCount / embeddingDim / distance）。
+  - 知识集合（collection）：已取消 `code` 字段，`name` 即向量库中真实 collection 名称（同一 `knowledgeDataSourceId` 下唯一），新增 `distance`（距离度量：COSINE/EUCLID/DOT/MANHATTAN）；`upsert` 新增时须传 `initCollection`（true 新建并要求 `distance` + `embeddingDim`，false 复用向量库已有集合，由后端回填距离/维度）。
+  - 知识文档（document）：另含只读的「处理状态」`processingStatus`（PENDING/PROCESSING/PROCESSED/FAILED，字典取自 `web-options` 的 `processingStatuses` 组，仅展示；后端 ListReq 暂不支持按该字段过滤）；列表操作列对 `FAILED` 行提供「重新解析」，调 `POST /agent/rag/knowledge/document/reprocess`（后端同步执行解析/切片/向量化后返回最新文档）。
+  - 知识文档（document）：新增/编辑表单提供「上传文档 / 输入内容」两种来源（互斥提交）——上传走通用上传组件 `src/components/uploader/BackendUploader.vue`（`/infra/oss/file/upload`，bizType=`rag-document`，未指定 OSS 桶时 `allow-no-bucket` 由后端默认处理），成功返回的 `previewUrl`/`url` 回填 `fileUrl`；输入内容则直接写 `rawContent`。
+  - 字段（名称/标签/状态/向量维度/距离度量/数据源连接凭证等）以后端 OpenAPI 定义为准，编写时实时查看 §8 的 `v3/api-docs`。
+  - 召回数量 topK 与相似度阈值已从「知识集合」迁移到「智能体-知识库绑定」（`knowledges[]` 子项）上，绑定时设置、该知识库下所有集合共用。

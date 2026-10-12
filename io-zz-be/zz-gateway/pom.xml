@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>io.zz</groupId>
+        <artifactId>zz-parent</artifactId>
+        <version>${revision}</version>
+    </parent>
+
+    <artifactId>zz-gateway</artifactId>
+    <packaging>jar</packaging>
+
+    <properties>
+    </properties>
+
+    <dependencies>
+        <!--
+          网关必须运行在 WebFlux 上，版本由 spring-cloud-dependencies BOM 管理。
+          严禁引入 web-support-lib / cloud-support-lib：它们传递 spring-boot-starter-web(Servlet)，
+          而 Gateway 一旦发现类路径存在 DispatcherServlet 且应用被判定为 SERVLET 类型，
+          会直接抛 MvcFoundOnClasspathException 启动失败。
+        -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-gateway-server-webflux</artifactId>
+        </dependency>
+
+        <!-- lb:// 路由依赖的响应式负载均衡；nacos-discovery 中 loadbalancer 是 optional，不会传递进来 -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-loadbalancer</artifactId>
+        </dependency>
+
+        <!-- 服务发现：把 lb://infra-server / lb://uc-server 解析到真实实例 -->
+        <dependency>
+            <groupId>com.alibaba.cloud</groupId>
+            <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
+        </dependency>
+
+        <!-- 仅取公共常量(ZzHeaders 等)，该库只依赖 slf4j，不含 Servlet -->
+        <dependency>
+            <groupId>io.zz</groupId>
+            <artifactId>common-support-lib</artifactId>
+            <version>${revision}</version>
+        </dependency>
+
+        <!-- 网关统一解析 JWT：解出 ZzUser 后以 Zz-User 头下发给业务服务（common-support-lib 里为 provided） -->
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-impl</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-jackson</artifactId>
+        </dependency>
+
+        <!-- Sentinel 网关限流 / 熔断：只依赖 WebFlux 网关适配器，不引入 Servlet，
+             其内置 GatewayEnvironmentPostProcessor 会把 spring.cloud.sentinel.filter.enabled 置为 false -->
+        <dependency>
+            <groupId>com.alibaba.cloud</groupId>
+            <artifactId>spring-cloud-alibaba-sentinel-gateway</artifactId>
+        </dependency>
+        <!-- 规则持久化：从 Nacos 拉取网关限流 / 熔断规则（sentinel-datasource 中该包为 optional，需显式引入） -->
+        <dependency>
+            <groupId>com.alibaba.csp</groupId>
+            <artifactId>sentinel-datasource-nacos</artifactId>
+        </dependency>
+        <!-- 接入 Sentinel 控制台：心跳上报 + 命令端口 -->
+        <dependency>
+            <groupId>com.alibaba.csp</groupId>
+            <artifactId>sentinel-transport-simple-http</artifactId>
+        </dependency>
+
+        <!-- logback-spring.xml 中 JSON 日志(Loki)使用，版本由 zz-dependencies 管理 -->
+        <dependency>
+            <groupId>net.logstash.logback</groupId>
+            <artifactId>logstash-logback-encoder</artifactId>
+        </dependency>
+
+        <!-- /actuator/health 健康检查、/actuator/gateway 查看生效路由 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <version>${spring.boot.version}</version>
+                <configuration>
+                    <mainClass>io.zz.gateway.IoGatewayApplication</mainClass>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

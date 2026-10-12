@@ -1,0 +1,92 @@
+### 新增任务（各服务在用户发起导入/导出时调用，不带 id，返回任务 id）
+POST {{host}}/dts-task/upsert
+Accept: application/json
+Content-Type: application/json
+
+{
+  "servername": "uc",
+  "scene": "user_import",
+  "type": "IMPORT",
+  "filename": "用户导入模板.xlsx",
+  "operatorId": 1,
+  "operatorName": "Admin",
+  "operatorOrgId": 1,
+  "operatorOrgName": "Admin"
+}
+
+### 回写结果（处理完成后带 id 再调一次）
+POST {{host}}/dts-task/upsert
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": 1,
+  "status": "SUCCESS",
+  "url": "https://oss.example.com/export/1.xlsx",
+  "rowCount": 100,
+  "endTime": "2026-09-18 10:00:05",
+  "operatorId": 1,
+  "operatorName": "Admin",
+  "operatorOrgId": 1,
+  "operatorOrgName": "Admin"
+}
+
+### 分页
+POST {{host}}/dts-task/page
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "type": "IMPORT",
+  "status": "PENDING"
+}
+
+### 列表
+POST {{host}}/dts-task/list
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
+
+{
+  "servername": "uc",
+  "limitSize": 50
+}
+
+### 详情
+POST {{host}}/dts-task/detail
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
+
+{
+  "id": 1
+}
+
+### 枚举选项
+POST {{host}}/dts-task/web-options
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
+
+{}
+
+### 统计（按 status 分组统计任务数）
+POST {{host}}/dts-task/stat
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
+
+{
+  "servername": "uc",
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "id", "alias": "total"}
+    ],
+    "groupByFields": ["status"],
+    "limit": 200
+  }
+}

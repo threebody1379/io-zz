@@ -1,0 +1,130 @@
+### 短链规则 - 分页
+POST {{host}}/short-url-rule/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 短链规则 - 列表
+POST {{host}}/short-url-rule/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 短链规则 - 详情
+POST {{host}}/short-url-rule/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 短链规则 - 新增
+POST {{host}}/short-url-rule/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "DEFAULT",
+  "serverName": "默认短链",
+  "shortCodeHost": "https://s.example.com",
+  "originalHost": "https://www.example.com",
+  "expireSec": 0,
+  "maxAccessLimit": 0,
+  "status": "ENABLE"
+}
+
+### 短链规则 - 更新
+POST {{host}}/short-url-rule/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "serverName": "默认短链(改)"
+}
+
+### 短链规则 - 下拉选项
+POST {{host}}/short-url-rule/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 短链 - 分页
+POST {{host}}/short-url/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 短链 - 列表
+POST {{host}}/short-url/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 短链 - 详情
+POST {{host}}/short-url/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 短链 - 新增
+POST {{host}}/short-url/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "ruleCode": "DEFAULT",
+  "path": "/article/123",
+  "shortCode": "a1b2c3",
+  "accessCount": 0
+}
+
+### 短链 - 更新
+POST {{host}}/short-url/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "shortCode": "x9y8z7"
+}
+
+### 短链 - 下拉选项
+POST {{host}}/short-url/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}

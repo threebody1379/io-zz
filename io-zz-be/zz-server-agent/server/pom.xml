@@ -1,0 +1,273 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>io.zz</groupId>
+        <artifactId>zz-server-agent</artifactId>
+        <version>${revision}</version>
+    </parent>
+
+    <artifactId>zz-agent-server</artifactId>
+    <packaging>jar</packaging>
+
+    <properties>
+    </properties>
+
+    <!-- 统一锁定 io.grpc 全家桶版本为 1.65.1（qdrant-client 1.13.0 的编译基准版本）。
+         gRPC 各子模块（api/core/stub/protobuf/context/auth...）必须同版本，否则会出现
+         NoClassDefFoundError（如 InternalFeatureFlags 仅在 ≥1.62 的 grpc-core 中）。 -->
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>io.grpc</groupId>
+                <artifactId>grpc-api</artifactId>
+                <version>1.65.1</version>
+            </dependency>
+            <dependency>
+                <groupId>io.grpc</groupId>
+                <artifactId>grpc-core</artifactId>
+                <version>1.65.1</version>
+            </dependency>
+            <dependency>
+                <groupId>io.grpc</groupId>
+                <artifactId>grpc-stub</artifactId>
+                <version>1.65.1</version>
+            </dependency>
+            <dependency>
+                <groupId>io.grpc</groupId>
+                <artifactId>grpc-protobuf</artifactId>
+                <version>1.65.1</version>
+            </dependency>
+            <dependency>
+                <groupId>io.grpc</groupId>
+                <artifactId>grpc-netty-shaded</artifactId>
+                <version>1.65.1</version>
+            </dependency>
+            <dependency>
+                <groupId>io.grpc</groupId>
+                <artifactId>grpc-context</artifactId>
+                <version>1.65.1</version>
+            </dependency>
+            <dependency>
+                <groupId>io.grpc</groupId>
+                <artifactId>grpc-auth</artifactId>
+                <version>1.65.1</version>
+            </dependency>
+            <dependency>
+                <groupId>io.grpc</groupId>
+                <artifactId>grpc-util</artifactId>
+                <version>1.65.1</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <dependency>
+            <groupId>io.zz</groupId>
+            <artifactId>web-support-lib</artifactId>
+            <version>${revision}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.zz</groupId>
+            <artifactId>cloud-support-lib</artifactId>
+            <version>${revision}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.zz</groupId>
+            <artifactId>dao-support-lib</artifactId>
+            <version>${revision}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.zz</groupId>
+            <artifactId>event-support-lib</artifactId>
+            <version>${revision}</version>
+        </dependency>
+
+        <!-- 1. OpenAI/通义等通用Chat模型客户端 -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-model-openai</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.agentscope</groupId>
+            <artifactId>agentscope-harness</artifactId>
+        </dependency>
+
+        <!-- 2. MCP Client 客户端（调用外部MCP Server） -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-mcp-client</artifactId>
+        </dependency>
+        <!-- 3. 向量库：Qdrant（RAG 知识库向量落地）。
+             不使用 starter 的自动装配（它只会按 application.yml 装配单个 VectorStore bean），
+             改用 qdrant-client 自行按 code 动态创建多个 client 实例（DataSourceProvider 中直接 new QdrantClient）。
+             spring-ai-qdrant-store 提供 QdrantVectorStore 适配器，保留；
+            显式锁定 io.qdrant:client 为 1.13.0，必须与 spring-ai-qdrant-store(2.0.0-M2) 传递依赖的版本一致：
+            1.14.0+ 把 PointId 从 io.qdrant.client.grpc.Points 挪到了 ...grpc.Common，
+            会导致 QdrantVectorStore.doAdd 调 PointIdFactory.id(UUID) 时 NoSuchMethodError。 -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-qdrant-store</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.qdrant</groupId>
+            <artifactId>client</artifactId>
+            <version>1.13.0</version>
+        </dependency>
+        <!-- qdrant-client 1.13.0 的 pom 把 gRPC 全部标为 runtime scope，
+             但其公开 API（QdrantClient / QdrantGrpcClient）在方法签名里暴露了
+             io.grpc.ManagedChannel 等类型，导致编译期找不到类文件。
+             这里显式以 compile scope 补回，版本对齐 1.13.0 依赖的 gRPC 1.65.1，
+             避免与运行时 grpc-netty-shaded 等产生版本漂移。 -->
+        <dependency>
+            <groupId>io.grpc</groupId>
+            <artifactId>grpc-api</artifactId>
+            <version>1.65.1</version>
+        </dependency>
+        <!-- 必须显式锁定 grpc-core 与 grpc-api 同版本：QdrantGrpcClient 在运行时
+             走 unshaded 的 io.grpc.ManagedChannelImplBuilder，其内部引用
+             io.grpc.InternalFeatureFlags（gRPC ≥1.62 才有）。若不锁，grpc-core 会被
+             其它依赖拉成更老的版本，导致 NoClassDefFoundError。 -->
+        <dependency>
+            <groupId>io.grpc</groupId>
+            <artifactId>grpc-core</artifactId>
+            <version>1.65.1</version>
+        </dependency>
+        <dependency>
+            <groupId>io.grpc</groupId>
+            <artifactId>grpc-stub</artifactId>
+            <version>1.65.1</version>
+        </dependency>
+        <dependency>
+            <groupId>io.grpc</groupId>
+            <artifactId>grpc-protobuf</artifactId>
+            <version>1.65.1</version>
+        </dependency>
+        <dependency>
+            <groupId>io.grpc</groupId>
+            <artifactId>grpc-netty-shaded</artifactId>
+            <version>1.65.1</version>
+        </dependency>
+        <!-- 1. Graph底层引擎：StateGraph、节点、条件分支、断点快照 -->
+        <dependency>
+            <groupId>com.alibaba.cloud.ai</groupId>
+            <artifactId>spring-ai-alibaba-graph-core</artifactId>
+        </dependency>
+
+        <!-- 2. Agent高层框架：ReactAgent、Sequential、Routing多Agent -->
+        <dependency>
+            <groupId>com.alibaba.cloud.ai</groupId>
+            <artifactId>spring-ai-alibaba-agent-framework</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.alibaba.cloud.ai</groupId>
+            <artifactId>spring-ai-alibaba-sandbox</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.mapstruct</groupId>
+            <artifactId>mapstruct</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok-mapstruct-binding</artifactId>
+            <scope>compile</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>net.logstash.logback</groupId>
+            <artifactId>logstash-logback-encoder</artifactId>
+        </dependency>
+
+        <!-- jwt -->
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-impl</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-jackson</artifactId>
+        </dependency>
+        <!-- 密码加密 -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-crypto</artifactId>
+        </dependency>
+
+        <!-- api 文档 -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+        </dependency>
+
+        <!-- 压缩包解压：zip / tar / tar.gz / tgz 等 -->
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-compress</artifactId>
+        </dependency>
+
+        <!-- 文档解析：PDF / DOCX / XLSX / TXT / MD 等常见格式正文抽取 -->
+        <dependency>
+            <groupId>org.apache.tika</groupId>
+            <artifactId>tika-core</artifactId>
+            <version>2.9.2</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.tika</groupId>
+            <artifactId>tika-parsers-standard-package</artifactId>
+            <version>2.9.2</version>
+        </dependency>
+        <!-- 文档解析：docling-serve 客户端（版面/表格/阅读序理解）。
+             DoclingDocumentParser 始终注册，但其远端地址 / apiKey 由文档的 ParseConfig 传入，
+             仅当某篇文档选择 DOCLING 解析器时才发起远端调用。 -->
+        <dependency>
+            <groupId>ai.docling</groupId>
+            <artifactId>docling-serve-client</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>io.zz</groupId>
+            <artifactId>zz-infra-api</artifactId>
+            <version>${revision}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <version>${spring.boot.version}</version>
+                <configuration>
+                    <mainClass>io.zz.agent.IoAgentApplication</mainClass>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

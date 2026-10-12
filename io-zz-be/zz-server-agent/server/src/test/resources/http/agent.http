@@ -1,0 +1,606 @@
+### 下拉选项
+POST {{host}}/agent-dsl/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 分页
+POST {{host}}/agent-dsl/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "needSkills": true,
+  "needTools": true
+}
+
+### 列表
+POST {{host}}/agent-dsl/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "needSkills": true,
+  "needTools": true
+}
+
+### 详情
+POST {{host}}/agent-dsl/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增（code 必填，租户内唯一；技能/工具项无 id 即新增）
+POST {{host}}/agent-dsl/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "zz-assistant",
+  "name": "ZZ 助手",
+  "type": "REACT",
+  "description": "通用问答助手",
+  "saverType": "MYSQL",
+  "status": "ENABLE",
+  "config": {
+    "systemPrompt": "你是一个乐于助人的中文助手。",
+    "credentialCode": "openai",
+    "modelCode": "gpt-4o",
+    "temperature": 0.7,
+    "topK": 5
+  },
+  "enabledFeatures": ["STREAMING_ENABLED", "MEMORY_ENABLED", "TOOL_CALL_ENABLED"],
+  "skills": [
+    {
+      "skillId": 1,
+      "priority": 1
+    }
+  ],
+  "tools": [
+    {
+      "type": "INNER",
+      "toolName": "getCurrentDateTime",
+      "priority": 1
+    },
+    {
+      "type": "MCP",
+      "toolName": "maps_geo",
+      "mcpToolId": 1,
+      "priority": 2
+    }
+  ]
+}
+
+### 更新（技能/工具项带 id 即更新，不带 agentId）
+POST {{host}}/agent-dsl/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "name": "ZZ 助手（升级）",
+  "disabledFeatures": ["STREAMING_ENABLED"],
+  "skills": [
+    {
+      "id": 1,
+      "priority": 2
+    }
+  ],
+  "tools": [
+    {
+      "id": 1,
+      "status": "DISABLE"
+    }
+  ]
+}
+
+### 更新（disableSkills/disableTools 传入关联 id 即删除对应子表记录）
+POST {{host}}/agent-dsl/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "disableSkills": [1],
+  "disableTools": [1, 2]
+}
+
+### 关联：分页
+POST {{host}}/agent-skill/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "agentId": 1
+}
+
+### 关联：列表
+POST {{host}}/agent-skill/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "agentIds": [1]
+}
+
+### 关联：新增
+POST {{host}}/agent-skill/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "agentId": 1,
+  "skillId": 2,
+  "priority": 3
+}
+
+### 关联：更新
+POST {{host}}/agent-skill/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "agentId": 1,
+  "skillId": 1,
+  "priority": 5
+}
+
+### 工具关联：下拉选项
+POST {{host}}/agent-tool/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 工具关联：列表
+POST {{host}}/agent-tool/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "agentId": 1,
+  "type": "MCP"
+}
+
+### 工具关联：新增（INNER 只填 toolName）
+POST {{host}}/agent-tool/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "agentId": 1,
+  "type": "INNER",
+  "toolName": "getCurrentDateTime",
+  "priority": 1
+}
+
+### 工具关联：新增（MCP 需同时填 toolName 与 mcpToolId）
+POST {{host}}/agent-tool/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "agentId": 1,
+  "type": "MCP",
+  "toolName": "maps_geo",
+  "mcpToolId": 1,
+  "priority": 2
+}
+
+### 智能体对话：SSE 流式（delta / tool_call / tool_result / error / done）
+POST {{host}}/agent/chat/stream/debug
+Accept: text/event-stream
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "sessionId": "demo",
+  "agentCode": "zz-assistant",
+  "message": "现在几点了？用一句话回答"
+}
+
+### 智能体对话：多模态（media 只传引用；message 可为空。对话消息会旁路落 agent_user_msg）
+POST {{host}}/agent/chat/stream/debug
+Accept: text/event-stream
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "threadId": "demo-multimodal",
+  "agentCode": "zz-assistant",
+  "message": "这张图里有什么？",
+  "media": [
+    {
+      "mimeType": "image/png",
+      "url": "https://cdn.zz.com/agent/cat.png",
+      "fileId": "oss:zz/agent/cat.png",
+      "name": "cat.png",
+      "size": 102400
+    }
+  ]
+}
+
+### 新增编排智能体：SEQUENTIAL（顺序执行）
+POST {{host}}/agent-dsl/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "zz-sequential",
+  "name": "顺序执行智能体",
+  "type": "SEQUENTIAL",
+  "description": "先查天气再写出行建议",
+  "saverType": "MEMORY",
+  "config": {
+    "subAgentCodes": ["zz-weather", "zz-writer"]
+  }
+}
+
+### 新增编排智能体：PARALLEL（并行执行）
+POST {{host}}/agent-dsl/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "zz-parallel",
+  "name": "并行执行智能体",
+  "type": "PARALLEL",
+  "description": "多种子智能体并行作答",
+  "saverType": "MEMORY",
+  "config": {
+    "subAgentCodes": ["zz-weather", "zz-writer"],
+    "mergeStrategy": "CONCATENATION",
+    "separator": "\n---\n",
+    "maxConcurrency": 4,
+    "mergeAgentCode": "zz-writer"
+  }
+}
+
+### 新增编排智能体：LLM_ROUTING（LLM 路由，需 credentialCode/modelCode 作为路由模型）
+POST {{host}}/agent-dsl/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "zz-router",
+  "name": "路由智能体",
+  "type": "LLM_ROUTING",
+  "description": "由模型决定交给哪个子智能体",
+  "credentialCode": "openai",
+  "modelCode": "gpt-4o",
+  "saverType": "MEMORY",
+  "config": {
+    "subAgentCodes": ["zz-weather", "zz-writer"],
+    "instruction": "根据用户问题选择最合适的智能体"
+  }
+}
+
+### 新增编排智能体：SUPERVISOR（主管调度，子智能体简介用于调度决策）
+POST {{host}}/agent-dsl/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "zz-supervisor",
+  "name": "主管智能体",
+  "type": "SUPERVISOR",
+  "description": "负责分派任务并在完成后汇总",
+  "credentialCode": "openai",
+  "modelCode": "gpt-4o",
+  "systemPrompt": "你是调度主管，负责把任务分派给合适的智能体。",
+  "saverType": "MEMORY",
+  "config": {
+    "subAgentCodes": ["zz-weather", "zz-writer"]
+  }
+}
+
+### 新增编排智能体：LOOP（循环执行，mode=COUNT 时需 maxCount；mode=ARRAY 时遍历消息中的 JSON 数组）
+POST {{host}}/agent-dsl/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "zz-loop",
+  "name": "循环智能体",
+  "type": "LOOP",
+  "description": "反复打磨文案",
+  "saverType": "MEMORY",
+  "config": {
+    "subAgentCode": "zz-writer",
+    "mode": "COUNT",
+    "maxCount": 3
+  }
+}
+
+### 新增编排智能体：A2A（远程智能体）
+POST {{host}}/agent-dsl/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "zz-remote",
+  "name": "远端智能体",
+  "type": "A2A",
+  "description": "通过 A2A 协议调用远端服务",
+  "config": {
+    "url": "http://127.0.0.1:8080/.well-known/agent-card.json",
+    "outputKey": "remote_output",
+    "shareState": true
+  }
+}
+
+### 新增编排智能体：FLOW（工作流，按关键字命中分支，未命中走默认分支）
+POST {{host}}/agent-dsl/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "zz-flow",
+  "name": "工作流智能体",
+  "type": "FLOW",
+  "description": "按输入关键字选择分支执行",
+  "saverType": "MEMORY",
+  "config": {
+    "branches": [
+      {
+        "agentCode": "zz-weather",
+        "keywords": ["天气", "温度"]
+      },
+      {
+        "agentCode": "zz-writer",
+        "keywords": ["写", "文案"]
+      }
+    ],
+    "defaultAgentCode": "zz-assistant"
+  }
+}
+
+### 工具关联：更新
+POST {{host}}/agent-tool/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "agentId": 1,
+  "type": "INNER",
+  "toolName": "getCurrentDateTime",
+  "status": "DISABLE"
+}
+
+### 用户会话：列表（needAgent = true 时装配 agent）
+POST {{host}}/agent-user-session/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "userId": 1,
+  "needAgent": true
+}
+
+### 用户会话：分页（needAgent = true 时装配 agent）
+POST {{host}}/agent-user-session/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "needAgent": true
+}
+
+### 用户会话：分页 + 装配会话消息（needMsg = true，消息按 id 正序即对话顺序）
+POST {{host}}/agent-user-session/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "needAgent": true,
+  "needMsg": true
+}
+
+### 用户会话：详情 + 装配会话消息（等价于"恢复某个会话的聊天记录"）
+POST {{host}}/agent-user-session/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needMsg": true
+}
+
+### 会话消息：下拉选项
+POST {{host}}/agent-user-msg/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 会话消息：恢复聊天记录（按会话 id 正序，默认即对话顺序）
+POST {{host}}/agent-user-msg/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "sessionId": 1
+}
+
+### 会话消息：按会话 id 集合查（消息只挂 sessionId，先按 agentId/userId/threadId 取会话，再按 sessionIds 过滤）
+POST {{host}}/agent-user-msg/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "sessionIds": [1, 2]
+}
+
+### 会话消息：按 role 过滤
+POST {{host}}/agent-user-msg/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "sessionId": 1,
+  "role": "assistant"
+}
+
+### 会话消息：分页
+POST {{host}}/agent-user-msg/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 20,
+  "sessionId": 1
+}
+
+### 会话消息：详情
+POST {{host}}/agent-user-msg/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 会话消息：新增（agentId / userId / threadId 由 sessionId 反查回填）
+POST {{host}}/agent-user-msg/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "sessionId": 1,
+  "role": "user",
+  "msgs": [
+    {
+      "type": "user",
+      "mimeType": "text/plain",
+      "content": {
+        "message": "现在几点了？"
+      }
+    }
+  ]
+}
+
+### 会话消息：新增多模态（msgs 里的 media 只传引用，type 由 mimeType 推导）
+POST {{host}}/agent-user-msg/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "sessionId": 1,
+  "role": "user",
+  "msgs": [
+    {
+      "type": "user",
+      "mimeType": "text/plain",
+      "content": {
+        "message": "这张图里有什么？"
+      }
+    },
+    {
+      "type": "media",
+      "content": {
+        "media": [
+          {
+            "mimeType": "image/png",
+            "url": "https://cdn.zz.com/agent/cat.png",
+            "fileId": "oss:zz/agent/cat.png",
+            "name": "cat.png",
+            "size": 102400
+          }
+        ]
+      }
+    }
+  ]
+}
+
+### 会话消息：更新（只允许改消息体，角色不可修改）
+POST {{host}}/agent-user-msg/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "sessionId": 1,
+  "msgs": [
+    {
+      "type": "user",
+      "mimeType": "text/plain",
+      "content": {
+        "message": "现在几点了？（已编辑）"
+      }
+    }
+  ]
+}
+
+### 会话消息：统计（按 role 分组统计消息条数）
+POST {{host}}/agent-user-msg/stat
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "sessionId": 1,
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "id", "alias": "total"}
+    ],
+    "groupByFields": ["role"],
+    "limit": 200
+  }
+}

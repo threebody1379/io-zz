@@ -1,0 +1,241 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>io.zz</groupId>
+    <artifactId>zz-dependencies</artifactId>
+    <version>${revision}</version>
+    <packaging>pom</packaging>
+
+    <properties>
+        <revision>2026.08-SNAPSHOT</revision>
+        <java.version>25</java.version>
+        <source.charset>UTF-8</source.charset>
+
+        <maven.compiler.source>${java.version}</maven.compiler.source>
+        <maven.compiler.target>${java.version}</maven.compiler.target>
+        <project.build.sourceEncoding>${source.charset}</project.build.sourceEncoding>
+
+        <spring.boot.version>4.1.0</spring.boot.version>
+        <spring.cloud.version>2025.1.3</spring.cloud.version>
+        <spring.cloud.alibaba.version>2025.1.0.0</spring.cloud.alibaba.version>
+
+        <springdoc.version>3.1.0</springdoc.version>
+
+        <mapstruct.version>1.6.3</mapstruct.version>
+        <mapstruct-lombok.version>0.2.0</mapstruct-lombok.version>
+
+        <!--Tools-->
+        <lombok.version>1.18.46</lombok.version>
+        <guava.version>33.6.0-jre</guava.version>
+        <easy-excel.version>4.0.3</easy-excel.version>
+
+        <!--orm-->
+        <mybatis-plus.version>3.5.17</mybatis-plus.version>
+        <mysql-connector.version>8.4.0</mysql-connector.version>
+
+        <!--agent-->
+        <!--
+          spring-ai-alibaba 2.0.0-M1.1 的字节码是按 spring-ai 2.0.0-M1 编译的，只能和这个时期的 API 对齐：
+            1. ChatClient.DefaultChatClientRequestSpec#getChatOptions() / options(ChatOptions)
+               在 2.0.0-M5 起被 options(ChatOptions.Builder) 取代，2.0.1 上直接 NoSuchMethodError；
+            2. JsonParser.getObjectMapper()（Jackson 2）在 2.0.0-M3 起换成 Jackson 3 的 getJsonMapper()。
+          2.0.0-M2 是同时满足以上两点、且已核对过 alibaba 全部 Spring AI 引用的最新版本（基线 Boot 4.0.1）。
+          等 spring-ai-alibaba 发布对齐 spring-ai 2.0.x GA 的版本后，这里可以再升回 2.0.x。
+        -->
+        <spring.ai.version>2.0.0-M2</spring.ai.version>
+        <spring.ai.alibaba.version>2.0.0-M1.1</spring.ai.alibaba.version>
+        <!-- spring-ai-alibaba-graph-core 会把 mcp sdk 拉到 0.14.0，与 spring-ai 2.0.0-M2(需 0.17.1) 冲突，此处强制对齐 -->
+        <mcp.sdk.version>0.17.1</mcp.sdk.version>
+        <!-- 文档解析：docling-serve HTTP 客户端（Docling 解析器的远端地址/apiKey 由文档 ParseConfig 传入） -->
+        <docling.version>0.6.5</docling.version>
+        <agent-scope.version>2.0.1</agent-scope.version>
+
+        <rocketmq-spring-boot-starter.version>2.3.6</rocketmq-spring-boot-starter.version>
+        <redisson.version>4.7.0</redisson.version>
+
+        <logback-encoder.version>9.0</logback-encoder.version>
+
+        <common-text.version>1.13.1</common-text.version>
+        <commons-compress.version>1.28.0</commons-compress.version>
+
+        <jjwt.version>0.13.0</jjwt.version>
+
+        <transmittable-thread-local.version>2.14.5</transmittable-thread-local.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-dependencies</artifactId>
+                <version>${spring.boot.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>${spring.cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.alibaba.cloud</groupId>
+                <artifactId>spring-cloud-alibaba-dependencies</artifactId>
+                <version>${spring.cloud.alibaba.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!--agent-->
+            <dependency>
+                <groupId>org.springframework.ai</groupId>
+                <artifactId>spring-ai-bom</artifactId>
+                <version>${spring.ai.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.alibaba.cloud.ai</groupId>
+                <artifactId>spring-ai-alibaba-bom</artifactId>
+                <version>${spring.ai.alibaba.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>io.agentscope</groupId>
+                <artifactId>agentscope-harness</artifactId>
+                <version>${agent-scope.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.modelcontextprotocol.sdk</groupId>
+                <artifactId>mcp</artifactId>
+                <version>${mcp.sdk.version}</version>
+            </dependency>
+
+            <!-- 文档解析：docling java（docling-serve 客户端，Jackson 由运行时自动探测 Jackson2/3） -->
+            <dependency>
+                <groupId>ai.docling</groupId>
+                <artifactId>docling-bom</artifactId>
+                <version>${docling.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- api docs -->
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+                <version>${springdoc.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-common</artifactId>
+                <version>${springdoc.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.mysql</groupId>
+                <artifactId>mysql-connector-j</artifactId>
+                <version>${mysql-connector.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-bom</artifactId>
+                <version>${mybatis-plus.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <dependency>
+                <groupId>org.apache.rocketmq</groupId>
+                <artifactId>rocketmq-spring-boot-starter</artifactId>
+                <version>${rocketmq-spring-boot-starter.version}</version>
+                <exclusions>
+                    <exclusion>
+                        <groupId>commons-logging</groupId>
+                        <artifactId>commons-logging</artifactId>
+                    </exclusion>
+                </exclusions>
+            </dependency>
+
+            <dependency>
+                <groupId>org.redisson</groupId>
+                <artifactId>redisson-spring-boot-starter</artifactId>
+                <version>${redisson.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>org.projectlombok</groupId>
+                <artifactId>lombok</artifactId>
+                <version>${lombok.version}</version>
+                <scope>provided</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.google.guava</groupId>
+                <artifactId>guava</artifactId>
+                <version>${guava.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.mapstruct</groupId>
+                <artifactId>mapstruct</artifactId>
+                <version>${mapstruct.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.projectlombok</groupId>
+                <artifactId>lombok-mapstruct-binding</artifactId>
+                <version>${mapstruct-lombok.version}</version>
+                <scope>compile</scope>
+            </dependency>
+
+
+            <dependency>
+                <groupId>net.logstash.logback</groupId>
+                <artifactId>logstash-logback-encoder</artifactId>
+                <version>${logback-encoder.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-text</artifactId>
+                <version>${common-text.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-compress</artifactId>
+                <version>${commons-compress.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-api</artifactId>
+                <version>${jjwt.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-impl</artifactId>
+                <version>${jjwt.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-jackson</artifactId>
+                <version>${jjwt.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.alibaba</groupId>
+                <artifactId>easyexcel</artifactId>
+                <version>${easy-excel.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.alibaba</groupId>
+                <artifactId>transmittable-thread-local</artifactId>
+                <version>${transmittable-thread-local.version}</version>
+            </dependency>
+
+        </dependencies>
+    </dependencyManagement>
+</project>

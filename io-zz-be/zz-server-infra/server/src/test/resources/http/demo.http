@@ -1,0 +1,57 @@
+### 分页
+POST {{host}}/demo/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 列表
+POST {{host}}/demo/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 详情
+POST {{host}}/demo/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增
+POST {{host}}/demo/upsert
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+
+{
+  "sValue": "Demo999",
+  "items": [
+    {
+      "itemValue": "item"
+    }
+  ]
+}
+
+
+### 更新
+POST {{host}}/demo/upsert
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+
+{
+  "id": 1,
+  "sValue": "Demo"
+}

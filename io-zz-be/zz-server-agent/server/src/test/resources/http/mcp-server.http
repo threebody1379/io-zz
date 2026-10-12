@@ -1,0 +1,119 @@
+### 分页
+POST {{host}}/mcp-server/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 列表
+POST {{host}}/mcp-server/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "needTools": true
+}
+
+### 详情
+POST {{host}}/mcp-server/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增（code 不填由服务端用 UUIDBuilder 生成；同时提交工具项：无 id 即新增）
+POST {{host}}/mcp-server/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "高德地图MCP",
+  "type": "SSE",
+  "url": "https://mcp.amap.com",
+  "title": "地理编码、路径规划",
+  "status": "ENABLE",
+  "tools": [
+    {
+      "type": "TOOLS",
+      "name": "maps_geo",
+      "title": "地理编码",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string"
+          }
+        },
+        "required": ["address"]
+      }
+    },
+    {
+      "type": "TOOLS",
+      "name": "maps_direction",
+      "title": "路径规划"
+    }
+  ]
+}
+
+### 更新（工具项带 id 即更新，不带 mcpServerId）
+POST {{host}}/mcp-server/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "title": "地理编码、路径规划",
+  "tools": [
+    {
+      "id": 1,
+      "title": "地理编码(高德)"
+    }
+  ]
+}
+
+### 新增（STDIO）
+POST {{host}}/mcp-server/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "filesystem",
+  "name": "本地文件MCP",
+  "type": "STDIO",
+  "command": "npx",
+  "args": "[\"-y\", \"@modelcontextprotocol/server-filesystem\", \"/tmp\"]",
+  "title": "本地文件读写",
+  "status": "ENABLE"
+}
+
+### 更新
+POST {{host}}/mcp-server/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "healthStatus": "ONLINE"
+}
+
+### 下拉选项
+POST {{host}}/mcp-server/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}

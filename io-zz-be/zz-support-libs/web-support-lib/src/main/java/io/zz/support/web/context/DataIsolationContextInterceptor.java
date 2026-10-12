@@ -1,0 +1,60 @@
+package io.zz.support.web.context;
+
+import com.google.common.base.Strings;
+import io.zz.support.common.isolation.DataIsolationContext;
+import io.zz.support.common.isolation.OrgDataIsolation;
+import io.zz.support.common.enums.DataScopeEnum;
+import io.zz.support.common.web.ZzHeaders;
+import io.zz.support.common.web.context.ZzContext;
+import io.zz.support.common.web.context.ZzUser;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
+import org.springframework.web.servlet.HandlerInterceptor;
+
+import java.util.Optional;
+
+/**
+ * 数据隔离
+ */
+@Slf4j
+public class DataIsolationContextInterceptor implements HandlerInterceptor {
+
+
+    public DataIsolationContextInterceptor() {
+    }
+
+    @Override
+    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
+        ZzUser user = ZzContext.getUser();
+        if (user != null) {
+            OrgDataIsolation meta = OrgDataIsolation.builder()
+                    .userId(user.getId())
+                    .tenantId(user.getTenantId())
+                    .dataScope(Optional.ofNullable(user.getDataScope()).orElse(DataScopeEnum.SELF))
+                    .orgId(user.getOrgId())
+                    .allowOrgIds(user.getAllowOrgIds())
+                    .build();
+
+            DataIsolationContext.init(meta);
+            return true;
+        }
+
+        String isolationHeader = request.getHeader(ZzHeaders.ZZ_DATA_ISOLATION.getHeader());
+        if (!Strings.isNullOrEmpty(isolationHeader)) {
+            OrgDataIsolation isolationMeta = ZzHeaders.ZZ_DATA_ISOLATION.decode(isolationHeader);
+            DataIsolationContext.init(isolationMeta);
+            return true;
+        }
+
+        return true;
+    }
+
+    @Override
+    public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler,
+                                @Nullable Exception ex) {
+        DataIsolationContext.clear();
+    }
+
+}

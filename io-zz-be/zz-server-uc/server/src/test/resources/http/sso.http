@@ -1,0 +1,22 @@
+### 用户名密码登录
+POST {{host}}/auth/username/login
+Accept: application/json
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "admin123",
+  "appCode": "console",
+  "ip": "127.0.0.1"
+}
+
+### 刷新
+POST {{host}}/auth/refresh
+Accept: application/json
+Content-Type: application/json
+
+{
+  "refreshToken": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIiwiY2xpZW50Q29kZSI6ImNvbnNvbGUiLCJpZCI6MSwibmlja05hbWUiOiLnrqHnkIblkZgiLCJvcmdJZCI6MSwib3JnTmFtZSI6IuaAu-WFrOWPuCIsInRlbmFudElkIjoxLCJ0b2tlblR5cGUiOiJSRUZSRVNIIiwidXNlclR5cGUiOiJPV05FUiIsInVzZXJuYW1lIjoiYWRtaW4iLCJpYXQiOjE3ODgzMzI4MzEsImV4cCI6MTc4ODkzNzYzMX0.7RAVKhA0_MlHsCNrmyewqY8aKicoUGWUPIrM9135FJk",
+  "appCode": "console",
+  "ip": "127.0.0.1"
+}

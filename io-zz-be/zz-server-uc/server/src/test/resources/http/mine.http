@@ -1,0 +1,28 @@
+### 组织 分页
+POST {{host}}/mine/resource
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIiwiY2xpZW50Q29kZSI6ImNvbnNvbGUiLCJpZCI6MSwibmlja05hbWUiOiLnrqHnkIblkZgiLCJvcmdJZCI6MSwib3JnTmFtZSI6IuaAu-WFrOWPuCIsInRlbmFudElkIjoxLCJ0b2tlblR5cGUiOiJBQ0NFU1MiLCJ1c2VyVHlwZSI6Ik9XTkVSIiwidXNlcm5hbWUiOiJhZG1pbiIsImlhdCI6MTc4ODM1NzkyOCwiZXhwIjoxNzg4MzY1MTI4fQ.4I5td-zAWBI-DBBNQDFPnuDbRYjFv3SyX2mm3rlbvp4
+
+### 修改密码（原密码错误，应报错不落库）
+POST {{host}}/mine/password/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIiwiY2xpZW50Q29kZSI6ImNvbnNvbGUiLCJpZCI6MSwibmlja05hbWUiOiLnrqHnkIblkZgiLCJvcmdJZCI6MSwib3JnTmFtZSI6IuaAu-WFrOWPuCIsInRlbmFudElkIjoxLCJ0b2tlblR5cGUiOiJBQ0NFU1MiLCJ1c2VyVHlwZSI6Ik9XTkVSIiwidXNlcm5hbWUiOiJhZG1pbiIsImlhdCI6MTc4ODM1NzkyOCwiZXhwIjoxNzg4MzY1MTI4fQ.4I5td-zAWBI-DBBNQDFPnuDbRYjFv3SyX2mm3rlbvp4
+
+{
+  "oldPassword": "wrong-password",
+  "newPassword": "admin12345"
+}
+
+### 修改密码（成功；真实修改 admin 密码，跑完请改回 admin123 以免影响其它用例）
+POST {{host}}/mine/password/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIiwiY2xpZW50Q29kZSI6ImNvbnNvbGUiLCJpZCI6MSwibmlja05hbWUiOiLnrqHnkIblkZgiLCJvcmdJZCI6MSwib3JnTmFtZSI6IuaAu-WFrOWPuCIsInRlbmFudElkIjoxLCJ0b2tlblR5cGUiOiJBQ0NFU1MiLCJ1c2VyVHlwZSI6Ik9XTkVSIiwidXNlcm5hbWUiOiJhZG1pbiIsImlhdCI6MTc4ODM1NzkyOCwiZXhwIjoxNzg4MzY1MTI4fQ.4I5td-zAWBI-DBBNQDFPnuDbRYjFv3SyX2mm3rlbvp4
+
+{
+  "oldPassword": "admin123",
+  "newPassword": "admin12345"
+}
+

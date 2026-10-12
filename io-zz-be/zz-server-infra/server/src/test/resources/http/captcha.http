@@ -1,0 +1,213 @@
+### 验证码规则 分页
+POST {{host}}/captcha/rule/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 验证码规则 列表（按通道/模板编码过滤）
+POST {{host}}/captcha/rule/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "type": "SMS",
+  "templateCode": "register-captcha"
+}
+
+### 验证码规则 详情
+POST {{host}}/captcha/rule/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 验证码规则 下拉选项
+POST {{host}}/captcha/rule/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 验证码规则 新增
+POST {{host}}/captcha/rule/upsert
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+
+{
+  "code": "register-captcha",
+  "type": "SMS",
+  "templateCode": "register-captcha",
+  "limitRule": "{\"windowSeconds\":60,\"dailyLimit\":5}",
+  "digit": 6,
+  "expireSeconds": 300
+}
+
+### 验证码规则 更新
+POST {{host}}/captcha/rule/upsert
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+
+{
+  "id": 1,
+  "expireSeconds": 600
+}
+
+### 验证码记录 分页
+POST {{host}}/captcha/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "needRule": true
+}
+
+### 验证码记录 列表（按规则/接收方/状态过滤）
+POST {{host}}/captcha/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "ruleCode": "register-captcha",
+  "recipient": "13800000000",
+  "status": "PENDING"
+}
+
+### 验证码记录 详情
+POST {{host}}/captcha/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needRule": true
+}
+
+### 验证码记录 下拉选项
+POST {{host}}/captcha/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 验证码记录 新增（expireTime 缺省时按规则有效期自动补齐）
+POST {{host}}/captcha/upsert
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+
+{
+  "ruleCode": "register-captcha",
+  "recipient": "13800000000",
+  "code": "123456"
+}
+
+### 验证码记录 更新状态（校验通过标记已使用/过期）
+POST {{host}}/captcha/upsert
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+
+{
+  "id": 1,
+  "status": "USED"
+}
+
+### ========== 发送/校验能力接口（供前端/其它服务调用） ==========
+
+### 发送验证码（短信通道：规则 register-captcha 需 type=SMS 且 templateCode 对应已启用短信模板）
+POST {{host}}/captcha/send
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "ruleCode": "register-captcha",
+  "recipient": "13800000000",
+  "params": {
+    "username": "demo"
+  },
+  "bizType": "register",
+  "bizNo": "register-13800000000-1"
+}
+
+### 发送验证码（邮件通道：规则需 type=EMAIL 且 templateCode 对应已配置邮件规则）
+POST {{host}}/captcha/send
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "ruleCode": "register-captcha-email",
+  "recipient": "demo@example.com",
+  "bizType": "register"
+}
+
+### 发送后查询最新一条记录拿到验证码 code（填入下方校验请求）
+POST {{host}}/captcha/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "ruleCode": "register-captcha",
+  "recipient": "13800000000",
+  "limitSize": 1
+}
+
+### 校验验证码（正确 → 校验通过并置为已使用）
+POST {{host}}/captcha/verify
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "ruleCode": "register-captcha",
+  "recipient": "13800000000",
+  "code": "123456"
+}
+
+### 校验验证码（错误 → 验证码错误）
+POST {{host}}/captcha/verify
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "ruleCode": "register-captcha",
+  "recipient": "13800000000",
+  "code": "000000"
+}
+
+### 校验验证码（同一条再次校验 → 验证码已使用，请重新获取）
+POST {{host}}/captcha/verify
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "ruleCode": "register-captcha",
+  "recipient": "13800000000",
+  "code": "123456"
+}

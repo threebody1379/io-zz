@@ -1,0 +1,12 @@
+### SSE 流式对话
+POST {{host}}/chat/stream/debug
+Accept: text/event-stream
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "sessionId": "demo",
+  "credentialCode": "openai",
+  "modelCode": "gpt-4o-mini",
+  "message": "用三句话介绍 Spring AI"
+}

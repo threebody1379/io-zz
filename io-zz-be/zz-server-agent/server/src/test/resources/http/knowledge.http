@@ -1,0 +1,66 @@
+### 分页
+POST {{host}}/rag/knowledge/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 列表
+POST {{host}}/rag/knowledge/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "needCollections": true
+}
+
+### 详情（自动装配 collections）
+POST {{host}}/rag/knowledge/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增（code 不填由服务端用 UUIDBuilder 生成）
+POST {{host}}/rag/knowledge/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "knowledgeDataSourceId": 1,
+  "name": "产品手册知识库",
+  "tags": ["产品", "手册"],
+  "description": "产品使用说明与 FAQ",
+  "status": "ENABLE"
+}
+
+### 更新（换数据源时，该知识库下所有 Collection 一起切换）
+POST {{host}}/rag/knowledge/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "name": "产品手册知识库(2026)",
+  "tags": ["产品", "手册", "FAQ"]
+}
+
+### 下拉选项
+POST {{host}}/rag/knowledge/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}

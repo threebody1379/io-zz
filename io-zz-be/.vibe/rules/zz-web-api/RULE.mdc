@@ -1,0 +1,169 @@
+---
+description: Controller、参数校验、WebOperator、对外 HttpExchange 契约与 .http 自测脚本，写接口时阅读
+alwaysApply: false
+enabled: true
+updatedAt: 2026-08-28T00:00:00.000Z
+provider:
+---
+
+# Controller 与对外 API
+
+## Controller 骨架
+
+```java
+@RestController
+@RequestMapping("/xxx")
+@RequiredArgsConstructor
+public class XxxController {
+    private final XxxService xxxService;
+
+    @PostMapping("/web-options")
+    public Map<String, Object> webOptions() { ... }
+
+    @PostMapping("/page")
+    public IPage<XxxService.XxxDTO> page(@RequestBody XxxService.PageReq req) {
+        return xxxService.page(req);
+    }
+
+    @PostMapping("/list")
+    public List<XxxService.XxxDTO> list(@RequestBody XxxService.ListReq req) {
+        return xxxService.list(req);
+    }
+
+    @PostMapping("/detail")
+    public XxxService.XxxDTO detail(@RequestBody XxxService.ListReq req) {
+        Zssert.checkNonNull(req.getId(), "ID不能为空");
+        return xxxService.list(req).stream().findFirst()
+                .orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);
+    }
+
+    @PostMapping("/upsert")
+    public XxxService.UpsertDTO upsert(@RequestBody @Validated UpsertReq req, WebOperator operator) {
+        return xxxService.upsert(req.toReq(operator));
+    }
+
+    @PostMapping("/stat")
+    public List<Map<String, Object>> stat(@RequestBody XxxService.StatReq req) {
+        return xxxService.stat(req);
+    }
+}
+```
+
+约定：
+
+1. **只用 POST + `@RequestBody`**（统一、可加密、便于网关处理），不做 RESTful 路径参数。
+2. 方法名固定：`page` / `list` / `upsert` / `stat` / `web-options` / `detail` / `delete`。
+3. 分页与列表直接复用 Service 的 `PageReq`/`ListReq` 作为入参；**只有写操作**才在 Controller 内定义 `XxxReq`。
+4. Controller 内请求类写成 `static class`（包级私有），并配 `toReq()` 转到 Service 模型。
+5. 校验：请求体用 `@Validated` + jakarta 注解，业务规则校验放 Service 用 `Zssert`；`WebOperator` 不进请求体，由框架 `WebOperatorResolver` 注入方法参数。
+
+## 详情接口（单条查询）
+
+实体的单条查询统一提供 `/xxx/detail`，**直接复用 `XxxService.ListReq` 作为入参**（要求 `ListReq` 有主键过滤字段 `Long id`，同名等值不加注解），不要为 detail 新建 Req、不要暴露 `getById`：
+
+```java
+@PostMapping("/detail")
+public XxxService.XxxDTO detail(@RequestBody XxxService.ListReq req) {
+    Zssert.checkNonNull(req.getId(), "ID不能为空");
+    return xxxService.list(req).stream().findFirst()
+            .orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);
+}
+```
+
+- 复用 `list` 还能顺带带上 `needItems`/`needXxx` 等装配开关，返回与列表一致的完整 DTO。
+- 找不到记录抛 `ResultCode.ENTITY_NOT_FOUND`（`0006`），不返回 null、不用 `INVALID_PARAMS`。
+
+## 写请求模板
+
+```java
+@Data
+static class UpsertReq {
+    Long id;
+    String sValue;
+    Set<Xxx.Feature> enabledFeatures;
+    Set<Xxx.Feature> disabledFeatures;
+    List<XxxItem> items;
+
+    public XxxService.UpsertReq toReq(WebOperator operator) {
+        return XxxService.UpsertReq.builder()
+                .xxx(Xxx.builder().id(id).sValue(sValue).build())
+                .enableFeatures(enabledFeatures)
+                .disableFeatures(disableFeatures)
+                .items(items)
+                .scene("更新Xxx")
+                .operator(operator)
+                .build();
+    }
+}
+```
+
+**每个写接口方法都必须声明 `WebOperator operator` 入参**（如 `upsert(@RequestBody @Validated UpsertReq req, WebOperator operator)`）：它由 `WebOperatorResolver` 从登录上下文自动注入（网关/请求头里的用户信息），**不要放进 HTTP 请求体**，也不需要 `@NotNull`；未登录时为 `WebOperator.EMPTY`（四件套为 null），需要"必须登录"的场景在 Service 里用 `Zssert` 校验。Service 层不自己构造 operator（除非是系统任务，用 `WebOperator.SYS`）。
+
+## 统计接口
+
+聚合统计统一提供 `/xxx/stat`，入参直接复用 Service 的 `StatReq`（继承 `ListReq`，另含 `SimpleStatHelper.StatReq stat`），返回 `List<Map<String, Object>>`：
+
+```java
+@PostMapping("/stat")
+public List<Map<String, Object>> stat(@RequestBody XxxService.StatReq req) {
+    return xxxService.stat(req);
+}
+```
+
+- 方法名就叫 `stat`，**不要**复写成 `upsert`/`list` 之类（URL 与方法名必须一一对应，避免排查困难）。
+- 统计是**只读**接口：**不要**声明 `WebOperator operator` 入参（用不到操作人，也不落库）。
+- 统计项/分组字段的写法见 `.vibe/rules/zz-persistence/RULE.mdc` 的「统计查询」。
+
+## 下拉选项接口
+
+枚举要暴露给前端时，统一提供 `/xxx/web-options`，返回 `Map<String, Object>`（key 为选项组名）：
+
+```java
+@PostMapping("/web-options")
+public Map<String, Object> webOptions() {
+    List<WebOption> features = Arrays.stream(Xxx.Feature.values())
+            .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build())
+            .toList();
+    return Map.of("features", features);
+}
+```
+
+## 对外契约（api 模块）
+
+`zz-server-infra/api/src/main/java/io/zz/infra/<模块>/controller/XxxApi.java`：
+
+```java
+@HttpExchange("http://server-infra/xxx")
+public interface XxxApi {
+    // 方法签名与 server 端 Controller 一致，供其它微服务注入调用
+}
+```
+
+- api 模块**只依赖 common-support-lib + webflux + loadbalancer**，不许依赖 server 模块、不许写实现。
+- server 端接口变更必须同步 api 模块，否则调用方编译期发现不了。
+
+## 返回结构
+
+- 简单查询直接返回 `IPage<XxxDTO>` / `List<XxxDTO>` / `XxxDTO`（`web-support-lib` 的统一响应包装会处理）。
+- 需要自定义分页返回时用 `PageConverter.toResp(...)` 转成 `PageResp<T>`。
+- **不要**自定义 `Result<T>` 包装类。
+
+## 自测脚本
+
+每个模块在 `zz-server-infra/server/src/test/resources/http/` 放一个 `<模块>.http`：
+
+```http
+### 分页
+POST {{host}}/xxx/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+```
+
+至少覆盖：分页、列表、详情、统计、新增、更新。改接口必须同步更新脚本。

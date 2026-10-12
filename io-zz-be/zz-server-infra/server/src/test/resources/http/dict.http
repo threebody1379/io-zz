@@ -1,0 +1,187 @@
+### 字典分页
+POST {{host}}/dict/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "needValues": true
+}
+
+### 字典列表
+POST {{host}}/dict/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "codes": ["user_status"],
+  "status": "ENABLE",
+  "needValues": true
+}
+
+### 字典详情
+POST {{host}}/dict/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needValues": true
+}
+
+### 新增字典
+POST {{host}}/dict/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "user_status",
+  "name": "用户状态",
+  "type": "LIST",
+  "status": "ENABLE",
+  "remark": "用户状态字典"
+}
+
+### 更新字典
+POST {{host}}/dict/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "name": "用户状态"
+}
+
+### 字典下拉选项（结构类型 / 启用状态）
+POST {{host}}/dict/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 查看字典水位（取值每次变更 +1，调用方可据此判断是否需要重新拉取）
+POST {{host}}/dict/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 取值分页
+POST {{host}}/dict-value/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["priority__ASC", "id__ASC"],
+  "dictId": 1
+}
+
+### 取值列表（按字典查全部取值）
+POST {{host}}/dict-value/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "dictId": 1,
+  "status": "ENABLE"
+}
+
+### 取值树形（树形字典，dictId 必填；不传 rootId 从顶级开始）
+POST {{host}}/dict-value/tree
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "dictId": 2,
+  "status": "ENABLE",
+  "limitSize": 1000
+}
+
+### 取值树形（从指定父节点开始）
+POST {{host}}/dict-value/tree
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "dictId": 2,
+  "rootId": 1,
+  "limitSize": 1000
+}
+
+### 取值详情
+POST {{host}}/dict-value/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增取值（列表字典）
+POST {{host}}/dict-value/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "dictId": 1,
+  "code": "ENABLE",
+  "value": "1",
+  "valueType": "TEXT",
+  "priority": 10,
+  "status": "ENABLE"
+}
+
+### 新增取值（树形字典，挂在某个父级下）
+POST {{host}}/dict-value/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "dictId": 2,
+  "parentId": 1,
+  "code": "HANGZHOU",
+  "valueType": "TEXT",
+  "priority": 10
+}
+
+### 更新取值
+POST {{host}}/dict-value/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "priority": 20,
+  "status": "DISABLE"
+}
+
+### 取值下拉选项（取值类型 / 启用状态）
+POST {{host}}/dict-value/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}

@@ -1,0 +1,94 @@
+### 批量上报（save-batch，各服务上报任务执行状态）
+POST {{host}}/job-log/save-batch
+Accept: application/json
+Content-Type: application/json
+
+{
+  "logs": [
+    {
+      "traceId": "trace-001",
+      "name": "同步用户数据",
+      "handler": "io.zz.uc.user.job.SyncUserJob#sync",
+      "status": "SUCCESS",
+      "context": "{\"sharding\":\"0\"}",
+      "result": "{\"count\":12}",
+      "startTime": "2026-09-06 12:00:00",
+      "endTime": "2026-09-06 12:00:03"
+    },
+    {
+      "traceId": "trace-002",
+      "name": "清理过期验证码",
+      "handler": "io.zz.infra.captcha.job.CleanCaptchaJob#clean",
+      "status": "FAIL",
+      "startTime": "2026-09-06 12:01:00",
+      "endTime": "2026-09-06 12:01:01",
+      "errorMsg": "java.lang.IllegalStateException: db not available"
+    }
+  ]
+}
+
+### 分页
+POST {{host}}/job-log/page
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "serverName": "uc",
+  "status": "FAIL",
+  "nameLike": "同步",
+  "startTimeFrom": "2026-09-01 00:00:00",
+  "startTimeTo": "2026-09-06 23:59:59"
+}
+
+### 列表
+POST {{host}}/job-log/list
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
+
+{
+  "serverName": "uc",
+  "limitSize": 50
+}
+
+### 详情
+POST {{host}}/job-log/detail
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
+
+{
+  "id": 1
+}
+
+### 枚举选项（web-options）
+POST {{host}}/job-log/web-options
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
+
+{}
+
+### 统计（按 status 分组统计任务执行次数、失败次数）
+POST {{host}}/job-log/stat
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
+
+{
+  "serverName": "uc",
+  "startTimeFrom": "2026-09-01 00:00:00",
+  "startTimeTo": "2026-09-06 23:59:59",
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "id", "alias": "total"},
+      {"statType": "COUNT", "field": "id", "distinct": false, "alias": "failCount"}
+    ],
+    "groupByFields": ["status"],
+    "limit": 200
+  }
+}

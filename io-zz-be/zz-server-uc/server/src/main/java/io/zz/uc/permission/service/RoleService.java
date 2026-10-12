@@ -1,0 +1,160 @@
+package io.zz.uc.permission.service;
+
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
+import io.zz.support.common.enums.DataScopeEnum;
+import io.zz.support.common.enums.EnableEnum;
+import io.zz.support.common.utils.TreeUtils;
+import io.zz.support.common.web.WebOperator;
+import io.zz.support.common.web.req.IPageReq;
+import io.zz.support.dao.support.mysql.QueryWrapperHelper;
+import io.zz.support.dao.support.mysql.SimpleStatHelper;
+import io.zz.support.dao.support.wrapper.CriteriaField;
+import io.zz.support.dao.support.wrapper.Operator;
+import io.zz.uc.permission.entity.Resource;
+import io.zz.uc.permission.entity.Role;
+import lombok.*;
+import lombok.experimental.SuperBuilder;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * 角色Service
+ */
+public interface RoleService {
+
+    IPage<RoleDTO> page(PageReq pageReq);
+
+    List<RoleDTO> list(ListReq listReq);
+
+    /**
+     * 聚合统计：条件与列表一致，另带 SimpleStatHelper.StatReq 描述统计项/分组
+     */
+    List<Map<String, Object>> stat(StatReq statReq);
+
+    List<RoleTreeNodeDTO> tree(TreeReq treeReq);
+
+    UpsertDTO upsert(UpsertReq upsertReq);
+
+    /**
+     * 根据用户绑定的角色id向上通过tree查找（支持多个用户），key 为 userId
+     */
+    Map<Long, List<Role>> listUserRoles(Set<Long> userIds);
+
+    @Data
+    @SuperBuilder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class ListReq {
+        Long id;
+        @CriteriaField(field = "id", operator = Operator.IN)
+        Set<Long> ids;
+        Long parentId;
+        String name;
+        String code;
+        EnableEnum status;
+        DataScopeEnum dataScope;
+
+        @CriteriaField(ignore = true)
+        Boolean needResourceIds;
+        @CriteriaField(ignore = true)
+        Boolean needResources;
+
+        @CriteriaField(ignore = true)
+        Integer limitSize;
+        @CriteriaField(ignore = true)
+        List<SFunction<Role, ?>> orderByAsc;
+
+        public QueryWrapper<Role> toQueryWrapper() {
+            return QueryWrapperHelper.fromBean(this, Role.class);
+        }
+    }
+
+    @Data
+    class PageReq extends ListReq implements IPageReq {
+        @CriteriaField(ignore = true)
+        Integer page;
+        @CriteriaField(ignore = true)
+        Integer pageSize;
+        @CriteriaField(ignore = true)
+        List<String> sort;
+    }
+
+    @Data
+    @SuperBuilder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class TreeReq extends ListReq {
+        @CriteriaField(ignore = true)
+        Long rootId;
+    }
+
+    /**
+     * 统计条件继承 ListReq（统计条件与列表条件一致），只多一个统计描述
+     */
+    @Data
+    class StatReq extends ListReq {
+        @CriteriaField(ignore = true)
+        SimpleStatHelper.StatReq stat;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class UpsertReq {
+        Role role;
+        /**
+         * 资源ID集合, 全量替换
+         */
+        List<Long> resourceIds;
+        /**
+         * 需要开启的特性（基于现有值叠加）
+         */
+        Set<Role.Feature> enableFeatures;
+        /**
+         * 需要关闭的特性（基于现有值移除）
+         */
+        Set<Role.Feature> disableFeatures;
+        WebOperator operator;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class UpsertDTO {
+        RoleDTO role;
+    }
+
+    @Data
+    @SuperBuilder
+    //XXX 一定要写 避免反序列化失败
+    @NoArgsConstructor
+    @EqualsAndHashCode(callSuper = true)
+    class RoleDTO extends Role {
+        /**
+         * 资源ID集合
+         */
+        List<Long> resourceIds;
+        /**
+         * 资源列表
+         */
+        List<Resource> resources;
+        /**
+         * 子角色列表
+         */
+        List<RoleDTO> children;
+    }
+
+    @Data
+    @SuperBuilder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class RoleTreeNodeDTO extends Role implements TreeUtils.TreeNode<RoleTreeNodeDTO, Long> {
+        private List<RoleTreeNodeDTO> children;
+    }
+}

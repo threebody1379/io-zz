@@ -1,0 +1,153 @@
+### 消息规则-下拉选项
+POST {{host}}/mcs-rule/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 消息规则-分页
+POST {{host}}/mcs-rule/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 消息规则-按编码查
+POST {{host}}/mcs-rule/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "SYSTEM_NOTICE"
+}
+
+### 消息规则-详情
+POST {{host}}/mcs-rule/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 消息规则-新增（含渠道配置，模板支持 ${param} 占位）
+POST {{host}}/mcs-rule/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "SYSTEM_NOTICE",
+  "name": "系统通知",
+  "title": "系统通知",
+  "templateContent": "您好 ${userName}，${content}",
+  "status": "ENABLE",
+  "items": [
+    {
+      "pushType": "INBOX",
+      "ruleCode": "",
+      "status": "ENABLE"
+    },
+    {
+      "pushType": "SMS",
+      "ruleCode": "sms-notice-001",
+      "status": "DISABLE"
+    }
+  ]
+}
+
+### 消息规则-更新（全量覆盖渠道配置）
+POST {{host}}/mcs-rule/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "name": "系统通知（更新）"
+}
+
+### 发送消息-按规则渲染并多渠道投递（userId + params，StringSubstitutor 渲染）
+# SMS 渠道收件手机号约定由 params 携带：phone / mobile（消息中心不查用户中心，触发方提供）
+POST {{host}}/mcs-msg/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "mcsRuleId": 1,
+  "userId": 1,
+  "params": {
+    "userName": "张三",
+    "content": "本周六 22:00-24:00 系统维护",
+    "phone": "13800138000"
+  },
+  "bizType": "SYSTEM",
+  "bizNo": "notice-20260908-001"
+}
+
+### 发送消息-直发（无规则，仅站内信，title/content 必填）
+POST {{host}}/mcs-msg/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "userId": 2,
+  "title": "系统提醒",
+  "content": "您有一条待办消息未处理",
+  "bizType": "SYSTEM"
+}
+
+### 消息-分页（管理端）
+POST {{host}}/mcs-msg/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 消息-管理端查看某条消息的渠道推送明细（needLogs）
+POST {{host}}/mcs-msg/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needLogs": true
+}
+
+### 消息-详情
+POST {{host}}/mcs-msg/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### C 端-我的消息（收件箱）
+POST {{host}}/mcs-msg/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "onlyMine": true,
+  "limitSize": 20
+}

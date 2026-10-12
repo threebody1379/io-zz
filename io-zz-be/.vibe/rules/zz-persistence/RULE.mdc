@@ -1,0 +1,219 @@
+---
+description: Entity、Mapper、查询条件、分页、特性位、批量操作的写法，写任何数据访问代码时阅读
+alwaysApply: false
+enabled: true
+updatedAt: 2026-08-28T00:00:00.000Z
+provider:
+---
+
+# 持久层规范
+
+## Entity
+
+固定继承 `io.zz.support.dao.entity.UpsertEntity`，注解五件套：
+
+```java
+@Data
+@SuperBuilder                    // 需要 toBuilder 时写 @SuperBuilder(toBuilder = true)
+@NoArgsConstructor
+@AllArgsConstructor
+@EqualsAndHashCode(callSuper = true)
+@TableName(value = "xxx", autoResultMap = true)   // autoResultMap 必须开，JSON 字段才生效
+public class Xxx extends UpsertEntity {
+    @TableId(type = IdType.AUTO)
+    private Long id;
+    // 业务字段；JSON 扩展字段用 @TableField(typeHandler = Jackson3TypeHandler.class)
+}
+```
+
+基类已提供的字段（**禁止在子类重复声明**）：
+
+- `InsertEntity`：`tenantId`、`feature`（特性位）、`ext`（JSON 扩展）、`creatorId`、`creator`、`createTime`
+- `UpsertEntity`：`modifierId`、`modifier`、`modifyTime`
+
+特性位枚举写在实体内：
+
+```java
+@Getter
+@AllArgsConstructor
+public enum Feature implements BitMask {
+    TEST(1L << 0, "测试"),
+    ;
+    private final long mask;
+    private final String desc;
+}
+```
+
+> 模板：`.vibe/templates/Entity.java.tpl`
+
+## Mapper
+
+```java
+@Mapper
+public interface XxxMapper extends BaseMapper<Xxx> { }
+```
+
+- 单表 CRUD 全部走 `BaseMapper`，**不写 XML**。
+- 确实需要复杂 SQL 时，用 `@Select` + `${ew.customSqlSegment}`，并在 Mapper 方法上加注释说明。
+- 批量能力已由 BaseMapper 提供（MyBatis-Plus 3.5.17）：
+  - `insert(Collection<T>)`、`insert(Collection<T>, int batchSize)`
+  - `updateById(Collection<T>)`、`updateById(Collection<T>, int batchSize)`
+  - `insertOrUpdate(T)` / `insertOrUpdate(Collection<T>)`
+  - **返回值是 `List<BatchResult>`，不是影响行数**（见 pitfalls 第 4 条）。
+
+## 查询条件
+
+查询条件定义在 `ListReq`，由 `QueryWrapperHelper.fromBean` 转成 `QueryWrapper`（`CriteriaWrapper.fromBean` 遍历 Bean 的**全部属性**，非空即参与查询）：
+
+- **同名等值（EQ）查询不加注解**。`@CriteriaField` 裸标、`@CriteriaField(field = "同名")` 显式冗余映射都是多余的，一律删掉（2026-09 已在 uc 全模块清理，新代码照此）。
+- 注解只出现在三种场景：**列名映射**（属性名 ≠ DB 列名，如 `ids`→`id`、`nameLike`→`name`）、**非 EQ 操作符**（如 `LIKE`）、**`ignore` / `prefix` / 自定义过滤**。
+- **一个属性只承担一种查询语义**：模糊查询用独立属性 `XxxLike` + `@CriteriaField(field = "真实列名", operator = Operator.LIKE)`，不要在 `name` 这类精确字段上再叠加 LIKE；调用方按需传 `name` 或 `nameLike`。
+- 集合属性默认 `IN`，空集合/空 Map 自动忽略；但属性名通常是复数（如 `ids`），必须显式映射 `field`。
+- 空值过滤是默认行为（null / 空串 / 空集合自动忽略），无注解字段同样生效，**不要手写判空**。
+
+```java
+@Data @Builder @NoArgsConstructor @AllArgsConstructor
+class ListReq {
+    Long id;                                                        // 同名等值：无注解
+    @CriteriaField(field = "id", operator = Operator.IN)
+    Set<Long> ids;                                                  // 属性名 ids ≠ 列名 id，必须映射
+    String name;                                                    // 精确查 name：无注解
+    @CriteriaField(field = "name", operator = Operator.LIKE)
+    String nameLike;                                                // 模糊查 name：独立属性 + 映射真实列名
+    EnableEnum status;                                              // 同名等值：无注解
+
+    @CriteriaField(ignore = true)          // 非 DB 字段必须 ignore
+    Boolean needItems;
+    @CriteriaField(ignore = true)
+    Integer limitSize;
+    @CriteriaField(ignore = true)
+    List<SFunction<Xxx, Long>> orderByAsc;
+
+    public QueryWrapper<Xxx> toQueryWrapper() {
+        return QueryWrapperHelper.fromBean(this, Xxx.class);
+    }
+}
+
+@Data
+class PageReq extends ListReq implements IPageReq {   // 分页条件继承 ListReq
+    @CriteriaField(ignore = true) Integer page;
+    @CriteriaField(ignore = true) Integer pageSize;
+    @CriteriaField(ignore = true) List<String> sort;
+}
+
+@Data
+class StatReq extends ListReq {                       // 统计条件继承 ListReq（见「统计查询」）
+    @CriteriaField(ignore = true) SimpleStatHelper.StatReq stat;
+}
+```
+
+要点：
+
+- **不再**为了"声明查询字段"给同名等值字段标 `@CriteriaField`，写了就是冗余（行为无差异但误导后续维护者）。
+- 非数据库字段**必须** `@CriteriaField(ignore = true)`，否则会被当成查询列拼进 SQL 报错。
+- 常用 `Operator`：`EQ`(默认) `NE` `IN` `NOT_IN` `LIKE` `SW` `EW` `GT` `GE` `LT` `LE` `BETWEEN` `IS_NULL` `IS_NOT_NULL` `JSON_QUERY` `SELECT`。
+- 联表时可用 `@CriteriaField(prefix = "a")` 加表别名前缀。
+
+## 分页与排序
+
+```java
+if (CollectionUtils.isEmpty(req.getSort())) {
+    req.setSort(List.of("id__DESC"));          // 双下划线，默认按 id 倒序
+}
+QueryWrapper<Xxx> wrapper = req.toQueryWrapper();
+IPage<Xxx> page = page(PageConverter.toMybatis(req, Xxx.class), wrapper);
+IPage<XxxDTO> res = page.convert(beanConverter::fromXxx);
+if (page.getRecords().isEmpty()) {
+    return res;
+}
+assemble(res.getRecords(), req);                 // 空结果直接返回，不要继续查子表
+```
+
+- 排序串格式 `字段名__ASC|DESC`（`IPageReq.SORT_DELIMITER`）。
+- `PageConverter.toMybatis` 已处理页码/页大小默认值（1 / 20）与上限（30000）。
+
+## 列表查询
+
+```java
+QueryWrapper<Xxx> wrapper = req.toQueryWrapper()
+        .last("limit " + Optional.ofNullable(req.getLimitSize()).orElse(200));
+if (!CollectionUtils.isEmpty(req.getOrderByAsc())) {
+    req.getOrderByAsc().forEach(e -> wrapper.lambda().orderByAsc(e));
+}
+List<XxxDTO> list = list(wrapper).stream().map(beanConverter::fromXxx).toList();
+assemble(list, req);
+```
+
+## 统计查询（SimpleStatHelper）
+
+需要「按条件聚合统计」时**不要手写 `@Select` / XML**，统一用
+`io.zz.support.dao.support.mysql.SimpleStatHelper`（实现见 `zz-support-libs/dao-support-lib/.../mysql/SimpleStatHelper.java`）：
+
+```java
+// Service 接口内：统计条件 = 列表条件，直接继承 ListReq
+@Data
+class StatReq extends ListReq {
+    @CriteriaField(ignore = true)          // 非 DB 字段必须 ignore
+    SimpleStatHelper.StatReq stat;
+}
+
+// ServiceImpl
+@Override
+public List<Map<String, Object>> stat(StatReq req) {
+    return SimpleStatHelper.stat(Xxx.class, baseMapper, req.toQueryWrapper(), req.getStat());
+}
+```
+
+`SimpleStatHelper.StatReq` 结构：
+
+| 字段 | 说明 |
+| --- | --- |
+| `items` | 统计项：`statType` + `field`（可空/`*` 仅 COUNT 允许）+ `function`（自定义函数，见下）+ `distinct` + `alias`（返回 key）+ `separator`（仅 GROUP_CONCAT） |
+| `groupByFields` | 分组字段（`GroupField`：`field` + `function` + `alias`），为空即整体统计（返回最多一行）；JSON 可直接传字符串数组，如 `["status"]` |
+| `limit` | 分组返回的最大行数，默认 1000（会覆盖 wrapper 的 `last`） |
+
+- `StatType`：`COUNT` `SUM` `MAX` `MIN` `AVG` `GROUP_CONCAT`（MySQL）、`ADHOC`（自定义表达式）；`count(*)` 不支持去重；`ADHOC` 必须传 `function`，不支持 `distinct`。
+- 字段按**实体驼峰属性**传（内部经 `MybatisPlusConverterUtils.getFieldMapping` 转列名，如 `createTime → create_time`），也可直接传列名；字段与别名都过 `\w+` 正则校验，防 SQL 注入。
+- 返回 `List<Map<String, Object>>`：无分组时最多一行（无数据为空列表），分组时每行 = 分组字段 + 统计值；key 默认 `统计方式_字段`（如 `count_id`，`ADHOC` 为 `函数_字段`，分组为字段名或 `函数_字段`），可用 `alias` 覆盖，重复自动加序号。
+
+### 自定义函数（function）
+
+`items[].function` 与 `groupByFields[].function` 都支持自定义函数，只有两种合法形式（其余一律拒绝，防 SQL 注入）：
+
+| 形式 | 示例 | 生成 |
+| --- | --- | --- |
+| 函数名 | `date` | `date(\`create_time\`)` |
+| 含一个 `%s` 占位符的模板 | `ifnull(%s,0)`、`date_format(%s,'%Y-%m')` | `ifnull(\`amount\`,0)`、`date_format(\`create_time\`,'%Y-%m')` |
+
+- `statType = ADHOC` + `function = date` → 直接用函数表达式做统计：`date(\`create_time\`) AS \`date_createTime\``。
+- `statType = SUM` + `function = ifnull(%s,0)` → 函数套字段后再聚合：`sum(ifnull(\`amount\`,0))`。
+- 分组：`GroupField.of("createTime", "date")` → `GROUP BY date(\`create_time\`)`，返回 key 默认 `date_createTime`。
+- 入口选择：统一用 `stat(...)`（按 `groupByFields` 自动分流）；明确只要一行用 `simpleStat`（返回 `Map`），明确要分组用 `simpleStatGroup`。
+- 统计是**只读**操作：不加事务、不发事件、不填操作人；`@EncryptField` 列是密文，**不要**对它做 SUM/MAX/MIN/GROUP_CONCAT 之类的聚合。
+
+## 关联数据组装（assemble）
+
+统一私有方法 `private void assemble(List<XxxDTO> records, ListReq req)`：
+
+1. 记录为空直接 return。
+2. 一次性批量查子表（`in(...)`），用 `Collectors.groupingBy` 分组，**禁止在循环里查库**。
+3. 按需加载（开关字段默认关闭，请求方显式 `needItems=true`）。
+4. 子表查询必须 `.last("limit 10000")`。
+
+```java
+Set<Long> ids = records.stream().map(Xxx::getId).collect(Collectors.toSet());
+if (BooleanUtils.isTrue(req.getNeedItems())) {
+    Map<Long, List<XxxItem>> items = xxxItemMapper.selectList(Wrappers.<XxxItem>lambdaQuery()
+                    .in(XxxItem::getXxxId, ids)
+                    .last("limit 10000")
+                    .orderByAsc(XxxItem::getId)).stream()
+            .collect(Collectors.groupingBy(XxxItem::getXxxId));
+    records.forEach(e -> e.setItems(items.get(e.getId())));
+}
+```
+
+## 特性位读写
+
+- 写：`BitMask.enableBits(oldValue, masks...)` / `BitMask.disableBits(...)`，基于**库中旧值**叠加。
+- 读：`BitMask.getEnabledBitMasks(Xxx.Feature.values(), getFeature())` 暴露给前端（通常在 DTO 里加 `getFeatures()`）。
+- 前端下拉选项用 `/xxx/web-options` 接口返回 `WebOption`（`code = 枚举名`，`name = desc`）。

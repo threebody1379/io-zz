@@ -1,0 +1,66 @@
+### 分页
+POST {{host}}/rag/knowledge/collection/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 列表（按知识库过滤）
+POST {{host}}/rag/knowledge/collection/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "knowledgeId": 1
+}
+
+### 详情（自动装配 documents）
+POST {{host}}/rag/knowledge/collection/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增（数据源由所属知识库决定，这里不传）
+POST {{host}}/rag/knowledge/collection/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "knowledgeId": 1,
+  "code": "kb_product_manual",
+  "name": "产品手册",
+  "tags": ["产品"],
+  "embeddingDim": 1024,
+  "status": "ENABLE"
+}
+
+### 更新（knowledgeId 不可修改）
+POST {{host}}/rag/knowledge/collection/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "description": "产品手册集合"
+}
+
+### 下拉选项
+POST {{host}}/rag/knowledge/collection/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}

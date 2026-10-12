@@ -1,0 +1,66 @@
+---
+description: io-zz-be 核心技术栈、模块职责、包结构与通用编码约定（所有 Java 代码适用）
+alwaysApply: true
+enabled: true
+updatedAt: 2026-08-28T00:00:00.000Z
+provider:
+---
+
+# 核心约定
+
+## 技术栈（版本以 `zz-dependencies/pom.xml` 为准，禁止自行升级）
+
+| 组件 | 版本 | 说明 |
+| --- | --- | --- |
+| Java | 25 | `maven.compiler.parameters=true`，放行构造器参数名 |
+| Spring Boot | 4.1.0 | jakarta 命名空间 |
+| MyBatis-Plus | 3.5.17 | 已提供 `insert(Collection)` / `updateById(Collection)` 批量方法 |
+| MapStruct | 1.6.3 | `componentModel = "spring"` |
+| Lombok | 1.18.46 | 与 MapStruct 通过 `lombok-mapstruct-binding` 0.2.0 协同 |
+| Jackson | 3.x（`tools.jackson.core`） | 注意不是 `com.fasterxml` |
+| RocketMQ | rocketmq-spring-boot-starter 2.3.6 | 事件底座 |
+
+## 模块职责边界
+
+- `zz-server-infra/api`（`zz-infra-api`）：**只放对外契约**，即 `@HttpExchange` 声明式接口与跨服务 DTO，不含业务逻辑、不依赖 server 模块。
+- `zz-server-infra/server`（`zz-infra-server`）：业务实现，依赖 api + 三个 support-lib。
+- `zz-support-libs/*`：可复用基础设施。**业务代码禁止把其它模块中可复用的私有逻辑到处复制**，通用能力应下沉到 support-lib。
+
+## 业务包结构（`io.zz.infra.<模块>`）
+
+```
+controller/     XxxController           仅参数接收、校验、转调
+service/        XxxService              接口 + 内部静态 Req/DTO 类
+service/impl/   XxxServiceImpl          业务实现
+service/        BeanConverter           MapStruct 转换器（每模块一个）
+dao/            XxxMapper               @Mapper + BaseMapper<Xxx>
+entity/         Xxx / XxxItem           继承 UpsertEntity
+event/inner/    XxxEventCode            本服务内事件码
+event/inner/handler/ XxxHandler         事件消费者
+event/inner/payload/ XxxUpsertedPayload 事件体
+```
+
+跨服务事件放 `event/outer/`（当前仓库暂无，新增时照 inner 结构建）。
+
+每个业务模块根目录放 `package-info.java`，用 Javadoc 一句话说明模块职责（参考 `io/zz/infra/uc/package-info.java`）。
+
+## 通用编码约定
+
+1. **注入**：`@RequiredArgsConstructor` + `private final Xxx xxx`。禁止 `@Autowired` 字段注入、禁止循环依赖。
+2. **日志**：类上 `@Slf4j`，用 `log.info/warn/error`，禁止 `System.out.println`。
+3. **校验**：`Zssert.checkNonNull(obj, "xxx不能为空")`、`Zssert.check(cond, ResultCode.INVALID_PARAMS, "msg", args)`。禁止 `assert`、禁止裸 `throw new RuntimeException`。
+4. **异常码**：统一用 `ResultCode`（`INVALID_PARAMS` / `RUNTIME_EXCEPTION` / `AUTH_FAILURE` / `NETWORK_FAILURE` / `PROCESS_TIMEOUT` / `OPERATE_TOO_FREQUENTLY` / `ENTITY_NOT_FOUND`），不要新增自定义枚举除非跨服务约定。
+5. **空集合判断**：`org.springframework.util.CollectionUtils.isEmpty(...)`；Optional 用 `Optional.ofNullable(...)`。
+6. **不要过度封装**：一个方法只做一件事；`upsert` 里的"校验 → 查旧值 → 落库 → 子表 → 回查 → 发事件"是既定流程，不要拆散也不要再包一层。
+7. **注释**：注释写"为什么"（如坑位说明、XXX 标记），不要复述代码。已存在的 `//XXX` 注释是刻意留下的经验，保留。
+8. **不写测试就不要删测试资源**：`src/test/resources/http/*.http` 是接口自测脚本，改接口同步更新。
+
+## 支撑库能力速查（用到就查，不要自己造）
+
+- `io.zz.support.common.exception.Zssert` / `ResultCode` / `BusinessException`
+- `io.zz.support.common.web.WebOperator`（operatorId / operatorName / operatorOrgId / operatorOrgName，常量 `SYS`、`EMPTY`）、`WebOption`（code / name / ext）
+- `io.zz.support.common.web.req.IPageReq`（page / pageSize / sort / isSearchCount）
+- `io.zz.support.dao.entity.UpsertEntity`、`io.zz.support.dao.support.utils.BitMask`
+- `io.zz.support.dao.support.mysql.QueryWrapperHelper`、`MybatisPlusHelper`
+- `io.zz.support.dao.support.converter.PageConverter`
+- `io.zz.support.event.producer.EventProducer`、`io.zz.support.event.consumer.EventConsumer`

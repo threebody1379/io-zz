@@ -1,0 +1,64 @@
+# spring配置
+spring:
+  application:
+    name: agent-server
+    ## 应用编码, 自定义属性, 注入到appRuntime
+    code: "003"
+  profiles:
+    active: local
+
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 60MB
+
+  datasource:
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      connection-test-query: SELECT 1
+      validation-timeout: 5000
+      leak-detection-threshold: 60000
+      initialization-fail-timeout: 1
+      auto-commit: true
+      read-only: false
+
+# web 层通用能力
+io:
+  zz:
+    support:
+      web:
+        ## SAA Studio 自带 controller(ThreadController/AgentController) 返回的是原生 JSON，
+        ## 若被 ResponseWrapperAdvice 包成 ApiResp，其内置 chatui 读不到 thread_id，
+        ## 新建会话拿到 undefined，随后 /run_sse 就报 "threadId cannot be null or empty"。
+        ## 这里按 handler 包名放行，注意保留默认的 org.springdoc.，否则 swagger 也会被包装。
+        response:
+          ignore-packages:
+            - org.springdoc.
+            - com.alibaba.cloud.ai.agent.studio
+    agent:
+      skill:
+        # 用户上传 skill 压缩包的落地根目录
+        upload-dir: ./data/skills
+        # 技能包合法性校验：解压后必须存在的文件名（包内任意层级），留空则仅校验非空
+        required-entry-file: "SKILL.md"
+      # 沙箱：技能包内含 .py 时才下发 run_python_code 工具
+      sandbox:
+        # 是否启用；关闭后不下发沙箱工具，无 Docker 的环境可关掉
+        enabled: true
+        # 远端沙箱管理服务(agentscope runtime sandbox manager)地址，配置后走远端模式并忽略 docker-*
+        base-url:
+        bearer-token:
+        # 本地 Docker/兼容 API 地址，podman 可用: podman system service --time=0 tcp://0.0.0.0:2375
+        docker-host: localhost
+        docker-port: 2375
+        # 容器名前缀 / 容器映射端口范围
+        container-prefix: zz-sandbox-
+        port-range-start: 49152
+        port-range-end: 59152
+        # 技能落地目录只读挂载进沙箱（容器内路径与宿主机一致，SKILL.md 里的绝对路径可直接执行），远端模式自动跳过
+        mount-skill-dir: true
+

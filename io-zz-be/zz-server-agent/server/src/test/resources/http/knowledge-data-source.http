@@ -1,0 +1,86 @@
+### 分页
+POST {{host}}/rag/knowledge/data-source/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 列表
+POST {{host}}/rag/knowledge/data-source/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 详情
+POST {{host}}/rag/knowledge/data-source/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增
+POST {{host}}/rag/knowledge/data-source/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "本地 Qdrant",
+  "type": "QDRANT",
+  "url": "http://127.0.0.1:6334",
+  "username": "",
+  "password": "xxx-api-key",
+  "status": "ENABLE"
+}
+
+### 更新
+POST {{host}}/rag/knowledge/data-source/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "url": "http://127.0.0.1:6334"
+}
+
+### 下拉选项
+POST {{host}}/rag/knowledge/data-source/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 查看数据集（列出某数据源下的所有 collection）
+POST {{host}}/rag/knowledge/data-source/collections
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "数据源编码"
+}
+
+### 数据集详情（单个 collection 的元信息）
+POST {{host}}/rag/knowledge/data-source/collection/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "数据源编码",
+  "collectionName": "collection名称"
+}

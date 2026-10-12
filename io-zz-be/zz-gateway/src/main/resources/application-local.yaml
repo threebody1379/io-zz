@@ -1,0 +1,26 @@
+# 本地开发：通常没有 Nacos，关闭服务发现，routes 用静态地址直连各服务
+# （YAML 列表属性不会被合并，这里整体替换 application.yml 中的路由定义）
+spring:
+  cloud:
+    nacos:
+      discovery:
+        enabled: false
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: infra-server
+              uri: http://127.0.0.1:8091
+              predicates:
+                - Path=/infra/**
+              filters:
+                - StripPrefix=1
+            - id: infra-server
+              uri: http://127.0.0.1:8092
+              predicates:
+                - Path=/uc/**
+              filters:
+                - StripPrefix=1
+logging:
+  level:
+    org.springframework.cloud.gateway: debug

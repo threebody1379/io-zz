@@ -1,0 +1,248 @@
+### 服务商 分页
+POST {{host}}/oss/provider/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 服务商 列表（按类型过滤）
+POST {{host}}/oss/provider/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "types": ["ALI_OSS", "MIN_IO"]
+}
+
+### 服务商 详情
+POST {{host}}/oss/provider/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 服务商 下拉选项（status / types / features）
+POST {{host}}/oss/provider/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 服务商 新增（config 按 type 对应结构：ALI_OSS / MIN_IO 用 accessKey + accessSecret + region）
+### enabledFeatures: DEFAULT = 默认服务商
+POST {{host}}/oss/provider/upsert
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+
+{
+  "type": "ALI_OSS",
+  "endpoint": "oss-cn-hangzhou.aliyuncs.com",
+  "config": {
+    "accessKey": "LTAI5t...",
+    "accessSecret": "secret...",
+    "region": "cn-hangzhou"
+  },
+  "priority": 100,
+  "status": "ENABLE",
+  "enabledFeatures": ["DEFAULT"]
+}
+
+### 服务商 更新（取消默认）
+POST {{host}}/oss/provider/upsert
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+
+{
+  "id": 1,
+  "disabledFeatures": ["DEFAULT"]
+}
+
+### 桶配置 分页
+POST {{host}}/oss/provider-bucket/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 桶配置 列表（按服务商过滤）
+POST {{host}}/oss/provider-bucket/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "providerId": 1
+}
+
+### 桶配置 详情
+POST {{host}}/oss/provider-bucket/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 桶配置 下拉选项（status / alcTypes / features）
+POST {{host}}/oss/provider-bucket/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 桶配置 新增（enabledFeatures: DEFAULT = 默认桶）
+POST {{host}}/oss/provider-bucket/upsert
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+
+{
+  "providerId": 1,
+  "name": "avatar-bucket",
+  "alias": "avatar",
+  "allowSuffix": ["jpg", "png", "pdf"],
+  "forbiddenSuffix": ["exe"],
+  "limitFileSize": 10485760,
+  "alcType": "PRIVATE",
+  "status": "ENABLE",
+  "enabledFeatures": ["DEFAULT"]
+}
+
+### 桶配置 更新（只传需要改的字段；providerId 不允许修改）
+POST {{host}}/oss/provider-bucket/upsert
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+
+{
+  "id": 1,
+  "limitFileSize": 20971520,
+  "alcType": "PUBLIC"
+}
+
+### 文件记录 分页
+POST {{host}}/oss/file/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 文件记录 列表（按业务维度查询）
+POST {{host}}/oss/file/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "bizType": "avatar",
+  "providerId": 1
+}
+
+### 文件记录 详情
+POST {{host}}/oss/file/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 文件记录 下拉选项
+POST {{host}}/oss/file/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 文件记录 新增（管理/运维侧登记；正常由上传流程创建）
+POST {{host}}/oss/file/upsert
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+
+{
+  "fileKey": "avatar/20260905/xxx.jpg",
+  "providerId": 1,
+  "bucketId": 1,
+  "name": "avatar.jpg",
+  "suffix": "jpg",
+  "fileType": "IMG",
+  "mime": "image/jpeg",
+  "size": 102400,
+  "md5": "d41d8cd98f00b204e9800998ecf8427e",
+  "url": "https://example.com/avatar/xxx.jpg",
+  "bizType": "avatar",
+  "bizNo": "U100001"
+}
+
+### 文件记录 更新
+POST {{host}}/oss/file/upsert
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+
+{
+  "id": 1,
+  "url": "https://example.com/avatar/xxx_new.jpg"
+}
+
+### 上传文件（multipart，Controller 解析为流后调 OssService.putStreamObject；自动落库 oss_file 记录）
+### curl 等价：curl -X POST {{host}}/oss/file/upload -F 'bucketAlias=avatar' -F 'file=@./avatar.jpg'
+POST {{host}}/oss/file/upload
+Content-Type: multipart/form-data; boundary=----zz-boundary
+Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+
+------zz-boundary
+Content-Disposition: form-data; name="bucketAlias"
+
+avatar
+------zz-boundary
+Content-Disposition: form-data; name="needPreviewUrl"
+
+true
+------zz-boundary
+Content-Disposition: form-data; name="file"; filename="avatar.jpg"
+Content-Type: image/jpeg
+
+< ./avatar.jpg
+------zz-boundary--
+
+### 文件 URL 签名（按 fileKey 批量生成可访问/签名地址）
+POST {{host}}/oss/get-urls
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "urls": ["<上传返回的 fileKey>"]
+}
+

@@ -1,0 +1,82 @@
+---
+description: 本仓库已踩过的坑，写代码/改代码时必须规避
+alwaysApply: true
+enabled: true
+updatedAt: 2026-08-28T00:00:00.000Z
+provider:
+---
+
+# 已知坑位（血泪清单）
+
+## 1. MapStruct + @SuperBuilder 会静默丢字段（最坑）
+
+`XxxDTO` 带 `@SuperBuilder` 时，MapStruct 1.6 默认走 builder 模式。对于 `sValue` 这类**首字母小写、第二个字母大写**的字段，JavaBeans 规则会把 getter `getSValue()` 推断成属性名 `SValue`，与 builder 方法 `sValue(...)` 大小写不匹配，导致字段被**静默跳过、转换后为 null**。
+
+**对策**：`BeanConverter` 的每个方法都要禁用 builder：
+
+```java
+@Mapper(componentModel = "spring")
+public interface BeanConverter {
+    @BeanMapping(builder = @Builder(disableBuilder = true))   // 必须
+    XxxService.XxxDTO fromXxx(Xxx xxx);
+}
+```
+
+新增字段后若发现 DTO 里是 null，先怀疑这里。
+
+## 2. DTO 继承实体时必须写 @NoArgsConstructor
+
+`@SuperBuilder` 不会生成无参构造，反序列化会失败。DTO 固定写法：
+
+```java
+@Data @SuperBuilder
+@NoArgsConstructor          // XXX 一定要写，避免反序列化失败
+@EqualsAndHashCode(callSuper = true)
+class XxxDTO extends Xxx { }
+```
+
+## 3. updateById 除 id 外全为 null → SQL 异常
+
+MyBatis-Plus 拼不出合法 `UPDATE` 语句。更新前必须判：
+
+```java
+boolean nonNullContent = MybatisPlusHelper.nonNullContent(entity, "id");
+isChanged = nonNullContent && updateById(entity);
+```
+
+## 4. 批量方法返回值不是影响行数
+
+MyBatis-Plus 3.5.17 的 `insert(Collection)` / `updateById(Collection)` 返回 `List<BatchResult>`，**不是 int 行数**，不要拿它做成功判断。批量方法走 `ExecutorType.BATCH`，失败在 flush 时抛出。
+
+## 5. 查询必须有上限
+
+- `list`：`wrapper.last("limit " + Optional.ofNullable(req.getLimitSize()).orElse(200))`
+- 关联数据 assemble：`Wrappers.lambdaQuery()...last("limit 10000")`
+- 分页默认排序：`if (CollectionUtils.isEmpty(req.getSort())) req.setSort(List.of("id__DESC"));`
+
+`PageConverter.toMybatis` 已内置 pageSize 上限 30000，但**仍要显式处理 sort 为空**的情况。
+
+## 6. 排序字段格式是 `字段名__ASC|DESC`
+
+双下划线分隔（`IPageReq.SORT_DELIMITER = "__"`）：`"id__DESC"`。前端传 `sort: ["id__DESC"]`。
+
+## 7. 特性位不要用 boolean 堆字段
+
+用 `Long feature` + `BitMask` 枚举（`1L << 0`）。改值时先读旧值再 `BitMask.enableBits / disableBits`：
+
+```java
+Long feature = Optional.ofNullable(exist).map(Xxx::getFeature).orElse(0L);
+feature = BitMask.enableBits(feature, enableFeatures.toArray(new BitMask[0]));
+```
+
+## 8. 事件 payload 必须 Serializable 且可反序列化
+
+`implements Serializable` + `@Data @Builder @NoArgsConstructor @AllArgsConstructor` 四件套。消费侧用 `event.normalize(XxxPayload.class)` 而不是强转。
+
+## 9. 回查结果不要假设一定存在
+
+`upsert` 结尾回查时：`.orElseThrow(ResultCode.INVALID_PARAMS::toException)`，不要用 `get()` / `orElse(null)`。
+
+## 10. 不要引入 com.fasterxml.jackson
+
+本项目用 Jackson 3（`tools.jackson.core:jackson-databind`）。写 `import com.fasterxml.jackson...` 必错。实体 JSON 字段用 `@TableField(typeHandler = Jackson3TypeHandler.class)`。

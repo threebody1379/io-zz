@@ -1,0 +1,69 @@
+### 分页
+POST {{host}}/model/vendor/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 列表
+POST {{host}}/model/vendor/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 详情
+POST {{host}}/model/vendor/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增
+POST {{host}}/model/vendor/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "openai",
+  "name": "OpenAI",
+  "protocolType": "OPENAI",
+  "baseUrl": "https://api.openai.com/v1",
+  "modelsPath": "/models",
+  "chatPath": "/chat/completions",
+  "embeddingPath": "/embeddings",
+  "website": "https://openai.com",
+  "avatar": "https://openai.com/logo.png",
+  "status": "ENABLE"
+}
+
+### 更新
+POST {{host}}/model/vendor/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "status": "DISABLE"
+}
+
+### 下拉选项
+POST {{host}}/model/vendor/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}

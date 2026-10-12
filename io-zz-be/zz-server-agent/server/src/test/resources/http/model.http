@@ -1,0 +1,71 @@
+### 分页
+POST {{host}}/model/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 列表（按凭证）
+POST {{host}}/model/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "credentialId": 1
+}
+
+### 详情
+POST {{host}}/model/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增
+POST {{host}}/model/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "credentialId": 1,
+  "code": "qwen-plus",
+  "name": "通义千问Plus",
+  "type": "CHAT",
+  "defaultTemperature": 0.7,
+  "defaultTopP": 0.8,
+  "maxContextTokens": 131072,
+  "weight": 100,
+  "status": "ENABLE",
+  "enabledFeatures": ["STREAM_ENABLED", "TOOL_CALL_ENABLED"]
+}
+
+### 更新（特性位叠加）
+POST {{host}}/model/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "weight": 90,
+  "disabledFeatures": ["TOOL_CALL_ENABLED"]
+}
+
+### 下拉选项
+POST {{host}}/model/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}

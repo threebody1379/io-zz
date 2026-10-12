@@ -1,0 +1,15 @@
+package io.zz.agent;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.web.service.registry.ImportHttpServices;
+
+@SpringBootApplication
+@ImportHttpServices(basePackages = {"io.zz"})
+public class IoAgentApplication {
+
+    static void main(String[] args) {
+        SpringApplication.run(IoAgentApplication.class, args);
+    }
+
+}
