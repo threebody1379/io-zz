@@ -12,7 +12,7 @@
 - **基础设施**（`zz-server-infra`）：OSS、邮件、短信、验证码、数据字典、配置中心、公告、消息中心（MCS）、操作日志、短链、DTS、区域（省市区镇）等。
 - **智能体**（`zz-server-agent`）：Agent 形态编排（ReAct / Flow / Sequential / Parallel / LlmRouting / Supervisor / Loop / A2A）、技能/工具关联、模型配置、RAG 知识库（基于 Qdrant 向量库），基于 Spring AI（OpenAI 兼容协议）。
 - **敏感字段加密**：实体字段标注 `@EncryptField` 即由 MyBatis 拦截器统一 AES 加解密。
-- **多租户**：以 `store_id` 充当 `tenant_id`（门店 = 租户）做数据隔离。
+- **多租户**：以 `tenant_id`（门店 = 租户）做数据隔离。
 
 ## 技术栈
 
@@ -147,7 +147,7 @@ java -jar zz-gateway/target/zz-gateway-*.jar --spring.profiles.active=local
 
 ## 多租户
 
-本系统以 `store_id` 充当 `tenant_id`（门店 = 租户）进行数据隔离，业务查询按 `store_id` 归属判断；排查跨店访问、越权类问题时以 `store_id` 为准。
+本系统以 `tenant_id`（ 租户）进行数据隔离，业务查询按 `tenant_id` 归属判断；排查跨店访问、越权类问题时以 `tenant_id` 为准。
 
 ## 目录约定
 
