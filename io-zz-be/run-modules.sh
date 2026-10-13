@@ -2,14 +2,14 @@
 # 启动 / 停止指定后端模块，各模块从对应 server/target 下的 jar 启动，JVM 最大堆 256m。
 #
 # 用法（参数以空格分隔）：
-#   启动: ./run-modules.sh uc infra agent
-#   启动: ./run-modules.sh uc
-#   停止: ./run-modules.sh stop uc infra agent
+#   启动: ./run-modules.sh uc infra flow agent
+#   启动: ./run-modules.sh flow
+#   停止: ./run-modules.sh stop uc infra flow agent
 #   停止: ./run-modules.sh stop
 #   状态: ./run-modules.sh status
-#   状态: ./run-modules.sh status uc infra
+#   状态: ./run-modules.sh status uc infra flow
 #
-# 可选模块：uc / infra / agent（stop / status 不带模块则处理全部模块）
+# 可选模块：uc / infra / flow / agent（stop / status 不带模块则处理全部模块）
 # 启动后以 nohup 后台运行，日志写入 */server/nohup-<mod>.log，PID 写入 */server/<mod>.pid。
 #
 # 说明：为兼容 macOS 自带 bash 3.2，不使用关联数组（declare -A），改用 case 映射。

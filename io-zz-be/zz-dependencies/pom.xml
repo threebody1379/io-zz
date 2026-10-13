@@ -63,6 +63,9 @@
         <jjwt.version>0.13.0</jjwt.version>
 
         <transmittable-thread-local.version>2.14.5</transmittable-thread-local.version>
+
+        <!-- 流程引擎 -->
+        <flowable.version>8.0.0</flowable.version>
     </properties>
 
     <dependencyManagement>
@@ -85,6 +88,15 @@
                 <groupId>com.alibaba.cloud</groupId>
                 <artifactId>spring-cloud-alibaba-dependencies</artifactId>
                 <version>${spring.cloud.alibaba.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- 流程引擎：Flowable 8 BOM（统一管理 flowable-* 版本，无需逐个声明） -->
+            <dependency>
+                <groupId>org.flowable</groupId>
+                <artifactId>flowable-bom</artifactId>
+                <version>${flowable.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>

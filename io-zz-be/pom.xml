@@ -13,6 +13,7 @@
         <module>zz-support-libs</module>
         <module>zz-server-infra</module>
         <module>zz-server-uc</module>
+        <module>zz-server-flow</module>
         <module>zz-server-agent</module>
     </modules>
 

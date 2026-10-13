@@ -1,0 +1,34 @@
+# spring配置
+spring:
+  application:
+    name: flow-server
+    ## 应用编码, 自定义属性, 注入到appRuntime
+    code: "004"
+    version: 1.0.0
+    description: '流程引擎（flow）对外接口文档：流程定义、流程实例、任务、历史等'
+  profiles:
+    active: local
+  datasource:
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      connection-test-query: SELECT 1
+      validation-timeout: 5000
+      leak-detection-threshold: 60000
+      initialization-fail-timeout: 1
+      auto-commit: true
+      read-only: false
+
+  # Flowable 流程引擎配置（前缀 flowable，Flowable 7/8 约定，非 spring.flowable）
+  flowable:
+    # 启动时自动建表/升级表结构（本地开发方便；生产建议改为 false 并用 migration 脚本）
+    database-schema-update: true
+    # 激活异步执行器（定时任务、异步续体、作业）
+    async-executor-activate: true
+    # 不扫描 classpath 下的流程定义（部署统一走接口/代码，避免误部署）
+    check-process-definitions: false
+    # 历史级别：full 记录最完整，便于后续查询/审计
+    history-level: full
