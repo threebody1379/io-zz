@@ -3,53 +3,102 @@ package io.zz.flow.template.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
 import io.zz.support.dao.entity.UpsertTenantEntity;
 import io.zz.support.dao.support.utils.BitMask;
 import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.experimental.SuperBuilder;
 
 import java.util.List;
 
 /**
- * 流程模版
+ * 审批流程定义（模板）
  */
+@Data
+@SuperBuilder
+@NoArgsConstructor
+@AllArgsConstructor
+@EqualsAndHashCode(callSuper = true)
+@TableName(value = "flow_template", autoResultMap = true)
 public class Template extends UpsertTenantEntity {
 
-    /**
-     * 部门ID
-     */
     @TableId(type = IdType.AUTO)
     private Long id;
 
+    /**
+     * 流程分类ID
+     */
     private Long categoryId;
 
+    /**
+     * 流程编码（租户内唯一）
+     */
     private String code;
 
+    /**
+     * 流程名称
+     */
     private String name;
 
+    /**
+     * 流程说明
+     */
+    private String description;
+
+    /**
+     * 图标
+     */
     private String icon;
 
-    private String formId;
+    /**
+     * 关联表单ID
+     */
+    private Long formId;
 
+    /**
+     * Flowable 流程定义ID（部署后返回）
+     */
     private String flowableDefId;
 
+    /**
+     * 版本号
+     */
     private Integer version;
 
+    /**
+     * 显示顺序（升序）
+     */
+    private Integer priority;
+
+    /**
+     * 状态：DRAFT 草稿 / ENABLED 启用 / DISABLED 停用
+     */
     private Status status;
 
+    /**
+     * 可发起的数据范围
+     */
     private StartScopeEnum startScope;
 
     /**
-     * 如果是自定义数据范围, 可能是orgId 也可能是userId
+     * 自定义数据范围ID列表（CUSTOM_ORG 时为组织ID，CUSTOM_USER 时为用户ID）
      */
     @TableField(typeHandler = Jackson3TypeHandler.class)
     private List<Long> dataScopeIds;
 
     /**
-     * 流程管理员
+     * 流程管理员ID
      */
     private Long ownerId;
+
+    /**
+     * 流程管理员姓名
+     */
     private String ownerName;
 
     public enum Status {
@@ -64,9 +113,9 @@ public class Template extends UpsertTenantEntity {
         ALL("所有数据", 10),
         ORG("本部门数据", 20),
         ORG_AND_CHILD("本部门及子部门数据", 30),
-        CUSTOM_ORG("自定义数据", 40),
-        CUSTOM_USER("自定义数据", 40),
-        SELF("仅本人数据", 50);
+        CUSTOM_ORG("自定义组织", 40),
+        CUSTOM_USER("自定义用户", 50),
+        SELF("仅本人数据", 60);
 
         private final String desc;
         private final Integer priority;
@@ -84,5 +133,4 @@ public class Template extends UpsertTenantEntity {
         private final long mask;
         private final String desc;
     }
-
 }

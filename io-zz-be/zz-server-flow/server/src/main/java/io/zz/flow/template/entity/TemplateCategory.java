@@ -2,35 +2,46 @@ package io.zz.flow.template.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.dao.entity.UpsertTenantEntity;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
+import lombok.experimental.SuperBuilder;
 
 /**
- * 流程分类
+ * 流程分类（树形）
  */
+@Data
+@SuperBuilder
+@NoArgsConstructor
+@AllArgsConstructor
+@EqualsAndHashCode(callSuper = true)
+@TableName(value = "flow_template_category")
 public class TemplateCategory extends UpsertTenantEntity {
 
-    /**
-     * 部门ID
-     */
     @TableId(type = IdType.AUTO)
     private Long id;
 
     /**
-     * 部门编码
+     * 分类编码（租户内唯一）
      */
     private String code;
 
     /**
-     * 部门名称
+     * 分类名称
      */
     private String name;
+
     /**
-     * 上级部门
+     * 上级分类，根节点为 null
      */
     private Long parentId;
+
     /**
-     * id路径 分号: 分割
+     * id路径 分号: 分割，便于按层级查询
      */
     private String idPath;
 

@@ -1,0 +1,68 @@
+### 下拉选项
+POST http://127.0.0.1:8094/form/web-options
+Content-Type: application/json
+
+### 分页
+POST http://127.0.0.1:8094/form/page
+Content-Type: application/json
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 列表
+POST http://127.0.0.1:8094/form/list
+Content-Type: application/json
+
+{
+  "status": "DRAFT"
+}
+
+### 新增表单（系统生成 code，version=1）
+POST http://127.0.0.1:8094/form/upsert
+Content-Type: application/json
+
+{
+  "name": "请假申请表单",
+  "description": "员工请假申请",
+  "fields": [
+    {"code": "reason", "name": "请假事由", "type": "TEXTAREA", "sort": 1, "feature": 1},
+    {"code": "days", "name": "请假天数", "type": "NUMBER", "sort": 2},
+    {"code": "leader", "name": "审批领导", "type": "USER_SELECTOR", "sort": 3}
+  ]
+}
+
+### 更新表单（version 自增，编码不变；删除 reason 字段）
+POST http://127.0.0.1:8094/form/upsert
+Content-Type: application/json
+
+{
+  "id": 1,
+  "name": "请假申请表单V2",
+  "fields": [
+    {"code": "days", "name": "请假天数", "type": "NUMBER", "sort": 1}
+  ]
+}
+
+### 详情
+POST http://127.0.0.1:8094/form/detail
+Content-Type: application/json
+
+{
+  "id": 1
+}
+
+### 统计
+POST http://127.0.0.1:8094/form/stat
+Content-Type: application/json
+
+{
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "*", "alias": "total"}
+    ],
+    "groupByFields": ["status"]
+  }
+}
