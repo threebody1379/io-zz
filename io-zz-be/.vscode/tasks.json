@@ -1,0 +1,108 @@
+{
+    // 在 CodeBuddy CN（VS Code）里用 Cmd/Ctrl+Shift+B 或 Terminal → Run Task 调用。
+    // 构建/启动一律走 Maven + 仓库自带脚本，不用 Java 扩展的 Run/Debug（它是 ecj，会污染 target/classes）。
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "构建: 全部模块（clean 全量）",
+            "detail": "./build-modules.sh -c —— 第一次或怀疑产物被污染时用",
+            "type": "shell",
+            "command": "./build-modules.sh -c",
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": [],
+            "presentation": { "reveal": "always", "panel": "shared", "clear": true },
+            "group": { "kind": "build", "isDefault": true }
+        },
+        {
+            "label": "构建: 某个模块（增量，快）",
+            "detail": "./build-modules.sh <模块> —— 改完代码用这个",
+            "type": "shell",
+            "command": "./build-modules.sh ${input:module}",
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": [],
+            "presentation": { "reveal": "always", "panel": "shared", "clear": true }
+        },
+        {
+            "label": "构建: 某个模块（clean）",
+            "detail": "./build-modules.sh -c <模块> —— 单模块干净重建",
+            "type": "shell",
+            "command": "./build-modules.sh -c ${input:module}",
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": [],
+            "presentation": { "reveal": "always", "panel": "shared", "clear": true }
+        },
+        {
+            "label": "启动: 某个模块（后台）",
+            "detail": "./run-modules.sh <模块> —— 日志在 <模块>/server/nohup-<模块>.log",
+            "type": "shell",
+            "command": "./run-modules.sh ${input:module}",
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": [],
+            "presentation": { "reveal": "always", "panel": "shared" }
+        },
+        {
+            "label": "重启: 某个模块（构建 + 重启）",
+            "detail": "改完代码一键：构建 → 停 → 起",
+            "type": "shell",
+            "command": "./build-modules.sh ${input:module} && (./run-modules.sh stop ${input:module}; ./run-modules.sh ${input:module})",
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": [],
+            "presentation": { "reveal": "always", "panel": "shared" },
+            "group": "test"
+        },
+        {
+            "label": "★ 重启并看日志: 某个模块（构建 + 重启 + tail）",
+            "detail": "改完后端代码最常用：构建 → 停 → 起 → 实时日志；Ctrl+C 只退出日志，服务仍在后台",
+            "type": "shell",
+            "command": "./build-modules.sh ${input:module} && (./run-modules.sh stop ${input:module}; ./run-modules.sh ${input:module}) && tail -f zz-server-${input:module}/server/nohup-${input:module}.log",
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": [],
+            "presentation": { "reveal": "always", "panel": "dedicated" },
+            "group": { "kind": "test", "isDefault": true }
+        },
+        {
+            "label": "停止: 某个模块",
+            "type": "shell",
+            "command": "./run-modules.sh stop ${input:module}",
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": [],
+            "presentation": { "reveal": "always", "panel": "shared" }
+        },
+        {
+            "label": "查看: 所有模块状态",
+            "type": "shell",
+            "command": "./run-modules.sh status",
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": [],
+            "presentation": { "reveal": "always", "panel": "shared" }
+        },
+        {
+            "label": "体检: 检查目标产物是否被 ecj 污染",
+            "detail": "应无输出；有输出说明还有 IDE/工具在用 ecj 编译",
+            "type": "shell",
+            "command": "grep -ral 'Unresolved compilation problem' --include='*.class' . || echo '✅ 干净，无污染产物'",
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": [],
+            "presentation": { "reveal": "always", "panel": "shared", "clear": true }
+        },
+        {
+            "label": "启动: 网关（8080，前台）",
+            "detail": "run-modules.sh 不含 gateway，单独启动",
+            "type": "shell",
+            "command": "java -jar zz-gateway/target/zz-gateway-*.jar --spring.profiles.active=local",
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": [],
+            "presentation": { "reveal": "always", "panel": "shared" },
+            "isBackground": true
+        }
+    ],
+    "inputs": [
+        {
+            "id": "module",
+            "type": "pickString",
+            "description": "选择后端模块",
+            "options": ["uc", "infra", "flow", "agent"],
+            "default": "uc"
+        }
+    ]
+}

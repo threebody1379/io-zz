@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { RuleObject } from 'ant-design-vue/es/form';
 
-import type { FormStatus, FormUpsertParams, WebOption } from '#/api';
+import type { FormItem, FormStatus, FormUpsertParams, WebOption } from '#/api';
 
 import { reactive, ref, watch } from 'vue';
 
@@ -47,8 +47,10 @@ const editRules: Record<string, RuleObject | RuleObject[]> = {
 /** 表单状态下拉选项（web-options 缓存，含内置兜底） */
 const statusOptions = ref<WebOption[]>([]);
 
-/** 编辑时缓存原始 ext（表单设计产物），保存基础信息时回传以免清空设计 */
-const existingExt = ref<null | Record<string, unknown>>(null);
+/** 编辑时缓存原始 items（表单输入项），保存基础信息时回传以免清空设计 */
+const existingItems = ref<FormItem[]>([]);
+/** 编辑时缓存原始 props（表单额外属性/全局配置），保存基础信息时回传以免清空设计 */
+const existingProps = ref<null | Record<string, unknown>>(null);
 
 /** 重置为新增默认值 */
 function resetForm() {
@@ -57,7 +59,8 @@ function resetForm() {
   editForm.name = '';
   editForm.description = '';
   editForm.status = 'DRAFT';
-  existingExt.value = null;
+  existingItems.value = [];
+  existingProps.value = null;
 }
 
 watch(
@@ -77,8 +80,9 @@ watch(
       editForm.name = detail.name ?? '';
       editForm.description = detail.description ?? '';
       editForm.status = detail.status ?? 'DRAFT';
-      // 缓存原 ext（设计产物），保存时回传，避免编辑基础信息清空已设计内容
-      existingExt.value = detail.ext ?? null;
+      // 缓存原 items/props（设计产物），保存时回传，避免编辑基础信息清空已设计内容
+      existingItems.value = detail.items ?? [];
+      existingProps.value = detail.props ?? null;
     } catch {
       message.error('表单详情加载失败');
     } finally {
@@ -117,7 +121,8 @@ async function submit(): Promise<boolean> {
     if (isEdit.value && editForm.id) {
       params.id = editForm.id;
       // 保留已有的设计产物，避免编辑基础信息时清空
-      params.ext = existingExt.value;
+      params.items = existingItems.value;
+      params.props = existingProps.value;
     }
     await upsertFormApi(params);
     message.success(isEdit.value ? '修改成功' : '新增成功');

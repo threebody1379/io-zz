@@ -5,10 +5,10 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
-import io.zz.flow.template.dao.FormFieldMapper;
+import io.zz.flow.template.dao.FormItemMapper;
 import io.zz.flow.template.dao.FormMapper;
 import io.zz.flow.template.entity.Form;
-import io.zz.flow.template.entity.FormField;
+import io.zz.flow.template.entity.FormItem;
 import io.zz.flow.template.service.FormBeanConverter;
 import io.zz.flow.template.service.FormService;
 import io.zz.support.common.exception.ResultCode;
@@ -36,7 +36,7 @@ import java.util.stream.Collectors;
 public class FormServiceImpl extends ServiceImpl<FormMapper, Form> implements FormService {
 
     private final FormBeanConverter beanConverter;
-    private final FormFieldMapper formFieldMapper;
+    private final FormItemMapper formItemMapper;
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
@@ -91,9 +91,13 @@ public class FormServiceImpl extends ServiceImpl<FormMapper, Form> implements Fo
             }
         }
 
-        // 表单字段：全量同步（删除被移除的字段，新增/更新其余）
-        if (req.getFields() != null) {
-            syncFields(form.getId(), req.getFields(), req.getOperator());
+        // 表单条目：类型白名单校验 + 全量同步（删除被移除的条目，新增/更新其余）
+        if (req.getItems() != null) {
+            for (FormItem item : req.getItems()) {
+                Zssert.check(FormItem.Type.isSupported(item.getType()),
+                        ResultCode.INVALID_PARAMS, "不支持的表单条目类型: " + item.getType());
+            }
+            syncFields(form.getId(), req.getItems(), req.getOperator());
         }
 
         FormDTO upserted = list(ListReq.builder().id(form.getId()).build())
@@ -102,44 +106,61 @@ public class FormServiceImpl extends ServiceImpl<FormMapper, Form> implements Fo
     }
 
     /**
-     * 全量同步表单字段：删除本次未包含的旧字段，新增无 id 的字段，更新有 id 的字段。
+     * 全量同步表单条目：以 code 为自然键做增量。
+     * <p>
+     * 设计器回传的条目不带数据库 id，故放弃按 id 增量（会导致 (form_id, code) 唯一键冲突，
+     * 第二次保存直接失败）。改为：查本表单现有 code→id 映射，命中的做 update（回填 id），
+     * 未命中的 insert，库中不在本次 code 集合内的旧条目删除。重命名字段（code 变化）自然表现为删旧增新。
      */
-    private boolean syncFields(Long formId, List<FormField> fields, io.zz.support.common.web.WebOperator operator) {
-        Set<Long> incomingIds = fields.stream().map(FormField::getId)
-                .filter(Objects::nonNull).collect(Collectors.toSet());
-        if (!incomingIds.isEmpty()) {
-            formFieldMapper.delete(Wrappers.<FormField>lambdaQuery()
-                    .eq(FormField::getFormId, formId)
-                    .notIn(FormField::getId, incomingIds));
+    private boolean syncFields(Long formId, List<FormItem> items, io.zz.support.common.web.WebOperator operator) {
+        // 现有条目：code -> id
+        Map<String, Long> existingCodeToId = formItemMapper.selectList(
+                        Wrappers.<FormItem>lambdaQuery().eq(FormItem::getFormId, formId))
+                .stream()
+                .filter(e -> e.getCode() != null)
+                .collect(Collectors.toMap(FormItem::getCode, FormItem::getId, (a, b) -> b));
+
+        boolean changed = false;
+        // 删除本次未包含的旧条目
+        if (!existingCodeToId.isEmpty()) {
+            Set<String> incomingCodes = items.stream()
+                    .map(FormItem::getCode)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
+            Set<String> toDelete = existingCodeToId.keySet().stream()
+                    .filter(c -> !incomingCodes.contains(c))
+                    .collect(Collectors.toSet());
+            if (!toDelete.isEmpty()) {
+                formItemMapper.delete(Wrappers.<FormItem>lambdaQuery()
+                        .eq(FormItem::getFormId, formId)
+                        .in(FormItem::getCode, toDelete));
+                changed = true;
+            }
         }
 
-        List<FormField> inserts = fields.stream().filter(p -> p.getId() == null)
-                .map(e -> e.toBuilder()
+        for (FormItem item : items) {
+            Zssert.check(item.getFormId() == null || item.getFormId().equals(formId),
+                    ResultCode.INVALID_PARAMS, "字段FormId不能跨表单修改");
+            if (item.getCode() != null && existingCodeToId.containsKey(item.getCode())) {
+                // 更新既有条目：回填 id，刷新可变更字段
+                FormItem update = item.toBuilder()
+                        .id(existingCodeToId.get(item.getCode()))
+                        .formId(formId)
+                        .modifier(operator.getOperatorName())
+                        .modifierId(operator.getOperatorId())
+                        .build();
+                formItemMapper.updateById(update);
+            } else {
+                // 新增条目
+                FormItem insert = item.toBuilder()
                         .formId(formId)
                         .creator(operator.getOperatorName())
                         .creatorId(operator.getOperatorId())
                         .modifier(operator.getOperatorName())
                         .modifierId(operator.getOperatorId())
-                        .build())
-                .collect(Collectors.toList());
-        boolean changed = false;
-        if (!CollectionUtils.isEmpty(inserts)) {
-            formFieldMapper.insert(inserts);
-            changed = true;
-        }
-
-        List<FormField> updates = fields.stream().filter(p -> p.getId() != null)
-                .map(e -> {
-                    Zssert.check(e.getFormId() == null || e.getFormId().equals(formId),
-                            ResultCode.INVALID_PARAMS, "字段FormId不能跨表单修改");
-                    return e.toBuilder()
-                            .modifier(operator.getOperatorName())
-                            .modifierId(operator.getOperatorId())
-                            .build();
-                })
-                .collect(Collectors.toList());
-        if (!CollectionUtils.isEmpty(updates)) {
-            formFieldMapper.updateById(updates);
+                        .build();
+                formItemMapper.insert(insert);
+            }
             changed = true;
         }
         return changed;
@@ -190,11 +211,11 @@ public class FormServiceImpl extends ServiceImpl<FormMapper, Form> implements Fo
             return;
         }
         Set<Long> formIds = records.stream().map(Form::getId).collect(Collectors.toSet());
-        Map<Long, List<FormField>> fieldsMap = formFieldMapper.selectList(Wrappers.<FormField>lambdaQuery()
-                        .in(FormField::getFormId, formIds)
+        Map<Long, List<FormItem>> itemsMap = formItemMapper.selectList(Wrappers.<FormItem>lambdaQuery()
+                        .in(FormItem::getFormId, formIds)
                         .last("limit 10000")
-                        .orderByAsc(FormField::getSort)).stream()
-                .collect(Collectors.groupingBy(FormField::getFormId));
-        records.forEach(e -> e.setFields(fieldsMap.get(e.getId())));
+                        .orderByAsc(FormItem::getSort)).stream()
+                .collect(Collectors.groupingBy(FormItem::getFormId));
+        records.forEach(e -> e.setItems(itemsMap.get(e.getId())));
     }
 }

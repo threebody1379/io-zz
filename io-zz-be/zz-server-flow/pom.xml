@@ -13,7 +13,6 @@
     <packaging>pom</packaging>
     <modules>
         <module>server</module>
-        <module>api</module>
     </modules>
 
     <properties>

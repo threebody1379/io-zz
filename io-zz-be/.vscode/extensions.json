@@ -1,0 +1,12 @@
+{
+    // 本项目由 IntelliJ IDEA 构建与运行。
+    // 不要启用/安装 Java 扩展包：其内置的 Eclipse JDT(ecj) 会编译并写入 target/classes，
+    // 覆盖 javac 的正常产物，导致 VerifyError / ClassFormatError / "Unresolved compilation problem"。
+    "unwantedRecommendations": [
+        "redhat.java",
+        "vscjava.vscode-java-pack",
+        "vscjava.vscode-java-debug",
+        "vscjava.vscode-maven",
+        "vscjava.vscode-java-dependency"
+    ]
+}

@@ -9,6 +9,7 @@ create table `flow_form`
     `description` varchar(512)  not null default '' comment '表单说明',
     `version`     int           not null default 1 comment '版本号',
     `status`      varchar(16)   not null default 'DRAFT' comment '状态：DRAFT / ENABLED / DISABLED',
+    `props`       json          null comment '额外属性（设计器 option 全局配置等）',
 
     `tenant_id`   bigint        not null default 0 comment '租户',
 
@@ -23,19 +24,16 @@ create table `flow_form`
     UNIQUE KEY `flow_form_code` (`code`, `tenant_id`)
 ) comment = '流程表单定义';
 
--- 流程表单字段（与 flow_form 一对多）
-create table `flow_form_field`
+-- 流程表单条目（与 flow_form 一对多）
+create table `flow_form_item`
 (
     `id`           bigint unsigned primary key auto_increment,
     `form_id`      bigint unsigned not null default 0 comment '所属表单ID',
     `code`         varchar(64)   not null default '' comment '字段编码（表单内唯一）',
     `name`         varchar(128)  not null default '' comment '字段名称/标签',
-    `type`         varchar(32)   not null default '' comment '字段类型：TEXT / TEXTAREA / NUMBER / AMOUNT / PASSWORD / DATE / DATETIME / SINGLE_SELECTOR / MULTI_SELECTOR / USER_SELECTOR / ORG_SELECTOR / DIVIDER / ATTACHMENT',
+    `type`         varchar(32)   not null default '' comment '条目类型：存储设计器原始类型（如 input/select），白名单见 FormItem.Type',
     `sort`         int           not null default 0 comment '显示排序（升序）',
-    `default_value` varchar(512) null comment '默认值',
-    `placeholder`  varchar(256)  null comment '占位提示',
-    `style`        json          null comment '样式/布局配置',
-    `options`      json          null comment '选项（单选/多选等选择器类字段使用）',
+    `props`        json          null comment '额外属性：组件 props（含 placeholder 等）、默认值 value、校验 validate、选项 options 等',
 
     `tenant_id`    bigint        not null default 0 comment '租户',
 
@@ -47,9 +45,9 @@ create table `flow_form_field`
     `modifier_id`  bigint        null comment '更新者id',
     `modifier`     varchar(64)   null comment '更新者',
     `modify_time`  datetime(3)   not null default current_timestamp(3) on update current_timestamp(3),
-    UNIQUE KEY `flow_form_field_code` (`form_id`, `code`),
-    KEY           `idx_flow_form_field_form_id` (`form_id`)
-) comment = '流程表单字段';
+    UNIQUE KEY `flow_form_item_code` (`form_id`, `code`),
+    KEY           `idx_flow_form_item_form_id` (`form_id`)
+) comment = '流程表单条目';
 
 -- 审批流程定义（模板）
 create table `flow_template`

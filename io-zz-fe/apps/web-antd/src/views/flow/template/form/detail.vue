@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import type { FormDTO, FormDesign, FormStatus } from '#/api';
+import type { FormDTO, FormStatus } from '#/api';
 
 import { computed, ref, watch } from 'vue';
 
 import { Alert, Spin, Tag } from 'ant-design-vue';
 
-import { getFormDetailApi } from '#/api';
+import { formItemToRule, getFormDetailApi } from '#/api';
 import { formatDateTime } from '#/utils/time';
 
 /** 详情 ID，undefined 时清空 */
@@ -61,9 +61,8 @@ watch(
       }
       const detail = await getFormDetailApi(id as number);
       detailData.value = detail;
-      const design = detail.ext?.design as FormDesign | undefined;
-      rule.value = (design?.rule as Record<string, unknown>[]) ?? [];
-      option.value = design?.option ?? {};
+      rule.value = (detail.items ?? []).map(formItemToRule);
+      option.value = (detail.props ?? {}) as Record<string, unknown>;
     } catch {
       // 错误提示由请求层统一处理
     } finally {

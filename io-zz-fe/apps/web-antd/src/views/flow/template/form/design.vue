@@ -10,7 +10,7 @@ import 'element-plus/theme-chalk/index.css';
 
 import { message, Spin } from 'ant-design-vue';
 
-import { getFormDetailApi, upsertFormApi } from '#/api';
+import { formItemToRule, getFormDetailApi, ruleToFormItem, upsertFormApi } from '#/api';
 
 /** 待设计的表单 ID（设计功能仅面向已存在的表单） */
 const props = defineProps<{
@@ -55,11 +55,18 @@ watch(
       metaForm.status = detail.status ?? 'DRAFT';
       // 设计器回填需在组件挂载后执行（FcDesigner 回显规则与配置）
       await nextTick();
-      const design = detail.ext?.design as
-        | { option?: Record<string, unknown>; rule?: unknown[] }
-        | undefined;
-      designerRef.value?.setRule((design?.rule ?? []) as never);
-      designerRef.value?.setOption((design?.option ?? {}) as never);
+      const items = detail.items ?? [];
+      const formProps = (detail.props ?? {}) as Record<string, unknown>;
+      // 表单名称回显：设计器“表单属性”面板的“表单名称”绑定 option.formName，
+      // 保存后落在 form.props.formName（designer getOption() 产物，随 props 落库）。
+      // 已保存过设计配置时以 props.formName 为准；未保存过（新增表单后首次进入设计）时
+      // 回退为业务表单名，避免打开设计器时名称为空
+      const savedFormName = formProps.formName;
+      formProps.formName =
+        (typeof savedFormName === 'string' ? savedFormName : '') ||
+        metaForm.name;
+      designerRef.value?.setRule(items.map(formItemToRule) as never);
+      designerRef.value?.setOption(formProps as never);
     } catch {
       message.error('表单详情加载失败');
     } finally {
@@ -76,19 +83,23 @@ watch(
 async function submit(): Promise<boolean> {
   saving.value = true;
   try {
-    // 收集 FcDesigner 设计产物：规则 + 全局配置，整体存入 ext.design
-    const rule = (designerRef.value?.getRule() ?? []) as unknown[];
+    // 收集 FcDesigner 设计产物：输入项结构化存入 items，全局配置存入 form.props
+    const rule = (designerRef.value?.getRule() ?? []) as Record<string, any>[];
     const option = (designerRef.value?.getOption() ?? {}) as Record<
       string,
       unknown
     >;
+    const items = rule
+      .filter((r) => r && r.field)
+      .map((r, i) => ruleToFormItem(r, i));
     const params: FormUpsertParams = {
       description: metaForm.description || undefined,
       // 仅更新设计产物；基础信息回传原值以免被覆盖
-      ext: { design: { option, rule } },
       id: props.id as number,
+      items,
       name: metaForm.name,
       status: metaForm.status as FormStatus,
+      props: option,
     };
     await upsertFormApi(params);
     message.success('表单设计已保存');

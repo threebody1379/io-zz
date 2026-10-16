@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import io.zz.flow.template.entity.Form;
-import io.zz.flow.template.entity.FormField;
+import io.zz.flow.template.entity.FormItem;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.req.IPageReq;
 import io.zz.support.dao.support.mysql.QueryWrapperHelper;
@@ -22,7 +22,7 @@ import java.util.Set;
 /**
  * 表单定义服务。请求/返回模型一律定义在接口内部，Controller 只定义自己的 HTTP 请求体并 toReq() 转换。
  * <p>
- * 表单（Form）为主表，表单字段（FormField）为子表，随表单一起全量同步。
+ * 表单（Form）为主表，表单字段（FormItem）为子表，随表单一起全量同步。
  */
 public interface FormService {
 
@@ -88,7 +88,7 @@ public interface FormService {
     @AllArgsConstructor
     class UpsertReq {
         Form form;
-        List<FormField> fields;
+        List<FormItem> items;
 
         Set<Form.Feature> enableFeatures;
         Set<Form.Feature> disableFeatures;
@@ -111,7 +111,7 @@ public interface FormService {
     @NoArgsConstructor
     @EqualsAndHashCode(callSuper = true)
     class FormDTO extends Form {
-        private List<FormField> fields;
+        private List<FormItem> items;
 
         public Set<Form.Feature> getFeatures() {
             return BitMask.getEnabledBitMasks(Form.Feature.values(), getFeature());

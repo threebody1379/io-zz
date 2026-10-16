@@ -1,3 +1,17 @@
 {
-    "java.compile.nullAnalysis.mode": "automatic"
+    // ========== Java 构建交给 IDEA，本编辑器只负责看代码 / 改代码 ==========
+    // LightWeight：Java 扩展只做文件级基础支持，不导入 Maven 项目、不编译、不写 target/classes。
+    "java.server.launchMode": "LightWeight",
+    "java.autobuild.enabled": false,
+    "java.import.maven.enabled": false,
+
+    // 想彻底关掉，请按工作区禁用扩展：Extensions → redhat.java → Disable (Workspace)
+
+    "java.compile.nullAnalysis.mode": "automatic",
+
+    // 构建产物由 IDEA/Maven 生成，不参与编辑器搜索
+    "search.exclude": {
+        "**/target": true,
+        "**/.flattened-pom.xml": true
+    }
 }

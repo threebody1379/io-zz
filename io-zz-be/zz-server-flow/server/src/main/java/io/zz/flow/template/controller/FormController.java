@@ -2,7 +2,7 @@ package io.zz.flow.template.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import io.zz.flow.template.entity.Form;
-import io.zz.flow.template.entity.FormField;
+import io.zz.flow.template.entity.FormItem;
 import io.zz.flow.template.service.FormService;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
@@ -34,10 +34,8 @@ public class FormController {
                         .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build()).toList(),
                 "statuses", Arrays.stream(Form.Status.values())
                         .map(e -> WebOption.builder().code(e.name()).name(e.name()).build()).toList(),
-                "fieldTypes", Arrays.stream(FormField.Type.values())
-                        .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build()).toList(),
-                "fieldFeatures", Arrays.stream(FormField.Feature.values())
-                        .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build()).toList());
+                "fieldTypes", Arrays.stream(FormItem.Type.values())
+                        .map(e -> WebOption.builder().code(e.getCode()).name(e.getDesc()).build()).toList());
     }
 
     @PostMapping("/page")
@@ -79,11 +77,13 @@ public class FormController {
         Integer version;
         Form.Status status;
         Long feature;
-        List<FormField> fields;
+        List<FormItem> items;
         Set<Form.Feature> enabledFeatures;
         Set<Form.Feature> disabledFeatures;
-        /** 扩展信息（表单设计器等产物统一放在 ext.design = { rule, option }） */
+        /** 扩展信息（预留，非设计产物） */
         Map<String, Object> ext;
+        /** 表单额外属性（设计器 option 全局配置透传） */
+        Map<String, Object> props;
 
         public FormService.UpsertReq toReq(WebOperator operator) {
             return FormService.UpsertReq.builder()
@@ -96,8 +96,9 @@ public class FormController {
                             .status(status)
                             .feature(feature)
                             .ext(ext)
+                            .props(props)
                             .build())
-                    .fields(fields)
+                    .items(items)
                     .enableFeatures(enabledFeatures)
                     .disableFeatures(disabledFeatures)
                     .scene("更新表单")

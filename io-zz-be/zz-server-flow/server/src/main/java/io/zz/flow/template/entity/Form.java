@@ -1,8 +1,10 @@
 package io.zz.flow.template.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
 import io.zz.support.dao.entity.UpsertTenantEntity;
 import io.zz.support.dao.support.utils.BitMask;
 import lombok.AllArgsConstructor;
@@ -12,15 +14,17 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
+import java.util.Map;
+
 /**
- * 流程表单定义（表单头，字段见 {@link FormField}）
+ * 流程表单定义（表单头，条目见 {@link FormItem}）
  */
 @Data
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
-@TableName(value = "flow_form")
+@TableName(value = "flow_form", autoResultMap = true)
 public class Form extends UpsertTenantEntity {
 
     @TableId(type = IdType.AUTO)
@@ -45,6 +49,13 @@ public class Form extends UpsertTenantEntity {
      * 版本号
      */
     private Integer version;
+
+
+    /**
+     * 额外属性（设计器 option 全局配置等），json 存储
+     */
+    @TableField(typeHandler = Jackson3TypeHandler.class)
+    private Map<String, Object> props;
 
     /**
      * 状态：DRAFT 草稿 / ENABLED 启用 / DISABLED 停用
