@@ -58,6 +58,14 @@
             <artifactId>lombok-mapstruct-binding</artifactId>
             <scope>compile</scope>
         </dependency>
+        <!-- 注解处理器：编译期生成 MapStruct 实现类（@Mapper componentModel=spring）。
+             仅编译期需要，provided 避免打进运行包；同时让 IDE 基于 classpath 也能发现处理器。 -->
+        <dependency>
+            <groupId>org.mapstruct</groupId>
+            <artifactId>mapstruct-processor</artifactId>
+            <version>${mapstruct.version}</version>
+            <scope>provided</scope>
+        </dependency>
 
         <dependency>
             <groupId>net.logstash.logback</groupId>
