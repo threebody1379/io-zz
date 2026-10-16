@@ -102,6 +102,9 @@ export default defineConfig(async () => {
 
           // 对接本地 agent-server 后端（agent 业务域，前缀 /api/agent）
           '/api/agent': createServerProxy('/api/agent', 'http://localhost:8093'),
+
+          // 对接本地 flow-server 后端（流程业务域，前缀 /api/flow）
+          '/api/flow': createServerProxy('/api/flow', 'http://localhost:8094'),
         },
       },
     },

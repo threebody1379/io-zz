@@ -82,6 +82,8 @@ public class FormController {
         List<FormField> fields;
         Set<Form.Feature> enabledFeatures;
         Set<Form.Feature> disabledFeatures;
+        /** 扩展信息（表单设计器等产物统一放在 ext.design = { rule, option }） */
+        Map<String, Object> ext;
 
         public FormService.UpsertReq toReq(WebOperator operator) {
             return FormService.UpsertReq.builder()
@@ -93,6 +95,7 @@ public class FormController {
                             .version(version)
                             .status(status)
                             .feature(feature)
+                            .ext(ext)
                             .build())
                     .fields(fields)
                     .enableFeatures(enabledFeatures)

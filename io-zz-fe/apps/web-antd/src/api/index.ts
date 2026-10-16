@@ -8,3 +8,6 @@ export * from './system';
 
 // agent 业务域模块（与 /agent/** 页面一一对应，对接 agent-server /api/agent）
 export * from './agent';
+
+// 流程业务域模块（与 /flow/** 页面一一对应，对接 flow-server /api/flow）
+export * from './flow';

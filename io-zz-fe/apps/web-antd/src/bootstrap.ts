@@ -16,6 +16,12 @@ import { initSetupVbenForm } from './adapter/form';
 import App from './app.vue';
 import { router } from './router';
 
+// 流程表单设计器：form-create（Ant Design Vue 渲染引擎）+ FcDesigner（可视化设计器）
+import formCreate from '@form-create/ant-design-vue';
+import FcDesigner from '@form-create/designer';
+// FcDesigner 内部模板大量直接使用 <el-* />，需要在应用级别全局注册 ElementPlus 组件
+import ElementPlus from 'element-plus';
+
 async function bootstrap(namespace: string) {
   // 初始化组件适配器
   await initComponentAdapter();
@@ -59,6 +65,12 @@ async function bootstrap(namespace: string) {
   // 配置Motion插件
   const { MotionPlugin } = await import('@vben/plugins/motion');
   app.use(MotionPlugin);
+
+  // 注册 form-create 渲染引擎（提供全局 <form-create> 组件，用于表单预览）与 FcDesigner 设计器
+  app.use(formCreate);
+  app.use(FcDesigner);
+  // 全局注册 ElementPlus 组件：FcDesigner 内部模板直接使用的 <el-container>/<el-main>/<el-aside> 等需要它
+  app.use(ElementPlus);
 
   // 动态更新标题
   watchEffect(() => {
