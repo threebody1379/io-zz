@@ -71,6 +71,20 @@ export interface FormPageQuery extends PageParams {
   status?: FormStatus;
 }
 
+/** 表单列表查询参数（POST /form/list，对应后端 ListReq） */
+export interface FormListQuery {
+  /** 表单 ID 集合（IN 查询） */
+  ids?: number[];
+  /** 表单编码（精确匹配） */
+  code?: string;
+  /** 表单名称（模糊匹配） */
+  nameLike?: string;
+  /** 状态（Form.Status） */
+  status?: FormStatus;
+  /** 查询行数上限（后端默认 200） */
+  limitSize?: number;
+}
+
 /**
  * 表单新增/修改参数
  * @description 仅业务字段 + 可选 id；审计字段一律不传（由后端注入）。
@@ -165,6 +179,14 @@ async function formWebOptionsApi() {
  */
 export async function getFormPageApi(params: FormPageQuery) {
   return requestClient.post<PageResult<FormDTO>>('/flow/form/page', params);
+}
+
+/**
+ * 表单列表
+ * @description POST /form/list：传 ids 按ID集合查询（流程定义关联表单下拉/名称反查用）
+ */
+export async function getFormListApi(params?: FormListQuery) {
+  return requestClient.post<FormDTO[]>('/flow/form/list', params ?? {});
 }
 
 /**
