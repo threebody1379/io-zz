@@ -1,0 +1,80 @@
+### 下拉选项
+POST http://127.0.0.1:8094/template-category/web-options
+Content-Type: application/json
+
+### 分页
+POST http://127.0.0.1:8094/template-category/page
+Content-Type: application/json
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 列表（按名称模糊 + 状态过滤）
+POST http://127.0.0.1:8094/template-category/list
+Content-Type: application/json
+
+{
+  "nameLike": "审批",
+  "status": "ENABLE"
+}
+
+### 分类树（全量，按 priority 排序）
+POST http://127.0.0.1:8094/template-category/tree
+Content-Type: application/json
+
+{}
+
+### 新增顶级分类（系统生成 code，status 默认 ENABLE）
+POST http://127.0.0.1:8094/template-category/upsert
+Content-Type: application/json
+
+{
+  "name": "审批流程",
+  "priority": 1
+}
+
+### 新增下级分类（parentId 指向上级，idPath 自动维护）
+POST http://127.0.0.1:8094/template-category/upsert
+Content-Type: application/json
+
+{
+  "name": "财务审批",
+  "parentId": 1,
+  "priority": 1
+}
+
+### 更新分类（编码不变；变更上级时间子树 idPath 级联刷新；上级为自身/后代会报错）
+POST http://127.0.0.1:8094/template-category/upsert
+Content-Type: application/json
+
+{
+  "id": 2,
+  "name": "财务审批流程",
+  "parentId": 3,
+  "priority": 2,
+  "status": "ENABLE"
+}
+
+### 详情
+POST http://127.0.0.1:8094/template-category/detail
+Content-Type: application/json
+
+{
+  "id": 1
+}
+
+### 统计
+POST http://127.0.0.1:8094/template-category/stat
+Content-Type: application/json
+
+{
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "*", "alias": "total"}
+    ],
+    "groupByFields": ["status"]
+  }
+}
