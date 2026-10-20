@@ -66,6 +66,11 @@ public class Template extends UpsertTenantEntity {
     private String flowableDefId;
 
     /**
+     * BPMN 2.0 流程定义 XML（流程设计器产物，部署时以此为源）
+     */
+    private String bpmnXml;
+
+    /**
      * 版本号
      */
     private Integer version;

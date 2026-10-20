@@ -26,6 +26,7 @@
     "#/*": "./src/*"
   },
   "dependencies": {
+    "@bpmn-io/properties-panel": "3.57.1",
     "@form-create/ant-design-vue": "^3.3.5",
     "@form-create/designer": "^3.5.0",
     "@vben/access": "workspace:*",
@@ -44,6 +45,8 @@
     "@vben/utils": "workspace:*",
     "@vueuse/core": "catalog:",
     "ant-design-vue": "catalog:",
+    "bpmn-js": "18.31.0",
+    "bpmn-js-properties-panel": "5.65.2",
     "dayjs": "catalog:",
     "element-plus": "catalog:",
     "pinia": "catalog:",

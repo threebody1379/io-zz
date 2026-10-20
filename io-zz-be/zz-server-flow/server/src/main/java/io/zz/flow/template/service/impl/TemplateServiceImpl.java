@@ -8,6 +8,9 @@ import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import io.zz.flow.template.dao.FormMapper;
 import io.zz.flow.template.dao.TemplateCategoryMapper;
 import io.zz.flow.template.dao.TemplateMapper;
+import io.zz.flow.template.deploy.BpmnXmlSanitizer;
+import io.zz.flow.template.deploy.TemplateProcessDeployer;
+import io.zz.flow.template.deploy.TemplateProcessDeployer.DeployResult;
 import io.zz.flow.template.entity.Form;
 import io.zz.flow.template.entity.Template;
 import io.zz.flow.template.entity.TemplateCategory;
@@ -15,12 +18,14 @@ import io.zz.flow.template.service.TemplateBeanConverter;
 import io.zz.flow.template.service.TemplateService;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
+import io.zz.support.common.web.WebOperator;
 import io.zz.support.dao.support.converter.PageConverter;
 import io.zz.support.dao.support.mysql.MybatisPlusHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import io.zz.support.dao.support.utils.BitMask;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
@@ -40,7 +45,8 @@ import java.util.stream.Collectors;
  * 2. code 租户内唯一，不传由系统生成，创建后不可变；
  * 3. version 新建默认 1，之后随流程定义发布递增，编辑基础信息保持不变；
  * 4. startScope 为 CUSTOM_ORG/CUSTOM_USER 时必须带 dataScopeIds，其余范围清空自定义ID避免脏数据；
- * 5. flowableDefId 由流程部署后回写，不暴露给前端编辑。
+ * 5. flowableDefId 由手动发布（/template/deploy）后回写，不暴露给前端编辑；
+ *    保存设计（upsert）只落库 bpmnXml，不会触发部署。
  */
 @Slf4j
 @Service
@@ -50,6 +56,8 @@ public class TemplateServiceImpl extends ServiceImpl<TemplateMapper, Template> i
     private final TemplateBeanConverter beanConverter;
     private final TemplateCategoryMapper templateCategoryMapper;
     private final FormMapper formMapper;
+    private final TemplateProcessDeployer processDeployer;
+    private final BpmnXmlSanitizer xmlSanitizer;
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
@@ -87,6 +95,12 @@ public class TemplateServiceImpl extends ServiceImpl<TemplateMapper, Template> i
             feature = BitMask.enableBits(feature, Optional.ofNullable(req.getEnableFeatures()).orElse(Set.of()).toArray(new BitMask[0]));
             feature = BitMask.disableBits(feature, Optional.ofNullable(req.getDisableFeatures()).orElse(Set.of()).toArray(new BitMask[0]));
             template.setFeature(feature);
+        }
+
+        // 设计器产物先清洗悬空引用（删除节点后残留的连线），保证入库内容可被引擎部署；
+        // 先把 XML 规范化，后续与库中值比较时不会因脏数据反复触发重新发布
+        if (StringUtils.isNotBlank(template.getBpmnXml())) {
+            template.setBpmnXml(xmlSanitizer.sanitize(template.getBpmnXml()).xml());
         }
 
         // 可发起数据范围：编辑未传时沿用旧值；新建默认 ALL
@@ -146,9 +160,50 @@ public class TemplateServiceImpl extends ServiceImpl<TemplateMapper, Template> i
             }
         }
 
+        // 保存设计只落库，不部署；流程定义统一走 /template/deploy 手动发布
         TemplateDTO upserted = list(ListReq.builder().id(template.getId()).build())
                 .stream().findFirst().orElseThrow(ResultCode.INVALID_PARAMS::toException);
         return UpsertDTO.builder().template(upserted).build();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Throwable.class)
+    public DeployDTO deploy(DeployReq req) {
+        Zssert.checkNonNull(req.getId(), "流程ID不能为空");
+        Zssert.checkNonNull(req.getOperator(), "操作人不能为空");
+
+        Template stored = Optional.ofNullable(getById(req.getId()))
+                .orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);
+        Zssert.check(StringUtils.isNotBlank(stored.getBpmnXml()), ResultCode.INVALID_PARAMS,
+                "流程尚未设计，请先在设计器中保存流程定义");
+
+        publish(stored, req.getOperator());
+
+        TemplateDTO deployed = list(ListReq.builder().id(stored.getId()).build())
+                .stream().findFirst().orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);
+        return DeployDTO.builder().template(deployed).build();
+    }
+
+    /**
+     * 部署模板当前的 BPMN 定义，并回写流程定义ID与版本。
+     * <p>
+     * 仅由发布接口（/template/deploy）调用；保存设计（upsert）不会触发部署，
+     * 因此 XML 的每次修改都需要显式发布才会生效。
+     */
+    private void publish(Template template, WebOperator operator) {
+        DeployResult result = processDeployer.deploy(template);
+        // updateById 会忽略 null 且无法表达“版本同步”，这里显式更新部署产物字段
+        var update = lambdaUpdate()
+                .eq(Template::getId, template.getId())
+                .set(Template::getFlowableDefId, result.processDefinitionId())
+                .set(Template::getVersion, result.version())
+                .set(Template::getModifier, operator.getOperatorName())
+                .set(Template::getModifierId, operator.getOperatorId());
+        // 清洗过悬空引用时回写，保证库中 XML 与已部署定义一致（设计器下次加载即可正常显示）
+        if (result.xmlChanged()) {
+            update.set(Template::getBpmnXml, result.sanitizedXml());
+        }
+        update.update();
     }
 
     @Override

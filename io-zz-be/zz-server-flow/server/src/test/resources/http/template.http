@@ -1,0 +1,28 @@
+### 流程模板：保存设计（带 bpmnXml 时自动发布到 Flowable）
+POST http://127.0.0.1:8094/template/upsert
+Content-Type: application/json
+
+{
+  "id": 1,
+  "categoryId": 1,
+  "name": "请假审批",
+  "status": "ENABLED",
+  "startScope": "ALL",
+  "bpmnXml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><definitions xmlns=\"http://www.omg.org/spec/BPMN/20100524/MODEL\" xmlns:bpmndi=\"http://www.omg.org/spec/BPMN/20100524/DI\" xmlns:omgdc=\"http://www.omg.org/spec/DD/20100524/DC\" xmlns:omgdi=\"http://www.omg.org/spec/DD/20100524/DI\" xmlns:flowable=\"http://flowable.org/bpmn\" targetNamespace=\"http://www.flowable.org/processdef\"><process id=\"p_demo\" name=\"请假审批\" isExecutable=\"true\"><startEvent id=\"startEvent1\" /><userTask id=\"userTask1\" name=\"审批人\" /><endEvent id=\"endEvent1\" /><sequenceFlow id=\"flow1\" sourceRef=\"startEvent1\" targetRef=\"userTask1\" /><sequenceFlow id=\"flow2\" sourceRef=\"userTask1\" targetRef=\"endEvent1\" /></process><bpmndi:BPMNDiagram id=\"D1\"><bpmndi:BPMNPlane id=\"P1\" bpmnElement=\"p_demo\"><bpmndi:BPMNShape id=\"S1\" bpmnElement=\"startEvent1\"><omgdc:Bounds x=\"200\" y=\"80\" width=\"220\" height=\"64\" /></bpmndi:BPMNShape><bpmndi:BPMNShape id=\"S2\" bpmnElement=\"userTask1\"><omgdc:Bounds x=\"200\" y=\"200\" width=\"220\" height=\"64\" /></bpmndi:BPMNShape><bpmndi:BPMNShape id=\"S3\" bpmnElement=\"endEvent1\"><omgdc:Bounds x=\"240\" y=\"320\" width=\"140\" height=\"44\" /></bpmndi:BPMNShape></bpmndi:BPMNPlane></bpmndi:BPMNDiagram></definitions>"
+}
+
+### 流程模板：重新发布（部署 bpmnXml 并回写 flowableDefId / version）
+POST http://127.0.0.1:8094/template/deploy
+Content-Type: application/json
+
+{
+  "id": 1
+}
+
+### 流程模板：详情（可查看 flowableDefId / version）
+POST http://127.0.0.1:8094/template/detail
+Content-Type: application/json
+
+{
+  "id": 1
+}

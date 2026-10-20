@@ -265,6 +265,14 @@ Promise.all([getTemplateStatusOptions(), getStartScopeOptions()])
               {{ detailData.flowableDefId || '未部署' }}
             </div>
           </div>
+          <div>
+            <div class="text-xs text-muted-foreground">流程设计</div>
+            <div class="mt-1">
+              <Tag :color="detailData.bpmnXml ? 'success' : 'default'">
+                {{ detailData.bpmnXml ? '已设计' : '未设计' }}
+              </Tag>
+            </div>
+          </div>
           <div class="col-span-2">
             <div class="text-xs text-muted-foreground">流程说明</div>
             <div class="mt-1 break-all text-sm">

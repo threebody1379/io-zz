@@ -71,9 +71,29 @@ zz-server-flow/
 即前端经网关 `http://<gateway>/flow/**` 转发到本服务，`StripPrefix=1` 去掉 `/flow` 前缀。
 非 local 环境（走 Nacos / 配置中心）需在网关对应配置中补充同样的路由。
 
+## 流程定义发布
+
+模板的设计产物保存在 `flow_template.bpmn_xml`，发布时部署到 Flowable 并回写 `flowable_def_id` / `version`：
+
+| 触发方式 | 说明 |
+|---|---|
+| `POST /template/upsert` 带 `bpmnXml` | 仅保存设计（落库 + 悬空引用清洗），**不会部署** |
+| `POST /template/deploy` `{ "id": 模板ID }` | 手动发布：部署当前 bpmnXml 到 Flowable，回写 flowableDefId / version |
+
+部署约定（`io.zz.flow.template.deploy.TemplateProcessDeployer`）：
+
+- 资源名固定为 `{code}.bpmn20.xml`（Flowable 仅识别 `.bpmn20.xml` / `.bpmn` 后缀）；
+- 同一流程编码重复发布会由 Flowable 递增流程定义版本，模板 `version` 同步为该版本号；
+- 部署后若 XML 中找不到可用的 `process`，自动删除该次部署，避免 `ACT_RE_*` 残留无效版本；
+- 有租户上下文时按租户部署，防止不同租户同编码流程被当成同一流程的版本；
+- 部署与业务写操作在同一事务内，任一步失败整体回滚；
+- 入库/部署前自动清洗悬空引用（`BpmnXmlSanitizer`）：设计器删除节点后残留的
+  `sequenceFlow`（sourceRef/targetRef 指向已删除元素、且没有 DI）会导致引擎校验报
+  `IDREF 'xxx' 没有 ID/IDREF 绑定`，清洗会移除这类连线及其 `incoming`/`outgoing`、
+  `BPMNEdge` 引用，并把清洗后的 XML 回写库中，保证设计器下次加载内容合法。
+
 ## 后续可扩展方向
 
-- 流程定义部署接口（BPMN 上传 / 校验）
 - 流程实例启动、任务签收 / 办结、候选人与候选组
 - 历史流程 / 任务查询
 - 与 uc 的用户 / 组织（候选人）打通

@@ -60,6 +60,7 @@ create table `flow_template`
     `icon`           varchar(256)  not null default '' comment '图标',
     `form_id`        bigint unsigned null comment '关联表单ID',
     `flowable_def_id` varchar(128) null comment 'Flowable 流程定义ID（部署后返回）',
+    `bpmn_xml`       text         null comment 'BPMN 2.0 流程定义XML（设计器产物，部署时以此为源）',
     `version`        int           not null default 1 comment '版本号',
     `priority`       int           not null default 0 comment '显示顺序（升序）',
     `status`         varchar(16)   not null default 'DRAFT' comment '状态：DRAFT / ENABLED / DISABLED',

@@ -62,6 +62,8 @@ export interface TemplateDTO extends BaseDTO {
   ownerId?: null | number;
   /** 流程管理员姓名 */
   ownerName?: null | string;
+  /** BPMN 2.0 流程定义 XML（流程设计器产物，部署时以此为源） */
+  bpmnXml?: string;
   /** 显示顺序（升序） */
   priority?: number;
   /** 可发起的数据范围 */
@@ -140,6 +142,8 @@ export interface TemplateUpsertParams extends BaseUpsertParams {
   ownerId?: number;
   /** 流程管理员姓名 */
   ownerName?: string;
+  /** BPMN 2.0 流程定义 XML（流程设计器保存时传入） */
+  bpmnXml?: string;
   /** 显示顺序（升序） */
   priority?: number;
   /** 可发起的数据范围 */
@@ -186,12 +190,25 @@ export async function getTemplateDetailApi(id: number) {
 /**
  * 新增/修改流程（幂等 upsert）
  * @description POST /template/upsert：带 id 更新，不带 id 新增；
- * 请求体仅含业务字段，审计字段由后端注入
+ * 请求体仅含业务字段，审计字段由后端注入。
+ * 带 bpmnXml 时仅保存设计，不会部署到 Flowable（发布请调用 deployTemplateApi）。
  */
 export async function upsertTemplateApi(params: TemplateUpsertParams) {
   return requestClient.post<{ template: TemplateDTO }>(
     '/flow/template/upsert',
     params,
+  );
+}
+
+/**
+ * 发布流程定义到 Flowable
+ * @description POST /template/deploy：部署模板当前 bpmnXml，回写 flowableDefId（流程定义ID），
+ * version 同步为流程定义版本（同一编码重复发布递增）
+ */
+export async function deployTemplateApi(id: number) {
+  return requestClient.post<{ template: TemplateDTO }>(
+    '/flow/template/deploy',
+    { id },
   );
 }
 

@@ -22,7 +22,7 @@ import java.util.Set;
  * 审批流程定义（模板）查询与维护。
  * <p>
  * 模板为扁平单表（非树形），归属某个流程分类（categoryId 必填）；
- * flowableDefId 由流程部署后回写，不接受前端传入；version 随流程定义发布递增，编辑基础信息不变。
+ * flowableDefId 由手动发布（deploy）后回写，不接受前端传入；version 随流程定义发布递增，编辑基础信息不变。
  * 请求/返回模型一律定义在 Service 接口内部，Controller 只定义自己的 HTTP 请求体并 toReq() 转换。
  */
 public interface TemplateService {
@@ -37,6 +37,11 @@ public interface TemplateService {
     List<Map<String, Object>> stat(StatReq statReq);
 
     UpsertDTO upsert(UpsertReq upsertReq);
+
+    /**
+     * 将模板当前的 BPMN 定义部署到 Flowable，并回写 flowableDefId / version
+     */
+    DeployDTO deploy(DeployReq deployReq);
 
     @Data
     @Builder
@@ -110,6 +115,27 @@ public interface TemplateService {
     @NoArgsConstructor
     @AllArgsConstructor
     class UpsertDTO {
+        TemplateDTO template;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class DeployReq {
+        /** 流程模板ID */
+        Long id;
+        WebOperator operator;
+    }
+
+    /**
+     * 部署结果：template 已回写 flowableDefId / version
+     */
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class DeployDTO {
         TemplateDTO template;
     }
 

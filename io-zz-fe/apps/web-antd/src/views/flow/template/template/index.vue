@@ -35,6 +35,7 @@ import {
   getTemplateStatusOptions,
 } from '#/api';
 
+import TemplateDesign from './design/index.vue';
 import TemplateDetail from './detail.vue';
 import TemplateUpsert from './upsert.vue';
 
@@ -80,12 +81,20 @@ const upsertOpen = ref(false);
 /** 编辑时的流程 ID，undefined 表示新增 */
 const upsertId = ref<number>();
 
+/** ---------- 流程设计抽屉 ---------- */
+const designOpen = ref(false);
+/** 待设计的流程 ID */
+const designId = ref<number>();
+/** 设计器实例：抽屉底栏按钮通过它提交 */
+const designRef = ref<InstanceType<typeof TemplateDesign>>();
+
 /** 列表列定义 */
 const columns: TableColumnsType = [
   { dataIndex: 'name', key: 'name', title: '流程名称', minWidth: 160 },
   { dataIndex: 'code', key: 'code', title: '流程编码', width: 160 },
   { dataIndex: 'categoryId', key: 'categoryId', title: '所属分类', width: 140 },
   { dataIndex: 'formId', key: 'formId', title: '关联表单', width: 140 },
+  { dataIndex: 'bpmnXml', key: 'bpmnXml', title: '设计', width: 100 },
   { dataIndex: 'version', key: 'version', title: '版本', width: 80 },
   { dataIndex: 'status', key: 'status', title: '状态', width: 100 },
   { dataIndex: 'priority', key: 'priority', title: '排序', width: 80 },
@@ -277,6 +286,27 @@ function handleUpsertCancel() {
   upsertOpen.value = false;
 }
 
+/** 打开流程设计抽屉（仅面向已存在的流程） */
+function openDesign(row: TemplateDTO) {
+  designId.value = row.id;
+  designOpen.value = true;
+}
+
+/** 底栏保存：校验与提交由设计器组件内部完成，成功后由其 emit success 关闭抽屉 */
+async function handleDesignSave() {
+  await designRef.value?.submit();
+}
+
+function handleDesignSuccess() {
+  designOpen.value = false;
+  loadData();
+}
+
+/** 取消：仅关闭设计抽屉 */
+function handleDesignCancel() {
+  designOpen.value = false;
+}
+
 onMounted(async () => {
   // 状态字典走 web-options 缓存，含内置兜底，不会抛错
   statusOptions.value = await getTemplateStatusOptions();
@@ -383,10 +413,18 @@ onMounted(async () => {
           <template v-if="column.key === 'modifyTime'">
             {{ formatDateTime((record as TemplateDTO).modifyTime) }}
           </template>
+          <template v-if="column.key === 'bpmnXml'">
+            <Tag :color="(record as TemplateDTO).bpmnXml ? 'success' : 'default'">
+              {{ (record as TemplateDTO).bpmnXml ? '已设计' : '未设计' }}
+            </Tag>
+          </template>
           <template v-if="column.key === 'operation'">
             <Space size="small">
               <Button size="small" type="link" @click="openDetail(record as TemplateDTO)">
                 详情
+              </Button>
+              <Button size="small" type="link" @click="openDesign(record as TemplateDTO)">
+                设计
               </Button>
               <Button size="small" type="link" @click="openEdit(record as TemplateDTO)">
                 修改
@@ -439,5 +477,53 @@ onMounted(async () => {
         </Space>
       </template>
     </Drawer>
+
+    <!-- 流程设计抽屉（bpmn-js 设计器） -->
+    <Drawer
+      v-model:open="designOpen"
+      class="flow-design-drawer"
+      destroy-on-close
+      placement="right"
+      title="流程设计"
+      width="90%"
+    >
+      <TemplateDesign
+        v-if="designOpen"
+        ref="designRef"
+        :id="designId"
+        @success="handleDesignSuccess"
+      />
+      <!-- 底栏固定：画布滚动时按钮始终可见 -->
+      <template #footer>
+        <Space class="flex w-full justify-end">
+          <Button :disabled="!!designRef?.saving" @click="handleDesignCancel">
+            取消
+          </Button>
+          <Button :loading="!!designRef?.saving" type="primary" @click="handleDesignSave">
+            保存设计
+          </Button>
+        </Space>
+      </template>
+    </Drawer>
   </Page>
 </template>
+
+<style scoped>
+/* 流程设计抽屉：wrapper-body 纵向 flex，body 区域铺满、无 padding，让设计器占满画布 */
+.flow-design-drawer :deep(.ant-drawer-content) {
+  height: 100%;
+}
+
+.flow-design-drawer :deep(.ant-drawer-wrapper-body) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.flow-design-drawer :deep(.ant-drawer-body) {
+  flex: 1 1 auto;
+  overflow: hidden;
+  padding: 0;
+  position: relative;
+}
+</style>

@@ -24,7 +24,8 @@ import java.util.Set;
  * 审批流程定义（模板）管理端接口。
  * <p>
  * 模板为扁平单表：归属某个流程分类（categoryId 必填），可关联表单（formId 可选）；
- * flowableDefId 由流程部署后回写、version 随发布递增，均不通过 /upsert 传入。
+ * bpmnXml 为流程设计器产物（/upsert 传入保存）；flowableDefId 由手动发布（/deploy）后回写、
+ * version 随发布递增，均不通过 /upsert 传入。
  */
 @RestController
 @RequestMapping("/template")
@@ -75,6 +76,33 @@ public class TemplateController {
     }
 
     /**
+     * 发布流程：把模板当前的 BPMN 定义部署到 Flowable，并回写 flowableDefId / version。
+     * <p>
+     * 保存设计（/upsert 带 bpmnXml）只落库不部署，流程定义统一通过本接口手动发布。
+     */
+    @PostMapping("/deploy")
+    public TemplateService.DeployDTO deploy(
+            @RequestBody @Validated DeployReq req, WebOperator operator) {
+        return templateService.deploy(req.toReq(operator));
+    }
+
+    /**
+     * 发布请求体
+     */
+    @Data
+    static class DeployReq {
+        /** 流程模板ID */
+        Long id;
+
+        public TemplateService.DeployReq toReq(WebOperator operator) {
+            return TemplateService.DeployReq.builder()
+                    .id(id)
+                    .operator(operator)
+                    .build();
+        }
+    }
+
+    /**
      * HTTP 层请求体：字段命名对前端友好，toReq() 转成 Service 领域模型。
      */
     @Data
@@ -102,6 +130,10 @@ public class TemplateController {
         Set<Template.Feature> enabledFeatures;
         /** 本次清除的特性位 */
         Set<Template.Feature> disabledFeatures;
+        /**
+         * BPMN 2.0 流程定义 XML（流程设计器保存时传入；flowableDefId 由部署后回写，不接受传入）
+         */
+        String bpmnXml;
 
         public TemplateService.UpsertReq toReq(WebOperator operator) {
             return TemplateService.UpsertReq.builder()
@@ -119,6 +151,7 @@ public class TemplateController {
                             .dataScopeIds(dataScopeIds)
                             .ownerId(ownerId)
                             .ownerName(ownerName)
+                            .bpmnXml(bpmnXml)
                             .build())
                     .enableFeatures(enabledFeatures)
                     .disableFeatures(disabledFeatures)
