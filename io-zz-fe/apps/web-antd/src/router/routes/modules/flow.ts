@@ -1,7 +1,7 @@
 import type { RouteRecordRaw } from 'vue-router';
 
 /**
- * 流程中心 > 模板 > 表单管理/分类管理/流程定义（开发/测试临时入口）
+ * 流程中心 > 模板（表单管理/分类管理/流程定义）与流程实例（发起/我的申请/待办审批）
  * @description 生产环境菜单由后端 /mine/resource 动态生成，本文件仅提供本地开发访问入口；
  * 后端资源表正式录入对应菜单后可删除。
  */
@@ -32,6 +32,33 @@ const flowRoutes: RouteRecordRaw[] = [
     },
     name: 'FlowTemplate',
     path: '/flow/template',
+  },
+  {
+    component: () => import('#/views/flow/instance/start/index.vue'),
+    meta: {
+      icon: 'lucide:rocket',
+      title: '发起流程',
+    },
+    name: 'FlowInstanceStart',
+    path: '/flow/instance/start',
+  },
+  {
+    component: () => import('#/views/flow/instance/mine/index.vue'),
+    meta: {
+      icon: 'lucide:file-clock',
+      title: '我的申请',
+    },
+    name: 'FlowInstanceMine',
+    path: '/flow/instance/mine',
+  },
+  {
+    component: () => import('#/views/flow/instance/task/index.vue'),
+    meta: {
+      icon: 'lucide:list-checks',
+      title: '待办审批',
+    },
+    name: 'FlowInstanceTask',
+    path: '/flow/instance/task',
   },
 ];
 

@@ -1,0 +1,71 @@
+### 下拉选项
+POST http://127.0.0.1:8094/instance/web-options
+Content-Type: application/json
+
+### 可发起的流程（已启用 + 已发布 + 非只能系统发起）
+POST http://127.0.0.1:8094/instance/startable
+Content-Type: application/json
+
+### 我的申请（分页；applicantId 为当前登录用户ID）
+POST http://127.0.0.1:8094/instance/page
+Content-Type: application/json
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "applicantId": 1
+}
+
+### 申请单列表（按标题模糊 + 状态过滤）
+POST http://127.0.0.1:8094/instance/list
+Content-Type: application/json
+
+{
+  "titleLike": "请假",
+  "status": "RUNNING",
+  "limitSize": 50
+}
+
+### 申请单详情（needTasks=true 返回审批流水）
+POST http://127.0.0.1:8094/instance/detail
+Content-Type: application/json
+
+{
+  "id": 1,
+  "needTasks": true
+}
+
+### 发起流程（模板必须已启用且已发布；formData 同步作为流程变量）
+POST http://127.0.0.1:8094/instance/start
+Content-Type: application/json
+
+{
+  "templateId": 1,
+  "title": "张三的请假申请",
+  "formData": {
+    "reason": "家中有事",
+    "days": 2
+  }
+}
+
+### 撤销申请（仅发起人本人、审批中的实例）
+POST http://127.0.0.1:8094/instance/cancel
+Content-Type: application/json
+
+{
+  "id": 1
+}
+
+### 统计（按状态分组）
+POST http://127.0.0.1:8094/instance/stat
+Content-Type: application/json
+
+{
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "*", "alias": "total"}
+    ],
+    "groupByFields": ["status"]
+  }
+}

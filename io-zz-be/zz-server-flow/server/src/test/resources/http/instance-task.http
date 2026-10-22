@@ -1,0 +1,82 @@
+### 下拉选项
+POST http://127.0.0.1:8094/instance-task/web-options
+Content-Type: application/json
+
+### 我的待办（mine=true + assigneeId=当前登录用户ID：指定给我的 + 公共待办）
+POST http://127.0.0.1:8094/instance-task/page
+Content-Type: application/json
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "status": "PENDING",
+  "mine": true,
+  "assigneeId": 1,
+  "needInstance": true
+}
+
+### 我的已办
+POST http://127.0.0.1:8094/instance-task/page
+Content-Type: application/json
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "status": "DONE",
+  "mine": true,
+  "assigneeId": 1,
+  "needInstance": true
+}
+
+### 某申请单的审批流水（按办理顺序）
+POST http://127.0.0.1:8094/instance-task/list
+Content-Type: application/json
+
+{
+  "instanceId": 1,
+  "limitSize": 100
+}
+
+### 任务详情（needInstance=true 返回申请单信息与表单数据）
+POST http://127.0.0.1:8094/instance-task/detail
+Content-Type: application/json
+
+{
+  "id": 1,
+  "needInstance": true
+}
+
+### 审批：同意（推进流程；走完所有节点后实例置为已通过）
+POST http://127.0.0.1:8094/instance-task/approve
+Content-Type: application/json
+
+{
+  "id": 1,
+  "action": "APPROVED",
+  "comment": "同意"
+}
+
+### 审批：驳回（终止流程实例，实例置为已驳回）
+POST http://127.0.0.1:8094/instance-task/approve
+Content-Type: application/json
+
+{
+  "id": 1,
+  "action": "REJECTED",
+  "comment": "材料不全，驳回"
+}
+
+### 统计（按状态分组）
+POST http://127.0.0.1:8094/instance-task/stat
+Content-Type: application/json
+
+{
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "*", "alias": "total"}
+    ],
+    "groupByFields": ["status"]
+  }
+}

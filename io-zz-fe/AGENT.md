@@ -228,3 +228,27 @@ agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新
   - 知识文档（document）：新增/编辑表单提供「上传文档 / 输入内容」两种来源（互斥提交）——上传走通用上传组件 `src/components/uploader/BackendUploader.vue`（`/infra/oss/file/upload`，bizType=`rag-document`，未指定 OSS 桶时 `allow-no-bucket` 由后端默认处理），成功返回的 `previewUrl`/`url` 回填 `fileUrl`；输入内容则直接写 `rawContent`。
   - 字段（名称/标签/状态/向量维度/距离度量/数据源连接凭证等）以后端 OpenAPI 定义为准，编写时实时查看 §8 的 `v3/api-docs`。
   - 召回数量 topK 与相似度阈值已从「知识集合」迁移到「智能体-知识库绑定」（`knowledges[]` 子项）上，绑定时设置、该知识库下所有集合共用。
+
+---
+
+## 9. 流程业务域（flow）后端 API
+
+流程域对接 flow-server（Flowable 8 引擎）。代理前缀 `/api/flow` → `http://localhost:8094`；鉴权复用 uc 登录令牌。约定与 system/uc 一致：POST + JSON body、upsert 幂等、审计字段由后端登录上下文注入、前端不传。
+
+- 前端封装位置：`apps/web-antd/src/api/flow/`（category / form / template / **instance** / **instance-task**）。
+- 页面位置：`apps/web-antd/src/views/flow/`：
+  - `template/`：流程分类（category）、表单管理（form，含表单设计器）、流程定义（template，含简易流程设计器）；
+  - `instance/start/`：发起流程（OA 协同办公式布局：左侧全量流程分类菜单 + 右侧已发布流程宫格，「最近使用」按当前用户最近发起的实例排序；点击流程 → 抽屉填申请标题 + 动态表单 → 提交启动 Flowable 实例）；
+  - `instance/mine/`：我的申请（列表 + 详情抽屉：表单内容只读 + 审批流水 Timeline，支持撤销）；
+  - `instance/task/`：待办审批 / 已办（Tabs 切换，详情抽屉内同意 / 驳回）。
+- 动态表单：`views/flow/instance/components/flow-form.vue` 按表单设计器产物（FormItem[]）渲染 AntD 控件，编辑模式暴露 `validate()/getValues()`，只读模式渲染信息网格；条目类型见 `FormItem.Type` 白名单，divider 跳过绑定，未知类型兜底单行文本。
+- 流程实例（申请单）接口：`POST /flow/instance/{startable,start,page,list,detail,cancel,web-options}`；审批任务接口：`POST /flow/instance-task/{page,list,detail,approve,stat,web-options}`。
+- 关键语义：
+  - 「我的申请」传 `applicantId`（当前登录用户ID，取 `useUserStore().userInfo.userId`）；列表可传 `needTasks=true` 展示「当前审批」；
+  - 「待办/已办」传 `mine=true` + `assigneeId`（当前用户），语义为 assignee = 我 **或** 公共待办（未指定审批人，任一用户可签收办理）；
+  - 发起时 `formData`（按 FormItem.code 为键）同时作为流程变量，条件分支表达式可引用；
+  - 实例状态 `RUNNING/APPROVED/REJECTED/CANCELLED`；任务状态 `PENDING/DONE/CANCELLED`，办理动作 `APPROVED/REJECTED`；
+  - 审批人姓名后端不存储（公共待办办理时回填办理人），展示时按 assigneeId 调 `/uc/user/page`（ids）批量反查。
+- 流程模板（template）设计产物为 `bpmnXml`：保存（upsert 带 bpmnXml）只落库不部署，发布走 `POST /flow/template/deploy` 回写 `flowableDefId/version`；可发起列表（`/instance/startable`）只含已启用 + 已发布 + 非「只能系统发起」的流程。
+
+---
