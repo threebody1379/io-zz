@@ -239,8 +239,9 @@ agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新
 - 页面位置：`apps/web-antd/src/views/flow/`：
   - `template/`：流程分类（category）、表单管理（form，含表单设计器）、流程定义（template，含简易流程设计器）；
   - `instance/start/`：发起流程（OA 协同办公式布局：左侧全量流程分类菜单 + 右侧已发布流程宫格，「最近使用」按当前用户最近发起的实例排序；点击流程 → 抽屉填申请标题 + 动态表单 → 提交启动 Flowable 实例）；
-  - `instance/mine/`：我的申请（列表 + 详情抽屉：表单内容只读 + 审批流水 Timeline，支持撤销）；
-  - `instance/task/`：待办审批 / 已办（Tabs 切换，详情抽屉内同意 / 驳回）。
+  - `instance/mine/`：我的申请（列表 + 详情抽屉，支持撤销）；
+  - `instance/task/`：待办审批 / 已办（Tabs 切换，详情抽屉内同意 / 驳回）；
+  - `instance/components/instance-detail.vue`：实例详情共享组件（两个详情抽屉共用），三个页签——**单据信息**（申请单基本信息 + 关联表单按设计器产物动态只读渲染）、**审批信息**（审批发起人信息 + 审批节点办理记录表：节点/审批人/办理结果/办理时间/审批意见）、**流程图**（按模板 `bpmnXml` 经 `parseSimpleModel` 还原节点串模型，由 `flow-diagram.vue` + 递归组件 `flow-diagram-node.vue` 只读渲染「发起人 → 节点串 → 流程结束」；旧版 BPMN 无法还原时提示并展示 XML 原文；切到该页签才懒加载 `/template/detail`）；
 - 动态表单：`views/flow/instance/components/flow-form.vue` 按表单设计器产物（FormItem[]）渲染 AntD 控件，编辑模式暴露 `validate()/getValues()`，只读模式渲染信息网格；条目类型见 `FormItem.Type` 白名单，divider 跳过绑定，未知类型兜底单行文本。
 - 流程实例（申请单）接口：`POST /flow/instance/{startable,start,page,list,detail,cancel,web-options}`；审批任务接口：`POST /flow/instance-task/{page,list,detail,approve,stat,web-options}`。
 - 关键语义：

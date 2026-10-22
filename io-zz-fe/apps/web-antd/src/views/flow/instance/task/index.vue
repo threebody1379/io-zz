@@ -205,7 +205,7 @@ onMounted(() => {
       destroy-on-close
       placement="right"
       title="审批详情"
-      width="720px"
+      width="860px"
     >
       <InstanceTaskDetail v-if="detailOpen" :id="detailId" @success="handleApproveSuccess" />
       <template #footer>

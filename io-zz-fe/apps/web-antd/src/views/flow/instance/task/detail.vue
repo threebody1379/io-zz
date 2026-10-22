@@ -1,11 +1,11 @@
 <script setup lang="ts">
 /**
  * 审批任务详情抽屉内容
- * @description 展示申请信息、表单内容（只读）与审批流水，待办任务可填写审批意见并
- * 同意 / 驳回；办理结果由后端推进或终止流程，成功后由父级关闭抽屉并刷新列表。
+ * @description 申请单内容（单据信息 / 审批信息 / 流程图）复用共享组件 InstanceDetail；
+ * 待办任务在下方填写审批意见并同意 / 驳回，办理结果由后端推进或终止流程，
+ * 成功后由父级关闭抽屉并刷新列表。
  */
 import type {
-  FormItem,
   InstanceDTO,
   InstanceTaskAction,
   InstanceTaskDTO,
@@ -13,18 +13,17 @@ import type {
 
 import { computed, ref, watch } from 'vue';
 
-import { Button, Form, Input, message, Space, Spin, Timeline } from 'ant-design-vue';
+import { Button, Form, Input, message, Space, Spin, Tag } from 'ant-design-vue';
 
 import {
   approveInstanceTaskApi,
-  getFormDetailApi,
   getInstanceDetailApi,
   getInstanceTaskDetailApi,
   getUserPageApi,
 } from '#/api';
 import { formatDateTime } from '#/utils/time';
 
-import FlowForm from '../components/flow-form.vue';
+import InstanceDetail from '../components/instance-detail.vue';
 
 const props = defineProps<{
   /** 审批任务ID，undefined 时清空 */
@@ -45,46 +44,21 @@ const detailData = ref<InstanceTaskDTO | null>(null);
 /** 申请单详情（审批流水，按 instanceId 单独加载） */
 const instanceData = ref<InstanceDTO | null>(null);
 
-/** 表单条目（按申请单 formId 加载，用于只读渲染表单内容） */
-const formItems = ref<FormItem[]>([]);
-
 /** 审批意见 */
 const comment = ref('');
 
-/** 审批人ID → 姓名（批量反查） */
+/** 审批人ID → 姓名（批量反查，审批操作区展示用） */
 const assigneeNameMap = ref<Map<number, string>>(new Map());
 
 /** 是否待办（展示审批操作） */
 const isPending = computed(() => detailData.value?.status === 'PENDING');
 
-/** 审批人展示 */
+/** 当前任务审批人展示 */
 function assigneeText(assigneeId?: null | number) {
   if (!assigneeId) {
     return '未指定审批人';
   }
   return assigneeNameMap.value.get(assigneeId) ?? `#${assigneeId}`;
-}
-
-/** 任务状态 → 文本 */
-function taskStatusText(task: InstanceTaskDTO) {
-  if (task.status === 'DONE') {
-    return task.action === 'REJECTED' ? '已驳回' : '已同意';
-  }
-  if (task.status === 'CANCELLED') {
-    return '已取消';
-  }
-  return '待审批';
-}
-
-/** 任务状态 → 时间线颜色 */
-function taskColor(task: InstanceTaskDTO) {
-  if (task.status === 'DONE') {
-    return task.action === 'REJECTED' ? 'red' : 'green';
-  }
-  if (task.status === 'CANCELLED') {
-    return 'gray';
-  }
-  return 'blue';
 }
 
 /** 批量反查审批人姓名（失败回退展示 ID） */
@@ -110,27 +84,12 @@ async function loadAssigneeNames(tasks: InstanceTaskDTO[]) {
   }
 }
 
-/** 加载表单条目 */
-async function loadFormItems(formId?: null | number) {
-  formItems.value = [];
-  if (!formId) {
-    return;
-  }
-  try {
-    const detail = await getFormDetailApi(formId);
-    formItems.value = detail.items ?? [];
-  } catch {
-    // 表单加载失败时表单内容区显示空态
-  }
-}
-
 watch(
   () => props.id,
   async (id) => {
     loading.value = true;
     detailData.value = null;
     instanceData.value = null;
-    formItems.value = [];
     comment.value = '';
     try {
       if (id === undefined || !Number.isInteger(id) || id <= 0) {
@@ -139,16 +98,13 @@ watch(
       const detail = await getInstanceTaskDetailApi(id);
       detailData.value = detail;
       const instanceId = detail.instance?.id;
-      // 申请单详情（审批流水）直接 await：后续展示与姓名反查都依赖它
+      // 申请单详情（审批流水）直接 await：后续展示都依赖它
       const instanceDetail = instanceId ? await getInstanceDetailApi(instanceId) : null;
       instanceData.value = instanceDetail;
-      // 表单条目与审批人姓名反查并行，失败不阻塞主流程
-      await Promise.all([
-        loadFormItems(detail.instance?.formId),
-        loadAssigneeNames([
-          ...(detail.assigneeId ? [detail] : []),
-          ...(instanceDetail?.tasks ?? []),
-        ]),
+      // 审批人姓名反查失败不阻塞主流程
+      await loadAssigneeNames([
+        ...(detail.assigneeId ? [detail] : []),
+        ...(instanceDetail?.tasks ?? []),
       ]);
     } catch {
       // 错误提示由请求层统一处理
@@ -189,64 +145,8 @@ async function handleApprove(action: InstanceTaskAction) {
 <template>
   <Spin :spinning="loading">
     <template v-if="detailData">
-      <!-- 申请信息 -->
-      <section>
-        <div class="mb-3 flex items-center gap-2">
-          <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
-          <span class="text-sm font-semibold">申请信息</span>
-        </div>
-        <div class="grid grid-cols-2 gap-x-6 gap-y-4">
-          <div>
-            <div class="text-xs text-muted-foreground">申请单号</div>
-            <div class="mt-1 break-all text-sm">
-              {{ detailData.instance?.code || '-' }}
-            </div>
-          </div>
-          <div>
-            <div class="text-xs text-muted-foreground">申请标题</div>
-            <div class="mt-1 break-all text-sm">
-              {{ detailData.instance?.title || '-' }}
-            </div>
-          </div>
-          <div>
-            <div class="text-xs text-muted-foreground">所属流程</div>
-            <div class="mt-1 break-all text-sm">
-              {{ detailData.instance?.templateName || '-' }}
-            </div>
-          </div>
-          <div>
-            <div class="text-xs text-muted-foreground">发起人</div>
-            <div class="mt-1 break-all text-sm">
-              {{ detailData.instance?.applicantName || '-' }}
-            </div>
-          </div>
-          <div>
-            <div class="text-xs text-muted-foreground">发起时间</div>
-            <div class="mt-1 break-all text-sm">
-              {{ formatDateTime(detailData.instance?.startTime) }}
-            </div>
-          </div>
-          <div>
-            <div class="text-xs text-muted-foreground">当前节点</div>
-            <div class="mt-1 break-all text-sm">{{ detailData.nodeName || '-' }}</div>
-          </div>
-        </div>
-      </section>
-
-      <div class="my-5 border-t border-dashed border-border"></div>
-
-      <!-- 表单内容 -->
-      <section>
-        <div class="mb-3 flex items-center gap-2">
-          <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
-          <span class="text-sm font-semibold">表单内容</span>
-        </div>
-        <FlowForm
-          :items="formItems"
-          readonly
-          :value="detailData.instance?.formData"
-        />
-      </section>
+      <!-- 申请单详情页签：单据信息 / 审批信息 / 流程图 -->
+      <InstanceDetail v-if="instanceData" :instance="instanceData" />
 
       <div class="my-5 border-t border-dashed border-border"></div>
 
@@ -254,9 +154,12 @@ async function handleApprove(action: InstanceTaskAction) {
       <section v-if="isPending">
         <div class="mb-3 flex items-center gap-2">
           <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
-          <span class="text-sm font-semibold">审批意见</span>
+          <span class="text-sm font-semibold">审批操作</span>
         </div>
         <Form :label-col="{ span: 4 }" :wrapper-col="{ span: 20 }">
+          <Form.Item label="审批节点">
+            <span class="text-sm">{{ detailData.nodeName || '-' }}</span>
+          </Form.Item>
           <Form.Item label="审批人">
             <span class="text-sm">{{ assigneeText(detailData.assigneeId) }}</span>
           </Form.Item>
@@ -269,7 +172,7 @@ async function handleApprove(action: InstanceTaskAction) {
             />
           </Form.Item>
         </Form>
-        <div class="flex justify-end gap-2">
+        <div class="flex justify-end">
           <Space>
             <Button :loading="saving" danger @click="handleApprove('REJECTED')">
               驳回
@@ -281,31 +184,36 @@ async function handleApprove(action: InstanceTaskAction) {
         </div>
       </section>
 
-      <div class="my-5 border-t border-dashed border-border"></div>
-
-      <!-- 审批流水 -->
-      <section>
+      <!-- 本人办理结果（已办） -->
+      <section v-else>
         <div class="mb-3 flex items-center gap-2">
           <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
-          <span class="text-sm font-semibold">审批流水</span>
+          <span class="text-sm font-semibold">本人办理结果</span>
         </div>
-        <Timeline v-if="(instanceData?.tasks ?? []).length > 0">
-          <Timeline.Item
-            v-for="task in instanceData?.tasks"
-            :key="task.id"
-            :color="taskColor(task)"
-          >
-            <div class="text-sm font-medium">{{ task.nodeName }}</div>
-            <div class="mt-1 text-xs text-muted-foreground">
-              {{ assigneeText(task.assigneeId) }} · {{ taskStatusText(task) }}
-              <span v-if="task.dealTime"> · {{ formatDateTime(task.dealTime) }}</span>
+        <div class="grid grid-cols-2 gap-x-6 gap-y-4">
+          <div>
+            <div class="text-xs text-muted-foreground">审批节点</div>
+            <div class="mt-1 break-all text-sm">{{ detailData.nodeName || '-' }}</div>
+          </div>
+          <div>
+            <div class="text-xs text-muted-foreground">办理结果</div>
+            <div class="mt-1">
+              <Tag :color="detailData.action === 'REJECTED' ? 'error' : 'success'">
+                {{ detailData.action === 'REJECTED' ? '已驳回' : '已同意' }}
+              </Tag>
             </div>
-            <div v-if="task.comment" class="mt-1 break-all text-sm">
-              审批意见：{{ task.comment }}
+          </div>
+          <div>
+            <div class="text-xs text-muted-foreground">办理时间</div>
+            <div class="mt-1 break-all text-sm">
+              {{ formatDateTime(detailData.dealTime) }}
             </div>
-          </Timeline.Item>
-        </Timeline>
-        <div v-else class="text-sm text-muted-foreground">暂无审批记录</div>
+          </div>
+          <div>
+            <div class="text-xs text-muted-foreground">审批意见</div>
+            <div class="mt-1 break-all text-sm">{{ detailData.comment || '-' }}</div>
+          </div>
+        </div>
       </section>
     </template>
   </Spin>

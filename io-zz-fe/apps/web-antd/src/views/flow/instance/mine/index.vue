@@ -325,7 +325,7 @@ onMounted(async () => {
       v-model:open="detailOpen"
       placement="right"
       title="申请详情"
-      width="720px"
+      width="860px"
     >
       <InstanceDetail :id="detailId" />
       <template #footer>
