@@ -478,7 +478,7 @@ onMounted(async () => {
       </template>
     </Drawer>
 
-    <!-- 流程设计抽屉（bpmn-js 设计器） -->
+    <!-- 流程设计抽屉（节点串设计器） -->
     <Drawer
       v-model:open="designOpen"
       class="flow-design-drawer"

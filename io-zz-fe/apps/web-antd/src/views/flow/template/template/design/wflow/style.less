@@ -1,0 +1,28 @@
+/**
+ * wflow 流程设计器全局样式
+ * @description 需要在非 scoped 样式块引入一次：覆盖 element-plus 的 drawer 内边距、
+ * 节点校验错误态（参考 wflow-web-next 的 global.css / theme.less）
+ */
+@import (reference) './theme.less';
+
+.w-node-err {
+  border-color: var(--el-color-danger) !important;
+  box-shadow: 0 0 0 3px rgba(245, 108, 108, 0.12) !important;
+}
+
+/* 节点配置抽屉：头部与内容区留白收紧 */
+.w-drawer .el-drawer__header {
+  padding: 12px 16px !important;
+  margin-bottom: 0 !important;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.w-drawer .el-drawer__body {
+  padding: 12px 16px 16px;
+}
+
+/* 节点配置面板内的分区标题 */
+.w-drawer .el-form-item__label {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}

@@ -1,0 +1,387 @@
+/**
+ * 简易流程模型 ↔ BPMN XML
+ * @description 设计态用节点串模型，部署态必须是 BPMN XML：
+ * - compileSimpleModel：模型编译成带 DI 的 BPMN（顺序节点直连；分支编译为网关 + 多条分支 + 汇聚网关）
+ * - 模型本身以 base64 内嵌到 process 的 documentation，下次打开可无损还原
+ * - parseSimpleModel：从 XML 还原模型；parse 不到（历史 BPMN / 高级模式产物）返回 null
+ */
+
+import type { SimpleBranch, SimpleFlowModel, SimpleFlowNode } from './model';
+import { isGatewayNode } from './model';
+
+/** 内嵌模型标记（documentation 前缀） */
+export const SIMPLE_MODEL_MARKER = 'ZZ_SIMPLE_MODEL:';
+
+/** 卡片尺寸与布局间距（与设计器卡片视觉一致） */
+const NODE_W = 280;
+const NODE_H = 88;
+const END_W = 180;
+const END_H = 52;
+const GAP_Y = 90;
+const COL_GAP = 60;
+const START_Y = 80;
+const CENTER_X = 400;
+
+/** 布局元素（画布坐标） */
+interface LayoutEl {
+  h: number;
+  id: string;
+  w: number;
+  x: number;
+  y: number;
+}
+
+/** XML 转义（名称/备注等文本） */
+function escapeXml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&apos;');
+}
+
+/** 合法 BPMN 元素 id（NCName） */
+function toElementId(raw: string, fallback: string): string {
+  const sanitized = (raw || fallback).replaceAll(/[^\w.-]/g, '_');
+  return /^[A-Za-z_]/.test(sanitized) ? sanitized : `n_${sanitized}`;
+}
+
+/** UTF-8 字符串 → base64 */
+function encodeBase64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  bytes.forEach((byte) => {
+    binary += String.fromCodePoint(byte);
+  });
+  return btoa(binary);
+}
+
+/** base64 → UTF-8 字符串 */
+function decodeBase64(encoded: string): string {
+  const binary = atob(encoded);
+  const bytes = Uint8Array.from(binary, (char) => char.codePointAt(0) ?? 0);
+  return new TextDecoder().decode(bytes);
+}
+
+/** 条件表达式：用户未写 ${} 时自动包裹 */
+function normalizeExpression(raw?: string): string {
+  const value = (raw ?? '').trim();
+  if (!value) {
+    return '';
+  }
+  if (value.startsWith('${') || value.startsWith('#{')) {
+    return value;
+  }
+  return `\${${value}}`;
+}
+
+/**
+ * 编译为 BPMN XML
+ * @param model 简易流程模型
+ * @param options processId（部署后的流程 Key）/ processName
+ */
+export function compileSimpleModel(
+  model: SimpleFlowModel,
+  options: { processId: string; processName: string },
+): string {
+  const body: string[] = [];
+  const shapes: string[] = [];
+  const edges: string[] = [];
+
+  let flowSeq = 0;
+
+  const addShape = (element: LayoutEl): void => {
+    shapes.push(
+      `      <bpmndi:BPMNShape id="BPMNShape_${element.id}" bpmnElement="${element.id}">\n` +
+        `        <omgdc:Bounds x="${Math.round(element.x)}" y="${Math.round(element.y)}" width="${element.w}" height="${element.h}" />\n` +
+        '      </bpmndi:BPMNShape>',
+    );
+  };
+
+  /** 两点之间的连线折点（异列走 Z 字形） */
+  const waypointsOf = (source: LayoutEl, target: LayoutEl): string => {
+    const sourceCx = source.x + source.w / 2;
+    const targetCx = target.x + target.w / 2;
+    const sourceBottom = source.y + source.h;
+    const targetTop = target.y;
+    const points: { x: number; y: number }[] = [];
+    if (Math.abs(sourceCx - targetCx) < 1) {
+      points.push(
+        { x: sourceCx, y: sourceBottom },
+        { x: targetCx, y: targetTop },
+      );
+    } else {
+      const midY = Math.round(sourceBottom + (targetTop - sourceBottom) / 2);
+      points.push(
+        { x: sourceCx, y: sourceBottom },
+        { x: sourceCx, y: midY },
+        { x: targetCx, y: midY },
+        { x: targetCx, y: targetTop },
+      );
+    }
+    return points
+      .map(
+        (point) =>
+          `        <omgdi:waypoint x="${Math.round(point.x)}" y="${Math.round(point.y)}" />`,
+      )
+      .join('\n');
+  };
+
+  /** 连线（含可选名称与条件表达式） */
+  const connect = (
+    source: LayoutEl,
+    target: LayoutEl,
+    options_: { condition?: string; name?: string } = {},
+  ): string => {
+    flowSeq += 1;
+    const id = `flow_${flowSeq}`;
+    const attrs = [
+      `id="${id}"`,
+      options_.name ? `name="${escapeXml(options_.name)}"` : '',
+      `sourceRef="${source.id}"`,
+      `targetRef="${target.id}"`,
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    const condition = options_.condition
+      ? `\n      <conditionExpression xsi:type="tFormalExpression"><![CDATA[${options_.condition}]]></conditionExpression>\n    `
+      : '';
+    body.push(
+      condition
+        ? `    <sequenceFlow ${attrs}>${condition}</sequenceFlow>`
+        : `    <sequenceFlow ${attrs} />`,
+    );
+    edges.push(
+      `      <bpmndi:BPMNEdge id="BPMNEdge_${id}" bpmnElement="${id}">\n${waypointsOf(source, target)}\n      </bpmndi:BPMNEdge>`,
+    );
+    return id;
+  };
+
+  /** 普通节点（审批人 / 抄送人） */
+  const createTaskEl = (
+    node: SimpleFlowNode,
+    cx: number,
+    y: number,
+  ): LayoutEl => {
+    const id = toElementId(node.id, 'task');
+    if (node.type === 'cc') {
+      // 抄送暂无后端实现：用无副作用的表达式占位，保证 Flowable 部署校验通过，
+      // 抄送人信息随模型保存在 documentation 中，后续接通知服务时替换此表达式
+      body.push(
+        `    <serviceTask id="${id}" name="${escapeXml(node.name || '抄送人')}" flowable:expression="\${execution}" />`,
+      );
+    } else if (node.autoMode) {
+      // 自动通过 / 自动驳回：不需要人工，生成服务任务由后端 Bean 决定流转结果
+      const bean =
+        node.autoMode === 'refuse' ? 'wflowAutoRefuse' : 'wflowAutoApprove';
+      body.push(
+        `    <serviceTask id="${id}" name="${escapeXml(node.name || '审批人')}" flowable:delegateExpression="\${${bean}}" />`,
+      );
+    } else {
+      const attrs = [
+        node.assignee ? ` flowable:assignee="${escapeXml(node.assignee)}"` : '',
+        node.candidateUsers
+          ? ` flowable:candidateUsers="${escapeXml(node.candidateUsers)}"`
+          : '',
+        node.candidateGroups
+          ? ` flowable:candidateGroups="${escapeXml(node.candidateGroups)}"`
+          : '',
+      ].join('');
+      body.push(
+        `    <userTask id="${id}" name="${escapeXml(node.name || '审批人')}"${attrs} />`,
+      );
+    }
+    const element: LayoutEl = { h: NODE_H, id, w: NODE_W, x: cx - NODE_W / 2, y };
+    addShape(element);
+    return element;
+  };
+
+  /** 网关（拆分 / 汇聚） */
+  const createGatewayEl = (
+    node: SimpleFlowNode,
+    cx: number,
+    y: number,
+    suffix: string,
+  ): LayoutEl => {
+    const id = `${toElementId(node.id, 'gateway')}_${suffix}`;
+    const tag =
+      node.type === 'parallel' ? 'parallelGateway' : 'exclusiveGateway';
+    body.push(
+      `    <${tag} id="${id}" name="${escapeXml(node.name || (node.type === 'parallel' ? '并行分支' : '条件分支'))}" />`,
+    );
+    const element: LayoutEl = { h: NODE_H, id, w: NODE_W, x: cx - NODE_W / 2, y };
+    addShape(element);
+    return element;
+  };
+
+  /**
+   * 布局一条节点链（同一列）
+   * @param nodes 链上节点
+   * @param startY 起始 y
+   * @param cx 列中心 x
+   * @param previous 前驱元素（用于首节点连线，可为 null）
+   */
+  const layoutChain = (
+    nodes: SimpleFlowNode[],
+    startY: number,
+    cx: number,
+    previous: LayoutEl | null,
+  ): { bottom: number; first: LayoutEl | null; last: LayoutEl | null } => {
+    let y = startY;
+    let prev = previous;
+    let first: LayoutEl | null = null;
+    let last: LayoutEl | null = null;
+
+    for (const node of nodes) {
+      if (!isGatewayNode(node)) {
+        const element = createTaskEl(node, cx, y);
+        if (prev) {
+          connect(prev, element);
+        }
+        first ??= element;
+        prev = element;
+        last = element;
+        y += NODE_H + GAP_Y;
+        continue;
+      }
+
+      // 拆分网关
+      const split = createGatewayEl(node, cx, y, 'split');
+      if (prev) {
+        connect(prev, split);
+      }
+      first ??= split;
+
+      const branches: SimpleBranch[] = node.branches ?? [];
+      const branchTop = y + NODE_H + GAP_Y;
+      if (branches.length === 0) {
+        // 没有任何分支时直连汇聚网关，避免出现悬空的拆分网关
+        const emptyJoin = createGatewayEl(node, cx, branchTop, 'join');
+        connect(split, emptyJoin);
+        prev = emptyJoin;
+        last = emptyJoin;
+        y = branchTop + NODE_H + GAP_Y;
+        continue;
+      }
+      const laidBranches = branches.map((branch, index) => {
+        const branchCx =
+          cx + (index - (branches.length - 1) / 2) * (NODE_W + COL_GAP);
+        return layoutChain(branch.nodes, branchTop, branchCx, null);
+      });
+      const maxBottom = Math.max(
+        branchTop,
+        ...laidBranches.map((item) => item.bottom),
+      );
+
+      // 汇聚网关：放在所有分支下方
+      const joinY = maxBottom + GAP_Y;
+      const join = createGatewayEl(node, cx, joinY, 'join');
+
+      branches.forEach((branch, index) => {
+        const laid = laidBranches[index];
+        const target = laid?.first ?? join;
+        connect(split, target, {
+          condition:
+            node.type === 'condition'
+              ? normalizeExpression(branch.expression) || undefined
+              : undefined,
+          name: branch.name,
+        });
+        if (laid?.last) {
+          connect(laid.last, join);
+        }
+      });
+
+      prev = join;
+      last = join;
+      y = joinY + NODE_H + GAP_Y;
+    }
+
+    return { bottom: last ? last.y + last.h : startY, first, last };
+  };
+
+  // 发起人
+  const startEl: LayoutEl = {
+    h: NODE_H,
+    id: 'startEvent1',
+    w: NODE_W,
+    x: CENTER_X - NODE_W / 2,
+    y: START_Y,
+  };
+  // flowable:initiator 会让引擎在发起时把当前登录人写入 initiator 变量，
+  // ${initiator} 与 wflowAssignee 表达式都依赖它
+  body.push(
+    '    <startEvent id="startEvent1" name="发起人" flowable:initiator="initiator" />',
+  );
+  addShape(startEl);
+
+  // 主链
+  const chain = layoutChain(model.nodes, START_Y + NODE_H + GAP_Y, CENTER_X, startEl);
+
+  // 结束
+  const endY = (chain.last ? chain.last.y + chain.last.h : START_Y + NODE_H) + GAP_Y;
+  const endEl: LayoutEl = {
+    h: END_H,
+    id: 'endEvent1',
+    w: END_W,
+    x: CENTER_X - END_W / 2,
+    y: endY,
+  };
+  body.push('    <endEvent id="endEvent1" name="结束" />');
+  addShape(endEl);
+  connect(chain.last ?? startEl, endEl);
+
+  const documentation = `    <documentation>${SIMPLE_MODEL_MARKER}${encodeBase64(JSON.stringify(model))}</documentation>`;
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+             xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC"
+             xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI"
+             xmlns:flowable="http://flowable.org/bpmn"
+             targetNamespace="http://www.flowable.org/processdef">
+  <process id="${escapeXml(options.processId)}" name="${escapeXml(options.processName)}" isExecutable="true">
+${documentation}
+${body.join('\n')}
+  </process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_${escapeXml(options.processId)}">
+    <bpmndi:BPMNPlane id="BPMNPlane_${escapeXml(options.processId)}" bpmnElement="${escapeXml(options.processId)}">
+${shapes.join('\n')}
+${edges.join('\n')}
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</definitions>`;
+}
+
+/** 从 BPMN XML 还原模型（仅识别 compileSimpleModel 的产物） */
+export function parseSimpleModel(xml?: null | string): null | SimpleFlowModel {
+  if (!xml) {
+    return null;
+  }
+  const matched =
+    /<(?:\w+:)?documentation>\s*([\s\S]*?)\s*<\/(?:\w+:)?documentation>/.exec(
+      xml,
+    );
+  const text = matched?.[1];
+  if (!text || !text.startsWith(SIMPLE_MODEL_MARKER)) {
+    return null;
+  }
+  try {
+    const decoded = decodeBase64(text.slice(SIMPLE_MODEL_MARKER.length).trim());
+    const model = JSON.parse(decoded) as SimpleFlowModel;
+    return Array.isArray(model?.nodes) ? model : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 移除内嵌模型（高级 BPMN 模式保存时调用，避免与节点串模型不一致） */
+export function stripSimpleModel(xml: string): string {
+  return xml.replaceAll(
+    /<(?:\w+:)?documentation>\s*ZZ_SIMPLE_MODEL:[\s\S]*?<\/(?:\w+:)?documentation>\s*/g,
+    '',
+  );
+}

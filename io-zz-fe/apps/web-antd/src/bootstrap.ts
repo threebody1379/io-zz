@@ -22,6 +22,9 @@ import FcDesigner from '@form-create/designer';
 // FcDesigner 内部模板大量直接使用 <el-* />，需要在应用级别全局注册 ElementPlus 组件
 import ElementPlus from 'element-plus';
 
+// wflow 流程设计器（钉钉式节点串）用到的 ElementPlus 图标，模板以组件名引用
+import { installWflowIcons } from './views/flow/template/template/design/wflow/icons';
+
 async function bootstrap(namespace: string) {
   // 初始化组件适配器
   await initComponentAdapter();
@@ -71,6 +74,8 @@ async function bootstrap(namespace: string) {
   app.use(FcDesigner);
   // 全局注册 ElementPlus 组件：FcDesigner 内部模板直接使用的 <el-container>/<el-main>/<el-aside> 等需要它
   app.use(ElementPlus);
+  // 注册 wflow 流程设计器图标（<Close />、<component :is="node.icon" /> 两种用法都依赖全局组件）
+  installWflowIcons(app);
 
   // 动态更新标题
   watchEffect(() => {

@@ -34,6 +34,11 @@
           "name": "formKey",
           "isAttr": true,
           "type": "String"
+        },
+        {
+          "name": "initiator",
+          "isAttr": true,
+          "type": "String"
         }
       ]
     },

@@ -1,0 +1,24 @@
+/**
+ * wflow 流程设计器主题变量
+ * @description 移植自 wflow-web-next 的 src/assets/theme.less，配色与尺寸按项目视觉做了调整；
+ * 组件内以 @import (reference) 引入，不会重复产出规则
+ */
+
+// 主题色（与 element-plus 主色对齐）
+@theme-primary: #409eff;
+@theme-danger: #f56c6c;
+@theme-success: #35b881;
+@theme-warning: #f78f5f;
+@theme-aside-bgc: #f7f8fa;
+
+@theme-desc-color: #909399;
+@theme-secondary: #909399;
+
+// 节点卡片宽度
+@node-width: 232px;
+// 节点连线长度 / 粗细 / 颜色（颜色跟随 element-plus 主题变量，兼容暗色）
+@node-line-len: 72px;
+@node-line-width: 2px;
+@node-line-color: var(--el-border-color);
+// 流程图背景色（分支连线用同色遮挡，必须与画布保持一致）
+@main-bgc: var(--el-bg-color-page);

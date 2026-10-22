@@ -1,0 +1,522 @@
+/**
+ * wflow 设计器模型 ↔ 简易流程模型（SimpleFlowModel）
+ * @description wflow 用「链表 + 网关分支数组」描述流程：节点各自带 id/type/props，
+ * 网关节点用 props.branch（分支头节点）与 branch（分支内的节点数组）成对表达；
+ * 本项目的 SimpleFlowModel 用嵌套数组表达同一件事，二者语义一一对应：
+ * - Start         → 不进入模型（发起人由 compiler 固定生成）
+ * - Approval      → approval（assignee / candidateUsers / candidateGroups）
+ * - Cc            → cc（ccUsers）
+ * - Gateway(Exclusive) → condition（branches 的 expression 由条件组编译）
+ * - Gateway(Parallel)  → parallel
+ * 无法映射的审批规则（部门主管、逐级主管、指定部门主管、发起人自选等）不静默降级，
+ * 统一以 warnings 返回，由调用方拦截保存
+ */
+import type { SimpleBranch, SimpleFlowModel, SimpleFlowNode } from '../model';
+
+/** 条件配置里的表单字段类型 → 比较语义（与 utils/ConditionCompare.js 的 ProcessCondition.FORM 一致） */
+const FORM_FIELD_VALUE_TYPES: Record<string, string> = {
+  NumberInput: 'number',
+  TextInput: 'string',
+};
+
+/** wflow 节点（结构沿用上游，字段按实际使用声明） */
+export interface WflowNode {
+  branch?: WflowNode[][];
+  branchNodes?: WflowNode[];
+  childId?: null | string;
+  id: string;
+  name: string;
+  parentId?: null | string;
+  props?: Record<string, any>;
+  type: string;
+}
+
+/** 条件项（wflow 条件组内的一条比较） */
+export interface WflowCondition {
+  compare?: null | string;
+  compareVal?: any[];
+  group?: null | string;
+  name?: string[];
+  symbol?: null | string;
+  type?: null | string;
+}
+
+/** 条件组 */
+export interface WflowConditionGroup {
+  conditions?: WflowCondition[];
+  logic?: boolean;
+}
+
+/** 转换结果 */
+export interface ConvertResult {
+  model: SimpleFlowModel;
+  /** 无法编译为 Flowable 的配置项（保存前应提示用户） */
+  warnings: string[];
+}
+
+/** 审批规则中文名（用于告警文案） */
+const RULE_LABELS: Record<string, string> = {
+  ASSIGN_DEPT: '指定部门主管',
+  ASSIGN_ROLE: '系统角色',
+  ASSIGN_USER: '指定人员',
+  LEADER: '部门主管',
+  LEADER_TOP: '逐级部门主管',
+  ROOT_SELECT: '发起人自选',
+  ROOT_SELF: '发起人自己',
+};
+
+/** 数值比较符 → UEL 运算符 */
+const NUMBER_OPERATORS: Record<string, string> = {
+  EQ: '==',
+  GT: '>',
+  GT_EQ: '>=',
+  LT: '<',
+  LT_EQ: '<=',
+  NEQ: '!=',
+};
+
+/** 字符串比较符 → UEL 运算符 */
+const STRING_OPERATORS: Record<string, string> = {
+  EQ: '==',
+  NEQ: '!=',
+};
+
+/** 数值渲染 */
+function renderNumber(value: any): null | string {
+  if (value === undefined || value === null || value === '') {
+    return null;
+  }
+  const num = Number(value);
+  return Number.isNaN(num) ? null : String(num);
+}
+
+/** 字符串渲染（UEL 用单引号，内部单引号转义） */
+function renderString(value: any): string {
+  return `'${String(value).replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
+}
+
+/**
+ * 单条条件 → UEL 表达式片段
+ * @returns 表达式；无法表达时返回 null
+ */
+function conditionToExpression(cd: WflowCondition): null | string {
+  const fieldKey = cd.symbol;
+  const valueType =
+    cd.group === 'FORM' && cd.type ? FORM_FIELD_VALUE_TYPES[cd.type] : undefined;
+  if (!valueType || !fieldKey || !cd.compare) {
+    return null;
+  }
+  const values = Array.isArray(cd.compareVal) ? cd.compareVal : [];
+
+  if (valueType === 'number') {
+    if (cd.compare === 'BT') {
+      const [left, right] = [renderNumber(values[0]), renderNumber(values[1])];
+      if (left === null || right === null) {
+        return null;
+      }
+      return `${fieldKey} >= ${left} && ${fieldKey} <= ${right}`;
+    }
+    if (cd.compare === 'IN') {
+      const list = values
+        .map((value) => renderNumber(value))
+        .filter((value): value is string => value !== null);
+      return list.length > 0 ? `${fieldKey} in [${list.join(', ')}]` : null;
+    }
+    const operator = NUMBER_OPERATORS[cd.compare];
+    const value = renderNumber(values[0]);
+    return operator && value !== null ? `${fieldKey} ${operator} ${value}` : null;
+  }
+
+  if (valueType === 'string') {
+    if (cd.compare === 'HAS') {
+      const value = values[0];
+      return value === undefined || value === null || value === ''
+        ? null
+        : `${fieldKey}.indexOf(${renderString(value)}) >= 0`;
+    }
+    if (cd.compare === 'IN') {
+      const list = values
+        .filter((value) => value !== undefined && value !== null && value !== '')
+        .map((value) => renderString(value));
+      return list.length > 0 ? `${fieldKey} in [${list.join(', ')}]` : null;
+    }
+    const operator = STRING_OPERATORS[cd.compare];
+    const value = values[0];
+    return operator && value !== undefined && value !== null && value !== ''
+      ? `${fieldKey} ${operator} ${renderString(value)}`
+      : null;
+  }
+
+  return null;
+}
+
+/**
+ * 条件配置（组 + 条件）→ 分支表达式
+ * @description 组内按 group.logic（且/或）连接，组间按 props.logic 连接；
+ * 返回空串表示该分支无附加条件（对应 wflow 的“默认条件”分支）
+ */
+function buildExpression(
+  props: Record<string, any> | undefined,
+  nodeName: string,
+  warnings: string[],
+): string {
+  // 直接填写的表达式优先（已有流程回填、或复杂表达式直接用文本框输入）
+  const raw = (props?.expression ?? '').toString().trim();
+  if (raw) {
+    return raw;
+  }
+  const groups = (props?.groups ?? []) as WflowConditionGroup[];
+  const groupTexts: string[] = [];
+  let unsupported = 0;
+
+  for (const group of groups) {
+    const items = (group.conditions ?? []) as WflowCondition[];
+    const texts: string[] = [];
+    for (const item of items) {
+      const expression = conditionToExpression(item);
+      if (expression) {
+        texts.push(expression);
+      } else if (item.group || item.type) {
+        unsupported += 1;
+      }
+    }
+    if (texts.length === 0) {
+      continue;
+    }
+    const joiner = group.logic === false ? ' || ' : ' && ';
+    groupTexts.push(texts.length > 1 ? `(${texts.join(joiner)})` : (texts[0] as string));
+  }
+
+  if (unsupported > 0) {
+    warnings.push(
+      `${nodeName}：有 ${unsupported} 条条件暂不支持编译（发起人/部门/角色类条件需后端提供变量）`,
+    );
+  }
+  if (groupTexts.length === 0) {
+    return '';
+  }
+  const joiner = props?.logic === false ? ' || ' : ' && ';
+  return groupTexts.length > 1 ? groupTexts.join(joiner) : (groupTexts[0] as string);
+}
+
+/** 组织项 id 列表 → 逗号串 */
+function idsOf(list: any[] | undefined): string {
+  return (list ?? [])
+    .map((item) => (item?.id === undefined ? '' : String(item.id)))
+    .filter(Boolean)
+    .join(',');
+}
+
+/**
+ * 审批人表达式 Bean
+ * @description 「部门主管」这类规则在设计态拿不到具体人，只能交给运行时解析；
+ * 后端需注册同名 Spring Bean（签名见 zz-be 的 WflowAssigneeBean），Flowable 在任务创建时调用
+ */
+const ASSIGNEE_BEAN = 'wflowAssignee';
+
+/** 取正整数参数（防止设计器里出现空值/0） */
+function positiveInt(value: any, fallback = 1): number {
+  const num = Number(value);
+  return Number.isFinite(num) && num > 0 ? Math.trunc(num) : fallback;
+}
+
+/** 审批节点 → SimpleFlowNode */
+function convertApproval(node: WflowNode, warnings: string[]): SimpleFlowNode {
+  const props = node.props ?? {};
+  const flowNode: SimpleFlowNode = {
+    id: node.id,
+    name: node.name,
+    type: 'approval',
+  };
+
+  // 自动通过 / 自动驳回：无需审批人，编译为服务任务交给后端 Bean
+  if (props.mode === 'AUTO_PASS' || props.mode === 'AUTO_REFUSE') {
+    flowNode.autoMode = props.mode === 'AUTO_REFUSE' ? 'refuse' : 'pass';
+    return flowNode;
+  }
+  if (props.mode && props.mode !== 'USER') {
+    warnings.push(`${node.name}：审批方式「${props.mode}」暂不支持`);
+    return flowNode;
+  }
+
+  switch (props.ruleType) {
+    case 'ASSIGN_DEPT': {
+      // 指定部门的主管：部门 id 在设计态已知，主管人由运行期按「部门 + 主管岗位」查
+      const deptIds = idsOf(props.assignDept?.dept);
+      if (!deptIds) {
+        warnings.push(`${node.name}：未选择部门`);
+        break;
+      }
+      flowNode.candidateUsers = `\${${ASSIGNEE_BEAN}.deptLeadersOf(execution, '${deptIds}')}`;
+      break;
+    }
+    case 'ASSIGN_ROLE': {
+      const groups = idsOf(props.assignRole);
+      if (groups) {
+        flowNode.candidateGroups = groups;
+      } else {
+        warnings.push(`${node.name}：未选择系统角色`);
+      }
+      break;
+    }
+    case 'ASSIGN_USER': {
+      const users = idsOf(props.assignUser);
+      if (!users) {
+        warnings.push(`${node.name}：未指定审批人`);
+      } else if (users.includes(',')) {
+        flowNode.candidateUsers = users;
+      } else {
+        flowNode.assignee = users;
+      }
+      break;
+    }
+    case 'LEADER': {
+      // 发起人所在部门向上第 level 级的主管（level=1 即直属主管）
+      const level = positiveInt(props.leader?.level, 1);
+      const emptySkip = props.leader?.emptySkip === true;
+      flowNode.assignee = `\${${ASSIGNEE_BEAN}.deptLeader(execution, ${level}, ${emptySkip})}`;
+      break;
+    }
+    case 'LEADER_TOP': {
+      // 从第 level 级一直到最顶层的主管，可能多人 → 候选用户
+      const level = positiveInt(props.leaderTop?.level, 1);
+      const toEnd = props.leaderTop?.toEnd === true;
+      flowNode.candidateUsers = `\${${ASSIGNEE_BEAN}.deptLeaders(execution, ${level}, ${toEnd})}`;
+      break;
+    }
+    case 'ROOT_SELF': {
+      // 发起人自己：Flowable 中 initiator 由 startEvent 的 flowable:initiator 注入
+      flowNode.assignee = '${initiator}';
+      break;
+    }
+    default: {
+      const label = RULE_LABELS[props.ruleType as string] ?? String(props.ruleType);
+      warnings.push(`${node.name}：审批规则「${label}」需发起时选人，暂不支持编译为 Flowable 任务`);
+    }
+  }
+
+  return flowNode;
+}
+
+/** 抄送节点 → SimpleFlowNode */
+function convertCc(node: WflowNode, warnings: string[]): SimpleFlowNode {
+  const props = node.props ?? {};
+  const flowNode: SimpleFlowNode = {
+    ccUsers: idsOf(props.assignUser),
+    id: node.id,
+    name: node.name,
+    type: 'cc',
+  };
+  if (props.ruleType && props.ruleType !== 'ASSIGN_USER') {
+    const label = RULE_LABELS[props.ruleType as string] ?? String(props.ruleType);
+    warnings.push(`${node.name}：抄送规则「${label}」暂不支持，仅支持指定人员`);
+  }
+  return flowNode;
+}
+
+/** 网关节点 → 条件/并行分支节点 */
+function convertGateway(node: WflowNode, warnings: string[]): SimpleFlowNode {
+  const props = node.props ?? {};
+  const gatewayType = props.type as string;
+  const isParallel = gatewayType === 'Parallel';
+  const heads = (props.branch ?? []) as WflowNode[];
+  const chains = (node.branch ?? []) as WflowNode[][];
+
+  const branches: SimpleBranch[] = chains.map((chain, index) => {
+    const head = heads[index] ?? { id: `${node.id}_b${index}`, name: '', props: {} };
+    return {
+      expression: isParallel
+        ? undefined
+        : buildExpression(head.props, `${node.name}-${head.name || index + 1}`, warnings) ||
+          undefined,
+      id: head.id,
+      name: head.name || `${isParallel ? '分支' : '条件'}${index + 1}`,
+      nodes: convertChain(chain, warnings),
+    };
+  });
+
+  return {
+    branches,
+    // 网关 id 去掉上游的 _fork 后缀，避免编译后出现 xxx_fork_split
+    id: node.id.replace(/_fork$/, ''),
+    name: node.name,
+    type: isParallel ? 'parallel' : 'condition',
+  };
+}
+
+/** 一条节点链 → SimpleFlowNode[] */
+function convertChain(nodes: WflowNode[], warnings: string[]): SimpleFlowNode[] {
+  const result: SimpleFlowNode[] = [];
+  for (const node of nodes ?? []) {
+    switch (node.type) {
+      case 'Approval': {
+        result.push(convertApproval(node, warnings));
+        break;
+      }
+      case 'Cc': {
+        result.push(convertCc(node, warnings));
+        break;
+      }
+      case 'Gateway': {
+        result.push(convertGateway(node, warnings));
+        break;
+      }
+      case 'Start': {
+        // 发起人由 compiler 固定生成
+        break;
+      }
+      default: {
+        warnings.push(`${node.name || node.id}：节点类型 ${node.type} 暂不支持`);
+      }
+    }
+  }
+  return result;
+}
+
+/**
+ * wflow 设计器模型 → SimpleFlowModel
+ * @param nodes 设计器 modelValue（顶层节点数组，首节点为 Start）
+ */
+export function wflowToSimple(nodes: WflowNode[]): ConvertResult {
+  const warnings: string[] = [];
+  const model: SimpleFlowModel = {
+    nodes: convertChain(nodes ?? [], warnings),
+    version: 1,
+  };
+  return { model, warnings };
+}
+
+/** 生成 wflow 节点 id */
+function createId(prefix: string): string {
+  return `${prefix}_${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`;
+}
+
+/** 审批人 id 串 → assignUser 列表（缺少姓名时以 id 占位） */
+function toOrgItems(ids?: string, type: 'dept' | 'role' | 'user' = 'user') {
+  return (ids ?? '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean)
+    .map((id) => ({ id, name: id, type }));
+}
+
+/** 自动处理方式 → wflow 审批方式 */
+function toWflowMode(node: SimpleFlowNode): string {
+  if (node.autoMode === 'refuse') {
+    return 'AUTO_REFUSE';
+  }
+  if (node.autoMode === 'pass') {
+    return 'AUTO_PASS';
+  }
+  return 'USER';
+}
+
+/** approval 节点 → wflow Approval 节点 */
+function toWflowApproval(node: SimpleFlowNode): WflowNode {
+  const ruleType = node.candidateGroups
+    ? 'ASSIGN_ROLE'
+    : node.candidateUsers
+      ? 'ASSIGN_USER'
+      : 'ASSIGN_USER';
+  return {
+    branchNodes: [],
+    id: node.id,
+    name: node.name,
+    props: {
+      assignRole: node.candidateGroups ? toOrgItems(node.candidateGroups, 'role') : [],
+      assignUser: toOrgItems(node.candidateUsers || node.assignee || '', 'user'),
+      leader: { emptySkip: false, level: 1 },
+      leaderTop: { emptySkip: false, level: 0, toEnd: false },
+      mode: toWflowMode(node),
+      needSign: false,
+      noUserHandler: { assigned: [], type: 'TO_NEXT' },
+      rootSelect: { multiple: false },
+      ruleType,
+      sameRoot: { assigned: [], type: 'TO_SELF' },
+      taskMode: { percentage: 100, type: 'AND' },
+      timeout: { enable: false, time: 1, timeUnit: 'M', type: 'TO_PASS' },
+    },
+    type: 'Approval',
+  };
+}
+
+/** cc 节点 → wflow Cc 节点 */
+function toWflowCc(node: SimpleFlowNode): WflowNode {
+  return {
+    branchNodes: [],
+    id: node.id,
+    name: node.name,
+    props: {
+      assignRole: [],
+      assignUser: toOrgItems(node.ccUsers, 'user'),
+      rootSelect: { multiple: false },
+      ruleType: 'ASSIGN_USER',
+    },
+    type: 'Cc',
+  };
+}
+
+/** 分支节点 → wflow Gateway 节点 */
+function toWflowGateway(node: SimpleFlowNode): WflowNode {
+  const isParallel = node.type === 'parallel';
+  const branches = node.branches ?? [];
+  return {
+    branch: branches.map((branch) => toWflowChain(branch.nodes)),
+    id: `${node.id}_fork`,
+    name: node.name,
+    props: {
+      branch: branches.map((branch) =>
+        isParallel
+          ? {
+              id: branch.id,
+              name: branch.name,
+              props: {},
+              type: 'Parallel',
+            }
+          : {
+              // 简化模型只保存最终表达式：回填到「直接表达式」，条件组留空供可视化编辑
+              id: branch.id,
+              name: branch.name,
+              props: {
+                expression: branch.expression ?? '',
+                groups: [{ conditions: [], logic: true }],
+                logic: true,
+              },
+              type: 'Exclusive',
+            },
+      ),
+      type: isParallel ? 'Parallel' : 'Exclusive',
+    },
+    type: 'Gateway',
+  };
+}
+
+/** 一条链 → wflow 节点数组 */
+function toWflowChain(nodes: SimpleFlowNode[]): WflowNode[] {
+  const result: WflowNode[] = [];
+  for (const node of nodes) {
+    if (node.type === 'cc') {
+      result.push(toWflowCc(node));
+    } else if (node.type === 'approval') {
+      result.push(toWflowApproval(node));
+    } else {
+      result.push(toWflowGateway(node));
+    }
+  }
+  return result;
+}
+
+/**
+ * SimpleFlowModel → wflow 设计器模型
+ * @description 打开已有流程时回填；条件表达式不回填为条件组（wflow 条件组是结构化数据，
+ * 表达式为编译产物），因此条件组留空，仅保留分支名称
+ */
+export function simpleToWflow(model: SimpleFlowModel): WflowNode[] {
+  const start: WflowNode = {
+    id: 'node_root',
+    name: '发起人',
+    props: {},
+    type: 'Start',
+  };
+  return [start, ...toWflowChain(model?.nodes ?? [])];
+}

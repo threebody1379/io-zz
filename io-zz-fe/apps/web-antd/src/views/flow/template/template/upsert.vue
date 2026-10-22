@@ -155,15 +155,23 @@ function formLabel(form: { code?: string; id: number; name?: string }) {
   return form.name || form.code || `#${form.id}`;
 }
 
-/** 远程搜索表单（合并已选项，避免回显标签丢失） */
+/** 远程搜索表单：仅可选「启用」状态的表单管理数据（合并已选项，避免回显标签丢失） */
 async function fetchForms(keyword?: string) {
   const forms = await getFormListApi({
     limitSize: 50,
+    status: 'ENABLED',
     ...(keyword ? { nameLike: keyword } : {}),
   });
   const merged = new Map(formOptions.value.map((item) => [item.value, item.label]));
   forms.forEach((form) => merged.set(form.id, formLabel(form)));
   formOptions.value = [...merged].map(([value, label]) => ({ label, value }));
+}
+
+/** 兜底：预加载失败或候选为空时，聚焦下拉再拉一次（不阻塞操作） */
+function onFormFocus() {
+  if (formOptions.value.length === 0) {
+    fetchForms().catch(() => {});
+  }
 }
 
 /** ---------- 用户（流程管理员 / 自定义用户范围，远程搜索） ---------- */
@@ -279,8 +287,11 @@ watch(
   async (id) => {
     isEdit.value = id !== undefined && Number.isInteger(id) && id > 0;
     resetForm();
-    // 分类候选数据失败不影响主流程，表单仍可填写
-    await loadCategoryTree().catch(() => {});
+    // 分类候选 + 可关联表单（仅启用）在打开抽屉时预加载，失败不影响主流程，表单仍可填写
+    await Promise.all([
+      loadCategoryTree().catch(() => {}),
+      fetchForms().catch(() => {}),
+    ]);
     if (!isEdit.value) {
       return;
     }
@@ -305,20 +316,17 @@ watch(
       // 回显已选标签：关联表单 + 流程管理员 + 自定义用户范围
       const userTasks: Promise<void>[] = [];
       if (detail.formId) {
-        userTasks.push(
-          fetchForms().then(() => {
-            // 首屏 50 条可能未覆盖已选表单，按 id 精确补齐
-            if (!formOptions.value.some((item) => item.value === detail.formId)) {
-              return getFormDetailApi(detail.formId as number).then((form) => {
-                formOptions.value = [
-                  { label: formLabel(form), value: form.id },
-                  ...formOptions.value,
-                ];
-              });
-            }
-            return undefined;
-          }),
-        );
+        // 预加载的启用表单可能未覆盖已选表单（如已停用），按 id 精确补齐
+        if (!formOptions.value.some((item) => item.value === detail.formId)) {
+          userTasks.push(
+            getFormDetailApi(detail.formId as number).then((form) => {
+              formOptions.value = [
+                { label: formLabel(form), value: form.id },
+                ...formOptions.value,
+              ];
+            }),
+          );
+        }
       }
       const userIds = new Set<number>();
       if (detail.ownerId) {
@@ -470,11 +478,12 @@ defineExpose({ saving, submit });
         <Select
           v-model:value="editForm.formId"
           allow-clear
-          placeholder="请选择关联表单（可选）"
+          placeholder="请选择已启用的表单（可选）"
           show-search
           :filter-option="false"
           :options="formOptions"
           @search="fetchForms"
+          @focus="onFormFocus"
         />
       </Form.Item>
       <Form.Item label="流程管理员" name="ownerId">
