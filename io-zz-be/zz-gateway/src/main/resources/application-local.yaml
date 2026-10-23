@@ -27,6 +27,12 @@ spring:
                 - Path=/flow/**
               filters:
                 - StripPrefix=1
+            - id: ecs-server
+              uri: http://127.0.0.1:8095
+              predicates:
+                - Path=/ecs/**
+              filters:
+                - StripPrefix=1
 logging:
   level:
     org.springframework.cloud.gateway: debug

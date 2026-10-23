@@ -1,0 +1,73 @@
+### 分页
+POST {{host}}/order/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 列表（含订单项）
+POST {{host}}/order/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "needItems": true
+}
+
+### 详情
+POST {{host}}/order/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needItems": true
+}
+
+### 新增（带订单项）
+POST {{host}}/order/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "orderNo": "ECS202610230001",
+  "memberId": 1,
+  "memberName": "张三",
+  "totalAmount": 5999.00,
+  "payAmount": 5999.00,
+  "orderStatus": "PAID",
+  "receiverName": "张三",
+  "receiverPhone": "13800000000",
+  "receiverAddress": "上海市浦东新区xx路1号",
+  "items": [
+    {"productId": 1, "productName": "iPhone 16", "skuCode": "IP16-128", "price": 5999.00, "quantity": 1, "amount": 5999.00}
+  ]
+}
+
+### 更新
+POST {{host}}/order/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "orderStatus": "SHIPPED"
+}
+
+### 下拉选项
+POST {{host}}/order/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}

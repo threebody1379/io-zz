@@ -1,0 +1,82 @@
+### 分页
+POST {{host}}/member/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 列表
+POST {{host}}/member/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 详情
+POST {{host}}/member/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增
+POST {{host}}/member/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "nickname": "张三",
+  "phone": "13800000000",
+  "level": 1,
+  "points": 0,
+  "balance": 0.00,
+  "status": "ENABLE"
+}
+
+### 更新
+POST {{host}}/member/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "nickname": "张三丰",
+  "points": 100
+}
+
+### 统计（按 status 分组统计 id 数量）
+POST {{host}}/member/stat
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "id", "distinct": true}
+    ],
+    "groupByFields": ["status"],
+    "limit": 200
+  }
+}
+
+### 下拉选项
+POST {{host}}/member/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}

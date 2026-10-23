@@ -15,6 +15,7 @@
         <module>zz-server-uc</module>
         <module>zz-server-flow</module>
         <module>zz-server-agent</module>
+        <module>zz-server-ecs</module>
     </modules>
 
     <properties>

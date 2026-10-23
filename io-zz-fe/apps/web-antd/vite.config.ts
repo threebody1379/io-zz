@@ -105,6 +105,9 @@ export default defineConfig(async () => {
 
           // 对接本地 flow-server 后端（流程业务域，前缀 /api/flow）
           '/api/flow': createServerProxy('/api/flow', 'http://localhost:8094'),
+
+          // 对接本地 ecs-server 后端（电商业务域，前缀 /api/ecs）
+          '/api/ecs': createServerProxy('/api/ecs', 'http://localhost:8095'),
         },
       },
     },

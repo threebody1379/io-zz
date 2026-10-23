@@ -11,3 +11,6 @@ export * from './agent';
 
 // 流程业务域模块（与 /flow/** 页面一一对应，对接 flow-server /api/flow）
 export * from './flow';
+
+// 电商业务域模块（与 /ecs/** 页面一一对应，对接 ecs-server /api/ecs）
+export * from './ecs';
