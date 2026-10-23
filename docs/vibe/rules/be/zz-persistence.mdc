@@ -44,7 +44,7 @@ public enum Feature implements BitMask {
 }
 ```
 
-> 模板：`.vibe/templates/Entity.java.tpl`
+> 模板：`docs/vibe/skills/be/Entity.java.tpl`
 
 ## Mapper
 

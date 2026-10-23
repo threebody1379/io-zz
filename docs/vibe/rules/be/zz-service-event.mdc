@@ -25,7 +25,7 @@ public class XxxServiceImpl extends ServiceImpl<XxxMapper, Xxx> implements XxxSe
 - 主表 CRUD 用继承来的 `save/updateById/page/list`，**不要注入主表 Mapper**（`ServiceImpl` 已持有 `baseMapper`）。
 - 子表 Mapper 才需要显式注入。
 
-## upsert 标准流程（照抄 `.vibe/templates/ServiceImpl.java.tpl`，不要自创顺序）
+## upsert 标准流程（照抄 `docs/vibe/skills/be/ServiceImpl.java.tpl`，不要自创顺序）
 
 ```java
 @Override
@@ -125,7 +125,7 @@ public List<Map<String, Object>> stat(StatReq req) {
 - `StatReq extends ListReq`，只多一个 `@CriteriaField(ignore = true) SimpleStatHelper.StatReq stat`，统计条件与列表条件完全一致（复用 `toQueryWrapper()`）。
 - 用继承来的 `baseMapper`，**不要**额外注入主表 Mapper。
 - 只读：不加 `@Transactional`、**不发事件**、不填 creator/modifier；Controller 侧的 `/stat` 也不需要 `WebOperator`。
-- 字段/分组/返回 key 的约定见 `.vibe/rules/zz-persistence/RULE.mdc` 的「统计查询」。
+- 字段/分组/返回 key 的约定见 `docs/vibe/rules/be/zz-persistence/RULE.mdc` 的「统计查询」。
 
 ## 硬性要求
 

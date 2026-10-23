@@ -77,4 +77,4 @@ public interface XxxService {
 
 ## 新增一个业务模块的最小文件集
 
-见 `.vibe/rules/zz-new-module/RULE.mdc`，模板在 `.vibe/templates/*.tpl`。
+见 `docs/vibe/rules/be/zz-new-module/RULE.mdc`，模板在 `docs/vibe/skills/be/*.tpl`。

@@ -171,7 +171,7 @@ java -jar zz-gateway/target/zz-gateway-*.jar --spring.profiles.active=local
 ## 目录约定
 
 - 业务代码根包：`io.zz.<模块名>`，严格分层 `controller → service(接口+impl) → mapper → entity`。
-- 新增业务模块请参考 [`AGENT.md`](./AGENT.md) 中的 `.vibe/templates` 模板与 `.vibe/rules` 规则。
+- 新增业务模块请参考 [`AGENT.md`](./AGENT.md) 中的 `docs/vibe/skills/be` 代码模板与 `docs/vibe/rules/be` 规则。
 
 ## 相关链接
 

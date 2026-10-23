@@ -8,13 +8,13 @@ provider:
 
 # 新增业务模块脚手架
 
-一次性生成整个模块时按本文件执行。模板在 `.vibe/templates/`（文件名以 `.tpl` 结尾），复制后把 `Xxx`→实体大驼峰名、`xxx`→小写名、`xxx_item`→子表名。
+一次性生成整个模块时按本文件执行。模板在 `docs/vibe/skills/be/`（文件名以 `.tpl` 结尾），复制后把 `Xxx`→实体大驼峰名、`xxx`→小写名、`xxx_item`→子表名。
 
 ## 第 0 步：先读范式
 
 ```
-.vibe/templates/        # 11 个代码模板：Entity/Service/ServiceImpl/Controller/Mapper/BeanConverter/EventCode/EventPayload/EventHandler/api.http
-.vibe/rules/            # zz-architecture / zz-persistence / zz-service-event / zz-web-api / zz-new-module 等主题规则
+docs/vibe/skills/be/        # 11 个代码模板：Entity/Service/ServiceImpl/Controller/Mapper/BeanConverter/EventCode/EventPayload/EventHandler/api.http
+docs/vibe/rules/be/            # zz-architecture / zz-persistence / zz-service-event / zz-web-api / zz-new-module 等主题规则
 ```
 
 先读 `templates/*.tpl` 全部模板与上面相关规则，确认理解 upsert 流程、assemble 组装、事件收发后再生成。

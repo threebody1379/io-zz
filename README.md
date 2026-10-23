@@ -29,7 +29,7 @@
   - 敏感字段加密：实体字段标注 `@EncryptField` 即由 MyBatis 拦截器统一 AES 加解密；
   - 事件驱动：基于 RocketMQ 的事件生产/消费，变更自动发事件；
   - 声明式服务间调用：`@HttpExchange` 契约（`api` 模块）供其他服务引用；
-  - 代码模板与分层规范：统一 `controller → service → mapper → entity` 分层与 `.vibe/templates` 脚手架，保证多模块风格一致。
+  - 代码模板与分层规范：统一 `controller → service → mapper → entity` 分层与 `docs/vibe/skills/be` 脚手架，保证多模块风格一致。
 - **工程化支撑**：网关统一鉴权与限流熔断、OpenAPI 文档（SpringDoc）、前端内置 dev 代理与 ESLint/OxLint/StyleLint/cspell/lefthook/commitlint 规范链。
 
 ## 仓库结构

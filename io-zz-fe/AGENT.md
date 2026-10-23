@@ -3,6 +3,15 @@
 本文件沉淀 `apps/web-antd` 中 **system/uc 业务域**（组织/用户/角色/岗位/资源/应用）与 **system/infra 业务域**（验证码/邮件等）的页面结构与 API 编码规范。
 新增、修改、评审同类页面时，以本文约定为基准，保持风格统一。
 
+## 0. AI 上下文资产（docs/vibe）
+
+本仓库前后端的 AI 上下文资产（规则 / 技能 / 关联关系）统一维护在 `docs/vibe/`：
+
+- 前端规则章节映射与拆分建议：`docs/vibe/rules/fe/README.md`（本文规则仍内联在下方 §1–§9，该文档仅做索引与后续拆分计划，不复制正文）
+- 前端技能现状与沉淀计划：`docs/vibe/skills/fe/README.md`
+
+新增、修改前端约定时，除更新本文外，同步更新上述索引文档，避免 AI 上下文与代码实现漂移。
+
 ## 1. 工程上下文
 
 - Monorepo（pnpm workspace），核心应用为 `apps/web-antd`，技术栈：Vue 3 `<script setup lang="ts">` + Ant Design Vue 4 + Vben 5 全家桶（`@vben/*`）。

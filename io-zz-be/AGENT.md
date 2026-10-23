@@ -3,6 +3,17 @@
 本文件是仓库的**唯一入口规范**，CodeBuddy / Cursor / Claude Code / GitHub Copilot 等 AI 编程工具都会在会话开始时加载它。
 详细规则按主题拆分存放，按需阅读即可，**不要凭猜测写代码**。
 
+## 0. AI 上下文资产（docs/vibe）
+
+本仓库前后端的 AI 上下文资产（规则 / 技能 / 关联关系）统一维护在 `docs/vibe/`，后端部分已迁入并删除原 `io-zz-be/.vibe/`：
+
+- 后端详细规则（主题化 `*.mdc`）：`docs/vibe/rules/be/`
+- 后端代码模板（脚手架 `*.tpl`）：`docs/vibe/skills/be/`
+- 后端规则清单、加载关系与已知漂移：`docs/vibe/rules/be/README.md`
+- 后端模板 ↔ 规则 ↔ 验收项映射：`docs/vibe/skills/be/README.md`
+
+本文下方的「详细规范索引（§3）」仅做入口指针，规则正文以 `docs/vibe/rules/be/*.mdc` 为准；模板以 `docs/vibe/skills/be/*.tpl` 为准。
+
 ## 1. 项目是什么
 
 多模块 Maven 后端工程 `io.zz`，Java 25 + Spring Boot 4.1 + MyBatis-Plus 3.5.17 + MapStruct 1.6.3 + RocketMQ + Nacos + MySQL。
@@ -22,11 +33,11 @@
 | `zz-server-infra/server` | `zz-infra-server` | **业务实现**：controller / service / entity / dao / event |
 | `zz-server-agent` | - | **智能体（Agent）**：形态编排（ReAct/Flow/Sequential/Parallel/LlmRouting/Supervisor/Loop/A2A）、技能/工具关联、模型配置；模型字段按 type 存于 `agent.config` JSON |
 
-业务代码根包：`io.zz.infra.<模块名>`。新增业务模块一律照抄 `.vibe/templates/` 下的代码模板（`Entity/Service/ServiceImpl/Controller/Mapper/BeanConverter/Event*` 等），并遵循 `.vibe/rules/*.mdc` 规则。
+业务代码根包：`io.zz.infra.<模块名>`。新增业务模块一律照抄 `docs/vibe/skills/be/` 下的代码模板（`Entity/Service/ServiceImpl/Controller/Mapper/BeanConverter/Event*` 等），并遵循 `docs/vibe/rules/be/*.mdc` 规则。
 
 ## 2. 不可违反的铁律
 
-1. **`.vibe/templates` 是唯一范式**：新增模块前先读 `.vibe/templates/*.tpl` 全部模板与 `.vibe/rules/*.mdc` 对应主题规则，再动手（规范正文已沉淀在模板与规则中，不依赖任何示例包）。
+1. **`docs/vibe/skills/be` 是唯一范式**：新增模块前先读 `docs/vibe/skills/be/*.tpl` 全部模板与 `docs/vibe/rules/be/*.mdc` 对应主题规则，再动手（规范正文已沉淀在模板与规则中，不依赖任何示例包）。
 2. **分层不可越级**：`controller → service(接口+impl) → mapper → entity`。Controller 不注入 Mapper、不写 SQL；Service 不出现 `HttpServletRequest`/`@RequestParam`。
 3. **构造器注入**：一律 `@RequiredArgsConstructor` + `private final`，禁止字段 `@Autowired`。
 4. **全部接口用 POST + `@RequestBody`**：路径 `@RequestMapping("/xxx")`，方法 `@PostMapping("/page|list|detail|upsert|stat|web-options")`；`detail` 复用 `ListReq`（id 必填）按 id 查单条，查不到抛 `ResultCode.ENTITY_NOT_FOUND`。
@@ -44,14 +55,14 @@
 
 | 主题 | 文件 | 什么时候读 |
 | --- | --- | --- |
-| 分层与包结构 | `.vibe/rules/zz-architecture/RULE.mdc` | 新增模块、调整目录 |
-| 持久层（Entity/Mapper/查询/分页/统计/特性位） | `.vibe/rules/zz-persistence/RULE.mdc` | 建表、写查询、写分页、写统计 |
-| Service 与事件 | `.vibe/rules/zz-service-event/RULE.mdc` | 写 upsert/stat、发事件、写消费者 |
-| Controller 与对外 API | `.vibe/rules/zz-web-api/RULE.mdc` | 写接口、DTO、Feign |
-| 新增模块脚手架 | `.vibe/rules/zz-new-module/RULE.mdc` | **一次性生成整个模块时必读** |
-| 已知坑位 | `.vibe/rules/zz-pitfalls/RULE.mdc` | 任何时候（已 always 加载） |
+| 分层与包结构 | `docs/vibe/rules/be/zz-architecture.mdc` | 新增模块、调整目录 |
+| 持久层（Entity/Mapper/查询/分页/统计/特性位） | `docs/vibe/rules/be/zz-persistence.mdc` | 建表、写查询、写分页、写统计 |
+| Service 与事件 | `docs/vibe/rules/be/zz-service-event.mdc` | 写 upsert/stat、发事件、写消费者 |
+| Controller 与对外 API | `docs/vibe/rules/be/zz-web-api.mdc` | 写接口、DTO、Feign |
+| 新增模块脚手架 | `docs/vibe/rules/be/zz-new-module.mdc` | **一次性生成整个模块时必读** |
+| 已知坑位 | `docs/vibe/rules/be/zz-pitfalls.mdc` | 任何时候（已 always 加载） |
 
-代码模板（可直接复制后替换 `Xxx`/`xxx`）：`.vibe/templates/`
+代码模板（可直接复制后替换 `Xxx`/`xxx`）：`docs/vibe/skills/be/`
 
 ```
 Entity.java.tpl  Mapper.java.tpl  Service.java.tpl  ServiceImpl.java.tpl  Controller.java.tpl

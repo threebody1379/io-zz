@@ -112,7 +112,7 @@ public List<Map<String, Object>> stat(@RequestBody XxxService.StatReq req) {
 
 - 方法名就叫 `stat`，**不要**复写成 `upsert`/`list` 之类（URL 与方法名必须一一对应，避免排查困难）。
 - 统计是**只读**接口：**不要**声明 `WebOperator operator` 入参（用不到操作人，也不落库）。
-- 统计项/分组字段的写法见 `.vibe/rules/zz-persistence/RULE.mdc` 的「统计查询」。
+- 统计项/分组字段的写法见 `docs/vibe/rules/be/zz-persistence/RULE.mdc` 的「统计查询」。
 
 ## 下拉选项接口
 
