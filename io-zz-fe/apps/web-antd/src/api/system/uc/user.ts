@@ -190,6 +190,20 @@ export async function getUserPageApi(params: UserPageQuery) {
   return requestClient.post<PageResult<UserDTO>>('/uc/user/page', params);
 }
 
+/** 用户列表查询参数（对应后端 UserService.ListReq，不分页） */
+export interface UserListQuery extends Omit<
+  UserPageQuery,
+  'page' | 'pageSize' | 'sort'
+> {}
+
+/**
+ * 用户列表查询（不分页，limit 默认 200）
+ * @description POST /uc/user/list；orgId 为直属部门精确过滤（部门主管候选等场景用）
+ */
+export async function getUserListApi(params: UserListQuery) {
+  return requestClient.post<UserDTO[]>('/uc/user/list', params);
+}
+
 /**
  * 用户导出查询参数（POST /user/export/async，对应后端 ListReq）
  * @description 过滤字段语义与 UserPageQuery 一致，但不带分页参数：

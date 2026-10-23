@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import io.zz.support.common.enums.DataScopeEnum;
 import io.zz.support.common.enums.EnableEnum;
+import io.zz.support.common.enums.TreeDirectionEnum;
 import io.zz.support.common.utils.TreeUtils;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.req.IPageReq;
@@ -14,6 +15,7 @@ import io.zz.support.dao.support.wrapper.CriteriaField;
 import io.zz.support.dao.support.wrapper.Operator;
 import io.zz.uc.permission.entity.Resource;
 import io.zz.uc.permission.entity.Role;
+import io.zz.uc.user.service.UserService;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
@@ -62,6 +64,11 @@ public interface RoleService {
         Boolean needResourceIds;
         @CriteriaField(ignore = true)
         Boolean needResources;
+        /**
+         * 是否回填角色下的用户（users 字段）
+         */
+        @CriteriaField(ignore = true)
+        Boolean needUsers;
 
         @CriteriaField(ignore = true)
         Integer limitSize;
@@ -90,6 +97,12 @@ public interface RoleService {
     class TreeReq extends ListReq {
         @CriteriaField(ignore = true)
         Long rootId;
+
+        /**
+         * 根据rootId 查询该root的子孙或者祖先
+         */
+        @CriteriaField(ignore = true)
+        TreeDirectionEnum direction;
     }
 
     /**
@@ -148,6 +161,10 @@ public interface RoleService {
          * 子角色列表
          */
         List<RoleDTO> children;
+        /**
+         * 角色下的用户（needUsers=true 时回填，直接返回用户信息；仅本角色成员）
+         */
+        List<UserService.UserDTO> users;
     }
 
     @Data

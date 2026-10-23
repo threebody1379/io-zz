@@ -29,6 +29,11 @@ export interface SimpleFlowNode {
   ccUsers?: string;
   /** 节点 id（同时作为 BPMN 元素 id） */
   id: string;
+  /**
+   * 发起人自选（仅 approval）：发起时由发起人选择审批人
+   * @description 编译为变量表达式 `rootSelect_<节点id>`，发起时写入同名的流程变量
+   */
+  rootSelect?: { multiple: boolean };
   /** 节点名称 */
   name: string;
   type: SimpleNodeType;
@@ -128,6 +133,9 @@ export function nodeSummary(node: SimpleFlowNode): string {
     default: {
       if (node.autoMode) {
         return node.autoMode === 'refuse' ? '自动驳回' : '自动通过';
+      }
+      if (node.rootSelect) {
+        return '发起时选择审批人';
       }
       if (node.assignee) {
         return `指定成员: ${node.assignee}`;

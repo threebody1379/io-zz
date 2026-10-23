@@ -63,7 +63,12 @@ public class OrgController {
         String mobile;
         String email;
         String address;
+        Long leaderId;
         EnableEnum status;
+        /**
+         * 需要置空的字段（Java 属性名，如 leaderId）
+         */
+        List<String> updateNullFields;
 
         public OrgService.UpsertReq toReq(WebOperator operator) {
             return OrgService.UpsertReq.builder()
@@ -76,8 +81,10 @@ public class OrgController {
                             .mobile(mobile)
                             .email(email)
                             .address(address)
+                            .leaderId(leaderId)
                             .status(status)
                             .build())
+                    .updateNullFields(updateNullFields)
                     .operator(operator)
                     .build();
         }

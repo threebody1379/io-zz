@@ -32,8 +32,8 @@ watch(
     }
     loading.value = true;
     try {
-      // needParent=true：后端在 parent 字段返回上级部门对象，用于展示上级部门名称
-      detailData.value = await getOrgDetailApi({ id, needParent: true });
+      // needParent/needLeader=true：后端在 parent / leader 字段回填上级部门与部门主管
+      detailData.value = await getOrgDetailApi({ id, needLeader: true, needParent: true });
     } catch {
       detailData.value = null;
       message.error('部门详情加载失败');
@@ -66,6 +66,12 @@ watch(
           <div>
             <div class="text-xs text-muted-foreground">上级部门</div>
             <div class="mt-1 break-all text-sm">{{ detailData.parent?.name || '-' }}</div>
+          </div>
+          <div>
+            <div class="text-xs text-muted-foreground">部门主管</div>
+            <div class="mt-1 break-all text-sm">
+              {{ detailData.leader?.nickName || detailData.leader?.username || '-' }}
+            </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">排序优先级</div>

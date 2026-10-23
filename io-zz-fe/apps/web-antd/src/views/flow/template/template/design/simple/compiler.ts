@@ -180,6 +180,10 @@ export function compileSimpleModel(
         `    <serviceTask id="${id}" name="${escapeXml(node.name || '审批人')}" flowable:delegateExpression="\${${bean}}" />`,
       );
     } else {
+      // 发起人自选：变量名约定为 rootSelect_<节点id>，发起时由前端选人写入同名流程变量
+      const rootSelectVar = node.rootSelect
+        ? `\${rootSelect_${node.id}}`
+        : '';
       const attrs = [
         node.assignee ? ` flowable:assignee="${escapeXml(node.assignee)}"` : '',
         node.candidateUsers
@@ -187,6 +191,11 @@ export function compileSimpleModel(
           : '',
         node.candidateGroups
           ? ` flowable:candidateGroups="${escapeXml(node.candidateGroups)}"`
+          : '',
+        rootSelectVar
+          ? node.rootSelect?.multiple
+            ? ` flowable:candidateUsers="${escapeXml(rootSelectVar)}"`
+            : ` flowable:assignee="${escapeXml(rootSelectVar)}"`
           : '',
       ].join('');
       body.push(

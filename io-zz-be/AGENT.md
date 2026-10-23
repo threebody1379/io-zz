@@ -83,3 +83,74 @@ BeanConverter.java.tpl  EventCode.java.tpl  EventHandler.java.tpl  EventPayload.
 - 前端按 `web-options` 接口返回的 `types[].ext.fields` 动态渲染 config 表单；字段元数据由 `AgentDsl.Type.getConfigFields()` 反射生成，会向上遍历父类收集 `AgentModelConfig` 的继承字段。
 - 涉及 `agent` 表结构变更时，遵循 §2 铁律 #12：打印 `ALTER TABLE` 迁移 DDL 保留存量数据。
 - 技能 / 工具都只通过 `agent` 间接关联：`agent_skill`（`AgentSkill`）、`agent_tool`（`AgentTool`）；`Skill` 本身只携带 `context` 与若干内置工具（`read_skill` / shell / `run_python_code`），与 tool 无直接绑定关系。
+
+## 7. 通用交互约定（新增/改造接口优先复用）
+
+### 7.1 upsert 显式置空：`updateNullFields`
+
+`updateById` 默认忽略 null 字段，前端要把字段「更新为空」时必须显式声明，**禁止用 `0` / `-1` 等哨兵值表达「清空」**。
+
+- Controller 的 `XxxUpsert` 请求体增加 `List<String> updateNullFields`，并在 `toReq()` 中透传到 `Service.UpsertReq`。
+- 属性名必须是实体字段的 **Java 属性名**（如 `leaderId`），由实体上的静态方法 `Xxx.columnOf(property)` 转列名；非法字段抛 `INVALID_PARAMS`，不允许把属性名直接拼进 SQL。
+- 实体提供统一的转换方法（`MybatisPlusConverterUtils.getFieldMapping` 自带 property→column 白名单）：
+
+```java
+public static String columnOf(String property) {
+    String column = MybatisPlusConverterUtils.getFieldMapping(Xxx.class).get(property);
+    Zssert.checkNonNull(column, "不支持置空的字段[" + property + "]");
+    return column;
+}
+```
+
+- `updateById` 之后单独执行一次 null 更新，并把结果并入 `isChanged`：
+
+```java
+isChanged = nonNullContent && updateById(entity);
+// 显式置空：updateById 忽略 null 字段，按前端指定的属性名转列名后单独 update
+if (!CollectionUtils.isEmpty(req.getUpdateNullFields())) {
+    UpdateWrapper<Xxx> nullUpdater = Wrappers.<Xxx>update().eq("id", entity.getId());
+    req.getUpdateNullFields().forEach(field -> nullUpdater.set(Xxx.columnOf(field), null));
+    isChanged = update(nullUpdater) || isChanged;
+}
+```
+
+- 前端约定：表单「清空」传 `updateNullFields: ['xxx']`，不传表示不修改；新增记录时无需传。
+
+### 7.2 树查询：`TreeReq.rootId + direction`
+
+所有树接口（`/xxx/tree`）的 `TreeReq extends ListReq` 统一支持按根节点取祖先 / 子孙：
+
+```java
+class TreeReq extends ListReq {
+    @CriteriaField(ignore = true)
+    Long rootId;
+    /**
+     * 根据rootId 查询该root的子孙或者祖先
+     */
+    @CriteriaField(ignore = true)
+    TreeDirectionEnum direction;
+}
+```
+
+规则：
+
+1. `direction` 非空时 `rootId` 必填（`Zssert.checkNonNull`），且 root 必须存在（`ResultCode.INVALID_PARAMS`），否则直接报错。
+2. `id_path` 统一为分号包裹、**含自身**的祖先链格式：`;1;2;`。
+   - `ASCENDANT`（祖先）：`TreeUtils.pathToIds(root.getIdPath())` 拆出祖先链，再 `add(root.getId())`。
+   - `DESCENDANTS`（子孙）：`id_path LIKE '%;rootId;%'`（一次 `like` 即可，不要用 `likeRight`，root 不一定在链路首位），再 `add(root.getId())` 兜底 `id_path` 为空的历史数据。
+3. 得到的范围与请求里的 `ListReq.ids` 取交集（`retainAll`）后 `setIds`，为空直接返回空集合，保持既有过滤语义。
+4. 构建树时固定写：`TreeUtils.buildTree(nodes, req.getDirection() == null ? req.getRootId() : null)`。`direction` 模式传 `null` 让工具按「parentId 不在集合中」自动识别根，否则 root 节点会被丢掉。
+5. 树节点 DTO 一律继承对应的 `XxxDTO`（不要继承 `Resource` 等无关实体），需要回填的扩展字段（如 `leader`）在 `list()` 回填后手动带到节点上：
+
+```java
+List<XxxTreeNodeDTO> nodes = list(req).stream()
+        .map(e -> {
+            XxxTreeNodeDTO node = converter.toTree(e);
+            node.setLeader(e.getLeader());   // assemble 已回填，转换器按实体参数无法映射
+            return node;
+        })
+        .toList();
+return TreeUtils.buildTree(nodes, req.getDirection() == null ? req.getRootId() : null);
+```
+
+6. 参考实现：`RoleServiceImpl#tree`、`OrgServiceImpl#tree`；树节点可复用 `TreeUtils.flatTree` 展平（节点需实现 `TreeUtils.TreeNode`）。

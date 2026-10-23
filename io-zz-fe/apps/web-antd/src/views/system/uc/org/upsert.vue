@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { RuleObject } from 'ant-design-vue/es/form';
 
-import type { EnableStatus, OrgTreeNode, OrgUpsertParams } from '#/api';
+import type { EnableStatus, OrgTreeNode, OrgUpsertParams, UserDTO } from '#/api';
 
 import { computed, reactive, ref, watch } from 'vue';
 
@@ -11,6 +11,7 @@ import {
   ENABLE_STATUS_OPTIONS,
   getOrgDetailApi,
   getOrgTreeApi,
+  getUserListApi,
   upsertOrgApi,
 } from '#/api';
 import { createEmailRule, createMobileRule } from '#/utils/validate';
@@ -39,6 +40,7 @@ const editForm = reactive<{
   code?: string;
   email?: string;
   id?: number;
+  leaderId?: number;
   mobile?: string;
   name: string;
   parentId?: number;
@@ -53,6 +55,7 @@ const editForm = reactive<{
   mobile: undefined,
   email: undefined,
   address: undefined,
+  leaderId: undefined,
 });
 
 /** 状态下拉选项（org 无 web-options，使用 EnableEnum 内置字典） */
@@ -145,6 +148,30 @@ async function loadParents() {
   }
 }
 
+/** ---------- 部门主管候选（uc 用户，走 list 按部门过滤） ---------- */
+const leaderLoading = ref(false);
+/** 部门主管候选用户 */
+const leaderOptions = ref<{ label: string; value: number }[]>([]);
+
+/**
+ * 加载部门主管候选用户
+ * @param orgId 编辑时传当前部门 ID，仅返回该部门直属用户，避免选到其他部门的人
+ */
+async function loadLeaders(orgId?: number) {
+  leaderLoading.value = true;
+  try {
+    const records = await getUserListApi(orgId === undefined ? {} : { orgId });
+    leaderOptions.value = records.map((item: UserDTO) => ({
+      label: item.nickName || item.username,
+      value: item.id,
+    }));
+  } catch {
+    leaderOptions.value = [];
+  } finally {
+    leaderLoading.value = false;
+  }
+}
+
 /** ---------- 表单 ---------- */
 
 /** 重置为新增默认值 */
@@ -158,6 +185,7 @@ function resetForm() {
   editForm.mobile = undefined;
   editForm.email = undefined;
   editForm.address = undefined;
+  editForm.leaderId = undefined;
 }
 
 watch(
@@ -165,11 +193,13 @@ watch(
   async (id) => {
     isEdit.value = id !== undefined && Number.isInteger(id) && id > 0;
     resetForm();
+    // 编辑时回填的当前主管（可能不在候选列表中，加载后补入）
+    let currentLeaderOption: undefined | { label: string; value: number };
     if (isEdit.value) {
       // 编辑：拉详情回填（上级部门名称由全量树自动展示，无需 needParent）
       loading.value = true;
       try {
-        const detail = await getOrgDetailApi({ id: id as number });
+        const detail = await getOrgDetailApi({ id: id as number, needLeader: true });
         editForm.id = detail.id;
         editForm.name = detail.name;
         editForm.code = detail.code || undefined;
@@ -179,6 +209,17 @@ watch(
         editForm.mobile = detail.mobile || undefined;
         editForm.email = detail.email || undefined;
         editForm.address = detail.address || undefined;
+        editForm.leaderId = detail.leaderId ?? undefined;
+        // 当前主管可能不在前 100 条候选用户里，补一条保证名称回显
+        if (detail.leader) {
+          currentLeaderOption = {
+            label:
+              detail.leader.nickName ||
+              detail.leader.username ||
+              String(detail.leader.id),
+            value: detail.leader.id,
+          };
+        }
       } catch {
         message.error('部门详情加载失败');
       } finally {
@@ -189,7 +230,17 @@ watch(
       editForm.parentId = props.presetParentId;
     }
     // 候选部门：加载全量树（编辑时自动过滤自身子树）
-    await loadParents();
+    // 候选主管：编辑时按当前部门过滤（避免选到其他部门的人），新增时部门尚不存在则查全部
+    await Promise.all([
+      loadParents(),
+      loadLeaders(isEdit.value ? (id as number) : undefined),
+    ]);
+    if (
+      currentLeaderOption &&
+      !leaderOptions.value.some((item) => item.value === currentLeaderOption?.value)
+    ) {
+      leaderOptions.value.unshift(currentLeaderOption);
+    }
   },
   { immediate: true },
 );
@@ -233,6 +284,14 @@ async function submit(): Promise<boolean> {
     }
     if (editForm.address) {
       params.address = editForm.address;
+    }
+    // 部门主管：表单即最终态；编辑时未选表示清空，经 updateNullFields 显式置空（后端 updateById 忽略 null）
+    if (editForm.leaderId === undefined) {
+      if (isEdit.value) {
+        params.updateNullFields = ['leaderId'];
+      }
+    } else {
+      params.leaderId = editForm.leaderId;
     }
     // 审计字段规范：不传创建人/时间、修改人/时间等，由后端注入（见 common.ts）
     await upsertOrgApi(params);
@@ -281,6 +340,19 @@ defineExpose({ saving, submit });
           show-search
           tree-default-expand-all
           tree-node-filter-prop="title"
+        />
+      </Form.Item>
+      <Form.Item label="部门主管" name="leaderId">
+        <!-- 流程审批人规则「部门主管 / 逐级部门主管」按该字段解析审批人 -->
+        <Select
+          v-model:value="editForm.leaderId"
+          allow-clear
+          :loading="leaderLoading"
+          :options="leaderOptions"
+          :not-found-content="leaderLoading ? undefined : '暂无可选用户'"
+          option-filter-prop="label"
+          placeholder="选择部门主管（流程审批人规则依赖该字段）"
+          show-search
         />
       </Form.Item>
       <Form.Item label="排序优先级" name="priority">

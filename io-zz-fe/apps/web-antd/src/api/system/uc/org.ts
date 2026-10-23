@@ -1,4 +1,5 @@
 import type { BaseDTO, BaseUpsertParams, EnableStatus } from '../../common';
+import type { UserDTO } from './user';
 
 import { requestClient } from '#/api/request';
 
@@ -35,6 +36,10 @@ export interface OrgDTO extends BaseDTO {
   email?: string;
   /** 地址 */
   address?: string;
+  /** 部门主管用户 ID（流程审批人规则「部门主管」的解析依据） */
+  leaderId?: null | number;
+  /** 部门主管信息（查询带 needLeader=true 时由后端 assemble 回填，直接返回用户 DTO） */
+  leader?: null | UserDTO;
   /** 上级部门对象（POST /org/detail 带 needParent=true 时返回） */
   parent?: null | OrgDTO;
 }
@@ -50,6 +55,15 @@ export interface OrgTreeQuery {
   name?: string;
   /** 状态过滤（EnableEnum：启用/禁用） */
   status?: EnableStatus;
+  /** 是否回填部门主管（leader），true 时节点直接带主管信息，无需再查 /org/list */
+  needLeader?: boolean;
+  /** 子树根部门 ID（不传返回整棵树） */
+  rootId?: number;
+  /**
+   * 按 rootId 取祖先链或子树（不为空时 rootId 必填）
+   * @description DESCENDANTS=rootId 及其全部子孙；ASCENDANT=rootId 到顶级祖先的链路
+   */
+  direction?: 'ASCENDANT' | 'DESCENDANTS';
 }
 
 /** 组织部门详情参数 */
@@ -58,12 +72,16 @@ export interface OrgDetailParams {
   id: number;
   /** 是否返回上级部门对象（parent 字段），为 true 时后端会查出 parent */
   needParent?: boolean;
+  /** 是否回填部门主管（leader 字段） */
+  needLeader?: boolean;
 }
 
 /** 组织部门平铺列表查询参数 */
 export interface OrgListQuery {
   /** 部门名称（模糊查询，nameLike 参数） */
   nameLike?: string;
+  /** 是否回填部门主管（leader 字段） */
+  needLeader?: boolean;
 }
 
 /**
@@ -87,6 +105,16 @@ export interface OrgUpsertParams extends BaseUpsertParams {
   email?: string;
   /** 地址 */
   address?: string;
+  /**
+   * 部门主管用户 ID
+   * @description 传 ID 表示设置；清空请用 updateNullFields: ['leaderId']，缺省表示不修改
+   */
+  leaderId?: null | number;
+  /**
+   * 需要显式置空的字段（Java 属性名）
+   * @description updateById 忽略 null 字段，字段需置空时在此声明，如 ['leaderId']；后端会转列名后单独 update
+   */
+  updateNullFields?: string[];
 }
 
 /**

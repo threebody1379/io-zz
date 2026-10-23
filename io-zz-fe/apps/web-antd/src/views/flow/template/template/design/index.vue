@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { TemplateDTO, TemplateUpsertParams } from '#/api';
+import type { OrgTreeNode, TemplateDTO, TemplateUpsertParams } from '#/api';
 
-import type { SimpleFlowModel } from './simple/model';
-import type { WflowNode } from './wflow/model-adapter';
+import type { SimpleFlowModel, SimpleFlowNode } from './simple/model';
+import type { OrgNameMap, WflowNode } from './wflow/model-adapter';
 
 import { computed, ref, watch } from 'vue';
 
@@ -12,7 +12,10 @@ import { IconifyIcon } from '@vben/icons';
 
 import {
   deployTemplateApi,
+  getOrgTreeApi,
+  getRoleListApi,
   getTemplateDetailApi,
+  getUserListApi,
   upsertTemplateApi,
 } from '#/api';
 
@@ -64,9 +67,66 @@ function syncFromWflow(nodes: WflowNode[]): void {
   wflowWarnings.value = warnings;
 }
 
-/** 简易模型 → wflow 节点树（打开流程时回填） */
-function syncToWflow(model: SimpleFlowModel): void {
-  wflowNodes.value = simpleToWflow(model);
+/** 模型中指定人员的用户 id（仅纯数字 id 串，表达式规则跳过） */
+function collectUserIds(nodes: SimpleFlowNode[]): number[] {
+  const ids = new Set<number>();
+  const add = (value?: string) => {
+    (value ?? '').split(',').forEach((part) => {
+      const id = Number(part.trim());
+      if (Number.isInteger(id) && id > 0) {
+        ids.add(id);
+      }
+    });
+  };
+  const walk = (list: SimpleFlowNode[]) => {
+    list.forEach((node) => {
+      if (node.type === 'approval') {
+        add(node.assignee);
+        add(node.candidateUsers);
+      } else if (node.type === 'cc') {
+        add(node.ccUsers);
+      }
+      node.branches?.forEach((branch) => walk(branch.nodes));
+    });
+  };
+  walk(nodes);
+  return [...ids];
+}
+
+/**
+ * 回显用名称映射：用户/部门/角色 id → 名称
+ * @description 只查模型中实际引用的用户，避免候选人分页导致审批人回显成 id
+ */
+async function loadNameMaps(model: SimpleFlowModel): Promise<OrgNameMap> {
+  const userIds = collectUserIds(model.nodes ?? []);
+  const [users, orgTree, roles] = await Promise.all([
+    userIds.length
+      ? getUserListApi({ ids: userIds }).catch(() => [])
+      : Promise.resolve([]),
+    getOrgTreeApi().catch(() => []),
+    getRoleListApi().catch(() => []),
+  ]);
+  const userMap = new Map<string, string>();
+  users.forEach((user) => {
+    userMap.set(String(user.id), user.nickName || user.username);
+  });
+  const deptMap = new Map<string, string>();
+  const walkOrg = (nodes: OrgTreeNode[]) => {
+    nodes.forEach((node) => {
+      deptMap.set(String(node.id), node.name);
+      walkOrg(node.children ?? []);
+    });
+  };
+  walkOrg(orgTree);
+  const roleMap = new Map<string, string>();
+  roles.forEach((role) => roleMap.set(String(role.id), role.name));
+  return { dept: deptMap, role: roleMap, user: userMap };
+}
+
+/** 简易模型 → wflow 节点树（打开流程时回填，并把审批人/部门/角色 id 补成名称） */
+async function syncToWflow(model: SimpleFlowModel): Promise<void> {
+  const names = await loadNameMaps(model).catch(() => undefined);
+  wflowNodes.value = simpleToWflow(model, names);
   wflowWarnings.value = [];
 }
 
@@ -111,11 +171,11 @@ watch(
       const parsedModel = parseSimpleModel(detail.bpmnXml);
       if (parsedModel) {
         simpleModel.value = parsedModel;
-        syncToWflow(parsedModel);
+        await syncToWflow(parsedModel);
       } else {
         // 历史 BPMN 设计产物（或全新流程）：以空白节点串打开，保存后覆盖为节点串模型
         simpleModel.value = createEmptyModel();
-        syncToWflow(simpleModel.value);
+        await syncToWflow(simpleModel.value);
         if (detail.bpmnXml) {
           message.warning('该流程为旧版 BPMN 设计，无法还原为节点串，请重新设计后保存');
         }

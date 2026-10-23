@@ -8,10 +8,12 @@
  * - Cc            → cc（ccUsers）
  * - Gateway(Exclusive) → condition（branches 的 expression 由条件组编译）
  * - Gateway(Parallel)  → parallel
- * 无法映射的审批规则（部门主管、逐级主管、指定部门主管、发起人自选等）不静默降级，
- * 统一以 warnings 返回，由调用方拦截保存
+ * 审批人规则：指定人员 / 部门主管 / 逐级部门主管 / 指定部门主管 / 系统角色 / 发起人自己
+ * 均可编译；其中需要运行期解析的规则（部门主管、角色等）编译为 ${wflowAssignee.xxx} 表达式，
+ * 由 flow-server 的 WflowAssigneeExpression 结合 uc 组织数据解析；无法映射的规则以 warnings 返回，
+ * 由调用方拦截保存
  */
-import type { SimpleBranch, SimpleFlowModel, SimpleFlowNode } from '../model';
+import type { SimpleBranch, SimpleFlowModel, SimpleFlowNode } from '../simple/model';
 
 /** 条件配置里的表单字段类型 → 比较语义（与 utils/ConditionCompare.js 的 ProcessCondition.FORM 一致） */
 const FORM_FIELD_VALUE_TYPES: Record<string, string> = {
@@ -209,8 +211,9 @@ function idsOf(list: any[] | undefined): string {
 
 /**
  * 审批人表达式 Bean
- * @description 「部门主管」这类规则在设计态拿不到具体人，只能交给运行时解析；
- * 后端需注册同名 Spring Bean（签名见 zz-be 的 WflowAssigneeBean），Flowable 在任务创建时调用
+ * @description 「部门主管 / 逐级部门主管 / 指定部门主管 / 系统角色」在设计态拿不到具体人，
+ * 只能交给运行时解析；后端注册同名 Spring Bean（见 zz-server-flow 的 WflowAssigneeExpression），
+ * Flowable 在任务创建时调用，内部经 uc 的 /user/list、/org/tree、/org/list、/role/list 契约解析主管与角色成员
  */
 const ASSIGNEE_BEAN = 'wflowAssignee';
 
@@ -251,9 +254,11 @@ function convertApproval(node: WflowNode, warnings: string[]): SimpleFlowNode {
       break;
     }
     case 'ASSIGN_ROLE': {
-      const groups = idsOf(props.assignRole);
-      if (groups) {
-        flowNode.candidateGroups = groups;
+      // 系统角色：角色成员由运行期按角色（含子角色）展开为候选用户，
+      // 不使用 candidateGroups（Flowable 组身份需另建组体系，uc 侧未维护）
+      const roleIds = idsOf(props.assignRole);
+      if (roleIds) {
+        flowNode.candidateUsers = `\${${ASSIGNEE_BEAN}.usersOfRoles(execution, '${roleIds}')}`;
       } else {
         warnings.push(`${node.name}：未选择系统角色`);
       }
@@ -287,6 +292,12 @@ function convertApproval(node: WflowNode, warnings: string[]): SimpleFlowNode {
     case 'ROOT_SELF': {
       // 发起人自己：Flowable 中 initiator 由 startEvent 的 flowable:initiator 注入
       flowNode.assignee = '${initiator}';
+      break;
+    }
+    case 'ROOT_SELECT': {
+      // 发起人自选：任务不绑定具体人，编译为变量表达式 rootSelect_<节点id>，
+      // 发起时由前端选人并写入同名流程变量（单选 assignee / 多选 candidateUsers）
+      flowNode.rootSelect = { multiple: props.rootSelect?.multiple === true };
       break;
     }
     default: {
@@ -386,18 +397,22 @@ export function wflowToSimple(nodes: WflowNode[]): ConvertResult {
   return { model, warnings };
 }
 
-/** 生成 wflow 节点 id */
-function createId(prefix: string): string {
-  return `${prefix}_${Date.now().toString(36)}${Math.floor(Math.random() * 1e4).toString(36)}`;
-}
+/** 组织项 id → 名称映射（回显补名用，缺失时以 id 占位） */
+export type OrgNameMap = Partial<
+  Record<'dept' | 'role' | 'user', Map<string, string>>
+>;
 
-/** 审批人 id 串 → assignUser 列表（缺少姓名时以 id 占位） */
-function toOrgItems(ids?: string, type: 'dept' | 'role' | 'user' = 'user') {
+/** 审批人 id 串 → assignUser 列表（name 优先取名称映射，缺失时以 id 占位） */
+function toOrgItems(
+  ids?: string,
+  type: 'dept' | 'role' | 'user' = 'user',
+  names?: OrgNameMap,
+) {
   return (ids ?? '')
     .split(',')
     .map((id) => id.trim())
     .filter(Boolean)
-    .map((id) => ({ id, name: id, type }));
+    .map((id) => ({ id, name: names?.[type]?.get(id) ?? id, type }));
 }
 
 /** 自动处理方式 → wflow 审批方式 */
@@ -411,27 +426,95 @@ function toWflowMode(node: SimpleFlowNode): string {
   return 'USER';
 }
 
+/**
+ * 审批人表达式 → wflow 审批规则
+ * @description 与 convertApproval 的编译规则一一对应，保证已发布模板再次打开时规则回显正确
+ */
+function parseAssignExpr(node: SimpleFlowNode, names?: OrgNameMap): {
+  assignDept?: { dept: ReturnType<typeof toOrgItems> };
+  assignRole?: ReturnType<typeof toOrgItems>;
+  assignUser?: ReturnType<typeof toOrgItems>;
+  leader?: { emptySkip: boolean; level: number };
+  leaderTop?: { emptySkip: boolean; level: number; toEnd: boolean };
+  rootSelect?: { multiple: boolean };
+  ruleType: string;
+} {
+  // 兼容旧模板：candidateGroups 形式存量的角色审批
+  if (node.candidateGroups) {
+    return {
+      assignRole: toOrgItems(node.candidateGroups, 'role', names),
+      ruleType: 'ASSIGN_ROLE',
+    };
+  }
+  // 发起人自选：模型里保留 rootSelect 字段，直接还原（不依赖表达式解析）
+  if (node.rootSelect) {
+    return { rootSelect: node.rootSelect, ruleType: 'ROOT_SELECT' };
+  }
+  const expr = node.candidateUsers || node.assignee || '';
+  const deptExpr = /deptLeadersOf\(execution,\s*'([^']*)'\)/.exec(expr);
+  if (deptExpr) {
+    return {
+      assignDept: { dept: toOrgItems(deptExpr[1], 'dept', names) },
+      ruleType: 'ASSIGN_DEPT',
+    };
+  }
+  const roleExpr = /usersOfRoles\(execution,\s*'([^']*)'\)/.exec(expr);
+  if (roleExpr) {
+    return {
+      assignRole: toOrgItems(roleExpr[1], 'role', names),
+      ruleType: 'ASSIGN_ROLE',
+    };
+  }
+  // 顺序不可调换：deptLeaders 需在 deptLeader 之前匹配（正则已区分括号，此处仅保持可读）
+  const leaderTopExpr = /deptLeaders\(execution,\s*(\d+),\s*(true|false)\)/.exec(expr);
+  if (leaderTopExpr) {
+    return {
+      leaderTop: {
+        emptySkip: false,
+        level: Number(leaderTopExpr[1]),
+        toEnd: leaderTopExpr[2] === 'true',
+      },
+      ruleType: 'LEADER_TOP',
+    };
+  }
+  const leaderExpr = /deptLeader\(execution,\s*(\d+),\s*(true|false)\)/.exec(expr);
+  if (leaderExpr) {
+    return {
+      leader: { emptySkip: leaderExpr[2] === 'true', level: Number(leaderExpr[1]) },
+      ruleType: 'LEADER',
+    };
+  }
+  // 发起人自选：编译产物为 ${rootSelect_<节点id>}，multiple 由模型字段还原
+  if (/\$\{rootSelect_/.test(expr)) {
+    return {
+      rootSelect: node.rootSelect ?? { multiple: false },
+      ruleType: 'ROOT_SELECT',
+    };
+  }
+  if (expr.includes('${initiator}')) {
+    return { ruleType: 'ROOT_SELF' };
+  }
+  return { assignUser: toOrgItems(expr, 'user', names), ruleType: 'ASSIGN_USER' };
+}
+
 /** approval 节点 → wflow Approval 节点 */
-function toWflowApproval(node: SimpleFlowNode): WflowNode {
-  const ruleType = node.candidateGroups
-    ? 'ASSIGN_ROLE'
-    : node.candidateUsers
-      ? 'ASSIGN_USER'
-      : 'ASSIGN_USER';
+function toWflowApproval(node: SimpleFlowNode, names?: OrgNameMap): WflowNode {
+  const parsed = parseAssignExpr(node, names);
   return {
     branchNodes: [],
     id: node.id,
     name: node.name,
     props: {
-      assignRole: node.candidateGroups ? toOrgItems(node.candidateGroups, 'role') : [],
-      assignUser: toOrgItems(node.candidateUsers || node.assignee || '', 'user'),
-      leader: { emptySkip: false, level: 1 },
-      leaderTop: { emptySkip: false, level: 0, toEnd: false },
+      assignDept: parsed.assignDept ?? { dept: [] },
+      assignRole: parsed.assignRole ?? [],
+      assignUser: parsed.assignUser ?? [],
+      leader: parsed.leader ?? { emptySkip: false, level: 1 },
+      leaderTop: parsed.leaderTop ?? { emptySkip: false, level: 0, toEnd: false },
       mode: toWflowMode(node),
       needSign: false,
       noUserHandler: { assigned: [], type: 'TO_NEXT' },
-      rootSelect: { multiple: false },
-      ruleType,
+      rootSelect: parsed.rootSelect ?? { multiple: false },
+      ruleType: parsed.ruleType,
       sameRoot: { assigned: [], type: 'TO_SELF' },
       taskMode: { percentage: 100, type: 'AND' },
       timeout: { enable: false, time: 1, timeUnit: 'M', type: 'TO_PASS' },
@@ -441,14 +524,14 @@ function toWflowApproval(node: SimpleFlowNode): WflowNode {
 }
 
 /** cc 节点 → wflow Cc 节点 */
-function toWflowCc(node: SimpleFlowNode): WflowNode {
+function toWflowCc(node: SimpleFlowNode, names?: OrgNameMap): WflowNode {
   return {
     branchNodes: [],
     id: node.id,
     name: node.name,
     props: {
       assignRole: [],
-      assignUser: toOrgItems(node.ccUsers, 'user'),
+      assignUser: toOrgItems(node.ccUsers, 'user', names),
       rootSelect: { multiple: false },
       ruleType: 'ASSIGN_USER',
     },
@@ -457,11 +540,11 @@ function toWflowCc(node: SimpleFlowNode): WflowNode {
 }
 
 /** 分支节点 → wflow Gateway 节点 */
-function toWflowGateway(node: SimpleFlowNode): WflowNode {
+function toWflowGateway(node: SimpleFlowNode, names?: OrgNameMap): WflowNode {
   const isParallel = node.type === 'parallel';
   const branches = node.branches ?? [];
   return {
-    branch: branches.map((branch) => toWflowChain(branch.nodes)),
+    branch: branches.map((branch) => toWflowChain(branch.nodes, names)),
     id: `${node.id}_fork`,
     name: node.name,
     props: {
@@ -492,15 +575,15 @@ function toWflowGateway(node: SimpleFlowNode): WflowNode {
 }
 
 /** 一条链 → wflow 节点数组 */
-function toWflowChain(nodes: SimpleFlowNode[]): WflowNode[] {
+function toWflowChain(nodes: SimpleFlowNode[], names?: OrgNameMap): WflowNode[] {
   const result: WflowNode[] = [];
   for (const node of nodes) {
     if (node.type === 'cc') {
-      result.push(toWflowCc(node));
+      result.push(toWflowCc(node, names));
     } else if (node.type === 'approval') {
-      result.push(toWflowApproval(node));
+      result.push(toWflowApproval(node, names));
     } else {
-      result.push(toWflowGateway(node));
+      result.push(toWflowGateway(node, names));
     }
   }
   return result;
@@ -509,14 +592,18 @@ function toWflowChain(nodes: SimpleFlowNode[]): WflowNode[] {
 /**
  * SimpleFlowModel → wflow 设计器模型
  * @description 打开已有流程时回填；条件表达式不回填为条件组（wflow 条件组是结构化数据，
- * 表达式为编译产物），因此条件组留空，仅保留分支名称
+ * 表达式为编译产物），因此条件组留空，仅保留分支名称；
+ * names 用于把审批人/部门/角色 id 补成名称，缺失时仍以 id 占位
  */
-export function simpleToWflow(model: SimpleFlowModel): WflowNode[] {
+export function simpleToWflow(
+  model: SimpleFlowModel,
+  names?: OrgNameMap,
+): WflowNode[] {
   const start: WflowNode = {
     id: 'node_root',
     name: '发起人',
     props: {},
     type: 'Start',
   };
-  return [start, ...toWflowChain(model?.nodes ?? [])];
+  return [start, ...toWflowChain(model?.nodes ?? [], names)];
 }

@@ -1,4 +1,4 @@
-import type { SimpleFlowModel } from '../model';
+import type { SimpleFlowModel } from '../simple/model';
 import type { WflowNode } from './model-adapter';
 
 import { describe, expect, it } from 'vitest';
@@ -126,7 +126,7 @@ describe('model-adapter', () => {
           type: 'condition',
         },
         {
-          candidateGroups: 'r_1',
+          candidateUsers: "${wflowAssignee.usersOfRoles(execution, 'r_1')}",
           id: 'n_last',
           name: '总经理审批',
           type: 'approval',
@@ -246,19 +246,36 @@ describe('model-adapter', () => {
     expect(warnings[0]).toContain('未选择部门');
   });
 
-  it('发起人自选需要发起时输入，仍给出告警', () => {
-    const { warnings } = wflowToSimple([
+  it('发起人自选编译为 rootSelect 模型，不再告警', () => {
+    const { model, warnings } = wflowToSimple([
       { id: 'node_root', name: '发起人', props: {}, type: 'Start' },
       {
         id: 'n1',
         name: '发起人自选',
-        props: { mode: 'USER', ruleType: 'ROOT_SELECT' },
+        props: { mode: 'USER', rootSelect: { multiple: true }, ruleType: 'ROOT_SELECT' },
         type: 'Approval',
       },
     ]);
 
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toContain('发起时选人');
+    expect(warnings).toEqual([]);
+    expect(model.nodes[0]?.rootSelect).toEqual({ multiple: true });
+  });
+
+  it('发起人自选能回填为设计器的 ROOT_SELECT 规则', () => {
+    const nodes = simpleToWflow({
+      nodes: [
+        {
+          id: 'n1',
+          name: '发起人自选',
+          rootSelect: { multiple: false },
+          type: 'approval',
+        },
+      ],
+      version: 1,
+    });
+
+    expect(nodes[1]?.props?.ruleType).toBe('ROOT_SELECT');
+    expect(nodes[1]?.props?.rootSelect).toEqual({ multiple: false });
   });
 
   it('审批方式自动通过 / 自动驳回映射为 autoMode，不再告警', () => {

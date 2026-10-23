@@ -10,6 +10,7 @@ import type {
 } from '../../common';
 
 import type { ResourceDTO } from './resource';
+import type { UserDTO } from './user';
 
 import { requestClient } from '#/api/request';
 
@@ -61,6 +62,8 @@ export interface RoleDTO extends BaseDTO {
   resourceIds?: number[];
   /** 已授权的资源列表（needResources=true 时返回，平铺） */
   resources?: ResourceDTO[];
+  /** 角色下的用户（needUsers=true 时返回，直接为用户 DTO） */
+  users?: UserDTO[];
   /** 子角色列表（tree 接口返回时递归填充） */
   children?: RoleDTO[];
 }
@@ -86,8 +89,15 @@ export interface RoleQuery {
   needResourceIds?: boolean;
   /** 是否携带已授权资源列表（resources） */
   needResources?: boolean;
+  /** 是否携带角色下的用户（users） */
+  needUsers?: boolean;
   /** 子树根父 ID（传 parentId 返回以该节点直接子节点为根的子孙树） */
   rootId?: number;
+  /**
+   * 按 rootId 取祖先链或子树（不为空时 rootId 必填）
+   * @description DESCENDANTS=rootId 及其全部子孙；ASCENDANT=rootId 到顶级祖先的链路
+   */
+  direction?: 'ASCENDANT' | 'DESCENDANTS';
   /** 返回条数上限（后端默认 200） */
   limitSize?: number;
 }

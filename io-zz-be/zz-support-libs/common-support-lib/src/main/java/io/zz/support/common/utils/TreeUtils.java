@@ -3,6 +3,7 @@ package io.zz.support.common.utils;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -17,6 +18,31 @@ import java.util.stream.Collectors;
  * 4. getChildren() 获取子节点
  */
 public class TreeUtils {
+
+    /**
+     * ID串拆解为 ID 集合（分号 / 逗号分隔，保持原有顺序、自动去重）
+     * <p>
+     * 如 idPath {@code ";1;2;"}、配置串 {@code "1,2"} → {@code [1, 2]}；
+     * null / 空串返回空集合，非数字片段忽略。
+     */
+    public static Set<Long> pathToIds(String idPath) {
+        Set<Long> ids = new LinkedHashSet<>();
+        if (idPath == null || idPath.isBlank()) {
+            return ids;
+        }
+        for (String part : idPath.split("[,;]")) {
+            String trimmed = part.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            try {
+                ids.add(Long.valueOf(trimmed));
+            } catch (NumberFormatException ignored) {
+                // 非数字片段忽略
+            }
+        }
+        return ids;
+    }
 
     /**
      * 构建树形结构（指定根节点父ID）

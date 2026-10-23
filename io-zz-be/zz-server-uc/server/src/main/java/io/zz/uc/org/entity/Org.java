@@ -4,7 +4,9 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import io.zz.support.common.enums.EnableEnum;
+import io.zz.support.common.exception.Zssert;
 import io.zz.support.dao.entity.UpsertTenantEntity;
+import io.zz.support.dao.support.mysql.MybatisPlusConverterUtils;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -65,7 +67,21 @@ public class Org extends UpsertTenantEntity {
     private String address;
 
     /**
+     * 部门主管用户ID（流程审批人规则「部门主管」解析依据）
+     */
+    private Long leaderId;
+
+    /**
      * 状态：ENABLE / DISABLE
      */
     private EnableEnum status;
+
+    /**
+     * 属性名 → 列名（仅允许本实体字段，避免任意列名拼接入 SQL）
+     */
+    public static String columnOf(String property) {
+        String column = MybatisPlusConverterUtils.getFieldMapping(Org.class).get(property);
+        Zssert.checkNonNull(column, "不支持置空的字段[" + property + "]");
+        return column;
+    }
 }

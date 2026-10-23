@@ -20,7 +20,7 @@ import {
   Tag,
 } from 'ant-design-vue';
 
-import { ENABLE_STATUS_OPTIONS, getOrgListApi, getOrgTreeApi } from '#/api';
+import { ENABLE_STATUS_OPTIONS, getOrgTreeApi } from '#/api';
 import { formatDateTime } from '#/utils/time';
 
 import OrgDetail from './detail.vue';
@@ -52,14 +52,16 @@ const presetParentId = ref<number>();
 
 /** 列表列定义（树形表格，首列为部门名称） */
 const columns: TableColumnsType = [
-  { dataIndex: 'name', key: 'name', title: '部门名称', minWidth: 220 },
-  { dataIndex: 'code', key: 'code', title: '部门编码', width: 140 },
+  // 名称列固定宽度并左固定，避免被其它列挤压后换行、看不清层级缩进
+  { dataIndex: 'name', key: 'name', title: '部门名称', width: 260, fixed: 'left' },
+  { dataIndex: 'code', key: 'code', title: '部门编码', width: 130 },
+  { dataIndex: 'leader', key: 'leader', title: '部门主管', width: 110 },
   { dataIndex: 'status', key: 'status', title: '状态', width: 90 },
   { dataIndex: 'priority', key: 'priority', title: '排序', width: 80 },
   { dataIndex: 'creator', key: 'creator', title: '创建人', width: 110 },
-  { dataIndex: 'createTime', key: 'createTime', title: '创建时间', width: 180 },
-  { dataIndex: 'modifyTime', key: 'modifyTime', title: '修改时间', width: 180 },
-  { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 190 },
+  { dataIndex: 'createTime', key: 'createTime', title: '创建时间', width: 170 },
+  { dataIndex: 'modifyTime', key: 'modifyTime', title: '修改时间', width: 170 },
+  { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 175 },
 ];
 
 /** 部门状态 → 文本（org 无 web-options，用 EnableEnum 内置字典） */
@@ -87,28 +89,12 @@ async function loadData() {
   loading.value = true;
   try {
     // uc-server 空字符串会触发参数校验失败，仅传有值字段
-    const params: OrgTreeQuery = {};
+    // needLeader=true：树节点为 OrgDTO 全字段并直接带出部门主管，无需再查 /org/list 补齐
+    const params: OrgTreeQuery = { needLeader: true };
     if (queryForm.name) {
       params.name = queryForm.name;
     }
-    const [tree, list] = await Promise.all([
-      getOrgTreeApi(params),
-      // /org/tree 节点不带 code/status（精简 VO），需从 /org/list 按 id 补齐
-      getOrgListApi(queryForm.name ? { nameLike: queryForm.name } : undefined),
-    ]);
-    // 树节点补齐 code 与 status（列表展示需要）
-    const metaById = new Map(list.map((item) => [item.id, item]));
-    const fillMeta = (nodes: OrgTreeNode[]) => {
-      nodes.forEach((node) => {
-        const meta = metaById.get(node.id);
-        if (meta) {
-          node.code = meta.code;
-          node.status = meta.status;
-        }
-        fillMeta(node.children ?? []);
-      });
-    };
-    fillMeta(tree);
+    const tree = await getOrgTreeApi(params);
     records.value = tree;
     // 每次加载后默认展开全部节点
     expandedRowKeys.value = collectIds(tree);
@@ -226,8 +212,10 @@ onMounted(() => {
         :columns="columns"
         :data-source="records"
         :expanded-row-keys="expandedRowKeys"
+        :indent-size="28"
         :loading="loading"
         :pagination="false"
+        :scroll="{ x: 1400 }"
         row-key="id"
         @expanded-rows-change="handleExpandedRowsChange"
       >
@@ -237,6 +225,9 @@ onMounted(() => {
           </template>
           <template v-if="column.key === 'modifyTime'">
             {{ formatDateTime(record.modifyTime) }}
+          </template>
+          <template v-if="column.key === 'leader'">
+            {{ record.leader?.nickName || record.leader?.username || '-' }}
           </template>
           <template v-if="column.key === 'status'">
             <template v-if="record.status">

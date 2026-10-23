@@ -251,5 +251,11 @@ agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新
   - 实例状态 `RUNNING/APPROVED/REJECTED/CANCELLED`；任务状态 `PENDING/DONE/CANCELLED`，办理动作 `APPROVED/REJECTED`；
   - 审批人姓名后端不存储（公共待办办理时回填办理人），展示时按 assigneeId 调 `/uc/user/page`（ids）批量反查。
 - 流程模板（template）设计产物为 `bpmnXml`：保存（upsert 带 bpmnXml）只落库不部署，发布走 `POST /flow/template/deploy` 回写 `flowableDefId/version`；可发起列表（`/instance/startable`）只含已启用 + 已发布 + 非「只能系统发起」的流程。
+- 审批人规则运行期解析（设计器 `wflow/model-adapter.ts` → 后端 `WflowAssigneeExpression`）：
+  - 指定人员 / 发起人自己直接写入 BPMN（`flowable:assignee` / `candidateUsers` / `${initiator}`）；
+  - 部门主管 / 逐级部门主管 / 指定部门主管 / 系统角色编译为 UEL 表达式 `${wflowAssignee.deptLeader(execution, level, emptySkip)}`、`deptLeaders(...)`、`deptLeadersOf(execution, 'deptIds')`、`usersOfRoles(execution, 'roleIds')`，任务创建时经契约解析：部门主管/逐级部门主管先 `lb://uc-server/user/list` 按发起人取 `orgId`，再 `lb://uc-server/org/tree`（rootId=orgId、direction=ASCENDANT、needLeader=true）取祖先链与部门主管；指定部门主管走 `lb://uc-server/org/list`（按 ids 查部门后取 `leaderId` 并去重），系统角色走 `lb://uc-server/role/list`（`needUsers=true` 查角色成员后取用户 ID 并去重）；
+  - 部门主管取 `uc_org.leader_id`：`level=1` 为发起人直属部门，层级按 `id_path` 拆解的祖先链向上（越界按顶级部门处理）；「未设置时跳过」= 继续向上找最近一个设置了主管的部门；逐级部门主管为「由近及远逐级收集」→ 多人生成 `candidateUsers`；系统角色 = 该角色的直接成员（不含子角色成员，不使用 Flowable `candidateGroups`）；
+  - 解析失败 / 未配置时降级为空 → 任务按「公共待办」处理，不阻断流程流转；
+- 组织部门维护「部门主管」：`POST /uc/org/upsert` 传 `leaderId` 设置、`null`/缺省不修改，清空用 `updateNullFields: ['leaderId']` 显式置空（后端按实体属性名转列名后单独 update，`updateById` 忽略 null 的特性不再需要「传 0 清空」约定）；`/org/list|page|detail` 传 `needLeader=true` 时由 `assemble` 批量回填 `leader`，类型直接为 `UserService.UserDTO`（复用 `UserBeanConverter#fromUser(user, false)`，加密字段按 maskType 打码；展示名取 `nickName || username`）；审批人运行期解析不再有专用接口（`OrgLeaderApi` / `OrgService.leadersByUser` 已移除）：部门主管 / 逐级部门主管由 flow 侧组合 `UserApi#list`（取用户 `orgId`）+ `OrgApi#tree`（`rootId + direction=ASCENDANT + needLeader=true`，树节点 `leader` 即部门主管）完成；「指定部门主管」走 `OrgApi#list` 查部门后自行取 `leaderId` 去重；「系统角色」走 `RoleApi#list`（`needUsers=true`）取 `RoleDTO.users` 后自行去重（`RoleService` 的 users 回填仅含本角色成员）。
 
 ---

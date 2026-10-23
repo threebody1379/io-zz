@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import io.zz.support.common.enums.TreeDirectionEnum;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.utils.TreeUtils;
@@ -24,6 +25,9 @@ import io.zz.uc.permission.event.inner.PermissionEventCode;
 import io.zz.uc.permission.event.inner.payload.RoleUpsertedPayload;
 import io.zz.uc.permission.service.PermissionBeanConverter;
 import io.zz.uc.permission.service.RoleService;
+import io.zz.uc.user.dao.UserMapper;
+import io.zz.uc.user.entity.User;
+import io.zz.uc.user.service.UserBeanConverter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.BooleanUtils;
@@ -45,6 +49,8 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements Ro
     private final RoleResourceMapper roleResourceMapper;
     private final ResourceMapper resourceMapper;
     private final UserRoleMapper userRoleMapper;
+    private final UserMapper userMapper;
+    private final UserBeanConverter userBeanConverter;
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
@@ -166,11 +172,36 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements Ro
 
     @Override
     public List<RoleTreeNodeDTO> tree(TreeReq treeReq) {
+        // direction 不为空：按 rootId 的 idPath 解析祖先链 / 子孙范围，再构建树
+        if (treeReq.getDirection() != null) {
+            Long rootId = treeReq.getRootId();
+            Zssert.checkNonNull(rootId, "指定direction时rootId不能为空");
+            Role root = getById(rootId);
+            Zssert.check(root != null, ResultCode.INVALID_PARAMS, "角色不存在");
+            // 祖先：idPath 即祖先链（含自身）；子孙：idPath 命中 ";rootId;" 片段
+            Set<Long> ids = treeReq.getDirection() == TreeDirectionEnum.ASCENDANT
+                    ? TreeUtils.pathToIds(root.getIdPath())
+                    : list(Wrappers.<Role>lambdaQuery()
+                    .like(Role::getIdPath, ";" + rootId + ";")
+                    .last("limit 10000")).stream()
+                    .map(Role::getId)
+                    .collect(Collectors.toCollection(LinkedHashSet::new));
+            ids.add(rootId);
+            // 与调用方传入的 ids 取交集，保持既有过滤语义
+            if (treeReq.getIds() != null) {
+                ids.retainAll(treeReq.getIds());
+            }
+            if (ids.isEmpty()) {
+                return List.of();
+            }
+            treeReq.setIds(ids);
+        }
         List<RoleTreeNodeDTO> roles = list(treeReq).stream()
                 .map(permissionBeanConverter::roleToTree)
                 .toList();
 
-        return TreeUtils.buildTree(roles, treeReq.getRootId());
+        // direction 模式为局部祖先链 / 子树，根节点按「parentId 不在集合中」自动识别
+        return TreeUtils.buildTree(roles, treeReq.getDirection() == null ? treeReq.getRootId() : null);
     }
 
     @Override
@@ -250,6 +281,26 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements Ro
                 }
             });
             }
+        }
+        // 角色下的用户：按 user_role 关联批量回填（仅本角色成员，不扩散到子孙角色）
+        if (BooleanUtils.isTrue(req.getNeedUsers())) {
+            Map<Long, List<Long>> roleUserIds = userRoleMapper.selectList(Wrappers.<UserRole>lambdaQuery()
+                            .in(UserRole::getRoleId, roleIds)
+                            .last("limit 10000")).stream()
+                    .collect(Collectors.groupingBy(UserRole::getRoleId,
+                            Collectors.mapping(UserRole::getUserId, Collectors.toList())));
+            Set<Long> userIds = roleUserIds.values().stream().flatMap(List::stream).collect(Collectors.toSet());
+            Map<Long, User> userMap = CollectionUtils.isEmpty(userIds) ? Map.of()
+                    : userMapper.selectList(Wrappers.<User>lambdaQuery()
+                            .in(User::getId, userIds)
+                            .last("limit 10000")).stream()
+                    .collect(Collectors.toMap(User::getId, m -> m));
+            // 直接复用 user 域转换器：角色成员属对外输出，needPlain=false（加密字段打码）
+            records.forEach(e -> e.setUsers(roleUserIds.getOrDefault(e.getId(), List.of()).stream()
+                    .map(userMap::get)
+                    .filter(Objects::nonNull)
+                    .map(user -> userBeanConverter.fromUser(user, false))
+                    .collect(Collectors.toList())));
         }
     }
 }

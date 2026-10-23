@@ -12,6 +12,7 @@ create table `uc_org`
     `mobile`      varchar(32)  not null default '' comment '联系电话',
     `email`       varchar(128) not null default '' comment '邮箱',
     `address`     varchar(256) not null default '' comment '地址',
+    `leader_id`   bigint unsigned null default null comment '部门主管用户ID',
     `status`      varchar(16)  not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
 
     `tenant_id`   bigint not null default 0 comment '租户',
@@ -25,7 +26,8 @@ create table `uc_org`
     `modifier`    varchar(64) null comment '更新者',
     `modify_time` datetime(3)         not null default current_timestamp(3) on update current_timestamp(3),
     UNIQUE KEY `uc_org_code` (`code`, `tenant_id`),
-    KEY           `idx_uc_org_parent_id` (`parent_id`)
+    KEY           `idx_uc_org_parent_id` (`parent_id`),
+    KEY           `idx_uc_org_leader_id` (`leader_id`)
 ) comment = '组织部门';
 
 -- 岗位

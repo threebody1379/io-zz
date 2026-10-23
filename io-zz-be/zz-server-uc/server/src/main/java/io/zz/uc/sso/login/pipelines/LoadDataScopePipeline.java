@@ -5,7 +5,6 @@ import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.utils.TreeUtils;
 import io.zz.uc.org.entity.Org;
 import io.zz.uc.org.service.OrgService;
-import io.zz.uc.permission.entity.Resource;
 import io.zz.uc.permission.entity.Role;
 import io.zz.uc.UcResultCode;
 import io.zz.uc.sso.login.LoginPipeline;
@@ -49,7 +48,7 @@ public class LoadDataScopePipeline implements LoginPipeline {
                             .build());
 
                     return TreeUtils.flatTree(tree).stream()
-                            .map(Resource::getId).collect(Collectors.toSet());
+                            .map(Org::getId).collect(Collectors.toSet());
                 }
             },
 
