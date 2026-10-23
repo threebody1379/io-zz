@@ -69,6 +69,10 @@ public class LoadDataScopePipeline implements LoginPipeline {
                         .build()).stream().findFirst()
                 .orElseThrow(UcResultCode.USER_NOT_FOUND::toException);
 
+        if (Objects.isNull(user.getRoles()) || user.getRoles().isEmpty()) {
+            throw UcResultCode.USER_NO_ROLE.toException();
+        }
+
         // 主数据范围：取所有角色中权限最宽（priority 最小）者
         DataScopeEnum dataScope = user.getRoles().stream()
                 .map(Role::getDataScope)

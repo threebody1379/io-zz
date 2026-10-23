@@ -18,6 +18,7 @@ public enum UcResultCode implements IResultCode {
     SMS_CODE_ERROR("1207", "验证码错误或已过期"),
     UNSUPPORTED_LOGIN_TYPE("1208", "不支持的登录方式"),
     APP_VERSION_TOO_LOW("1209", "当前版本过低，请升级后再登录"),
+    USER_NO_ROLE("1210", "用户未分配角色，请联系管理员"),
 
     ;
 
