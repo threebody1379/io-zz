@@ -73,6 +73,14 @@ public interface InstanceService {
      */
     void syncTasks(Long instanceId, WebOperator operator);
 
+    /**
+     * 同步流程实例的抄送记录（内部编排，按「已流经的抄送节点 + 抄送人」幂等）。
+     * <p>
+     * 发起时与每次审批推进后调用，保证「抄送我的」随流程推进即时可见；
+     * 未到达的（未执行）抄送节点不产生记录。
+     */
+    void syncCcs(Long instanceId, WebOperator operator);
+
     @Data
     @Builder
     @NoArgsConstructor

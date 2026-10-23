@@ -180,3 +180,29 @@ create table `flow_instance_task`
     KEY                `idx_flow_instance_task_assignee_status` (`assignee_id`, `status`),
     KEY                `idx_flow_instance_task_flowable_task_id` (`flowable_task_id`)
 ) comment = '流程审批任务';
+
+-- 流程抄送记录（「抄送我的」）
+-- 流程流经设计器中的抄送节点后，按节点配置的抄送人生成记录（抄送人不产生待办）；
+-- 由发起 / 每次审批推进后的同步逻辑写入，按 (instance_id, node_id, cc_user_id) 幂等
+create table `flow_instance_cc`
+(
+    `id`          bigint unsigned primary key auto_increment,
+    `instance_id` bigint unsigned not null default 0 comment '流程实例ID',
+    `node_id`     varchar(64)     not null default '' comment '抄送节点ID（BPMN 元素ID）',
+    `node_name`   varchar(128)    not null default '' comment '抄送节点名称',
+    `cc_user_id`  bigint          not null comment '抄送人ID（uc 用户ID）',
+
+    `tenant_id`   bigint          not null default 0 comment '租户',
+
+    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
+    `ext`         json            null comment '额外信息, 使用json便于查询',
+    `creator_id`  bigint          not null comment '创建者id',
+    `creator`     varchar(64)     not null comment '创建者',
+    `create_time` datetime(3)     not null default current_timestamp(3),
+    `modifier_id` bigint          null comment '更新者id',
+    `modifier`    varchar(64)     null comment '更新者',
+    `modify_time` datetime(3)     not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `flow_instance_cc_node_user` (`instance_id`, `node_id`, `cc_user_id`, `tenant_id`),
+    KEY           `idx_flow_instance_cc_cc_user_id` (`cc_user_id`),
+    KEY           `idx_flow_instance_cc_instance_id` (`instance_id`)
+) comment = '流程抄送记录';

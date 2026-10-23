@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import type { SimpleFlowModel } from './model';
 
 import * as bpmnModdle from 'bpmn-moddle';
@@ -89,6 +90,11 @@ describe('compiler', () => {
     expect(ids).toContain('n_condition_join');
     expect(ids).toContain('n_cc');
 
+    // 抄送人写入 Flowable 扩展字段，后端据此生成「抄送我的」记录
+    expect(xml).toContain(
+      '<flowable:field name="ccUsers" stringValue="2001,2002" />',
+    );
+
     // 条件表达式保留在 CDATA 中
     expect(xml).toContain('${amount > 100}');
 
@@ -126,7 +132,7 @@ describe('compiler', () => {
     expect(warnings).toEqual([]);
   });
 
-  it('自动通过 / 自动驳回编译为服务任务而不是用户任务', async () => {
+  it('自动通过 / 自动驳回不依赖 Java Bean，自动驳回为终止结束事件', async () => {
     const autoModel: SimpleFlowModel = {
       nodes: [
         { autoMode: 'pass', id: 'n_auto_pass', name: '自动通过', type: 'approval' },
@@ -147,8 +153,14 @@ describe('compiler', () => {
     const doc = parseXml(xml);
     // 无人审批，不能产生等待人工的用户任务
     expect(doc.getElementsByTagName('userTask').length).toBe(0);
-    expect(xml).toContain('flowable:delegateExpression="${wflowAutoApprove}"');
-    expect(xml).toContain('flowable:delegateExpression="${wflowAutoRefuse}"');
+    // 自动通过：空表达式服务任务（不依赖 Bean）
+    expect(xml).toContain('flowable:expression="${execution}"');
+    // 自动驳回：写标记变量 + 终止结束事件
+    expect(xml).toContain("execution.setVariable('wflowAutoResult','REFUSE')");
+    expect(xml).toContain('<terminateEventDefinition />');
+    // 终止节点不能有出线，也不再补主结束节点
+    expect(xml).not.toContain('endEvent1');
+    expect(xml).not.toContain('wflowAutoApprove');
 
     // 部署语义仍要合法
     const { warnings } = await parseWithModdle(xml);

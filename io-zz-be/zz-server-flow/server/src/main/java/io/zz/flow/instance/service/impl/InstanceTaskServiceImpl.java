@@ -88,8 +88,11 @@ public class InstanceTaskServiceImpl extends ServiceImpl<InstanceTaskMapper, Ins
                 // 推进到新节点：生成下一批待办
                 instanceService.syncTasks(instance.getId(), operator);
             } else {
-                // 已走完所有节点：流程通过
-                instanceService.finish(instance.getId(), Instance.Status.APPROVED, operator);
+                // 实例已结束：自动驳回节点会写入 REFUSE 标记，其余按正常通过处理
+                instanceService.finish(instance.getId(),
+                        runtimeGateway.isAutoRefused(instance.getFlowableProcessInstanceId())
+                                ? Instance.Status.REJECTED : Instance.Status.APPROVED,
+                        operator);
             }
         } else {
             // 驳回：终止引擎流程实例，取消其余待办，实例置为已驳回
@@ -99,6 +102,9 @@ public class InstanceTaskServiceImpl extends ServiceImpl<InstanceTaskMapper, Ins
             taskSynchronizer.cancelPending(instance.getId(), task.getId(), operator);
             instanceService.finish(instance.getId(), Instance.Status.REJECTED, operator);
         }
+
+        // 流程推进 / 结束后补同步已流经抄送节点的抄送记录（幂等）
+        instanceService.syncCcs(instance.getId(), operator);
 
         InstanceTaskDTO approved = list(ListReq.builder().id(task.getId()).needInstance(true).build())
                 .stream().findFirst()

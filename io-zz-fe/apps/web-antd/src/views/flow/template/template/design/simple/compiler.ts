@@ -7,6 +7,7 @@
  */
 
 import type { SimpleBranch, SimpleFlowModel, SimpleFlowNode } from './model';
+
 import { isGatewayNode } from './model';
 
 /** 内嵌模型标记（documentation 前缀） */
@@ -167,18 +168,35 @@ export function compileSimpleModel(
   ): LayoutEl => {
     const id = toElementId(node.id, 'task');
     if (node.type === 'cc') {
-      // 抄送暂无后端实现：用无副作用的表达式占位，保证 Flowable 部署校验通过，
-      // 抄送人信息随模型保存在 documentation 中，后续接通知服务时替换此表达式
+      // 抄送不产生人工任务：无副作用表达式服务任务，引擎执行后自动流转。
+      // 抄送人写入 Flowable field 扩展（本节点流经后即生效），后端据此生成「抄送我的」记录；
+      // 同一份抄送人也随模型保存在 documentation 中，供设计态还原
+      const ccUsers = (node.ccUsers ?? '').trim();
       body.push(
-        `    <serviceTask id="${id}" name="${escapeXml(node.name || '抄送人')}" flowable:expression="\${execution}" />`,
+        `    <serviceTask id="${id}" name="${escapeXml(node.name || '抄送人')}" flowable:expression="\${execution}">`,
+        `      <extensionElements>`,
+        `        <flowable:field name="ccUsers" stringValue="${escapeXml(ccUsers)}" />`,
+        `      </extensionElements>`,
+        `    </serviceTask>`,
       );
     } else if (node.autoMode) {
-      // 自动通过 / 自动驳回：不需要人工，生成服务任务由后端 Bean 决定流转结果
-      const bean =
-        node.autoMode === 'refuse' ? 'wflowAutoRefuse' : 'wflowAutoApprove';
-      body.push(
-        `    <serviceTask id="${id}" name="${escapeXml(node.name || '审批人')}" flowable:delegateExpression="\${${bean}}" />`,
-      );
+      // 自动通过 / 自动驳回：无需人工，且不依赖任何 Java Bean（避免部署后 Bean 缺失导致启动失败）
+      if (node.autoMode === 'refuse') {
+        // 自动驳回：先写标记变量，再用终止结束事件结束整个流程实例
+        body.push(
+          `    <endEvent id="${id}" name="${escapeXml(node.name || '自动驳回')}">`,
+          `      <extensionElements>`,
+          `        <flowable:executionListener event="start" expression="\${execution.setVariable('wflowAutoResult','REFUSE')}" />`,
+          `      </extensionElements>`,
+          `      <terminateEventDefinition />`,
+          `    </endEvent>`,
+        );
+      } else {
+        // 自动通过：空表达式服务任务，引擎执行后自动流转到下一节点
+        body.push(
+          `    <serviceTask id="${id}" name="${escapeXml(node.name || '自动通过')}" flowable:expression="\${execution}" />`,
+        );
+      }
     } else {
       // 发起人自选：变量名约定为 rootSelect_<节点id>，发起时由前端选人写入同名流程变量
       const rootSelectVar = node.rootSelect
@@ -237,11 +255,17 @@ export function compileSimpleModel(
     startY: number,
     cx: number,
     previous: LayoutEl | null,
-  ): { bottom: number; first: LayoutEl | null; last: LayoutEl | null } => {
+  ): {
+    bottom: number;
+    first: LayoutEl | null;
+    last: LayoutEl | null;
+    terminated: boolean;
+  } => {
     let y = startY;
     let prev = previous;
     let first: LayoutEl | null = null;
     let last: LayoutEl | null = null;
+    let terminated = false;
 
     for (const node of nodes) {
       if (!isGatewayNode(node)) {
@@ -250,8 +274,13 @@ export function compileSimpleModel(
           connect(prev, element);
         }
         first ??= element;
-        prev = element;
         last = element;
+        // 自动驳回是终止节点：后续节点不可达，不再生成（也不能有出线）
+        if (node.autoMode === 'refuse') {
+          terminated = true;
+          break;
+        }
+        prev = element;
         y += NODE_H + GAP_Y;
         continue;
       }
@@ -308,7 +337,7 @@ export function compileSimpleModel(
       y = joinY + NODE_H + GAP_Y;
     }
 
-    return { bottom: last ? last.y + last.h : startY, first, last };
+    return { bottom: last ? last.y + last.h : startY, first, last, terminated };
   };
 
   // 发起人
@@ -329,18 +358,20 @@ export function compileSimpleModel(
   // 主链
   const chain = layoutChain(model.nodes, START_Y + NODE_H + GAP_Y, CENTER_X, startEl);
 
-  // 结束
-  const endY = (chain.last ? chain.last.y + chain.last.h : START_Y + NODE_H) + GAP_Y;
-  const endEl: LayoutEl = {
-    h: END_H,
-    id: 'endEvent1',
-    w: END_W,
-    x: CENTER_X - END_W / 2,
-    y: endY,
-  };
-  body.push('    <endEvent id="endEvent1" name="结束" />');
-  addShape(endEl);
-  connect(chain.last ?? startEl, endEl);
+  // 结束：链尾是自动驳回（终止结束事件）时不再补主结束节点
+  if (!chain.terminated) {
+    const endY = (chain.last ? chain.last.y + chain.last.h : START_Y + NODE_H) + GAP_Y;
+    const endEl: LayoutEl = {
+      h: END_H,
+      id: 'endEvent1',
+      w: END_W,
+      x: CENTER_X - END_W / 2,
+      y: endY,
+    };
+    body.push('    <endEvent id="endEvent1" name="结束" />');
+    addShape(endEl);
+    connect(chain.last ?? startEl, endEl);
+  }
 
   const documentation = `    <documentation>${SIMPLE_MODEL_MARKER}${encodeBase64(JSON.stringify(model))}</documentation>`;
 

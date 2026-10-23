@@ -5,18 +5,30 @@ import io.zz.support.common.exception.Zssert;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.flowable.bpmn.model.BpmnModel;
+import org.flowable.bpmn.model.FieldExtension;
+import org.flowable.bpmn.model.FlowElement;
+import org.flowable.bpmn.model.TaskWithFieldExtensions;
+import org.flowable.engine.HistoryService;
 import org.flowable.engine.IdentityService;
+import org.flowable.engine.RepositoryService;
 import org.flowable.engine.RuntimeService;
 import org.flowable.engine.TaskService;
+import org.flowable.engine.history.HistoricActivityInstance;
 import org.flowable.engine.runtime.ProcessInstance;
 import org.flowable.identitylink.api.IdentityLink;
 import org.flowable.identitylink.api.IdentityLinkType;
 import org.flowable.task.api.Task;
+import org.flowable.variable.api.history.HistoricVariableInstance;
 import org.springframework.stereotype.Component;
+import org.springframework.util.CollectionUtils;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Flowable 流程运行时网关：封装流程实例启动、任务查询/办理、实例终止。
@@ -36,9 +48,20 @@ public class ProcessRuntimeGateway {
     /** BPMN 中发起人变量名（compiler 固定生成 flowable:initiator="initiator"） */
     private static final String INITIATOR_VARIABLE = "initiator";
 
+    /** 自动节点结果变量名（compiler 中「自动驳回」终止结束事件写入） */
+    private static final String AUTO_RESULT_VARIABLE = "wflowAutoResult";
+
+    /** 自动驳回标记值 */
+    private static final String AUTO_REFUSE = "REFUSE";
+
+    /** 抄送人扩展字段名（compiler 中 cc 节点生成的 flowable:field name） */
+    private static final String CC_USERS_FIELD = "ccUsers";
+
     private final RuntimeService runtimeService;
     private final TaskService taskService;
     private final IdentityService identityService;
+    private final HistoryService historyService;
+    private final RepositoryService repositoryService;
 
     /**
      * 启动流程实例。
@@ -120,5 +143,83 @@ public class ProcessRuntimeGateway {
      */
     public void deleteProcessInstance(String processInstanceId, String reason) {
         runtimeService.deleteProcessInstance(processInstanceId, reason);
+    }
+
+    /**
+     * 流程是否因「自动驳回」节点终止。
+     * <p>
+     * 「自动驳回」编译为终止结束事件，结束前写入历史变量 {@code wflowAutoResult=REFUSE}；
+     * 实例已结束时通过历史变量区分「自动驳回」与「正常走完（自动通过）」。
+     *
+     * @param processInstanceId 流程实例ID
+     */
+    public boolean isAutoRefused(String processInstanceId) {
+        if (StringUtils.isBlank(processInstanceId)) {
+            return false;
+        }
+        HistoricVariableInstance variable = historyService.createHistoricVariableInstanceQuery()
+                .processInstanceId(processInstanceId)
+                .variableName(AUTO_RESULT_VARIABLE)
+                .singleResult();
+        return variable != null && AUTO_REFUSE.equals(String.valueOf(variable.getValue()));
+    }
+
+    /**
+     * 查询流程定义中的抄送节点。
+     * <p>
+     * 设计器把抄送人写入 cc 节点（serviceTask）的 {@code flowable:field name="ccUsers"}，
+     * 这里按实例发起时使用的定义版本解析，保证与已部署产物一致。
+     *
+     * @param processDefinitionId 流程定义ID
+     * @return 抄送节点（无抄送节点返回空集合）
+     */
+    public List<CcNode> ccNodes(String processDefinitionId) {
+        if (StringUtils.isBlank(processDefinitionId)) {
+            return List.of();
+        }
+        BpmnModel model = repositoryService.getBpmnModel(processDefinitionId);
+        if (model == null || model.getMainProcess() == null) {
+            return List.of();
+        }
+        List<CcNode> nodes = new ArrayList<>();
+        for (FlowElement element : model.getMainProcess().getFlowElements()) {
+            if (!(element instanceof TaskWithFieldExtensions task)
+                    || CollectionUtils.isEmpty(task.getFieldExtensions())) {
+                continue;
+            }
+            task.getFieldExtensions().stream()
+                    .filter(field -> CC_USERS_FIELD.equals(field.getFieldName()))
+                    .map(FieldExtension::getStringValue)
+                    .filter(StringUtils::isNotBlank)
+                    .findFirst()
+                    .ifPresent(ccUsers -> nodes.add(new CcNode(element.getId(), element.getName(), ccUsers)));
+        }
+        return nodes;
+    }
+
+    /**
+     * 查询流程实例已执行完成的节点ID集合（抄送按「已流经」判定，未到达的分支不抄送）。
+     */
+    public Set<String> finishedActivityIds(String processInstanceId) {
+        if (StringUtils.isBlank(processInstanceId)) {
+            return Set.of();
+        }
+        return historyService.createHistoricActivityInstanceQuery()
+                .processInstanceId(processInstanceId)
+                .list().stream()
+                .filter(activity -> activity.getEndTime() != null)
+                .map(HistoricActivityInstance::getActivityId)
+                .filter(StringUtils::isNotBlank)
+                .collect(Collectors.toSet());
+    }
+
+    /**
+     * 抄送节点（BPMN 中带 ccUsers 扩展字段的节点）。
+     *
+     * @param nodeId   节点ID（BPMN 元素ID）
+     * @param nodeName 节点名称
+     * @param ccUsers  抄送人ID串（逗号分隔）
+     */
+    public record CcNode(String nodeId, String nodeName, String ccUsers) {
     }
 }

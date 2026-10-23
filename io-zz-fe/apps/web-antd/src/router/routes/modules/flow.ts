@@ -60,6 +60,15 @@ const flowRoutes: RouteRecordRaw[] = [
     name: 'FlowInstanceTask',
     path: '/flow/instance/task',
   },
+  {
+    component: () => import('#/views/flow/instance/cc/index.vue'),
+    meta: {
+      icon: 'lucide:send',
+      title: '抄送我的',
+    },
+    name: 'FlowInstanceCc',
+    path: '/flow/instance/cc',
+  },
 ];
 
 export default flowRoutes;

@@ -1,0 +1,133 @@
+package io.zz.flow.instance.runtime;
+
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import io.zz.flow.instance.dao.InstanceCcMapper;
+import io.zz.flow.instance.entity.Instance;
+import io.zz.flow.instance.entity.InstanceCc;
+import io.zz.support.common.web.WebOperator;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Component;
+import org.springframework.util.CollectionUtils;
+
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * 抄送记录同步器：把流程实例已流经的抄送节点落库为「抄送我的」记录。
+ * <p>
+ * 抄送节点在设计器中是 serviceTask（不产生人工任务），抄送人写在节点的
+ * {@code flowable:field name="ccUsers"} 扩展字段里。同步规则：
+ * <ol>
+ * 1. 只处理引擎历史中已执行完成的抄送节点，未到达的分支不产生抄送；</ol>
+ * 2. 按 (instanceId, nodeId, ccUserId) 幂等，重复同步不会重复插入；</ol>
+ * 3. 发起与每次审批推进后各同步一次，保证抄送随流程推进即时可见。</ol>
+ */
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class InstanceCcSynchronizer {
+
+    /** 抄送人分隔符（设计器 ccUsers 为逗号分隔的用户ID） */
+    private static final String USER_ID_DELIMITER = ",";
+
+    private final ProcessRuntimeGateway runtimeGateway;
+    private final InstanceCcMapper instanceCcMapper;
+
+    /**
+     * 同步流程实例的抄送记录。
+     *
+     * @param instance 流程实例（需带 id / flowableProcessInstanceId / flowableDefId）
+     * @param operator 操作人（抄送记录的创建人）
+     */
+    public void syncCcRecords(Instance instance, WebOperator operator) {
+        if (instance == null || instance.getId() == null
+                || StringUtils.isBlank(instance.getFlowableProcessInstanceId())) {
+            return;
+        }
+        List<ProcessRuntimeGateway.CcNode> nodes = runtimeGateway.ccNodes(instance.getFlowableDefId());
+        if (CollectionUtils.isEmpty(nodes)) {
+            return;
+        }
+        Set<String> finishedActivityIds = runtimeGateway.finishedActivityIds(instance.getFlowableProcessInstanceId());
+        List<ProcessRuntimeGateway.CcNode> reached = nodes.stream()
+                .filter(node -> finishedActivityIds.contains(node.nodeId()))
+                .toList();
+        if (reached.isEmpty()) {
+            return;
+        }
+
+        // 已落库的 (节点, 抄送人) 组合，避免重复插入
+        Set<String> recorded = instanceCcMapper.selectList(Wrappers.<InstanceCc>lambdaQuery()
+                        .eq(InstanceCc::getInstanceId, instance.getId())
+                        .select(InstanceCc::getNodeId, InstanceCc::getCcUserId))
+                .stream()
+                .map(record -> key(record.getNodeId(), record.getCcUserId()))
+                .collect(Collectors.toCollection(HashSet::new));
+
+        WebOperator op = operator == null ? WebOperator.SYS : operator;
+        int inserted = 0;
+        for (ProcessRuntimeGateway.CcNode node : reached) {
+            for (Long ccUserId : parseUserIds(node.ccUsers())) {
+                if (!recorded.add(key(node.nodeId(), ccUserId))) {
+                    continue;
+                }
+                try {
+                    instanceCcMapper.insert(InstanceCc.builder()
+                            .instanceId(instance.getId())
+                            .nodeId(node.nodeId())
+                            .nodeName(StringUtils.defaultString(node.nodeName()))
+                            .ccUserId(ccUserId)
+                            .creator(StringUtils.defaultString(op.getOperatorName()))
+                            .creatorId(op.getOperatorId())
+                            .modifier(StringUtils.defaultString(op.getOperatorName()))
+                            .modifierId(op.getOperatorId())
+                            .build());
+                    inserted++;
+                } catch (DuplicateKeyException e) {
+                    // 并行分支同时推进时的并发插入：唯一键已存在，忽略即可，不影响审批推进
+                    log.debug("抄送记录已存在：instanceId={}, node={}, ccUserId={}",
+                            instance.getId(), node.nodeId(), ccUserId);
+                }
+            }
+        }
+        if (inserted > 0) {
+            log.info("抄送记录已生成：instanceId={}, count={}", instance.getId(), inserted);
+        }
+    }
+
+    /** 幂等键：节点 + 抄送人 */
+    private String key(String nodeId, Long ccUserId) {
+        return StringUtils.defaultString(nodeId) + ":" + ccUserId;
+    }
+
+    /** 抄送人串 → 用户ID列表（非数字跳过，按公共约定不做抄送） */
+    private List<Long> parseUserIds(String raw) {
+        String[] parts = StringUtils.split(StringUtils.defaultString(raw), USER_ID_DELIMITER);
+        if (parts == null) {
+            return List.of();
+        }
+        return Arrays.stream(parts)
+                .map(StringUtils::trimToNull)
+                .filter(Objects::nonNull)
+                .map(this::parseUserId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+    }
+
+    private Long parseUserId(String value) {
+        try {
+            return Long.valueOf(value);
+        } catch (NumberFormatException e) {
+            log.warn("抄送人[{}]无法解析为用户ID，已忽略", value);
+            return null;
+        }
+    }
+}

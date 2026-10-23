@@ -16,7 +16,10 @@ import type {
   TemplateDTO,
   WebOption,
 } from '#/api';
-import type { SimpleFlowModel } from '#/views/flow/template/template/design/simple/model';
+import type {
+  SimpleFlowModel,
+  SimpleFlowNode,
+} from '#/views/flow/template/template/design/simple/model';
 
 import { computed, ref, watch } from 'vue';
 
@@ -65,6 +68,9 @@ const templateLoaded = ref(false);
 const simpleModel = computed<null | SimpleFlowModel>(() =>
   parseSimpleModel(templateDetail.value?.bpmnXml),
 );
+
+/** 抄送人ID → 姓名（流程图页签展示姓名，不展示 ID） */
+const ccNameMap = ref<Map<string, string>>(new Map());
 
 /** 审批中的任务（当前节点） */
 const pendingTask = computed<InstanceTaskDTO | undefined>(() =>
@@ -148,6 +154,50 @@ async function loadAssigneeNames(tasks: InstanceTaskDTO[]) {
   }
 }
 
+/** 收集模型中的抄送人ID（含分支递归），仅保留合法数字ID */
+function collectCcUserIds(nodes: SimpleFlowNode[]): number[] {
+  const ids = new Set<number>();
+  const walk = (list: SimpleFlowNode[]) => {
+    list.forEach((node) => {
+      if (node.type === 'cc') {
+        (node.ccUsers ?? '').split(',').forEach((part) => {
+          const id = Number(part.trim());
+          if (Number.isInteger(id) && id > 0) {
+            ids.add(id);
+          }
+        });
+      }
+      node.branches?.forEach((branch) => walk(branch.nodes));
+    });
+  };
+  walk(nodes);
+  return [...ids];
+}
+
+/** 批量反查抄送人姓名（失败回退展示 ID） */
+async function loadCcNames(model: SimpleFlowModel) {
+  const missing = collectCcUserIds(model.nodes ?? []).filter(
+    (id) => !ccNameMap.value.has(String(id)),
+  );
+  if (missing.length === 0) {
+    return;
+  }
+  try {
+    const pageData = await getUserPageApi({
+      ids: missing,
+      page: 1,
+      pageSize: 100,
+    });
+    const names = new Map(ccNameMap.value);
+    (pageData.records ?? []).forEach((user) =>
+      names.set(String(user.id), user.nickName || user.username),
+    );
+    ccNameMap.value = names;
+  } catch {
+    // 名称反查失败回退展示 ID
+  }
+}
+
 /** 加载表单条目（申请单未关联表单时为空） */
 async function loadFormItems(formId?: null | number) {
   formItems.value = [];
@@ -206,6 +256,17 @@ watch(activeTab, (key) => {
     loadTemplateDetail(props.instance?.templateId);
   }
 });
+
+/** 模型还原后反查抄送人姓名（流程图展示姓名而非 ID） */
+watch(
+  simpleModel,
+  (model) => {
+    if (model) {
+      loadCcNames(model);
+    }
+  },
+  { immediate: true },
+);
 
 getInstanceStatusOptions().then((options) => {
   statusOptions.value = options;
@@ -366,7 +427,11 @@ getInstanceStatusOptions().then((options) => {
         流程图加载中…
       </div>
       <template v-else>
-        <FlowDiagram v-if="simpleModel" :model="simpleModel" />
+        <FlowDiagram
+          v-if="simpleModel"
+          :model="simpleModel"
+          :names="ccNameMap"
+        />
         <template v-else-if="templateDetail?.bpmnXml">
           <Alert
             show-icon

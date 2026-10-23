@@ -100,6 +100,7 @@ zz-server-flow/
 |---|---|
 | `flow_instance` | 流程实例（申请单）：标题、表单数据快照、发起人、状态（RUNNING/APPROVED/REJECTED/CANCELLED）、引擎流程实例ID |
 | `flow_instance_task` | 审批任务（办理记录）：与 Flowable 任务一一对应，驱动待办/已办列表；办理只更新状态留痕，不删除 |
+| `flow_instance_cc` | 抄送记录（「抄送我的」）：流程流经抄送节点后按该节点配置的抄送人生成，按 `(instance_id, node_id, cc_user_id)` 幂等 |
 | Flowable `ACT_*` | 引擎侧流程状态权威（运行实例 / 任务 / 历史），业务表通过 `flowable_process_instance_id` 关联 |
 
 > Flowable 自带的 `ACT_*` 表是引擎内部结构，不带业务上下文（标题、表单快照、发起人、租户语义），
@@ -116,6 +117,7 @@ zz-server-flow/
 | `POST /instance/cancel` | 撤销（仅发起人本人、审批中） |
 | `POST /instance-task/page` / `list` / `detail` / `stat` | 待办/已办查询（`mine=true` + `assigneeId` 表示"我的"：指定给我 + 公共待办） |
 | `POST /instance-task/approve` | 审批：`{id, action: APPROVED/REJECTED, comment}` |
+| `POST /instance-cc/page` / `list` / `detail` / `stat` | 抄送我的查询：`ccUserId` 传当前用户，`needInstance=true` 返回申请单摘要，可按申请标题 / 状态过滤 |
 
 ### 运行约定（`io.zz.flow.instance`）
 
@@ -126,12 +128,18 @@ zz-server-flow/
 - **同意**：未签收任务先签收给办理人再办结，推进流程；走完所有节点后实例置为 `APPROVED`。
 - **驳回**：终止引擎流程实例（历史保留），实例置为 `REJECTED`，其余待办取消。
 - **撤销**：发起人终止引擎实例并取消全部待办，实例置为 `CANCELLED`。
+- **抄送**：设计器把抄送人写入抄送节点（serviceTask）的 `flowable:field name="ccUsers"`；发起与每次审批后，
+  按引擎历史中**已执行完成**的抄送节点生成 `flow_instance_cc` 记录（未到达的分支不抄送），
+  `dedupe` 键为 `(instance_id, node_id, cc_user_id)`，抄送不产生待办、不影响流程推进。
 - **事务**：引擎操作与业务表写入同在 Spring 事务内（共享数据源），任一步失败整体回滚。
 
 ### 已知限制（后续可扩展）
 
-- 设计器的「自动通过 / 自动驳回」节点编译为 `wflowAutoApprove` / `wflowAutoRefuse` 服务任务，
-  后端尚未注册同名 Bean，含此类节点的流程发起会失败；请先在流程设计中改用人工审批节点。
+- 「自动通过」编译为 `flowable:expression="${execution}"` 的空服务任务，「自动驳回」编译为
+  写入 `wflowAutoResult=REFUSE` 的终止结束事件，两者都不依赖后端 Bean；发起后若引擎实例已结束，
+  由 `ProcessRuntimeGateway.isAutoRefused` 区分「自动驳回（REJECTED）」与「正常走完（APPROVED）」。
+  旧版本编译器产出的 `${wflowAutoApprove}` / `${wflowAutoRefuse}` 定义残留在库里，必须先在设计器
+  重新保存并发布，否则发起时报 `Cannot resolve identifier 'wflowAutoApprove'`。
 - 候选组（按系统角色审批）的成员解析依赖 uc 组织数据，当前按公共待办处理。
 - `startScope`（可发起数据范围）暂未做发起权限校验。
 - 本模块尚未接入事件（RocketMQ）与 uc 用户信息查询，审批人姓名由前端按 ID 反查展示。

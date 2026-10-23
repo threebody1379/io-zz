@@ -9,6 +9,7 @@ import io.zz.flow.instance.dao.InstanceMapper;
 import io.zz.flow.instance.dao.InstanceTaskMapper;
 import io.zz.flow.instance.entity.Instance;
 import io.zz.flow.instance.entity.InstanceTask;
+import io.zz.flow.instance.runtime.InstanceCcSynchronizer;
 import io.zz.flow.instance.runtime.InstanceTaskSynchronizer;
 import io.zz.flow.instance.runtime.ProcessRuntimeGateway;
 import io.zz.flow.instance.service.InstanceBeanConverter;
@@ -58,6 +59,7 @@ public class InstanceServiceImpl extends ServiceImpl<InstanceMapper, Instance> i
     private final TemplateService templateService;
     private final ProcessRuntimeGateway runtimeGateway;
     private final InstanceTaskSynchronizer taskSynchronizer;
+    private final InstanceCcSynchronizer ccSynchronizer;
 
     @Override
     public List<TemplateService.TemplateDTO> startable() {
@@ -130,11 +132,15 @@ public class InstanceServiceImpl extends ServiceImpl<InstanceMapper, Instance> i
                 .update();
         instance.setFlowableProcessInstanceId(processInstance.getId());
 
-        // 同步首个节点的待办记录
+        // 同步首个节点的待办记录与已流经抄送节点的抄送记录
         syncTasks(instance.getId(), operator);
-        // 无人工节点（流程直达结束）时实例发起即通过
+        syncCcs(instance.getId(), operator);
+        // 无人工节点（流程直达结束）：区分「自动驳回」终止与正常走完
         if (!runtimeGateway.isAlive(instance.getFlowableProcessInstanceId())) {
-            finish(instance.getId(), Instance.Status.APPROVED, operator);
+            finish(instance.getId(),
+                    runtimeGateway.isAutoRefused(instance.getFlowableProcessInstanceId())
+                            ? Instance.Status.REJECTED : Instance.Status.APPROVED,
+                    operator);
         }
 
         InstanceDTO started = list(ListReq.builder().id(instance.getId()).build())
@@ -185,6 +191,13 @@ public class InstanceServiceImpl extends ServiceImpl<InstanceMapper, Instance> i
         Instance instance = Optional.ofNullable(getById(instanceId))
                 .orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);
         taskSynchronizer.syncPendingTasks(instance, operator);
+    }
+
+    @Override
+    public void syncCcs(Long instanceId, WebOperator operator) {
+        Instance instance = Optional.ofNullable(getById(instanceId))
+                .orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);
+        ccSynchronizer.syncCcRecords(instance, operator);
     }
 
     @Override
