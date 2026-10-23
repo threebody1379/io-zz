@@ -1,7 +1,17 @@
 # 前端规则（io-zz-fe）—— 清单与关联关系
 
-真源：`io-zz-fe/AGENT.md`（单文件内联规则，共 9 章）。
-本目录只记录**章节 → 主题 → 适用场景**的映射与拆分建议，规则正文请打开真源。
+真源：`io-zz-fe/AGENT.md`（单文件内联规则，共 9 章）+ 本目录沉淀的通用规则 `*.mdc`（从既有代码提炼，已与 AGENT.md 对齐）。
+
+## 0. 本目录已沉淀的通用规则
+
+| 规则文件 | 主题 | 对齐的 AGENT.md 章节 | `alwaysApply` |
+| --- | --- | --- | --- |
+| `zz-fe-core.mdc` | 工程上下文 / 目录组织 / 导入与命名铁律 | §1、§2、§7 | true |
+| `zz-fe-api.mdc` | 接口封装（POST+JSON、函数命名、类型体系、web-options、信封剥离、审计字段不回传、空值过滤） | §6 | false |
+| `zz-fe-page.mdc` | 列表页三种形态、分页与抽屉编排 | §3、§7 | false |
+| `zz-fe-detail-form.mdc` | 详情分组展示、表单 props/emit/校验/候选加载 | §4、§5 | false |
+
+> 这些 `*.mdc` 是从 `src/views/system/uc/{post,user,role}`、`src/api/{request,common,system/uc/post}.ts` 等既有实现中提炼的**通用**模式；域特有细节（agent/flow 域、左右分栏/树表变体）仍以 `io-zz-fe/AGENT.md` §8/§9 与参照文件为准。
 
 ## 1. Agent 关联链路
 

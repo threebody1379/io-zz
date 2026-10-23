@@ -7,8 +7,8 @@
 
 本仓库前后端的 AI 上下文资产（规则 / 技能 / 关联关系）统一维护在 `docs/vibe/`：
 
-- 前端规则章节映射与拆分建议：`docs/vibe/rules/fe/README.md`（本文规则仍内联在下方 §1–§9，该文档仅做索引与后续拆分计划，不复制正文）
-- 前端技能现状与沉淀计划：`docs/vibe/skills/fe/README.md`
+- 前端规则章节映射与拆分建议：`docs/vibe/rules/fe/README.md`；已从代码提炼的通用规则正文：`docs/vibe/rules/fe/zz-fe-core.mdc`、`zz-fe-api.mdc`、`zz-fe-page.mdc`、`zz-fe-detail-form.mdc`（本文下方 §1–§9 的域特有细节仍以此文件为准）
+- 前端通用技能（标准模块脚手架）：`docs/vibe/skills/fe/zz-fe-module/`（含 `SKILL.md` + `api.ts.tpl` / `index.vue.tpl` / `detail.vue.tpl` / `upsert.vue.tpl`）；技能现状与计划：`docs/vibe/skills/fe/README.md`
 
 新增、修改前端约定时，除更新本文外，同步更新上述索引文档，避免 AI 上下文与代码实现漂移。
 

@@ -18,7 +18,7 @@ Rules 不描述具体实现代码，Skills 必须满足 Rules 的验收清单；
 
 | 侧 | Agent 入口 | Rules 制品 | Skills 制品 | 是否已拆分独立规则文件 |
 | --- | --- | --- | --- | --- |
-| 前端 `io-zz-fe` | `io-zz-fe/AGENT.md` | 暂未拆分，规则内联于 AGENT.md §1–§9 | 暂未沉淀，以「参照文件」替代 | 否 |
+| 前端 `io-zz-fe` | `io-zz-fe/AGENT.md` | 已从代码提炼通用规则 `docs/vibe/rules/fe/*.mdc`（4 条）；域特有细节仍内联于 AGENT.md §1–§9 | 已沉淀 `docs/vibe/skills/fe/zz-fe-module/`（标准模块脚手架）；其余以「参照文件」替代 | 否（规则/技能以 `docs/vibe` 为准） |
 | 后端 `io-zz-be` | `io-zz-be/AGENT.md` | `docs/vibe/rules/be/*.mdc`（7 条） | `docs/vibe/skills/be/*.tpl`（10 个） | 是 |
 
 导航链路：
@@ -42,10 +42,12 @@ docs/
     ├── README.md                # 本文件：三层模型 + 关联矩阵 + 维护规则
     ├── rules/
     │   ├── be/README.md         # 后端 7 条规则：加载方式、映射、漂移检查
-    │   └── fe/README.md         # 前端规则：章节映射、拆分建议
+    │   ├── fe/README.md         # 前端规则：章节映射、已沉淀通用规则清单
+    │   └── fe/zz-fe-*.mdc        # 已从代码提炼的通用规则（core/api/page/detail-form）
     └── skills/
         ├── be/README.md         # 后端模板：模板 ↔ 规则 ↔ 验收项映射
-        └── fe/README.md         # 前端技能候选与沉淀计划
+        └── fe/README.md         # 前端技能现状与沉淀计划
+        └── fe/zz-fe-module/      # 前端通用技能：标准模块脚手架（SKILL.md + .tpl 模板）
 ```
 
 ## 4. 维护规则（增删改时按顺序同步）

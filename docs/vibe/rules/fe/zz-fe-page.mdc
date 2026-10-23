@@ -1,0 +1,42 @@
+---
+description: io-zz-fe 列表页（index.vue）三种形态、分页与抽屉编排约定
+alwaysApply: false
+enabled: true
+updatedAt: 2026-10-23
+provider:
+---
+
+# 列表页（index.vue）
+
+> 证据来源：`src/views/system/uc/post/index.vue`（简单列表）、`src/views/system/uc/user/index.vue`（左右分栏）、`src/views/system/uc/role/index.vue`（树表 + 多抽屉）、`io-zz-fe/AGENT.md` §3。
+
+## 通用骨架
+
+- 容器：无头布局用 `<Page><Card> ... </Card></Page>`；`<Page>` 不传 `title/description`（避免冗余页头），说明文字放卡片内 `Alert`。
+- 查询区：`<Form layout="inline" :model="queryForm">`，输入项 `allow-clear` + `@press-enter` 触发查询；尾部 `Space` 包 查询(primary) + 重置。
+- 表头新增：`<div class="mb-3 flex justify-end"><Button type="primary">新增</Button></div>`。
+- 表格：原生 AntD `<Table>`（非封装组件）；`row-key="id"`，`:pagination` 含 `current/pageSize/showSizeChanger:true/showTotal:(t)=>\`共 ${t} 条\`/total`。
+- 分页状态：`const pager = reactive({ current: 1, pageSize: 10 })`；`handleTableChange(pagination)` 回写 `pager.current/pageSize` 后 `loadData()`。
+- 加载：`loading` ref + `try/finally`；`loadData` 内**只传有值字段**到查询参数。
+
+## 三种形态（二选一/组合）
+
+### 1. 简单列表页（post 等）
+无头 `<Page><Card>` + Form 查询 + Table；详情/编辑走右侧抽屉。
+
+### 2. 左右分栏页（user）
+容器不用 `Page`，改满高双栏 `<div class="h-full p-4"><Row :gutter="16" class="h-full"><Col :span="6" class="h-full">左树</Col><Col :span="18" class="h-full">右列表</Col></Row></div>`。
+- 左侧 `a-tree`：`fieldNames = { children, key:'id', title:'name' }`，`tree-data` 直接吃后端树；点选后列表以 `orgId: 节点.id` 过滤（直属精确匹配）；卡片 `#extra` 放「查看全部」。
+- 右侧卡片 `#extra` 展示当前过滤范围（用 `text-text-tertiary`）。
+
+### 3. 树表 + 多抽屉（role）
+`<Page><Card>` 内放 `a-table` 树形（`row-key="id"`、`:pagination="false"`、`:expanded-row-keys` 默认全展开）；数据量小时查询可做**本地递归过滤**（过滤后仍保留含命中子节点的父节点）。
+- 每个右侧抽屉独立 `openXxx/id` ref；行内操作**平铺 `type="link"` 小按钮**（勿用 Dropdown）。
+- 详情抽屉 footer 放「修改/授权」跳转按钮，需「先关详情再开目标抽屉」（`goEditFromDetail` 模式）。
+
+## 详情 / 新增 / 修改 抽屉编排
+
+- 详情：`v-model:open="detailOpen"` + `:id="detailId"` 传给 `XxxDetail`。
+- 新增/修改：同一 `upsertOpen` + `upsertId`（undefined=新增），`v-if="upsertOpen"` 渲染 `XxxUpsert` 并 `ref`，`@success="handleUpsertSuccess"`。
+- **抽屉底栏按钮（保存/取消）放在父级 `Drawer #footer`**，不在表单子组件内；父级通过 `upsertRef.value?.submit()` 调子组件 `defineExpose` 的 `submit`，成功由子组件 `emit('success')`。
+- 从详情发起修改：`detailOpen=false` 后设 `upsertId` 再开 `upsertOpen`。
