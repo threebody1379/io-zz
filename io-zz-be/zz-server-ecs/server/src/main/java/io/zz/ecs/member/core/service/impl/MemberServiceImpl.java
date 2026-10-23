@@ -1,0 +1,179 @@
+package io.zz.ecs.member.core.service.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import io.zz.ecs.member.core.dao.MemberMapper;
+import io.zz.ecs.member.core.entity.Member;
+import io.zz.ecs.member.core.event.inner.MemberEventCode;
+import io.zz.ecs.member.core.event.inner.payload.MemberUpsertedPayload;
+import io.zz.ecs.member.account.service.MemberAccountService;
+import io.zz.ecs.member.core.service.BeanConverter;
+import io.zz.ecs.member.core.service.MemberService;
+import io.zz.support.common.enums.EnableEnum;
+import io.zz.support.common.exception.ResultCode;
+import io.zz.support.common.exception.Zssert;
+import io.zz.support.common.web.WebOperator;
+import io.zz.support.common.web.context.ZzContext;
+import io.zz.support.common.web.context.ZzUser;
+import io.zz.support.dao.support.converter.PageConverter;
+import io.zz.support.dao.support.mysql.MybatisPlusHelper;
+import io.zz.support.dao.support.mysql.SimpleStatHelper;
+import io.zz.support.event.producer.EventProducer;
+import io.zz.uc.user.UserApi;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.BooleanUtils;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.CollectionUtils;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> implements MemberService {
+
+    private final EventProducer eventProducer;
+    private final BeanConverter beanConverter;
+    private final MemberAccountService memberAccountService;
+    private final UserApi userApi;
+
+    @Override
+    @Transactional(rollbackFor = Throwable.class)
+    public UpsertDTO upsert(UpsertReq req) {
+        Member member = req.getMember();
+        Zssert.checkNonNull(member, "会员不能为空");
+        Zssert.checkNonNull(req.getOperator(), "操作人不能为空");
+
+        // 旧值：用于事件 oldValue
+        MemberDTO exist = Optional.ofNullable(member.getId())
+                .map(e -> list(ListReq.builder().id(e).build()).stream()
+                        .findFirst().orElse(null)).orElse(null);
+
+        // 会员标签：自由文本，全量替换（null 不修改，空列表清空），去重后直接写入
+        if (req.getTagCodes() != null) {
+            member.setTags(req.getTagCodes().stream().distinct().toList());
+        }
+
+        boolean isChanged;
+        String rawPassword = null;
+        if (member.getId() == null) {
+            member.setCreator(req.getOperator().getOperatorName());
+            member.setCreatorId(req.getOperator().getOperatorId());
+            member.setModifier(req.getOperator().getOperatorName());
+            member.setModifierId(req.getOperator().getOperatorId());
+            if (member.getOrgId() == null) {
+                member.setOrgId(req.getOperator().getOperatorOrgId());
+                member.setOrgName(req.getOperator().getOperatorOrgName());
+            }
+            // 按需开通系统登录用户：先建账号再落库，确保 userId 与会员同一事务内可见；
+            // 账号在 uc 侧独立提交，若后续 save 失败会残留账号，需人工清理（后台可再手动关联）
+            if (BooleanUtils.isTrue(req.getCreateUser())) {
+                UserApi.UpsertResp created = createLoginUser(member, req.getOperator());
+                member.setUserId(created.getUser().getId());
+                rawPassword = created.getRawPassword();
+            }
+            isChanged = true;
+            save(member);
+            // 新建会员同步初始化积分账户与余额账户（金额为 0，后续只能通过账户交易变更）
+            memberAccountService.initAccounts(member.getId(), req.getOperator());
+        } else {
+            // XXX: 当 update 中除 id 外其他字段都是 null 时，会出现 sql 异常，需要避免这种情况
+            boolean nonNullContent = MybatisPlusHelper.nonNullContent(member, "id");
+            member.setModifier(req.getOperator().getOperatorName());
+            member.setModifierId(req.getOperator().getOperatorId());
+            isChanged = nonNullContent && updateById(member);
+        }
+
+        MemberDTO upserted = list(ListReq.builder().id(member.getId()).build())
+                .stream().findFirst().orElseThrow(ResultCode.INVALID_PARAMS::toException);
+        if (isChanged) {
+            eventProducer.send(MemberEventCode.MEMBER_UPSERTED,
+                    MemberUpsertedPayload.builder()
+                            .newValue(upserted)
+                            .oldValue(exist)
+                            .build());
+        }
+        return UpsertDTO.builder()
+                .member(upserted)
+                .rawPassword(rawPassword)
+                .build();
+    }
+
+    /**
+     * 在 uc 侧开通系统登录用户：用户名取会员手机号，密码留空由 uc 生成随机初始密码。
+     * <p>
+     * 应用编码取当前登录用户所属应用（uc 按 appCode 解析 appId），部门沿用操作人部门。
+     */
+    private UserApi.UpsertResp createLoginUser(Member member, WebOperator operator) {
+        String phone = member.getPhone();
+        Zssert.checkStringNotEmpty(phone, "创建系统登录用户时手机号不能为空");
+        String appCode = Optional.ofNullable(ZzContext.getUser())
+                .map(ZzUser::getAppCode)
+                .filter(StringUtils::isNotBlank)
+                .orElseThrow(() -> ResultCode.INVALID_PARAMS.toException("当前登录用户缺少应用编码，无法创建系统登录用户"));
+        UserApi.UpsertResp resp = userApi.upsert(UserApi.UpsertReq.builder()
+                .username(phone)
+                .phone(phone)
+                .nickName(member.getNickname())
+                .appCode(appCode)
+                .orgId(operator.getOperatorOrgId())
+                .status(EnableEnum.ENABLE)
+                .build());
+        Zssert.checkNonNull(resp == null ? null : resp.getUser(), "创建系统登录用户失败：uc 未返回用户信息");
+        return resp;
+    }
+
+    @Override
+    public IPage<MemberDTO> page(PageReq req) {
+        if (CollectionUtils.isEmpty(req.getSort())) {
+            req.setSort(List.of("id__DESC"));
+        }
+        QueryWrapper<Member> wrapper = req.toQueryWrapper();
+        IPage<Member> page = page(PageConverter.toMybatis(req, Member.class), wrapper);
+
+        IPage<MemberDTO> res = page.convert(beanConverter::fromMember);
+        if (page.getRecords().isEmpty()) {
+            return res;
+        }
+        assemble(res.getRecords(), req);
+        return res;
+    }
+
+    @Override
+    public List<MemberDTO> list(ListReq req) {
+        QueryWrapper<Member> wrapper = req.toQueryWrapper()
+                .last("limit " + Optional.ofNullable(req.getLimitSize()).orElse(200));
+
+        if (!CollectionUtils.isEmpty(req.getOrderByAsc())) {
+            req.getOrderByAsc().forEach(e -> wrapper.lambda().orderByAsc(e));
+        }
+        List<MemberDTO> list = list(wrapper).stream()
+                .map(beanConverter::fromMember)
+                .collect(Collectors.toList());
+
+        assemble(list, req);
+        return list;
+    }
+
+    /**
+     * 聚合统计：只读，不发事件、不带操作人
+     */
+    @Override
+    public List<Map<String, Object>> stat(StatReq req) {
+        return SimpleStatHelper.stat(Member.class, baseMapper, req.toQueryWrapper(), req.getStat());
+    }
+
+    /**
+     * 会员无关联子表，无需组装
+     */
+    private void assemble(List<MemberDTO> records, ListReq req) {
+        // no-op
+    }
+}

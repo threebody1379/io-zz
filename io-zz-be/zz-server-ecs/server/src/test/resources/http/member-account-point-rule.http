@@ -1,0 +1,130 @@
+### 下拉选项（types[].ext 带 configClass 与 fields，前端按类型动态渲染配置表单）
+POST {{host}}/member/account/point/rule/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 分页
+POST {{host}}/member/account/point/rule/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 详情
+POST {{host}}/member/account/point/rule/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增-消费获得规则（每消费 10 元得 1 积分，单笔最多 100 积分）
+POST {{host}}/member/account/point/rule/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "CONSUMPTION-DEFAULT",
+  "name": "消费送积分",
+  "direction": "EARN",
+  "type": "CONSUMPTION",
+  "description": "每消费 10 元获得 1 积分",
+  "status": "ENABLE",
+  "config": {
+    "spendAmount": 10.00,
+    "earnPoints": 1,
+    "maxPointsPerTrans": 100
+  }
+}
+
+### 新增-签到获得规则（每次 5 积分，7 天循环，签满 7 天额外奖 20 积分）
+POST {{host}}/member/account/point/rule/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "CHECKIN-DEFAULT",
+  "name": "每日签到",
+  "direction": "EARN",
+  "type": "CHECKIN",
+  "description": "每次签到 5 积分，7 天为一个循环周期",
+  "status": "ENABLE",
+  "config": {
+    "pointsPerCheckin": 5,
+    "cycleDays": 7,
+    "cycleBonusPoints": 20
+  }
+}
+
+### 新增-积分抵扣消耗规则（每 100 积分抵 1 元，单笔最多抵 50 元）
+POST {{host}}/member/account/point/rule/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "DEDUCT-DEFAULT",
+  "name": "下单积分抵现",
+  "direction": "CONSUME",
+  "type": "DEDUCT",
+  "description": "每 100 积分抵扣 1 元",
+  "status": "ENABLE",
+  "config": {
+    "pointsPerAmount": 100,
+    "maxDeductAmount": 50.00
+  }
+}
+
+### 更新（禁用）
+POST {{host}}/member/account/point/rule/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "status": "DISABLE"
+}
+
+### 更新配置（只改 config，按 type 校验）
+POST {{host}}/member/account/point/rule/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "config": {
+    "spendAmount": 20.00,
+    "earnPoints": 1
+  }
+}
+
+### 统计（按 direction + type 分组统计规则数量）
+POST {{host}}/member/account/point/rule/stat
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "id", "distinct": true}
+    ],
+    "groupByFields": ["direction", "type"],
+    "limit": 200
+  }
+}

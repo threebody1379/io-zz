@@ -1,0 +1,197 @@
+### 账户下拉选项
+POST {{host}}/member/account/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 账户分页
+POST {{host}}/member/account/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "memberId": 1
+}
+
+### 账户列表（会员的全部账户）
+POST {{host}}/member/account/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "memberId": 1
+}
+
+### 账户详情
+POST {{host}}/member/account/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 账户交易-余额增加（充值）
+POST {{host}}/member/account/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "memberId": 1,
+  "accountType": "BALANCE",
+  "action": "ADD",
+  "bizType": "ADJUST",
+  "bizNo": "RECHARGE-20260801-0001",
+  "amount": 100.00,
+  "summary": "后台充值"
+}
+
+### 账户交易-积分增加（签到发放）
+POST {{host}}/member/account/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "memberId": 1,
+  "accountType": "POINTS",
+  "action": "ADD",
+  "bizType": "CHECKIN",
+  "bizNo": "CHECKIN-20260801-0001",
+  "amount": 10,
+  "summary": "签到送积分"
+}
+
+### 账户交易-冻结（下单冻结余额）
+POST {{host}}/member/account/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "memberId": 1,
+  "accountType": "BALANCE",
+  "action": "FREEZE",
+  "bizType": "CONSUMPTION",
+  "bizNo": "ORDER-20260801-0001",
+  "amount": 30.00,
+  "summary": "下单冻结"
+}
+
+### 账户交易-取消冻结（订单取消）
+POST {{host}}/member/account/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "memberId": 1,
+  "accountType": "BALANCE",
+  "action": "CANCEL_FREEZE",
+  "bizType": "CONSUMPTION",
+  "bizNo": "ORDER-20260801-0001",
+  "amount": 30.00,
+  "summary": "订单取消解冻"
+}
+
+### 账户交易-扣减（从冻结金额扣款）
+POST {{host}}/member/account/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "memberId": 1,
+  "accountType": "BALANCE",
+  "action": "SUBTRACT",
+  "bizType": "CONSUMPTION",
+  "bizNo": "ORDER-20260801-0002",
+  "amount": 30.00,
+  "summary": "订单扣款"
+}
+
+### 账户统计（按 type 分组统计总金额）
+POST {{host}}/member/account/stat
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "stat": {
+    "items": [
+      {"statType": "SUM", "field": "availableAmount"}
+    ],
+    "groupByFields": ["type"],
+    "limit": 200
+  }
+}
+
+### 流水分页
+POST {{host}}/member/account/trans/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "memberId": 1
+}
+
+### 流水统计（按 direction 分组统计金额）
+POST {{host}}/member/account/trans/stat
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "memberId": 1,
+  "stat": {
+    "items": [
+      {"statType": "SUM", "field": "amount"}
+    ],
+    "groupByFields": ["direction"],
+    "limit": 200
+  }
+}
+
+### 冻结记录分页
+POST {{host}}/member/account/freeze/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "memberId": 1
+}
+
+### 冻结记录统计（按 status 分组）
+POST {{host}}/member/account/freeze/stat
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "memberId": 1,
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "id", "distinct": true}
+    ],
+    "groupByFields": ["status"],
+    "limit": 200
+  }
+}

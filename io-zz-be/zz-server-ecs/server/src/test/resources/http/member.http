@@ -29,7 +29,7 @@ Authorization: Raw {}
   "id": 1
 }
 
-### 新增
+### 新增（创建后自动初始化积分账户与余额账户，见 member-account.http）
 POST {{host}}/member/upsert
 Accept: application/json
 Content-Type: application/json
@@ -38,9 +38,10 @@ Authorization: Raw {}
 {
   "nickname": "张三",
   "phone": "13800000000",
-  "level": 1,
-  "points": 0,
-  "balance": 0.00,
+  "userId": 1001,
+  "birthday": "1995-06-15",
+  "tagCodes": ["VIP", "活跃"],
+  "source": "WECHAT",
   "status": "ENABLE"
 }
 
@@ -52,8 +53,18 @@ Authorization: Raw {}
 
 {
   "id": 1,
-  "nickname": "张三丰",
-  "points": 100
+  "nickname": "张三丰"
+}
+
+### 更新-全量替换会员标签（空数组清空，不传则不修改）
+POST {{host}}/member/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "tagCodes": ["VIP"]
 }
 
 ### 统计（按 status 分组统计 id 数量）

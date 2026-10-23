@@ -1,0 +1,126 @@
+package io.zz.ecs.member.core.service;
+
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
+import io.zz.ecs.member.core.entity.Member;
+import io.zz.support.common.web.WebOperator;
+import io.zz.support.common.web.req.IPageReq;
+import io.zz.support.dao.support.mysql.QueryWrapperHelper;
+import io.zz.support.dao.support.mysql.SimpleStatHelper;
+import io.zz.support.dao.support.wrapper.CriteriaField;
+import io.zz.support.dao.support.wrapper.Operator;
+import lombok.*;
+import lombok.experimental.SuperBuilder;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+
+/**
+ * 请求/返回模型一律定义在 Service 接口内部，Controller 只定义自己的 HTTP 请求体并 toReq() 转换。
+ */
+public interface MemberService {
+
+    IPage<MemberDTO> page(PageReq pageReq);
+
+    List<MemberDTO> list(ListReq listReq);
+
+    /**
+     * 聚合统计：条件与列表一致，另带 SimpleStatHelper.StatReq 描述统计项/分组
+     */
+    List<Map<String, Object>> stat(StatReq statReq);
+
+    UpsertDTO upsert(UpsertReq upsertReq);
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class ListReq {
+        // 同名等值(EQ)查询不加注解
+        Long id;
+        // 属性名 ids ≠ 列名 id，必须显式映射；集合默认 IN
+        @CriteriaField(field = "id", operator = Operator.IN)
+        Set<Long> ids;
+        // 昵称模糊匹配
+        @CriteriaField(field = "nickname", operator = Operator.LIKE)
+        String nicknameLike;
+        // 手机号等值（加密列，确定性加密可检索）
+        String phone;
+        // 关联用户账号ID等值
+        Long userId;
+        // 注册来源等值
+        Member.Source source;
+        // 状态等值
+        String status;
+
+        @CriteriaField(ignore = true)
+        Integer limitSize;
+        @CriteriaField(ignore = true)
+        List<SFunction<Member, Long>> orderByAsc;
+
+        public QueryWrapper<Member> toQueryWrapper() {
+            return QueryWrapperHelper.fromBean(this, Member.class);
+        }
+    }
+
+    @Data
+    class PageReq extends ListReq implements IPageReq {
+        @CriteriaField(ignore = true)
+        Integer page;
+        @CriteriaField(ignore = true)
+        Integer pageSize;
+        @CriteriaField(ignore = true)
+        List<String> sort;
+    }
+
+    /**
+     * 统计条件继承 ListReq（统计条件与列表条件一致），只多一个统计描述
+     */
+    @Data
+    class StatReq extends ListReq {
+        @CriteriaField(ignore = true)
+        SimpleStatHelper.StatReq stat;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class UpsertReq {
+        Member member;
+        /**
+         * 会员标签（自由文本，全量替换；null 表示不修改，空列表表示清空）
+         */
+        List<String> tagCodes;
+        /**
+         * 新增会员时是否同时在 uc 侧创建系统登录用户（用户名取手机号），
+         * 创建成功后回写 {@code member.userId}；编辑场景忽略
+         */
+        Boolean createUser;
+        String scene;
+        WebOperator operator;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class UpsertDTO {
+        MemberDTO member;
+        /**
+         * 新建系统登录用户时 uc 生成的初始密码（仅该次返回，用于提示管理员转交会员）
+         */
+        String rawPassword;
+    }
+
+    @Data
+    @SuperBuilder
+    // XXX 一定要写 @NoArgsConstructor，避免反序列化失败
+    @NoArgsConstructor
+    @EqualsAndHashCode(callSuper = true)
+    class MemberDTO extends Member {
+    }
+}

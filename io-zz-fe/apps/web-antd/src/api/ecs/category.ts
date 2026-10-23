@@ -9,10 +9,11 @@ import type {
   PageResult,
   WebOption,
   WebOptionGroup,
-} from '../../common';
+} from '../common';
 
 import { requestClient } from '#/api/request';
-import { cachedWebOptions, ENABLE_STATUS_OPTIONS } from '../../common';
+
+import { cachedWebOptions, ENABLE_STATUS_OPTIONS } from '../common';
 
 /** web-options 缓存路径 */
 const OPTIONS_PATH = '/ecs/category/web-options';

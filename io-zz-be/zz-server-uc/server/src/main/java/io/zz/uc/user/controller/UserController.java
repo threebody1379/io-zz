@@ -15,6 +15,7 @@ import io.zz.support.common.web.context.ZzClient;
 import io.zz.support.common.web.context.ZzContext;
 import io.zz.support.common.web.context.ZzUser;
 import io.zz.support.web.context.IgnoreAuth;
+import io.zz.uc.app.service.AppService;
 import io.zz.uc.user.entity.User;
 import io.zz.uc.user.entity.UserProfile;
 import io.zz.uc.user.service.UserRegisterService;
@@ -44,6 +45,7 @@ public class UserController {
 
     private final UserService userService;
     private final UserRegisterService userRegisterService;
+    private final AppService appService;
     private final ConfigClient configClient;
     private final CaptchaApi captchaApi;
     private final ShortUrlApi shortUrlApi;
@@ -75,7 +77,20 @@ public class UserController {
 
     @PostMapping("/upsert")
     public UserService.UpsertDTO upsert(@RequestBody @Validated UpsertReq req, WebOperator operator) {
-        return userService.upsert(req.toReq(operator));
+        return userService.upsert(req.toReq(operator, resolveAppId(req)));
+    }
+
+    /**
+     * 所属应用解析：跨服务调用只持有 appCode（如 ecs-server 按当前应用开通登录账号），
+     * 这里统一转成 appId；都为空时交由 UserService 校验报错。
+     */
+    private Long resolveAppId(UpsertReq req) {
+        if (req.getAppId() != null || StringUtils.isBlank(req.getAppCode())) {
+            return req.getAppId();
+        }
+        return Optional.ofNullable(appService.getByCode(req.getAppCode()))
+                .map(AppService.AppDTO::getId)
+                .orElseThrow(() -> ResultCode.INVALID_PARAMS.toException("应用不存在: " + req.getAppCode()));
     }
 
     @PostMapping("/stat")
@@ -153,6 +168,10 @@ public class UserController {
         String email;
         String phone;
         Long appId;
+        /**
+         * 所属应用编码，跨服务调用时替代 appId（见 {@link #resolveAppId}）
+         */
+        String appCode;
         Long orgId;
         Set<Long> postIds;
         EnableEnum status;
@@ -160,7 +179,7 @@ public class UserController {
         Map<UserProfile.ProfileType, UserProfile> profiles;
         boolean resetPassword;
 
-        public UserService.UpsertReq toReq(WebOperator operator) {
+        public UserService.UpsertReq toReq(WebOperator operator, Long resolvedAppId) {
             return UserService.UpsertReq.builder()
                     .user(User.builder()
                             .id(id)
@@ -171,7 +190,7 @@ public class UserController {
                             .avatar(avatar)
                             .email(email)
                             .phone(phone)
-                            .appId(appId)
+                            .appId(resolvedAppId)
                             .orgId(orgId)
                             .postIds(postIds)
                             .status(status)

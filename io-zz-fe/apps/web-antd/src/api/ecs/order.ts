@@ -8,21 +8,22 @@ import type {
   PageResult,
   WebOption,
   WebOptionGroup,
-} from '../../common';
+} from '../common';
 
 import { requestClient } from '#/api/request';
-import { cachedWebOptions } from '../../common';
+
+import { cachedWebOptions } from '../common';
 
 /** web-options 缓存路径 */
 const OPTIONS_PATH = '/ecs/order/web-options';
 
 /** 订单状态 */
 export type OrderStatus =
-  | 'PENDING'
-  | 'PAID'
-  | 'SHIPPED'
+  | 'CANCELLED'
   | 'COMPLETED'
-  | 'CANCELLED';
+  | 'PAID'
+  | 'PENDING'
+  | 'SHIPPED';
 
 /** 订单项（子表） */
 export interface OrderItemDTO extends BaseDTO {

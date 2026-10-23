@@ -1,0 +1,114 @@
+package io.zz.ecs.member.core.controller;
+
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import io.zz.ecs.member.core.entity.Member;
+import io.zz.ecs.member.core.service.MemberService;
+import io.zz.support.common.enums.EnableEnum;
+import io.zz.support.common.exception.ResultCode;
+import io.zz.support.common.exception.Zssert;
+import io.zz.support.common.web.WebOperator;
+import io.zz.support.common.web.WebOption;
+import lombok.Data;
+import lombok.RequiredArgsConstructor;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 会员（客户）管理端接口。
+ */
+@RestController
+@RequestMapping("/member")
+@RequiredArgsConstructor
+public class MemberController {
+    private final MemberService memberService;
+
+    @PostMapping("/web-options")
+    public Map<String, Object> webOptions() {
+        List<WebOption> statuses = Arrays.stream(EnableEnum.values())
+                .map(e -> WebOption.builder()
+                        .code(e.name())
+                        .name(e.getDesc())
+                        .build())
+                .toList();
+        List<WebOption> sources = Arrays.stream(Member.Source.values())
+                .map(e -> WebOption.builder()
+                        .code(e.name())
+                        .name(e.getDesc())
+                        .build())
+                .toList();
+        return Map.of("statuses", statuses, "sources", sources);
+    }
+
+    @PostMapping("/page")
+    public IPage<MemberService.MemberDTO> page(@RequestBody MemberService.PageReq req) {
+        return memberService.page(req);
+    }
+
+    @PostMapping("/list")
+    public List<MemberService.MemberDTO> list(@RequestBody MemberService.ListReq req) {
+        return memberService.list(req);
+    }
+
+    @PostMapping("/detail")
+    public MemberService.MemberDTO detail(@RequestBody MemberService.ListReq req) {
+        Zssert.checkNonNull(req.getId(), "ID不能为空");
+        return memberService.list(req).stream().findFirst()
+                .orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);
+    }
+
+    @PostMapping("/upsert")
+    public MemberService.UpsertDTO upsert(@RequestBody @Validated UpsertReq req, WebOperator operator) {
+        return memberService.upsert(req.toReq(operator));
+    }
+
+    @PostMapping("/stat")
+    public List<Map<String, Object>> stat(@RequestBody MemberService.StatReq req) {
+        return memberService.stat(req);
+    }
+
+    /**
+     * HTTP 层请求体：字段命名对前端友好，toReq() 转成 Service 领域模型。
+     * 积分与余额已下沉到会员账户，不在此维护；标签通过 tagCodes 全量替换。
+     */
+    @Data
+    static class UpsertReq {
+        Long id;
+        String nickname;
+        String phone;
+        Long userId;
+        LocalDate birthday;
+        List<String> tagCodes;
+        Member.Source source;
+        String status;
+        /**
+         * 是否创建系统登录用户（仅新增生效）：勾选后按手机号在 uc 侧开通账号并回写 userId
+         */
+        Boolean createUser;
+
+        public MemberService.UpsertReq toReq(WebOperator operator) {
+            return MemberService.UpsertReq.builder()
+                    .member(Member.builder()
+                            .id(id)
+                            .nickname(nickname)
+                            .phone(phone)
+                            .userId(userId)
+                            .birthday(birthday)
+                            .source(source)
+                            .status(status)
+                            .build())
+                    .tagCodes(tagCodes)
+                    .createUser(createUser)
+                    .scene("更新会员")
+                    .operator(operator)
+                    .build();
+        }
+    }
+}
