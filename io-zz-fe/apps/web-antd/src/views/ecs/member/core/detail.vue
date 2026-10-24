@@ -3,7 +3,7 @@ import type { EnableStatus, MemberDTO, MemberSource, WebOption } from '#/api';
 
 import { ref, watch } from 'vue';
 
-import { message, Spin, Tag } from 'ant-design-vue';
+import { message, Spin, TabPane, Tabs, Tag } from 'ant-design-vue';
 
 import {
   getMemberDetailApi,
@@ -11,6 +11,13 @@ import {
   getMemberStatusOptions,
 } from '#/api';
 import { formatDateTime } from '#/utils/time';
+
+import MemberAccountTab from './tabs/account-tab.vue';
+import MemberAddressTab from './tabs/address-tab.vue';
+import MemberInvoiceTab from './tabs/invoice-tab.vue';
+
+/** 会员数据 Tab key */
+type MemberDataTab = 'account' | 'address' | 'base' | 'invoice';
 
 const props = defineProps<{
   id?: number;
@@ -20,6 +27,8 @@ const detailData = ref<MemberDTO | null>(null);
 const loading = ref(false);
 const statusOptions = ref<WebOption[]>([]);
 const sourceOptions = ref<WebOption[]>([]);
+
+const activeTab = ref<MemberDataTab>('base');
 
 /** 状态 → 文本 */
 function statusText(status?: EnableStatus) {
@@ -60,77 +69,97 @@ getMemberSourceOptions().then((options) => {
 
 <template>
   <Spin :spinning="loading">
-    <section v-if="detailData">
-      <div class="mb-3 flex items-center gap-2">
-        <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
-        <span class="text-sm font-semibold">会员信息</span>
-      </div>
-      <div class="grid grid-cols-2 gap-x-6 gap-y-4">
-        <div>
-          <div class="text-xs text-muted-foreground">昵称</div>
-          <div class="mt-1 break-all text-sm">{{ detailData.nickname || '-' }}</div>
-        </div>
-        <div>
-          <div class="text-xs text-muted-foreground">手机号</div>
-          <div class="mt-1 break-all text-sm">{{ detailData.phone || '-' }}</div>
-        </div>
-        <div>
-          <div class="text-xs text-muted-foreground">生日</div>
-          <div class="mt-1 break-all text-sm">{{ detailData.birthday || '-' }}</div>
-        </div>
-        <div>
-          <div class="text-xs text-muted-foreground">注册来源</div>
-          <div class="mt-1 break-all text-sm">{{ sourceText(detailData.source) }}</div>
-        </div>
-        <div>
-          <div class="text-xs text-muted-foreground">会员标签</div>
-          <div class="mt-1 break-all text-sm">
-            <span v-if="!detailData.tags?.length">-</span>
-            <span v-else>{{ detailData.tags.join('、') }}</span>
+    <Tabs v-model:active-key="activeTab">
+      <!-- 基本信息：会员资料 + 系统信息 -->
+      <TabPane key="base" tab="基本信息">
+        <section v-if="detailData">
+          <div class="mb-3 flex items-center gap-2">
+            <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
+            <span class="text-sm font-semibold">会员信息</span>
           </div>
-        </div>
-        <div>
-          <div class="text-xs text-muted-foreground">关联用户ID</div>
-          <div class="mt-1 break-all text-sm">
-            {{ detailData.userId && detailData.userId > 0 ? detailData.userId : '-' }}
+          <div class="grid grid-cols-2 gap-x-6 gap-y-4">
+            <div>
+              <div class="text-xs text-muted-foreground">昵称</div>
+              <div class="mt-1 break-all text-sm">{{ detailData.nickname || '-' }}</div>
+            </div>
+            <div>
+              <div class="text-xs text-muted-foreground">手机号</div>
+              <div class="mt-1 break-all text-sm">{{ detailData.phone || '-' }}</div>
+            </div>
+            <div>
+              <div class="text-xs text-muted-foreground">生日</div>
+              <div class="mt-1 break-all text-sm">{{ detailData.birthday || '-' }}</div>
+            </div>
+            <div>
+              <div class="text-xs text-muted-foreground">注册来源</div>
+              <div class="mt-1 break-all text-sm">{{ sourceText(detailData.source) }}</div>
+            </div>
+            <div>
+              <div class="text-xs text-muted-foreground">会员标签</div>
+              <div class="mt-1 break-all text-sm">
+                <span v-if="!detailData.tags?.length">-</span>
+                <span v-else>{{ detailData.tags.join('、') }}</span>
+              </div>
+            </div>
+            <div>
+              <div class="text-xs text-muted-foreground">关联用户ID</div>
+              <div class="mt-1 break-all text-sm">
+                {{ detailData.userId && detailData.userId > 0 ? detailData.userId : '-' }}
+              </div>
+            </div>
+            <div>
+              <div class="text-xs text-muted-foreground">状态</div>
+              <div class="mt-1">
+                <Tag :color="detailData.status === 'ENABLE' ? 'success' : 'error'">
+                  {{ statusText(detailData.status) }}
+                </Tag>
+              </div>
+            </div>
           </div>
-        </div>
-        <div>
-          <div class="text-xs text-muted-foreground">状态</div>
-          <div class="mt-1">
-            <Tag :color="detailData.status === 'ENABLE' ? 'success' : 'error'">
-              {{ statusText(detailData.status) }}
-            </Tag>
-          </div>
-        </div>
-      </div>
-    </section>
+        </section>
 
-    <div v-if="detailData" class="my-5 border-t border-dashed border-border"></div>
+        <div v-if="detailData" class="my-5 border-t border-dashed border-border"></div>
 
-    <section v-if="detailData">
-      <div class="mb-3 flex items-center gap-2">
-        <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
-        <span class="text-sm font-semibold">系统信息</span>
-      </div>
-      <div class="grid grid-cols-2 gap-x-6 gap-y-4">
-        <div>
-          <div class="text-xs text-muted-foreground">创建人</div>
-          <div class="mt-1 break-all text-sm">{{ detailData.creator || '-' }}</div>
-        </div>
-        <div>
-          <div class="text-xs text-muted-foreground">创建时间</div>
-          <div class="mt-1 break-all text-sm">{{ formatDateTime(detailData.createTime) }}</div>
-        </div>
-        <div>
-          <div class="text-xs text-muted-foreground">修改人</div>
-          <div class="mt-1 break-all text-sm">{{ detailData.modifier || '-' }}</div>
-        </div>
-        <div>
-          <div class="text-xs text-muted-foreground">修改时间</div>
-          <div class="mt-1 break-all text-sm">{{ formatDateTime(detailData.modifyTime) }}</div>
-        </div>
-      </div>
-    </section>
+        <section v-if="detailData">
+          <div class="mb-3 flex items-center gap-2">
+            <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
+            <span class="text-sm font-semibold">系统信息</span>
+          </div>
+          <div class="grid grid-cols-2 gap-x-6 gap-y-4">
+            <div>
+              <div class="text-xs text-muted-foreground">创建人</div>
+              <div class="mt-1 break-all text-sm">{{ detailData.creator || '-' }}</div>
+            </div>
+            <div>
+              <div class="text-xs text-muted-foreground">创建时间</div>
+              <div class="mt-1 break-all text-sm">{{ formatDateTime(detailData.createTime) }}</div>
+            </div>
+            <div>
+              <div class="text-xs text-muted-foreground">修改人</div>
+              <div class="mt-1 break-all text-sm">{{ detailData.modifier || '-' }}</div>
+            </div>
+            <div>
+              <div class="text-xs text-muted-foreground">修改时间</div>
+              <div class="mt-1 break-all text-sm">{{ formatDateTime(detailData.modifyTime) }}</div>
+            </div>
+          </div>
+        </section>
+      </TabPane>
+
+      <!-- 账户：积分 / 余额账户（含交易，流水与冻结记录见账户详情） -->
+      <TabPane key="account" tab="账户">
+        <MemberAccountTab v-if="detailData" :member-id="detailData.id" />
+      </TabPane>
+
+      <!-- 地址：收货地址 -->
+      <TabPane key="address" tab="地址">
+        <MemberAddressTab v-if="detailData" :member-id="detailData.id" />
+      </TabPane>
+
+      <!-- 发票：发票抬头 -->
+      <TabPane key="invoice" tab="发票">
+        <MemberInvoiceTab v-if="detailData" :member-id="detailData.id" />
+      </TabPane>
+    </Tabs>
   </Spin>
 </template>

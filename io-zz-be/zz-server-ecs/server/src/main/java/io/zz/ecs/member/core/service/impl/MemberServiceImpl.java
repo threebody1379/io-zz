@@ -14,8 +14,6 @@ import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
-import io.zz.support.common.web.context.ZzContext;
-import io.zz.support.common.web.context.ZzUser;
 import io.zz.support.dao.support.converter.PageConverter;
 import io.zz.support.dao.support.mysql.MybatisPlusHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
@@ -24,7 +22,6 @@ import io.zz.uc.user.UserApi;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.BooleanUtils;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
@@ -56,11 +53,6 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
                 .map(e -> list(ListReq.builder().id(e).build()).stream()
                         .findFirst().orElse(null)).orElse(null);
 
-        // 会员标签：自由文本，全量替换（null 不修改，空列表清空），去重后直接写入
-        if (req.getTagCodes() != null) {
-            member.setTags(req.getTagCodes().stream().distinct().toList());
-        }
-
         boolean isChanged;
         String rawPassword = null;
         if (member.getId() == null) {
@@ -75,7 +67,7 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
             // 按需开通系统登录用户：先建账号再落库，确保 userId 与会员同一事务内可见；
             // 账号在 uc 侧独立提交，若后续 save 失败会残留账号，需人工清理（后台可再手动关联）
             if (BooleanUtils.isTrue(req.getCreateUser())) {
-                UserApi.UpsertResp created = createLoginUser(member, req.getOperator());
+                UserApi.UpsertResp created = createLoginUser(member, req.getAppId(), req.getOperator());
                 member.setUserId(created.getUser().getId());
                 rawPassword = created.getRawPassword();
             }
@@ -109,20 +101,17 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
     /**
      * 在 uc 侧开通系统登录用户：用户名取会员手机号，密码留空由 uc 生成随机初始密码。
      * <p>
-     * 应用编码取当前登录用户所属应用（uc 按 appCode 解析 appId），部门沿用操作人部门。
+     * 所属应用由前端手动选择（{@code req.appId}），部门沿用操作人部门。
      */
-    private UserApi.UpsertResp createLoginUser(Member member, WebOperator operator) {
+    private UserApi.UpsertResp createLoginUser(Member member, Long appId, WebOperator operator) {
         String phone = member.getPhone();
         Zssert.checkStringNotEmpty(phone, "创建系统登录用户时手机号不能为空");
-        String appCode = Optional.ofNullable(ZzContext.getUser())
-                .map(ZzUser::getAppCode)
-                .filter(StringUtils::isNotBlank)
-                .orElseThrow(() -> ResultCode.INVALID_PARAMS.toException("当前登录用户缺少应用编码，无法创建系统登录用户"));
+        Zssert.checkNonNull(appId, "创建系统登录用户时请选择所属应用");
         UserApi.UpsertResp resp = userApi.upsert(UserApi.UpsertReq.builder()
                 .username(phone)
                 .phone(phone)
                 .nickName(member.getNickname())
-                .appCode(appCode)
+                .appId(appId)
                 .orgId(operator.getOperatorOrgId())
                 .status(EnableEnum.ENABLE)
                 .build());

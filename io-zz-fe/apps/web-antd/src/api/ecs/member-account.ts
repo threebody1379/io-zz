@@ -23,6 +23,32 @@ const OPTIONS_PATH = '/ecs/member/account/web-options';
 /** 账户类型（对应后端 MemberAccount.Type） */
 export type MemberAccountType = 'BALANCE' | 'POINTS';
 
+/**
+ * 账户类型单位（对应后端 MemberAccount.Type#unit）
+ * 金额展示统一按账户类型拼接单位，积分不带小数、余额保留 2 位
+ */
+export const MEMBER_ACCOUNT_TYPE_UNIT: Record<MemberAccountType, string> = {
+  BALANCE: '元',
+  POINTS: '个',
+};
+
+/**
+ * 账户金额格式化：按类型拼接单位（余额保留 2 位小数，积分取整）
+ * @param amount 金额，为空返回 '-'
+ * @param type 账户类型，为空只返回数值
+ */
+export function formatMemberAccountAmount(
+  amount?: number,
+  type?: MemberAccountType,
+): string {
+  if (amount === undefined || amount === null) return '-';
+  if (!type) return String(amount);
+  const unit = MEMBER_ACCOUNT_TYPE_UNIT[type];
+  if (!unit) return String(amount);
+  const value = type === 'BALANCE' ? amount.toFixed(2) : String(amount);
+  return `${value} ${unit}`;
+}
+
 /** 账户交易动作（对应后端 MemberAccountProcessor.Action） */
 export type MemberAccountAction = 'ADD' | 'CANCEL_FREEZE' | 'FREEZE' | 'SUBTRACT';
 
@@ -40,6 +66,8 @@ export interface MemberAccountDTO extends BaseDTO {
   frozenAmount?: number;
   /** 可用金额 */
   availableAmount?: number;
+  /** 累计入账金额（只增不减，扣减不冲减） */
+  cumulativeAmount?: number;
   /** 状态（EnableEnum） */
   status?: EnableStatus;
 }

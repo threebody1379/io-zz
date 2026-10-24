@@ -76,7 +76,7 @@ public class MemberController {
 
     /**
      * HTTP 层请求体：字段命名对前端友好，toReq() 转成 Service 领域模型。
-     * 积分与余额已下沉到会员账户，不在此维护；标签通过 tagCodes 全量替换。
+     * 积分与余额已下沉到会员账户，不在此维护；标签通过 member.tags 全量替换。
      */
     @Data
     static class UpsertReq {
@@ -85,13 +85,20 @@ public class MemberController {
         String phone;
         Long userId;
         LocalDate birthday;
-        List<String> tagCodes;
+        /**
+         * 会员标签（自由文本，全量替换；null 表示不修改，空列表表示清空）
+         */
+        List<String> tags;
         Member.Source source;
         String status;
         /**
          * 是否创建系统登录用户（仅新增生效）：勾选后按手机号在 uc 侧开通账号并回写 userId
          */
         Boolean createUser;
+        /**
+         * 创建系统登录用户时必填：账号所属的 uc 应用ID
+         */
+        Long appId;
 
         public MemberService.UpsertReq toReq(WebOperator operator) {
             return MemberService.UpsertReq.builder()
@@ -101,11 +108,13 @@ public class MemberController {
                             .phone(phone)
                             .userId(userId)
                             .birthday(birthday)
+                            // 标签去重后全量替换（null 不修改，空列表清空）
+                            .tags(tags == null ? null : tags.stream().distinct().toList())
                             .source(source)
                             .status(status)
                             .build())
-                    .tagCodes(tagCodes)
                     .createUser(createUser)
+                    .appId(appId)
                     .scene("更新会员")
                     .operator(operator)
                     .build();

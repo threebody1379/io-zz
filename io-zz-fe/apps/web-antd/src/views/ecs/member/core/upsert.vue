@@ -3,7 +3,7 @@ import type { RuleObject } from 'ant-design-vue/es/form';
 
 import type { EnableStatus, MemberDTO, MemberSource, WebOption } from '#/api';
 
-import { reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 
 import {
   Alert,
@@ -19,6 +19,7 @@ import {
 } from 'ant-design-vue';
 
 import {
+  getAppListApi,
   getMemberDetailApi,
   getMemberSourceOptions,
   getMemberStatusOptions,
@@ -41,6 +42,8 @@ const saving = ref(false);
 
 const editFormRef = ref();
 const editForm = reactive<{
+  /** 创建系统登录用户时账号所属的应用（uc 应用ID，手动选择） */
+  appId?: number;
   birthday?: string;
   /** 是否同时创建系统登录用户（仅新增生效） */
   createUser: boolean;
@@ -59,6 +62,7 @@ const editForm = reactive<{
   tags: [],
   source: undefined,
   createUser: false,
+  appId: undefined,
   status: 'ENABLE',
 });
 
@@ -75,6 +79,17 @@ const editRules: Record<string, RuleObject | RuleObject[]> = {
 const statusOptions = ref<WebOption[]>([]);
 const sourceOptions = ref<WebOption[]>([]);
 
+/** 可开通登录账号的应用（uc_app，仅启用状态） */
+const appLoading = ref(false);
+const appOptions = ref<{ label: string; value: number }[]>([]);
+
+/** 勾选创建登录用户时，所属应用必填 */
+const appRules = computed<RuleObject[]>(() =>
+  !isEdit.value && editForm.createUser
+    ? [{ required: true, message: '请选择所属应用', trigger: 'change' }]
+    : [],
+);
+
 function resetForm() {
   editForm.id = undefined;
   editForm.nickname = '';
@@ -84,6 +99,7 @@ function resetForm() {
   editForm.tags = [];
   editForm.source = undefined;
   editForm.createUser = false;
+  editForm.appId = undefined;
   editForm.status = 'ENABLE';
 }
 
@@ -120,6 +136,29 @@ getMemberSourceOptions().then((options) => {
   sourceOptions.value = options;
 });
 
+/** 加载可选应用（仅启用状态），勾选创建登录用户时才拉取 */
+async function loadAppOptions() {
+  appLoading.value = true;
+  try {
+    const list = await getAppListApi({ status: 'ENABLE' });
+    appOptions.value = list.map((item) => ({ label: item.name, value: item.id }));
+  } catch {
+    appOptions.value = [];
+    message.error('应用列表加载失败');
+  } finally {
+    appLoading.value = false;
+  }
+}
+
+watch(
+  () => editForm.createUser,
+  (createUser) => {
+    if (createUser && appOptions.value.length === 0 && !appLoading.value) {
+      loadAppOptions();
+    }
+  },
+);
+
 /**
  * 提交新增/修改（由抽屉底栏按钮调用）
  * @returns 是否保存成功（校验失败或接口异常返回 false）
@@ -138,11 +177,13 @@ async function submit(): Promise<boolean> {
       birthday: editForm.birthday,
       userId: editForm.userId,
       // 标签全量替换：空数组表示清空
-      tagCodes: editForm.tags,
+      tags: editForm.tags,
       source: editForm.source,
       status: editForm.status,
       // 创建系统登录用户仅新增时生效，编辑不回传，避免误触发
-      ...(!isEdit.value && editForm.createUser ? { createUser: true } : {}),
+      ...(!isEdit.value && editForm.createUser && editForm.appId
+        ? { createUser: true, appId: editForm.appId }
+        : {}),
       ...(isEdit.value && editForm.id ? { id: editForm.id } : {}),
     });
     message.success(isEdit.value ? '修改成功' : '新增成功');
@@ -224,6 +265,22 @@ defineExpose({ saving, submit });
             开启后以手机号作为登录名开通账号，初始密码保存成功后一次性提示
           </span>
         </div>
+      </Form.Item>
+      <!-- 账号必须归属某个 uc 应用（决定能登录哪个端），由使用者手动指定 -->
+      <Form.Item
+        v-if="!isEdit && editForm.createUser"
+        label="所属应用"
+        name="appId"
+        :rules="appRules"
+      >
+        <Select
+          v-model:value="editForm.appId"
+          allow-clear
+          :loading="appLoading"
+          :options="appOptions"
+          placeholder="请选择登录账号所属应用"
+          show-search
+        />
       </Form.Item>
       <!-- 勾选自动创建用户时 ID 由后端回写，无需手填 -->
       <Form.Item v-if="isEdit || !editForm.createUser" label="关联用户ID" name="userId">

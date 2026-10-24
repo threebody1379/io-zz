@@ -23,6 +23,8 @@ import MemberSelect from '../components/member-select.vue';
 
 const props = defineProps<{
   id?: number;
+  /** 会员ID（详情内嵌进入时固定会员，隐藏会员选择） */
+  memberId?: number;
 }>();
 
 const emit = defineEmits<{
@@ -89,7 +91,7 @@ const featureDiff = computed(() => {
 
 function resetForm() {
   editForm.id = undefined;
-  editForm.memberId = undefined;
+  editForm.memberId = props.memberId;
   editForm.type = 'PERSONAL';
   editForm.title = '';
   editForm.taxNo = '';
@@ -194,7 +196,7 @@ defineExpose({ saving, submit });
       :rules="editRules"
       :wrapper-col="{ span: 19 }"
     >
-      <Form.Item label="会员" name="memberId">
+      <Form.Item v-if="!props.memberId" label="会员" name="memberId">
         <MemberSelect v-model:value="editForm.memberId" />
       </Form.Item>
       <Form.Item label="抬头类型" name="type">

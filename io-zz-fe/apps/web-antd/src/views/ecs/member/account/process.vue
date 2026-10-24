@@ -3,11 +3,15 @@ import type { RuleObject } from 'ant-design-vue/es/form';
 
 import type { MemberAccountAction, MemberAccountDTO, WebOption } from '#/api';
 
-import { reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 
 import { Alert, Form, Input, InputNumber, message, Select, Spin, Textarea } from 'ant-design-vue';
 
-import { getMemberAccountActionOptions, processMemberAccountApi } from '#/api';
+import {
+  getMemberAccountActionOptions,
+  MEMBER_ACCOUNT_TYPE_UNIT,
+  processMemberAccountApi,
+} from '#/api';
 
 const props = defineProps<{
   /** 交易目标账户 */
@@ -38,13 +42,27 @@ const editForm = reactive<{
   remark: '',
 });
 
-const editRules: Record<string, RuleObject | RuleObject[]> = {
+/** 账户金额单位：BALANCE-元 / POINTS-个 */
+const unit = computed(() =>
+  props.account?.type ? MEMBER_ACCOUNT_TYPE_UNIT[props.account.type] : '',
+);
+/** 积分账户不允许小数，余额保留 2 位 */
+const precision = computed(() => (props.account?.type === 'BALANCE' ? 2 : 0));
+/** 最小交易额：余额 0.01 元、积分 1 个 */
+const minAmount = computed(() => (props.account?.type === 'BALANCE' ? 0.01 : 1));
+
+const editRules = computed<Record<string, RuleObject | RuleObject[]>>(() => ({
   action: [{ required: true, message: '请选择交易动作', trigger: 'change' }],
   amount: [
     { required: true, message: '请输入交易金额', trigger: 'blur' },
-    { type: 'number', min: 0.01, message: '交易金额必须大于0', trigger: 'blur' },
+    {
+      type: 'number',
+      min: minAmount.value,
+      message: `交易金额必须大于等于 ${minAmount.value}`,
+      trigger: 'blur',
+    },
   ],
-};
+}));
 
 const actionOptions = ref<WebOption[]>([]);
 
@@ -115,6 +133,7 @@ defineExpose({ saving, submit });
           <li>增加：总金额与可用金额增加；扣减：总金额与可用金额扣减。</li>
           <li>冻结：可用金额转冻结金额；取消冻结：冻结金额转可用金额。</li>
           <li>金额恒为正数；冻结/扣减需账户有足够的可用或冻结金额。</li>
+          <li>单位随账户类型：余额为元（2 位小数）、积分为个（整数）。</li>
           <li>业务类型 + 业务单号用于幂等校验：同一账户同一业务单只会入账一次。</li>
         </ul>
       </template>
@@ -136,8 +155,9 @@ defineExpose({ saving, submit });
       <Form.Item label="交易金额" name="amount">
         <InputNumber
           v-model:value="editForm.amount"
-          :min="0.01"
-          :precision="2"
+          :min="minAmount"
+          :precision="precision"
+          :addon-after="unit"
           class="w-full"
           placeholder="请输入交易金额"
         />

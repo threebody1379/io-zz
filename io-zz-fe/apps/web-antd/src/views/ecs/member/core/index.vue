@@ -10,7 +10,6 @@ import type {
 } from '#/api';
 
 import { onMounted, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
 
 import { Page } from '@vben/common-ui';
 
@@ -18,10 +17,8 @@ import {
   Button,
   Card,
   Drawer,
-  Dropdown,
   Form,
   Input,
-  Menu,
   Select,
   Space,
   Table,
@@ -37,8 +34,6 @@ import { formatDateTime } from '#/utils/time';
 
 import MemberDetail from './detail.vue';
 import MemberUpsert from './upsert.vue';
-
-const router = useRouter();
 
 /** 查询表单 */
 const queryForm = reactive<{
@@ -83,7 +78,7 @@ const columns: TableColumnsType = [
   { dataIndex: 'status', key: 'status', title: '状态', width: 100 },
   { dataIndex: 'creator', key: 'creator', title: '创建人', width: 110 },
   { dataIndex: 'createTime', key: 'createTime', title: '创建时间', width: 180 },
-  { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 220 },
+  { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 140 },
 ];
 
 function statusText(status?: EnableStatus) {
@@ -94,12 +89,10 @@ function sourceText(source?: MemberSource) {
   return sourceOptions.value.find((item) => item.code === source)?.name ?? source ?? '-';
 }
 
-/** 跳转会员主表下挂载的子页面（携带会员ID过滤） */
-function goMemberSubPage(
-  sub: 'account' | 'address' | 'invoice' | 'points',
-  memberId: number,
-) {
-  router.push({ path: `/ecs/member/${sub}`, query: { memberId: String(memberId) } });
+/** 打开详情抽屉（会员数据以 Tab 形式内嵌在详情中） */
+function openDetail(row: MemberDTO) {
+  detailId.value = row.id;
+  detailOpen.value = true;
 }
 
 /** 加载列表（只传有值字段） */
@@ -137,11 +130,6 @@ function handleTableChange(pagination: { current?: number; pageSize?: number }) 
   pager.current = pagination.current ?? 1;
   pager.pageSize = pagination.pageSize ?? 10;
   loadData();
-}
-
-function openDetail(row: MemberDTO) {
-  detailId.value = row.id;
-  detailOpen.value = true;
 }
 
 function openCreate() {
@@ -272,32 +260,13 @@ onMounted(() => {
             <Space size="small">
               <Button size="small" type="link" @click="openDetail(record as MemberDTO)">详情</Button>
               <Button size="small" type="link" @click="openEdit(record as MemberDTO)">修改</Button>
-              <Dropdown>
-                <Button size="small" type="link">会员数据</Button>
-                <template #overlay>
-                  <Menu>
-                    <Menu.Item key="account" @click="goMemberSubPage('account', record.id)">
-                      账户
-                    </Menu.Item>
-                    <Menu.Item key="points" @click="goMemberSubPage('points', record.id)">
-                      积分
-                    </Menu.Item>
-                    <Menu.Item key="address" @click="goMemberSubPage('address', record.id)">
-                      地址
-                    </Menu.Item>
-                    <Menu.Item key="invoice" @click="goMemberSubPage('invoice', record.id)">
-                      发票
-                    </Menu.Item>
-                  </Menu>
-                </template>
-              </Dropdown>
             </Space>
           </template>
         </template>
       </Table>
     </Card>
 
-    <Drawer v-model:open="detailOpen" placement="right" title="会员详情" width="560px">
+    <Drawer v-model:open="detailOpen" placement="right" title="会员详情" width="900px">
       <MemberDetail :id="detailId" />
       <template #footer>
         <Space>

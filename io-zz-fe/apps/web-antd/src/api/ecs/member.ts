@@ -82,7 +82,7 @@ export interface MemberUpsertParams extends BaseUpsertParams {
   /** 生日（yyyy-MM-dd） */
   birthday?: string;
   /** 会员标签（全量替换：null 不修改，空数组清空） */
-  tagCodes?: string[];
+  tags?: string[];
   /** 注册来源 */
   source?: MemberSource;
   /** 状态 */
@@ -92,6 +92,10 @@ export interface MemberUpsertParams extends BaseUpsertParams {
    * @description 勾选后后端按手机号在 uc 侧开通账号，用户名即手机号，初始密码一次性返回
    */
   createUser?: boolean;
+  /**
+   * 账号所属的 uc 应用ID（createUser=true 时必填，由前端手动选择）
+   */
+  appId?: number;
 }
 
 /** 会员字典（web-options） */

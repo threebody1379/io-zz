@@ -1,8 +1,10 @@
 package io.zz.ecs.member.account.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
 import io.zz.support.dao.entity.UpsertEntity;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
@@ -47,14 +49,17 @@ public class MemberAccountTrans extends UpsertEntity {
     /** 交易金额（恒为正数，方向由 direction 表达） */
     private BigDecimal amount;
 
-    /** 交易后可用金额 */
-    private BigDecimal afterAvailable;
+    /**
+     * 交易前账户金额快照（JSON：total/available/frozen/cumulative）
+     */
+    @TableField(typeHandler = Jackson3TypeHandler.class)
+    private AmountSnapshot beforeSnapshot;
 
-    /** 交易后冻结金额 */
-    private BigDecimal afterFrozen;
-
-    /** 交易后总金额 */
-    private BigDecimal afterTotal;
+    /**
+     * 交易后账户金额快照（JSON：total/available/frozen/cumulative）
+     */
+    @TableField(typeHandler = Jackson3TypeHandler.class)
+    private AmountSnapshot afterSnapshot;
 
     /** 摘要 */
     private String summary;
@@ -66,7 +71,7 @@ public class MemberAccountTrans extends UpsertEntity {
     private LocalDateTime transTime;
 
     /**
-     * 交易后的账户金额快照。
+     * 交易前后的账户金额快照（JSON 存储，新增金额维度只加本类字段）。
      */
     @Data
     @Builder
@@ -76,6 +81,7 @@ public class MemberAccountTrans extends UpsertEntity {
         private BigDecimal total;
         private BigDecimal available;
         private BigDecimal frozen;
+        private BigDecimal cumulative;
     }
 
     @Getter

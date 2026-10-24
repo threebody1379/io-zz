@@ -35,18 +35,24 @@ export interface MemberAccountTransDTO extends BaseDTO {
   direction?: MemberAccountTransDirection;
   /** 交易金额（恒为正数，方向由 direction 表达） */
   amount?: number;
-  /** 交易后可用金额 */
-  afterAvailable?: number;
-  /** 交易后冻结金额 */
-  afterFrozen?: number;
-  /** 交易后总金额 */
-  afterTotal?: number;
+  /** 交易前金额快照 */
+  beforeSnapshot?: MemberAccountAmountSnapshot;
+  /** 交易后金额快照 */
+  afterSnapshot?: MemberAccountAmountSnapshot;
   /** 摘要 */
   summary?: string;
   /** 备注 */
   remark?: string;
   /** 交易时间 */
   transTime?: string;
+}
+
+/** 账户金额快照（对应后端 MemberAccountTrans.AmountSnapshot，JSON 列） */
+export interface MemberAccountAmountSnapshot {
+  total?: number;
+  available?: number;
+  frozen?: number;
+  cumulative?: number;
 }
 
 /** 账户流水分页查询参数 */

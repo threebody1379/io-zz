@@ -49,10 +49,11 @@ public class MemberAccountServiceImpl extends ServiceImpl<MemberAccountMapper, M
     /**
      * 金额变更动作 -> 原子更新 SQL（{0} 为金额占位符）。
      * 不变量：total = available + frozen。
+     * 累计口径：只有 ADD（充值/获得/退款）累加 cumulativeAmount，只增不减。
      */
     private static final Map<ApplyAmountParam.Action, String> AMOUNT_SQL_MAPPER = Map.of(
             ApplyAmountParam.Action.ADD,
-            "total_amount = total_amount + {0}, available_amount = available_amount + {0}",
+            "total_amount = total_amount + {0}, available_amount = available_amount + {0}, cumulative_amount = cumulative_amount + {0}",
             ApplyAmountParam.Action.FREEZE,
             "available_amount = available_amount - {0}, frozen_amount = frozen_amount + {0}",
             ApplyAmountParam.Action.CANCEL_FREEZE,
@@ -79,6 +80,7 @@ public class MemberAccountServiceImpl extends ServiceImpl<MemberAccountMapper, M
         Zssert.check(account.getTotalAmount() == null, ResultCode.INVALID_PARAMS, "总金额不能直接修改");
         Zssert.check(account.getAvailableAmount() == null, ResultCode.INVALID_PARAMS, "可用金额不能直接修改");
         Zssert.check(account.getFrozenAmount() == null, ResultCode.INVALID_PARAMS, "冻结金额不能直接修改");
+        Zssert.check(account.getCumulativeAmount() == null, ResultCode.INVALID_PARAMS, "累计金额不能直接修改");
 
         MemberAccountDTO exist = Optional.ofNullable(account.getId())
                 .map(e -> list(ListReq.builder().id(e).build()).stream()
@@ -99,6 +101,7 @@ public class MemberAccountServiceImpl extends ServiceImpl<MemberAccountMapper, M
             account.setTotalAmount(BigDecimal.ZERO);
             account.setFrozenAmount(BigDecimal.ZERO);
             account.setAvailableAmount(BigDecimal.ZERO);
+            account.setCumulativeAmount(BigDecimal.ZERO);
             account.setCreator(req.getOperator().getOperatorName());
             account.setCreatorId(req.getOperator().getOperatorId());
             account.setModifier(req.getOperator().getOperatorName());
@@ -212,6 +215,7 @@ public class MemberAccountServiceImpl extends ServiceImpl<MemberAccountMapper, M
                     .totalAmount(BigDecimal.ZERO)
                     .frozenAmount(BigDecimal.ZERO)
                     .availableAmount(BigDecimal.ZERO)
+                    .cumulativeAmount(BigDecimal.ZERO)
                     .status(EnableEnum.ENABLE)
                     .creator(operator.getOperatorName())
                     .creatorId(operator.getOperatorId())
@@ -284,6 +288,7 @@ public class MemberAccountServiceImpl extends ServiceImpl<MemberAccountMapper, M
                 .total(Objects.requireNonNullElse(account.getTotalAmount(), BigDecimal.ZERO))
                 .available(Objects.requireNonNullElse(account.getAvailableAmount(), BigDecimal.ZERO))
                 .frozen(Objects.requireNonNullElse(account.getFrozenAmount(), BigDecimal.ZERO))
+                .cumulative(Objects.requireNonNullElse(account.getCumulativeAmount(), BigDecimal.ZERO))
                 .build();
     }
 }

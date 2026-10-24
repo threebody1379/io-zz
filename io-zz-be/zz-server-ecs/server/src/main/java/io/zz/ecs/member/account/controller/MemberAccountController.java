@@ -34,10 +34,12 @@ public class MemberAccountController {
 
     @PostMapping("/web-options")
     public Map<String, Object> webOptions() {
+        // 类型选项带单位（BALANCE-元 / POINTS-个），前端金额展示直接用
         List<WebOption> types = Arrays.stream(MemberAccount.Type.values())
                 .map(e -> WebOption.builder()
                         .code(e.name())
                         .name(e.getDesc())
+                        .ext(Map.of("unit", e.getUnit()))
                         .build())
                 .toList();
         List<WebOption> statuses = Arrays.stream(EnableEnum.values())

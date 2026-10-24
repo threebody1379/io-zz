@@ -99,8 +99,10 @@ public interface MemberAccountTransService {
         String bizNo;
         MemberAccountTrans.Direction direction;
         java.math.BigDecimal amount;
+        /** 交易前账户金额快照 */
+        MemberAccountTrans.AmountSnapshot beforeSnapshot;
         /** 交易后账户金额快照 */
-        MemberAccountTrans.AmountSnapshot after;
+        MemberAccountTrans.AmountSnapshot afterSnapshot;
         String summary;
         String remark;
         WebOperator operator;

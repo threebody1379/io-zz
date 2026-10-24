@@ -92,14 +92,14 @@ public interface MemberService {
     class UpsertReq {
         Member member;
         /**
-         * 会员标签（自由文本，全量替换；null 表示不修改，空列表表示清空）
-         */
-        List<String> tagCodes;
-        /**
          * 新增会员时是否同时在 uc 侧创建系统登录用户（用户名取手机号），
          * 创建成功后回写 {@code member.userId}；编辑场景忽略
          */
         Boolean createUser;
+        /**
+         * 创建系统登录用户时必填：账号所属的 uc 应用ID（由前端手动选择）
+         */
+        Long appId;
         String scene;
         WebOperator operator;
     }

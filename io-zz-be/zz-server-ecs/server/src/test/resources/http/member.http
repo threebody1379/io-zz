@@ -40,7 +40,7 @@ Authorization: Raw {}
   "phone": "13800000000",
   "userId": 1001,
   "birthday": "1995-06-15",
-  "tagCodes": ["VIP", "活跃"],
+  "tags": ["VIP", "活跃"],
   "source": "WECHAT",
   "status": "ENABLE"
 }
@@ -64,7 +64,7 @@ Authorization: Raw {}
 
 {
   "id": 1,
-  "tagCodes": ["VIP"]
+  "tags": ["VIP"]
 }
 
 ### 统计（按 status 分组统计 id 数量）
