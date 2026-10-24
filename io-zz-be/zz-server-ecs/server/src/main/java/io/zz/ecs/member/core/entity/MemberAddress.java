@@ -36,11 +36,26 @@ public class MemberAddress extends UpsertEntity {
     /** 省 */
     private String province;
 
+    /** 省编码（region.code，来自 /region） */
+    private String provinceCode;
+
     /** 市 */
     private String city;
 
+    /** 市编码（region.code，来自 /region） */
+    private String cityCode;
+
     /** 区/县 */
     private String district;
+
+    /** 区/县编码（region.code，来自 /region） */
+    private String districtCode;
+
+    /** 镇/乡/街道（选填） */
+    private String town;
+
+    /** 镇编码（region.code，来自 /region，选填） */
+    private String townCode;
 
     /** 详细地址 */
     private String detail;

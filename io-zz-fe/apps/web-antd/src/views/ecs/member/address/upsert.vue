@@ -1,15 +1,19 @@
 <script setup lang="ts">
 import type { RuleObject } from 'ant-design-vue/es/form';
 
-import type {
-  EnableStatus,
-  MemberAddressDTO,
-  WebOption,
-} from '#/api';
+import type { EnableStatus, MemberAddressDTO, WebOption } from '#/api';
 
 import { computed, reactive, ref, watch } from 'vue';
 
-import { Alert, Checkbox, Form, Input, message, Select, Spin } from 'ant-design-vue';
+import {
+  Alert,
+  Checkbox,
+  Form,
+  Input,
+  message,
+  Select,
+  Spin,
+} from 'ant-design-vue';
 
 import {
   getMemberAddressDetailApi,
@@ -19,6 +23,8 @@ import {
 import { createMobileRule } from '#/utils/validate';
 
 import MemberSelect from '../components/member-select.vue';
+import RegionPicker from '#/components/region-picker/RegionPicker.vue';
+import type { RegionValue } from '#/components/region-picker/RegionPicker.vue';
 
 const props = defineProps<{
   id?: number;
@@ -37,23 +43,20 @@ const saving = ref(false);
 
 const editFormRef = ref();
 const editForm = reactive<{
-  city: string;
   detail: string;
-  district: string;
   id?: number;
   isDefault: boolean;
   memberId?: number;
-  province: string;
   receiverName: string;
   receiverPhone: string;
   status?: EnableStatus;
+  /** 省市区镇选择（名称 + 编码，来自 RegionPicker） */
+  region: RegionValue;
 }>({
   memberId: undefined,
   receiverName: '',
   receiverPhone: '',
-  province: '',
-  city: '',
-  district: '',
+  region: {},
   detail: '',
   isDefault: false,
   status: 'ENABLE',
@@ -69,18 +72,28 @@ const editRules: Record<string, RuleObject | RuleObject[]> = {
     { required: true, message: '请输入收货电话', trigger: 'blur' },
     createMobileRule(),
   ],
-  province: [{ required: true, message: '请输入省份', trigger: 'blur' }],
-  city: [{ required: true, message: '请输入城市', trigger: 'blur' }],
   detail: [{ required: true, message: '请输入详细地址', trigger: 'blur' }],
   status: [{ required: true, message: '请选择状态', trigger: 'change' }],
 };
+
+/** 省市区为组合控件（RegionPicker），Form 校验无法覆盖，提交前手动校验 */
+function validateRegion(): boolean {
+  const { province, city, district } = editForm.region;
+  if (!province || !city || !district) {
+    message.error('请选择省 / 市 / 区(县)');
+    return false;
+  }
+  return true;
+}
 
 const statusOptions = ref<WebOption[]>([]);
 
 /** 默认地址变更：按增量语义提交特性位 */
 const featureDiff = computed(() => {
   if (editForm.isDefault === originDefault.value) return {};
-  return editForm.isDefault ? { enabledFeatures: ['DEFAULT' as const] } : { disabledFeatures: ['DEFAULT' as const] };
+  return editForm.isDefault
+    ? { enabledFeatures: ['DEFAULT' as const] }
+    : { disabledFeatures: ['DEFAULT' as const] };
 });
 
 function resetForm() {
@@ -88,9 +101,7 @@ function resetForm() {
   editForm.memberId = props.memberId;
   editForm.receiverName = '';
   editForm.receiverPhone = '';
-  editForm.province = '';
-  editForm.city = '';
-  editForm.district = '';
+  editForm.region = {};
   editForm.detail = '';
   editForm.isDefault = false;
   editForm.status = 'ENABLE';
@@ -105,14 +116,24 @@ watch(
     if (!isEdit.value) return;
     loading.value = true;
     try {
-      const detail: MemberAddressDTO = await getMemberAddressDetailApi(id as number);
+      const detail: MemberAddressDTO = await getMemberAddressDetailApi(
+        id as number,
+      );
       editForm.id = detail.id;
       editForm.memberId = detail.memberId;
       editForm.receiverName = detail.receiverName ?? '';
       editForm.receiverPhone = detail.receiverPhone ?? '';
-      editForm.province = detail.province ?? '';
-      editForm.city = detail.city ?? '';
-      editForm.district = detail.district ?? '';
+      // 省市区镇名称 + 编码整体回填（历史数据无编码时名称仍保留，RegionPicker 以 placeholder 展示）
+      editForm.region = {
+        province: detail.province,
+        provinceCode: detail.provinceCode,
+        city: detail.city,
+        cityCode: detail.cityCode,
+        district: detail.district,
+        districtCode: detail.districtCode,
+        town: detail.town,
+        townCode: detail.townCode,
+      };
       editForm.detail = detail.detail ?? '';
       editForm.isDefault = detail.features?.includes('DEFAULT') ?? false;
       editForm.status = detail.status ?? 'ENABLE';
@@ -140,15 +161,23 @@ async function submit(): Promise<boolean> {
   } catch {
     return false;
   }
+  if (!validateRegion()) {
+    return false;
+  }
   saving.value = true;
   try {
     await upsertMemberAddressApi({
       memberId: editForm.memberId as number,
       receiverName: editForm.receiverName,
       receiverPhone: editForm.receiverPhone,
-      province: editForm.province,
-      city: editForm.city,
-      district: editForm.district,
+      province: editForm.region.province,
+      provinceCode: editForm.region.provinceCode,
+      city: editForm.region.city,
+      cityCode: editForm.region.cityCode,
+      district: editForm.region.district,
+      districtCode: editForm.region.districtCode,
+      town: editForm.region.town,
+      townCode: editForm.region.townCode,
       detail: editForm.detail,
       status: editForm.status,
       ...featureDiff.value,
@@ -176,8 +205,13 @@ defineExpose({ saving, submit });
     >
       <template #description>
         <ul class="ml-4 list-disc space-y-1">
-          <li>每个会员可维护多个地址，默认地址唯一（设置默认时自动清掉该会员其它地址的默认位）。</li>
+          <li>
+            每个会员可维护多个地址，默认地址唯一（设置默认时自动清掉该会员其它地址的默认位）。
+          </li>
           <li>收货电话加密存储，列表/详情展示为明文。</li>
+          <li>
+            所在地区通过行政区划组件选择（省/市/区必选，镇/乡/街道选填），各级编码随地址一并保存。
+          </li>
         </ul>
       </template>
     </Alert>
@@ -192,19 +226,19 @@ defineExpose({ saving, submit });
         <MemberSelect v-model:value="editForm.memberId" />
       </Form.Item>
       <Form.Item label="收货人" name="receiverName">
-        <Input v-model:value="editForm.receiverName" placeholder="请输入收货人" />
+        <Input
+          v-model:value="editForm.receiverName"
+          placeholder="请输入收货人"
+        />
       </Form.Item>
       <Form.Item label="收货电话" name="receiverPhone">
-        <Input v-model:value="editForm.receiverPhone" placeholder="请输入收货电话" />
+        <Input
+          v-model:value="editForm.receiverPhone"
+          placeholder="请输入收货电话"
+        />
       </Form.Item>
-      <Form.Item label="省份" name="province">
-        <Input v-model:value="editForm.province" placeholder="请输入省份" />
-      </Form.Item>
-      <Form.Item label="城市" name="city">
-        <Input v-model:value="editForm.city" placeholder="请输入城市" />
-      </Form.Item>
-      <Form.Item label="区/县" name="district">
-        <Input v-model:value="editForm.district" placeholder="选填" />
+      <Form.Item label="所在地区" :required="true">
+        <RegionPicker v-model="editForm.region" />
       </Form.Item>
       <Form.Item label="详细地址" name="detail">
         <Input v-model:value="editForm.detail" placeholder="请输入详细地址" />
@@ -215,7 +249,12 @@ defineExpose({ saving, submit });
       <Form.Item label="状态" name="status">
         <Select
           v-model:value="editForm.status"
-          :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
+          :options="
+            statusOptions.map((item) => ({
+              label: item.name,
+              value: item.code,
+            }))
+          "
         />
       </Form.Item>
     </Form>

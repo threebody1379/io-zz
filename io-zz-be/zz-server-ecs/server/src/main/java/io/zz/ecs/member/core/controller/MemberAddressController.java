@@ -84,8 +84,13 @@ public class MemberAddressController {
         String receiverName;
         String receiverPhone;
         String province;
+        String provinceCode;
         String city;
+        String cityCode;
         String district;
+        String districtCode;
+        String town;
+        String townCode;
         String detail;
         EnableEnum status;
         Set<MemberAddress.Feature> enabledFeatures;
@@ -99,8 +104,13 @@ public class MemberAddressController {
                             .receiverName(receiverName)
                             .receiverPhone(receiverPhone)
                             .province(province)
+                            .provinceCode(provinceCode)
                             .city(city)
+                            .cityCode(cityCode)
                             .district(district)
+                            .districtCode(districtCode)
+                            .town(town)
+                            .townCode(townCode)
                             .detail(detail)
                             .status(status)
                             .build())

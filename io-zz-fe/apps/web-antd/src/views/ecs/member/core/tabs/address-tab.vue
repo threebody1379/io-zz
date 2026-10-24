@@ -10,7 +10,16 @@ import type {
 
 import { reactive, ref, watch } from 'vue';
 
-import { Button, Drawer, Form, Input, Select, Space, Table, Tag } from 'ant-design-vue';
+import {
+  Button,
+  Drawer,
+  Form,
+  Input,
+  Select,
+  Space,
+  Table,
+  Tag,
+} from 'ant-design-vue';
 
 import { getMemberAddressPageApi, getMemberAddressStatusOptions } from '#/api';
 import { formatDateTime } from '#/utils/time';
@@ -53,23 +62,47 @@ const upsertRef = ref<InstanceType<typeof MemberAddressUpsert>>();
 
 /** 列表列定义 */
 const columns: TableColumnsType = [
-  { dataIndex: 'receiverName', key: 'receiverName', title: '收货人', width: 100 },
-  { dataIndex: 'receiverPhone', key: 'receiverPhone', title: '收货电话', width: 130 },
+  {
+    dataIndex: 'receiverName',
+    key: 'receiverName',
+    title: '收货人',
+    width: 100,
+  },
+  {
+    dataIndex: 'receiverPhone',
+    key: 'receiverPhone',
+    title: '收货电话',
+    width: 130,
+  },
   { dataIndex: 'region', key: 'region', title: '省市区', width: 180 },
   { dataIndex: 'detail', key: 'detail', title: '详细地址', width: 200 },
   { dataIndex: 'features', key: 'features', title: '默认', width: 80 },
   { dataIndex: 'status', key: 'status', title: '状态', width: 90 },
   { dataIndex: 'createTime', key: 'createTime', title: '创建时间', width: 170 },
-  { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 130 },
+  {
+    dataIndex: 'operation',
+    key: 'operation',
+    title: '操作',
+    fixed: 'right',
+    width: 130,
+  },
 ];
 
 function statusText(status?: EnableStatus) {
-  return statusOptions.value.find((item) => item.code === status)?.name ?? status ?? '-';
+  return (
+    statusOptions.value.find((item) => item.code === status)?.name ??
+    status ??
+    '-'
+  );
 }
 
-/** 省市区拼接 */
+/** 省市区镇拼接 */
 function regionText(record: MemberAddressDTO) {
-  return [record.province, record.city, record.district].filter(Boolean).join(' / ') || '-';
+  return (
+    [record.province, record.city, record.district, record.town]
+      .filter(Boolean)
+      .join(' / ') || '-'
+  );
 }
 
 /** 是否默认地址（特性位展开包含 DEFAULT） */
@@ -108,7 +141,10 @@ function handleReset() {
   handleSearch();
 }
 
-function handleTableChange(pagination: { current?: number; pageSize?: number }) {
+function handleTableChange(pagination: {
+  current?: number;
+  pageSize?: number;
+}) {
   pager.current = pagination.current ?? 1;
   pager.pageSize = pagination.pageSize ?? 5;
   loadData();
@@ -167,7 +203,12 @@ getMemberAddressStatusOptions().then((options) => {
             allow-clear
             class="w-32"
             placeholder="请选择状态"
-            :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
+            :options="
+              statusOptions.map((item) => ({
+                label: item.name,
+                value: item.code,
+              }))
+            "
           />
         </Form.Item>
         <Form.Item>
@@ -201,7 +242,9 @@ getMemberAddressStatusOptions().then((options) => {
           {{ regionText(record as MemberAddressDTO) }}
         </template>
         <template v-if="column.key === 'features'">
-          <Tag v-if="isDefault(record as MemberAddressDTO)" color="gold">默认</Tag>
+          <Tag v-if="isDefault(record as MemberAddressDTO)" color="gold"
+            >默认</Tag
+          >
           <span v-else>-</span>
         </template>
         <template v-if="column.key === 'status'">
@@ -214,10 +257,18 @@ getMemberAddressStatusOptions().then((options) => {
         </template>
         <template v-if="column.key === 'operation'">
           <Space size="small">
-            <Button size="small" type="link" @click="openDetail(record as MemberAddressDTO)">
+            <Button
+              size="small"
+              type="link"
+              @click="openDetail(record as MemberAddressDTO)"
+            >
               详情
             </Button>
-            <Button size="small" type="link" @click="openEdit(record as MemberAddressDTO)">
+            <Button
+              size="small"
+              type="link"
+              @click="openEdit(record as MemberAddressDTO)"
+            >
               修改
             </Button>
           </Space>
@@ -225,7 +276,12 @@ getMemberAddressStatusOptions().then((options) => {
       </template>
     </Table>
 
-    <Drawer v-model:open="detailOpen" placement="right" title="地址详情" width="480px">
+    <Drawer
+      v-model:open="detailOpen"
+      placement="right"
+      title="地址详情"
+      width="480px"
+    >
       <MemberAddressDetail :id="detailId" />
       <template #footer>
         <Space>
