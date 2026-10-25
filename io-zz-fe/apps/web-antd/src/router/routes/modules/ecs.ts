@@ -1,7 +1,7 @@
 import type { RouteRecordRaw } from 'vue-router';
 
 /**
- * 电商中心：会员（主表 + 积分规则）、订单
+ * 电商中心：会员（主表 + 积分规则）、订单、商品中心（分类 / 品牌）
  * @description 生产环境菜单由后端 /mine/resource 动态生成，本文件仅提供本地开发访问入口；
  * 后端资源表正式录入对应菜单后可删除。
  *
@@ -10,6 +10,10 @@ import type { RouteRecordRaw } from 'vue-router';
  * - 会员主表：父级菜单，path=/ecs/member → views/ecs/member/core/index.vue（列表页）
  * 会员数据（账户/积分/地址/发票）不再单独建菜单与路由，统一在会员详情抽屉内以 Tab 展示，
  * 由列表页「会员数据」下拉直接打开详情对应 Tab（避免子页面路由 404）。
+ *
+ * 商品中心（gc）菜单约定（对接 ecs-server /ecs/goods/**）：
+ * - 商品分类：树形表格，path=/ecs/goods/category → views/ecs/goods/category/index.vue
+ * - 品牌：简单列表，path=/ecs/goods/brand → views/ecs/goods/brand/index.vue
  */
 const ecsRoutes: RouteRecordRaw[] = [
   {
@@ -41,6 +45,24 @@ const ecsRoutes: RouteRecordRaw[] = [
         path: '',
       },
     ],
+  },
+  {
+    component: () => import('#/views/ecs/goods/category/index.vue'),
+    meta: {
+      icon: 'lucide:folder-tree',
+      title: '商品分类',
+    },
+    name: 'EcsGoodsCategory',
+    path: '/ecs/goods/category',
+  },
+  {
+    component: () => import('#/views/ecs/goods/brand/index.vue'),
+    meta: {
+      icon: 'lucide:tag',
+      title: '品牌管理',
+    },
+    name: 'EcsGoodsBrand',
+    path: '/ecs/goods/brand',
   },
   {
     component: () => import('#/views/ecs/order/index.vue'),

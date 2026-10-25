@@ -7,4 +7,6 @@ export * from './member-account-trans';
 export * from './member-address';
 export * from './member-invoice-title';
 export * from './member-point-rule';
+export * from './goods-category';
+export * from './goods-brand';
 export * from './order';

@@ -1,0 +1,120 @@
+### 分类树（全量）
+POST {{host}}/goods/category/tree
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{}
+
+### 分类树（某节点的子孙）
+POST {{host}}/goods/category/tree
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "rootId": 1,
+  "direction": "DESCENDANTS"
+}
+
+### 分类树（某节点的祖先）
+POST {{host}}/goods/category/tree
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "rootId": 2,
+  "direction": "ASCENDANT"
+}
+
+### 分页
+POST {{host}}/goods/category/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["idPath__ASC", "priority__ASC"]
+}
+
+### 列表
+POST {{host}}/goods/category/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{}
+
+### 详情
+POST {{host}}/goods/category/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增顶级分类
+POST {{host}}/goods/category/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "家用电器",
+  "icon": "https://example.com/icons/appliance.png",
+  "priority": 1
+}
+
+### 新增子分类（挂在顶级分类下）
+POST {{host}}/goods/category/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "大家电",
+  "parentId": 1,
+  "priority": 1
+}
+
+### 更新（含上级变更，后端级联刷新子树 idPath）
+POST {{host}}/goods/category/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 2,
+  "name": "大家电",
+  "parentId": 1,
+  "status": "ENABLE"
+}
+
+### 统计（按 status 分组统计分类数量）
+POST {{host}}/goods/category/stat
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "id", "distinct": true}
+    ],
+    "groupByFields": ["status"],
+    "limit": 200
+  }
+}
+
+### 下拉选项
+POST {{host}}/goods/category/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{}

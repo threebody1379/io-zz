@@ -32,12 +32,16 @@ src/views/system/uc/<domain>/
   detail.vue           # 详情抽屉内容组件（接收 :id prop，自加载详情）
   upsert.vue           # 新增/修改表单抽屉内容组件（emit cancel/success）
   (role 域另有) permission.vue / scope.vue / basic-info.vue   # 授权等子抽屉
+src/components/         # 通用组件目录：需要上传/裁剪等通用能力时先查这里，已有则复用
+  uploader/BackendUploader.vue     # 通用文件上传（OSS，支持多选）
+  uploader/CropBackendUploader.vue # 图片上传（选图→按比例裁剪→OSS）
 src/utils/
   time.ts              # formatDateTime / DATE_TIME_FORMAT（详情展示时间必须用它）
   org.ts               # normalizeOrgIds：将树节点对象或数字混合的 ID 列表归一化为 number[]
 ```
 
-- 页面 import 一律从 `#/api` 顶层取类型与函数（barrel 已聚合），**不要**跨模块目录深层相对 import。
+- 页面 import 一律从 `#/api` 顶层取类型与函数（barrel 已聚合），**不要**跨模块目录深层相对 import；通用组件从 `#/components/...` 引入。
+- **通用组件先查 `src/components/`**：需要上传/裁剪等通用能力时优先复用 `uploader/BackendUploader.vue`（通用文件）/ `uploader/CropBackendUploader.vue`（图片，`crop-aspect-ratio` 必填，`@success` 回传 `OssUploadResp`），不要再自写或引第三方；表单图片字段的标准用法（预览 + 按钮开 Modal 装载上传组件、`previewUrl || url` 回填表单）参照 `views/_core/profile/base-setting.vue`、`views/agent/agent/dsl/upsert.vue`、`views/ecs/goods/brand/upsert.vue`。
 - API 文件以「模块」为粒度：类型、web-options 字典、查询/详情/保存函数集中在一个 `<domain>.ts`，文件顶部用大段 `/** */` 记录后端契约要点。
 
 ## 3. 页面形态（index.vue）
@@ -265,6 +269,20 @@ agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新
   - 部门主管 / 逐级部门主管 / 指定部门主管 / 系统角色编译为 UEL 表达式 `${wflowAssignee.deptLeader(execution, level, emptySkip)}`、`deptLeaders(...)`、`deptLeadersOf(execution, 'deptIds')`、`usersOfRoles(execution, 'roleIds')`，任务创建时经契约解析：部门主管/逐级部门主管先 `lb://uc-server/user/list` 按发起人取 `orgId`，再 `lb://uc-server/org/tree`（rootId=orgId、direction=ASCENDANT、needLeader=true）取祖先链与部门主管；指定部门主管走 `lb://uc-server/org/list`（按 ids 查部门后取 `leaderId` 并去重），系统角色走 `lb://uc-server/role/list`（`needUsers=true` 查角色成员后取用户 ID 并去重）；
   - 部门主管取 `uc_org.leader_id`：`level=1` 为发起人直属部门，层级按 `id_path` 拆解的祖先链向上（越界按顶级部门处理）；「未设置时跳过」= 继续向上找最近一个设置了主管的部门；逐级部门主管为「由近及远逐级收集」→ 多人生成 `candidateUsers`；系统角色 = 该角色的直接成员（不含子角色成员，不使用 Flowable `candidateGroups`）；
   - 解析失败 / 未配置时降级为空 → 任务按「公共待办」处理，不阻断流程流转；
+
+---
+
+## 10. 电商业务域（ecs）后端 API
+
+电商域对接 ecs-server。代理前缀 `/api/ecs` → `http://localhost:8095`；鉴权复用 uc 登录令牌。约定与 system/uc 一致：POST + JSON body、upsert 幂等、审计字段由后端登录上下文注入、前端不传。
+
+- 前端封装位置：`apps/web-antd/src/api/ecs/`（member / member-account* / member-address / member-invoice-title / member-point-rule / order / **goods-category** / **goods-brand**）。
+- 页面位置：`apps/web-antd/src/views/ecs/`（member / order / **goods**）。
+- 路由（本地开发入口，生产菜单由后端 `/mine/resource` 动态生成）：`apps/web-antd/src/router/routes/modules/ecs.ts`。
+- **商品中心（gc，对接 `/ecs/goods/**`）**：分类（category）与品牌（brand）同属后端 `io.zz.ecs.goods` 包，前端对应 `api/ecs/goods-category.ts`、`api/ecs/goods-brand.ts` 与 `views/ecs/goods/{category,brand}/`：
+  - 商品分类（`/ecs/goods/category/{page,list,tree,detail,upsert,web-options}`）：树形基础数据，`parentId` 指向上级（根节点不传），`idPath` 为祖先 id 链（分号包裹、含自身，如 `;1;5;`，后端维护只读）；页面为树表（`getGoodsCategoryTreeApi` 一次性全量 + 本地名称/状态过滤 + 默认全展开），行内操作平铺「详情 / 新增下级 / 修改」；新增下级的父分类通过 `presetParentId` 预设，编辑变更上级时前端下拉排除自身及后代、后端同样防环并级联刷新子树 `idPath`。
+  - 品牌（`/ecs/goods/brand/{page,detail,upsert,web-options}`）：平级基础数据，`code` 唯一且创建后不可变（编辑态禁用），`firstLetter` 留空由后端取名称首字母大写；页面为简单列表（后端分页）。
+  - 命名注意：`#/api` 同时聚合 flow 域，flow 已导出 `CategoryDTO` 等同名类型，故 ecs 侧类型统一加 `Goods` 前缀（`GoodsCategoryDTO` / `GoodsBrandDTO`）避免导出冲突。
 - 组织部门维护「部门主管」：`POST /uc/org/upsert` 传 `leaderId` 设置、`null`/缺省不修改，清空用 `updateNullFields: ['leaderId']` 显式置空（后端按实体属性名转列名后单独 update，`updateById` 忽略 null 的特性不再需要「传 0 清空」约定）；`/org/list|page|detail` 传 `needLeader=true` 时由 `assemble` 批量回填 `leader`，类型直接为 `UserService.UserDTO`（复用 `UserBeanConverter#fromUser(user, false)`，加密字段按 maskType 打码；展示名取 `nickName || username`）；审批人运行期解析不再有专用接口（`OrgLeaderApi` / `OrgService.leadersByUser` 已移除）：部门主管 / 逐级部门主管由 flow 侧组合 `UserApi#list`（取用户 `orgId`）+ `OrgApi#tree`（`rootId + direction=ASCENDANT + needLeader=true`，树节点 `leader` 即部门主管）完成；「指定部门主管」走 `OrgApi#list` 查部门后自行取 `leaderId` 去重；「系统角色」走 `RoleApi#list`（`needUsers=true`）取 `RoleDTO.users` 后自行去重（`RoleService` 的 users 回填仅含本角色成员）。
 
 ---
