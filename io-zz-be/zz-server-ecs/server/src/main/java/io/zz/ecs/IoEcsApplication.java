@@ -2,6 +2,7 @@ package io.zz.ecs;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.web.service.registry.ImportHttpServices;
 
 /**
@@ -9,7 +10,10 @@ import org.springframework.web.service.registry.ImportHttpServices;
  * <p>
  * {@code @ImportHttpServices} 扫描 {@code @HttpExchange} 契约（如 uc 的 UserApi），
  * 新增会员时按需远程开通系统登录用户。
+ * <p>
+ * {@code @EnableScheduling} 是 {@code @JobWatcher}（支付单轮询等任务）生效的前提。
  */
+@EnableScheduling
 @ImportHttpServices(basePackages = {"io.zz"})
 @SpringBootApplication
 public class IoEcsApplication {

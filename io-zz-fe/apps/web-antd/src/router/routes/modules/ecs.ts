@@ -17,6 +17,11 @@ import type { RouteRecordRaw } from 'vue-router';
  * - 商品属性：简单列表，path=/ecs/goods/attr
  * - 商品SPU：简单列表，path=/ecs/goods/spu
  * - 商品SKU：简单列表（可由 SPU 列表「SKU」按钮带 spuId 跳转），path=/ecs/goods/sku → views/ecs/goods/attr/index.vue
+ *
+ * 支付中心（pay）菜单约定（对接 ecs-server /ecs/pay/**）：
+ * - 支付订单：简单列表 + Tab 详情（订单信息 / 关联退款单，退款行可再开退款详情），path=/ecs/pay/order → views/ecs/pay/order/index.vue
+ * - 退款单：简单列表 + 详情（含原支付订单信息），path=/ecs/pay/refund → views/ecs/pay/refund/index.vue
+ * - 支付渠道：简单列表 + 按渠道类型动态参数表单，path=/ecs/pay/channel → views/ecs/pay/channel/index.vue
  */
 const ecsRoutes: RouteRecordRaw[] = [
   {
@@ -102,6 +107,33 @@ const ecsRoutes: RouteRecordRaw[] = [
     },
     name: 'EcsOrder',
     path: '/ecs/order',
+  },
+  {
+    component: () => import('#/views/ecs/pay/order/index.vue'),
+    meta: {
+      icon: 'lucide:receipt',
+      title: '支付订单',
+    },
+    name: 'EcsPayOrder',
+    path: '/ecs/pay/order',
+  },
+  {
+    component: () => import('#/views/ecs/pay/refund/index.vue'),
+    meta: {
+      icon: 'lucide:undo-2',
+      title: '退款单',
+    },
+    name: 'EcsPayRefund',
+    path: '/ecs/pay/refund',
+  },
+  {
+    component: () => import('#/views/ecs/pay/channel/index.vue'),
+    meta: {
+      icon: 'lucide:credit-card',
+      title: '支付渠道',
+    },
+    name: 'EcsPayChannel',
+    path: '/ecs/pay/channel',
   },
 ];
 

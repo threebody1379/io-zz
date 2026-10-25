@@ -1,0 +1,271 @@
+### 下拉选项
+POST {{host}}/pay/order/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 分页
+POST {{host}}/pay/order/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 列表（按业务单号 + 状态过滤；needChannel=true 时回填 channel）
+POST {{host}}/pay/order/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "bizType": "ORDER",
+  "bizNo": "ECS202610230001",
+  "status": "SUCCESS",
+  "needChannel": true
+}
+
+### 详情
+POST {{host}}/pay/order/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+# ===== 统一动作入口：POST /pay/order/process =====
+# 请求体 = { "action": 动作, ...动作参数平铺 }，各动作参数由对应处理器解析，未识别字段忽略
+# action 取值：CREATE / PREPAY / MICROPAY / QUERY / REVERSE / CLOSE / REFUND / REFUND_EXECUTE
+
+### 建单（action=CREATE：返回 INIT 支付单，payNo 由后端生成）
+POST {{host}}/pay/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "CREATE",
+  "bizType": "ORDER",
+  "bizNo": "ECS202610260003",
+  "channelCode": "mock-wallet",
+  "memberId": 1,
+  "subject": "订单支付 ECS202610260003",
+  "body": "iPhone 16 x1",
+  "amount": 5999.00,
+  "currency": "CNY",
+  "callbackUrl": "https://example.com/pay/callback"
+}
+
+### 线下门店主扫建单（action=CREATE，tradeScene=OFFLINE 时 storeNo 必填）
+POST {{host}}/pay/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "CREATE",
+  "bizType": "ORDER",
+  "bizNo": "ECS202610260001",
+  "tradeScene": "OFFLINE",
+  "channelCode": "mock-native",
+  "storeNo": "SZ-NANSHAN-01",
+  "terminalNo": "POS-001",
+  "cashierId": 2001,
+  "subject": "门店收银台收款 ECS202610260001",
+  "amount": 128.50,
+  "currency": "CNY"
+}
+
+### 小程序 / 公众号下单（action=PREPAY，微信必传 openId；支付宝 JSAPI 传 buyerId）
+POST {{host}}/pay/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "PREPAY",
+  "id": 1,
+  "clientIp": "127.0.0.1",
+  "openId": "oUpF8uMuAJO_M2pxb1Q9zNjWeS6o",
+  "buyerId": "2088102146225135"
+}
+
+### H5 下单（PREPAY + returnUrl 作为支付完成回跳）
+POST {{host}}/pay/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "PREPAY",
+  "id": 1,
+  "clientIp": "127.0.0.1",
+  "returnUrl": "https://example.com/pay/result"
+}
+
+### 主扫下单（PREPAY：NATIVE 渠道返回 codeUrl，收银台据此渲染二维码）
+POST {{host}}/pay/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "PREPAY",
+  "id": 2,
+  "clientIp": "127.0.0.1"
+}
+
+### 主动查单（QUERY：主扫漏回调补单，渠道已支付则本地置为成功）
+POST {{host}}/pay/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "QUERY",
+  "id": 2
+}
+
+### 线下门店被扫建单（action=CREATE，只传 terminalNo：由终端绑定的渠道反查，渠道场景 MICRO_PAY）
+POST {{host}}/pay/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "CREATE",
+  "bizType": "ORDER",
+  "bizNo": "ECS202610260002",
+  "tradeScene": "OFFLINE",
+  "storeNo": "SZ-NANSHAN-01",
+  "terminalNo": "POS-002",
+  "cashierId": 2001,
+  "subject": "门店付款码收款 ECS202610260002",
+  "amount": 39.90,
+  "currency": "CNY"
+}
+
+### 付款码支付（MICROPAY）：SUCCESS 即扣款成功，USER_PAYING 需轮询查单
+POST {{host}}/pay/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "MICROPAY",
+  "id": 3,
+  "authCode": "134567890123456789",
+  "clientIp": "127.0.0.1"
+}
+
+### 被扫用户支付中轮询（QUERY：渠道已支付则补单为 SUCCESS）
+POST {{host}}/pay/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "QUERY",
+  "id": 3
+}
+
+### 撤销（REVERSE：用户支付中超时 / 失败，作废渠道单据并置为关闭）
+POST {{host}}/pay/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "REVERSE",
+  "id": 3,
+  "remark": "用户支付超时，收银员撤销"
+}
+
+### 真实渠道回调入口（微信 / 支付宝原样投递，由适配器验签 + 解密 + 应答）
+# 渠道后台把 notify_url 配置成 https://<host>/pay/callback/{渠道}/{channelCode}
+# 微信 /pay/callback/wechat/wxpay-mini，支付宝 /pay/callback/alipay/alipay-face
+POST {{host}}/pay/callback/wechat/wxpay-mini
+Content-Type: application/json
+Wechatpay-Signature: <渠道签名>
+Wechatpay-Timestamp: 1730000000
+Wechatpay-Nonce: 4c8a2f0d
+Wechatpay-Serial: PUB_KEY_ID_0116000000000000000000000000000000
+
+{
+  "id": "EV-2026102600001",
+  "create_time": "2026-10-26T11:00:00+08:00",
+  "event_type": "TRANSACTION.SUCCESS",
+  "resource_type": "encrypt-resource",
+  "resource": {
+    "algorithm": "AEAD_AES_256_GCM",
+    "ciphertext": "<密文>",
+    "associated_data": "transaction",
+    "nonce": "<随机串>",
+    "original_type": "transaction"
+  }
+}
+
+### 关单（CLOSE）
+POST {{host}}/pay/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "CLOSE",
+  "id": 1,
+  "remark": "用户取消支付"
+}
+
+### 发起退款（REFUND：退款单由支付单派生，只建 INIT 单；建单后由退款单事件自动执行出款）
+POST {{host}}/pay/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "REFUND",
+  "id": 1,
+  "refundAmount": 100.00,
+  "reason": "用户申请部分退款",
+  "bizNo": "REFUND-20261025-0001",
+  "callbackUrl": "https://example.com/pay/refund/callback",
+  "remark": "已与用户确认"
+}
+
+### 执行退款（REFUND_EXECUTE：自动出款之外的补偿入口，失败单手工重试）
+POST {{host}}/pay/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "REFUND_EXECUTE",
+  "refundNo": "REF2026102500001"
+}
+
+### 统计（按状态分组统计金额）
+POST {{host}}/pay/order/stat
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "id"},
+      {"statType": "SUM", "field": "amount"}
+    ],
+    "groupByFields": ["status"],
+    "limit": 100
+  }
+}

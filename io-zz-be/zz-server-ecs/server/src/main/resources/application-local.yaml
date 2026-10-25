@@ -12,6 +12,13 @@ spring:
 server:
   port: 8095
 
+## 支付模块：模拟支付渠道（MOCK）开关。
+## 开启后 MockPayChannelProcessor 才装配，MOCK 渠道可下单且不必真实付款；
+## 生产环境必须为 false（缺省即 false），否则等同于「免费收银」。
+pay:
+  mock-channel:
+    enabled: true
+
 io:
   zz:
     support:

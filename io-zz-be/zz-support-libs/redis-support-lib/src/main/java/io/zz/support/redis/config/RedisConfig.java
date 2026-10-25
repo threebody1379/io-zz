@@ -8,6 +8,8 @@ import io.zz.support.redis.coordinate.EntityCoordinateImpl;
 import io.zz.support.redis.job.JobWatcherAnnotationProcessor;
 import io.zz.support.redis.job.JobWatcherAop;
 import io.zz.support.redis.limiter.RateLimiterBuilder;
+import io.zz.support.redis.lock.DistributedLock;
+import io.zz.support.redis.lock.DistributedLockImpl;
 import io.zz.support.redis.queue.DelayQueueBuilder;
 import io.zz.support.redis.queue.DelayQueueBuilderImpl;
 import lombok.RequiredArgsConstructor;
@@ -110,6 +112,21 @@ public class RedisConfig {
     public RateLimiterBuilder rateLimiterBuilder(ObjectProvider<AppRuntime> appRuntimeProvider,
                                                  RedissonClient redissonClient) {
         return RateLimiterBuilder.builder()
+                .appRuntime(appRuntimeProvider.getIfAvailable())
+                .redissonClient(redissonClient)
+                .build();
+    }
+
+    /**
+     * 分布式锁模板：业务侧只需 {@code distributedLock.execute("场景", 业务键, () -> ...)}，
+     * 加锁 / 续期 / 释放 / 异常转换都由模板统一处理。仅当容器中存在 {@link RedissonClient} 时装配。
+     */
+    @Bean
+    @ConditionalOnBean(RedissonClient.class)
+    @ConditionalOnMissingBean
+    public DistributedLock distributedLock(ObjectProvider<AppRuntime> appRuntimeProvider,
+                                           RedissonClient redissonClient) {
+        return DistributedLockImpl.builder()
                 .appRuntime(appRuntimeProvider.getIfAvailable())
                 .redissonClient(redissonClient)
                 .build();

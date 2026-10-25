@@ -49,6 +49,27 @@ io:
       gateway:
         auth:
           secret: ${JWT_SECRET:io-zz-web-jwt-secret-key-copyright-at-zengxiaobo}
+          ## 匿名路径：覆盖代码内置默认值（GatewayProperties.DEFAULT_IGNORE_AUTH_PATHS），
+          ## YAML 列表不合并，必须写全量。匹配的是网关原始路径（含服务前缀，StripPrefix 之前）。
+          ## /ecs/pay/callback/** 为支付宝 / 微信支付回调入口：第三方渠道不可能携带我方令牌，
+          ## 报文真实性由各渠道适配器的验签保证（渠道密钥在注册渠道时已配置），因此这里必须放行，
+          ## 否则所有回调都会被拦成 TOKEN_EXPIRED。
+          ignore-auth-paths:
+            - /uc/auth/**
+            - /infra/swagger-ui/**
+            - /infra/swagger-ui.html
+            - /infra/v3/api-docs/**
+            - /infra/v3/api-docs
+            - /infra/doc.html
+            - /infra/webjars/**
+            - /uc/swagger-ui/**
+            - /uc/swagger-ui.html
+            - /uc/v3/api-docs/**
+            - /uc/v3/api-docs
+            - /uc/doc.html
+            - /uc/webjars/**
+            - /ecs/pay/callback/**
+            - /actuator/**
         sentinel:
           # 规则从 Nacos 拉取，改规则无需重启；Nacos 不可用或 dataId 不存在时自动回退到内置兜底规则
           datasource:

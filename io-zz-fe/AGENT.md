@@ -283,6 +283,11 @@ agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新
   - 商品分类（`/ecs/goods/category/{page,list,tree,detail,upsert,web-options}`）：树形基础数据，`parentId` 指向上级（根节点不传），`idPath` 为祖先 id 链（分号包裹、含自身，如 `;1;5;`，后端维护只读）；页面为树表（`getGoodsCategoryTreeApi` 一次性全量 + 本地名称/状态过滤 + 默认全展开），行内操作平铺「详情 / 新增下级 / 修改」；新增下级的父分类通过 `presetParentId` 预设，**上级分类创建后不可修改**（同后端 `OrgServiceImpl`，编辑态上级下拉 `disabled`，后端 `upsert` 校验不一致直接报错）。
   - 品牌（`/ecs/goods/brand/{page,detail,upsert,web-options}`）：平级基础数据，`code` 唯一且创建后不可变（编辑态禁用），`firstLetter` 留空由后端取名称首字母大写；页面为简单列表（后端分页）。
   - 命名注意：`#/api` 同时聚合 flow 域，flow 已导出 `CategoryDTO` 等同名类型，故 ecs 侧类型统一加 `Goods` 前缀（`GoodsCategoryDTO` / `GoodsBrandDTO`）避免导出冲突。
+- **支付中心（pay，对接 `/ecs/pay/**`）**：`api/ecs/pay-{channel,order,refund}.ts`、`views/ecs/pay/{channel,order,refund}/`：
+  - 支付订单（`/ecs/pay/order/{web-options,page,list,detail,stat}`）：只读列表 + 详情抽屉；详情用 Tabs 分「订单信息」与「关联退款单」，退款单按 `payOrderId` 调 `/ecs/pay/refund/list`，退款行可再开退款单详情；详情传 `needChannel=true` 回填渠道配置（展示渠道名称）。写操作（建单/下单/查单/关单/退款）统一走 `/pay/order/process`，管理端页面暂不提供。
+  - 退款单（`/ecs/pay/refund/{web-options,page,list,detail,stat}`）：只读，不提供创建/更新入口；状态 `INIT → REFUNDING → SUCCESS / FAILED`（另有 CLOSED）；页面为列表 + 详情，详情 `needPayOrder=true` 展示原支付订单。
+  - 支付渠道（`/ecs/pay/channel/{web-options,page,list,detail,upsert}`）：一条记录 = 「某渠道在某支付场景下的一套参数」，商品/订单侧按 `code` 选渠道；`code` / `type` / `scene` 创建后不可修改（编辑态禁用且不提交），`terminalNo` 绑定线下收银终端。
+  - `config` 为渠道私有 JSON 参数，结构由 `type` 决定；`web-options` 的 `types[].ext.fields`（`{name,type,values?}`）由后端反射参数类生成，表单据此动态渲染；中文标签/必填/密钥多行样式维护在 `PAY_CHANNEL_CONFIG_FIELD_META`（新增渠道类型时与后端参数类同步补）。
 - 组织部门维护「部门主管」：`POST /uc/org/upsert` 传 `leaderId` 设置、`null`/缺省不修改，清空用 `updateNullFields: ['leaderId']` 显式置空（后端按实体属性名转列名后单独 update，`updateById` 忽略 null 的特性不再需要「传 0 清空」约定）；`/org/list|page|detail` 传 `needLeader=true` 时由 `assemble` 批量回填 `leader`，类型直接为 `UserService.UserDTO`（复用 `UserBeanConverter#fromUser(user, false)`，加密字段按 maskType 打码；展示名取 `nickName || username`）；审批人运行期解析不再有专用接口（`OrgLeaderApi` / `OrgService.leadersByUser` 已移除）：部门主管 / 逐级部门主管由 flow 侧组合 `UserApi#list`（取用户 `orgId`）+ `OrgApi#tree`（`rootId + direction=ASCENDANT + needLeader=true`，树节点 `leader` 即部门主管）完成；「指定部门主管」走 `OrgApi#list` 查部门后自行取 `leaderId` 去重；「系统角色」走 `RoleApi#list`（`needUsers=true`）取 `RoleDTO.users` 后自行去重（`RoleService` 的 users 回填仅含本角色成员）。
 
 ---
