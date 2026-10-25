@@ -1,6 +1,6 @@
 // 商品（SPU）模块接口
 // 对接 ecs-server /ecs/product/**
-// 约定：POST + JSON body；upsert 幂等（带 id 更新、不带新增）；子表 product_item 全量覆盖
+// 约定：POST + JSON body；upsert 幂等（带 id 更新、不带新增）；SKU 在商品SKU菜单独立维护
 import type {
   BaseDTO,
   BaseUpsertParams,
@@ -18,28 +18,12 @@ import { cachedWebOptions, ENABLE_STATUS_OPTIONS } from '../common';
 /** web-options 缓存路径 */
 const OPTIONS_PATH = '/ecs/product/web-options';
 
-/** 商品 SKU（子表） */
-export interface ProductItemDTO extends BaseDTO {
-  /** 所属商品ID */
-  productId?: number;
-  /** SKU 编码 */
-  skuCode?: string;
-  /** 规格描述（如 颜色:红;尺寸:L） */
-  spec?: string;
-  /** SKU 价格 */
-  price?: number;
-  /** 库存 */
-  stock?: number;
-  /** 状态（EnableEnum） */
-  status?: EnableStatus;
-}
-
 /** 商品（SPU）实体 */
 export interface ProductDTO extends BaseDTO {
   /** 商品名称 */
   name: string;
-  /** 所属分类ID */
-  categoryId?: number;
+  /** 所属商品分类ID */
+  productCategoryId?: number;
   /** 货号（商家自定义编码） */
   code?: string;
   /** 售价 */
@@ -50,33 +34,28 @@ export interface ProductDTO extends BaseDTO {
   description?: string;
   /** 状态（EnableEnum） */
   status?: EnableStatus;
-  /** SKU 子表 */
-  items?: ProductItemDTO[];
 }
 
 /** 商品分页查询参数 */
 export interface ProductPageQuery extends PageParams {
   /** 商品名称（模糊匹配） */
   name?: string;
-  /** 所属分类ID */
-  categoryId?: number;
+  /** 所属商品分类ID */
+  productCategoryId?: number;
   /** 状态（EnableEnum） */
   status?: EnableStatus;
-  /** 是否返回 SKU 子表 */
-  needItems?: boolean;
 }
 
 /** 商品新增/修改参数（仅业务字段 + 可选 id；审计字段不传） */
 export interface ProductUpsertParams extends BaseUpsertParams {
   name: string;
-  categoryId?: number;
+  /** 所属商品分类ID */
+  productCategoryId?: number;
   code?: string;
   price?: number;
   cover?: string;
   description?: string;
   status: EnableStatus;
-  /** SKU 子表（全量覆盖） */
-  items?: ProductItemDTO[];
 }
 
 /** 商品字典（web-options） */
@@ -91,7 +70,7 @@ export async function getProductPageApi(params: ProductPageQuery) {
 
 /** 详情 */
 export async function getProductDetailApi(id: number) {
-  return requestClient.post<ProductDTO>('/ecs/product/detail', { id, needItems: true });
+  return requestClient.post<ProductDTO>('/ecs/product/detail', { id });
 }
 
 /** 新增/修改（幂等 upsert） */

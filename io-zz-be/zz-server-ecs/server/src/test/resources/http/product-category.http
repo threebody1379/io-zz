@@ -1,0 +1,68 @@
+### 分页
+POST {{host}}/product-category/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["priority__DESC", "sort__ASC", "id__ASC"]
+}
+
+### 列表
+POST {{host}}/product-category/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 详情
+POST {{host}}/product-category/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增
+POST {{host}}/product-category/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "手机数码",
+  "parentId": 0,
+  "idPath": ";0;",
+  "sort": 1,
+  "priority": 10,
+  "icon": "mobile",
+  "status": "ENABLE"
+}
+
+### 更新
+POST {{host}}/product-category/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "name": "手机数码/手机",
+  "sort": 2,
+  "priority": 20
+}
+
+### 下拉选项
+POST {{host}}/product-category/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}

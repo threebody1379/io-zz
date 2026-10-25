@@ -1,5 +1,5 @@
 ### 分页
-POST {{host}}/category/page
+POST {{host}}/product-sku/page
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
@@ -7,11 +7,11 @@ Authorization: Raw {}
 {
   "page": 1,
   "pageSize": 10,
-  "sort": ["sort__ASC", "id__ASC"]
+  "sort": ["id__DESC"]
 }
 
 ### 列表
-POST {{host}}/category/list
+POST {{host}}/product-sku/list
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
@@ -20,7 +20,7 @@ Authorization: Raw {}
 }
 
 ### 详情
-POST {{host}}/category/detail
+POST {{host}}/product-sku/detail
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
@@ -30,34 +30,32 @@ Authorization: Raw {}
 }
 
 ### 新增
-POST {{host}}/category/upsert
+POST {{host}}/product-sku/upsert
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
 
 {
-  "name": "手机数码",
-  "parentId": 0,
-  "idPath": ";0;",
-  "sort": 1,
-  "icon": "mobile",
+  "skuCode": "IP16-128",
+  "skuName": "iPhone 16 128G 黑色",
+  "type": "PHYSICAL",
+  "price": 5999.00,
   "status": "ENABLE"
 }
 
 ### 更新
-POST {{host}}/category/upsert
+POST {{host}}/product-sku/upsert
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
 
 {
   "id": 1,
-  "name": "手机数码/手机",
-  "sort": 2
+  "price": 5899.00
 }
 
 ### 下拉选项
-POST {{host}}/category/web-options
+POST {{host}}/product-sku/web-options
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}

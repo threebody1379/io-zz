@@ -10,14 +10,13 @@ Authorization: Raw {}
   "sort": ["id__DESC"]
 }
 
-### 列表（含 SKU 子表）
+### 列表
 POST {{host}}/product/list
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
 
 {
-  "needItems": true
 }
 
 ### 详情
@@ -27,11 +26,10 @@ Content-Type: application/json
 Authorization: Raw {}
 
 {
-  "id": 1,
-  "needItems": true
+  "id": 1
 }
 
-### 新增（带 SKU）
+### 新增
 POST {{host}}/product/upsert
 Accept: application/json
 Content-Type: application/json
@@ -39,15 +37,12 @@ Authorization: Raw {}
 
 {
   "name": "iPhone 16",
-  "categoryId": 1,
+  "productCategoryId": 1,
   "code": "IP16",
   "price": 5999.00,
   "cover": "https://example.com/ip16.png",
   "description": "最新款手机",
-  "status": "ENABLE",
-  "items": [
-    {"skuCode": "IP16-128", "spec": "容量:128G", "price": 5999.00, "stock": 100, "status": "ENABLE"}
-  ]
+  "status": "ENABLE"
 }
 
 ### 更新
