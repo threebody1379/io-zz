@@ -1,5 +1,6 @@
 package io.zz.ecs.goods.service;
 
+import io.zz.ecs.goods.entity.Attr;
 import io.zz.ecs.goods.entity.Brand;
 import io.zz.ecs.goods.entity.Category;
 import org.mapstruct.BeanMapping;
@@ -28,4 +29,7 @@ public interface BeanConverter {
 
     @BeanMapping(builder = @Builder(disableBuilder = true))
     BrandService.BrandDTO fromBrand(Brand brand);
+
+    @BeanMapping(builder = @Builder(disableBuilder = true))
+    AttrService.AttrDTO fromAttr(Attr attr);
 }

@@ -14,6 +14,7 @@ import type { RouteRecordRaw } from 'vue-router';
  * 商品中心（gc）菜单约定（对接 ecs-server /ecs/goods/**）：
  * - 商品分类：树形表格，path=/ecs/goods/category → views/ecs/goods/category/index.vue
  * - 品牌：简单列表，path=/ecs/goods/brand → views/ecs/goods/brand/index.vue
+ * - 商品属性：简单列表，path=/ecs/goods/attr → views/ecs/goods/attr/index.vue
  */
 const ecsRoutes: RouteRecordRaw[] = [
   {
@@ -63,6 +64,15 @@ const ecsRoutes: RouteRecordRaw[] = [
     },
     name: 'EcsGoodsBrand',
     path: '/ecs/goods/brand',
+  },
+  {
+    component: () => import('#/views/ecs/goods/attr/index.vue'),
+    meta: {
+      icon: 'lucide:list-checks',
+      title: '商品属性',
+    },
+    name: 'EcsGoodsAttr',
+    path: '/ecs/goods/attr',
   },
   {
     component: () => import('#/views/ecs/order/index.vue'),
