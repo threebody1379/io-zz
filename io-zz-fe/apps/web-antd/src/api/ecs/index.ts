@@ -10,4 +10,7 @@ export * from './member-point-rule';
 export * from './goods-category';
 export * from './goods-brand';
 export * from './goods-attr';
+export * from './goods-attachment';
+export * from './goods-spu';
+export * from './goods-sku';
 export * from './order';

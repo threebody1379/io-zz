@@ -1,10 +1,13 @@
-### 分类树（全量）
+### 分类树（全量；needAttrs / needAttachments 为 true 时节点回填属性 / 附件）
 POST {{host}}/goods/category/tree
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
 
-{}
+{
+  "needAttrs": true,
+  "needAttachments": true
+}
 
 ### 分类树（某节点的子孙）
 POST {{host}}/goods/category/tree
@@ -48,14 +51,16 @@ Authorization: Raw {}
 
 {}
 
-### 详情
+### 详情（needAttrs=true 回填属性取值，needAttachments=true 回填附件）
 POST {{host}}/goods/category/detail
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
 
 {
-  "id": 1
+  "id": 1,
+  "needAttrs": true,
+  "needAttachments": true
 }
 
 ### 新增顶级分类
@@ -82,7 +87,7 @@ Authorization: Raw {}
   "priority": 1
 }
 
-### 更新（含上级变更，后端级联刷新子树 idPath）
+### 更新（上级分类不可修改，parentId 需传创建时的值；attrs 存于 goods_attr_ref，不传表示不修改）
 POST {{host}}/goods/category/upsert
 Accept: application/json
 Content-Type: application/json
@@ -92,7 +97,10 @@ Authorization: Raw {}
   "id": 2,
   "name": "大家电",
   "parentId": 1,
-  "status": "ENABLE"
+  "status": "ENABLE",
+  "attrs": [
+    {"attrId": 9, "attrCode": "CATEGORY_TAG", "attrName": "分类标签", "attrValue": "HOME_APPLIANCE"}
+  ]
 }
 
 ### 统计（按 status 分组统计分类数量）

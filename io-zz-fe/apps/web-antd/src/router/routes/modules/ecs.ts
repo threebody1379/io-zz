@@ -14,7 +14,9 @@ import type { RouteRecordRaw } from 'vue-router';
  * 商品中心（gc）菜单约定（对接 ecs-server /ecs/goods/**）：
  * - 商品分类：树形表格，path=/ecs/goods/category → views/ecs/goods/category/index.vue
  * - 品牌：简单列表，path=/ecs/goods/brand → views/ecs/goods/brand/index.vue
- * - 商品属性：简单列表，path=/ecs/goods/attr → views/ecs/goods/attr/index.vue
+ * - 商品属性：简单列表，path=/ecs/goods/attr
+ * - 商品SPU：简单列表，path=/ecs/goods/spu
+ * - 商品SKU：简单列表（可由 SPU 列表「SKU」按钮带 spuId 跳转），path=/ecs/goods/sku → views/ecs/goods/attr/index.vue
  */
 const ecsRoutes: RouteRecordRaw[] = [
   {
@@ -73,6 +75,24 @@ const ecsRoutes: RouteRecordRaw[] = [
     },
     name: 'EcsGoodsAttr',
     path: '/ecs/goods/attr',
+  },
+  {
+    component: () => import('#/views/ecs/goods/spu/index.vue'),
+    meta: {
+      icon: 'lucide:package',
+      title: '商品SPU',
+    },
+    name: 'EcsGoodsSpu',
+    path: '/ecs/goods/spu',
+  },
+  {
+    component: () => import('#/views/ecs/goods/sku/index.vue'),
+    meta: {
+      icon: 'lucide:boxes',
+      title: '商品SKU',
+    },
+    name: 'EcsGoodsSku',
+    path: '/ecs/goods/sku',
   },
   {
     component: () => import('#/views/ecs/order/index.vue'),

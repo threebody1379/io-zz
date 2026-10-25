@@ -16,8 +16,25 @@ import { requestClient } from '#/api/request';
 
 import { cachedWebOptions, ENABLE_STATUS_OPTIONS } from '../common';
 
+import type { GoodsAttachmentDTO, GoodsAttachmentInput } from './goods-attachment';
+
 /** web-options 缓存路径 */
 const OPTIONS_PATH = '/ecs/goods/category/web-options';
+
+/**
+ * 分类上的属性取值（来自 goods_attr_ref，仅展示/回填用）
+ * @description attrValue 为实际取值（SELECT/MULTI_SELECT 存选项 code；INPUT 存手工文本）
+ */
+export interface GoodsCategoryAttrValueDTO {
+  /** 属性ID（goods_attr.id） */
+  attrId?: number;
+  /** 属性编码（冗余） */
+  attrCode?: string;
+  /** 属性名称（冗余） */
+  attrName?: string;
+  /** 属性值 */
+  attrValue?: string;
+}
 
 /**
  * 商品分类实体
@@ -41,6 +58,10 @@ export interface GoodsCategoryDTO extends BaseDTO {
   status?: EnableStatus;
   /** 子分类列表（tree 接口返回时递归填充） */
   children?: GoodsCategoryDTO[];
+  /** 属性取值（来自 goods_attr_ref，仅展示/回填用；needAttrs=true 时回填） */
+  attrs?: GoodsCategoryAttrValueDTO[];
+  /** 附件（来自 goods_attachment，仅展示用） */
+  attachments?: GoodsAttachmentDTO[];
 }
 
 /** 分类树节点（POST /goods/category/tree 返回，children 递归嵌套） */
@@ -62,6 +83,10 @@ export interface GoodsCategoryQuery {
   rootId?: number;
   /** 树查询方向：DESCENDANTS 子孙 / ASCENDANT 祖先（指定时 rootId 必填） */
   direction?: 'ASCENDANT' | 'DESCENDANTS';
+  /** 是否返回属性取值（goods_attr_ref） */
+  needAttrs?: boolean;
+  /** 是否返回附件（goods_attachment） */
+  needAttachments?: boolean;
   /** 查询行数上限（树查询后端默认 10000） */
   limitSize?: number;
 }
@@ -76,12 +101,16 @@ export interface GoodsCategoryPageQuery extends PageParams {
   parentId?: number;
   /** 状态（EnableEnum） */
   status?: EnableStatus;
+  /** 是否返回属性取值（goods_attr_ref） */
+  needAttrs?: boolean;
+  /** 是否返回附件（goods_attachment） */
+  needAttachments?: boolean;
 }
 
 /**
  * 分类新增/修改参数
  * @description 仅业务字段 + 可选 id；审计字段一律不传（由后端注入）。
- * parentId 不传表示顶级分类；编辑时变更上级由后端防环并级联刷新子树 idPath。
+ * parentId 不传表示顶级分类；上级分类创建后不可修改（编辑时需与创建值一致）。
  */
 export interface GoodsCategoryUpsertParams extends BaseUpsertParams {
   /** 分类编码（新增可留空由后端生成；编辑时禁用，创建后不可修改） */
@@ -96,6 +125,19 @@ export interface GoodsCategoryUpsertParams extends BaseUpsertParams {
   priority?: number;
   /** 状态（EnableEnum） */
   status?: EnableStatus;
+  /** 属性取值（分类维度，存于 goods_attr_ref；不传表示不修改，传空数组表示清空） */
+  attrs?: {
+    /** 属性ID（goods_attr.id） */
+    attrId: number;
+    /** 属性编码 */
+    attrCode?: string;
+    /** 属性名称 */
+    attrName?: string;
+    /** 属性值 */
+    attrValue?: string;
+  }[];
+  /** 附件（直接归属该分类，存于 goods_attachment；后端按所属对象设置 refType/refId） */
+  attachments?: GoodsAttachmentInput[];
 }
 
 /** 分类字典（web-options） */
@@ -127,9 +169,13 @@ export async function getGoodsCategoryTreeApi(params?: GoodsCategoryQuery) {
   );
 }
 
-/** 分类详情 */
+/** 分类详情（needAttrs=true 时回填属性取值，needAttachments=true 时回填附件） */
 export async function getGoodsCategoryDetailApi(id: number) {
-  return requestClient.post<GoodsCategoryDTO>('/ecs/goods/category/detail', { id });
+  return requestClient.post<GoodsCategoryDTO>('/ecs/goods/category/detail', {
+    id,
+    needAttrs: true,
+    needAttachments: true,
+  });
 }
 
 /** 新增/修改分类（幂等 upsert） */

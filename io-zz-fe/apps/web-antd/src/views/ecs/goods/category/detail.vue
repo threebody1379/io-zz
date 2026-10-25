@@ -8,6 +8,7 @@ import { Spin, Tag } from 'ant-design-vue';
 import { formatDateTime } from '#/utils/time';
 
 import { getGoodsCategoryDetailApi, getGoodsCategoryTreeApi } from '#/api';
+import AttachmentGallery from '#/components/attachment/AttachmentGallery.vue';
 
 /** 详情 ID，undefined 时清空 */
 const props = defineProps<{
@@ -123,9 +124,28 @@ watch(
           </div>
           <div class="col-span-2">
             <div class="text-xs text-muted-foreground">图标</div>
-            <div class="mt-1 break-all text-sm">{{ detailData.icon || '-' }}</div>
+            <div class="mt-1">
+              <img
+                v-if="detailData.icon"
+                :src="detailData.icon"
+                alt="分类图标"
+                class="h-16 w-16 rounded border border-border object-contain"
+              />
+              <span v-else class="text-sm">-</span>
+            </div>
           </div>
         </div>
+      </section>
+
+      <div class="my-5 border-t border-dashed border-border"></div>
+
+      <!-- 附件 -->
+      <section>
+        <div class="mb-3 flex items-center gap-2">
+          <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
+          <span class="text-sm font-semibold">附件</span>
+        </div>
+        <AttachmentGallery :items="detailData.attachments" />
       </section>
 
       <div class="my-5 border-t border-dashed border-border"></div>

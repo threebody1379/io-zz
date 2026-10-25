@@ -1,0 +1,111 @@
+package io.zz.ecs.goods.controller;
+
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import io.zz.ecs.goods.entity.Attachment;
+import io.zz.ecs.goods.entity.Sku;
+import io.zz.ecs.goods.service.SkuService;
+import io.zz.support.common.enums.EnableEnum;
+import io.zz.support.common.exception.ResultCode;
+import io.zz.support.common.exception.Zssert;
+import io.zz.support.common.web.WebOperator;
+import io.zz.support.common.web.WebOption;
+import lombok.Data;
+import lombok.RequiredArgsConstructor;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.math.BigDecimal;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 商品 SKU（库存量单位）管理端接口。
+ */
+@RestController
+@RequestMapping("/goods/sku")
+@RequiredArgsConstructor
+public class SkuController {
+    private final SkuService skuService;
+
+    @PostMapping("/web-options")
+    public Map<String, Object> webOptions() {
+        List<WebOption> statuses = Arrays.stream(EnableEnum.values())
+                .map(e -> WebOption.builder()
+                        .code(e.name())
+                        .name(e.getDesc())
+                        .build())
+                .toList();
+        return Map.of("statuses", statuses);
+    }
+
+    @PostMapping("/page")
+    public IPage<SkuService.SkuDTO> page(@RequestBody SkuService.PageReq req) {
+        return skuService.page(req);
+    }
+
+    @PostMapping("/list")
+    public List<SkuService.SkuDTO> list(@RequestBody SkuService.ListReq req) {
+        return skuService.list(req);
+    }
+
+    @PostMapping("/detail")
+    public SkuService.SkuDTO detail(@RequestBody SkuService.ListReq req) {
+        Zssert.checkNonNull(req.getId(), "ID不能为空");
+        return skuService.list(req).stream().findFirst()
+                .orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);
+    }
+
+    @PostMapping("/stat")
+    public List<Map<String, Object>> stat(@RequestBody SkuService.StatReq req) {
+        return skuService.stat(req);
+    }
+
+    @PostMapping("/upsert")
+    public SkuService.UpsertDTO upsert(@RequestBody @Validated UpsertReq req, WebOperator operator) {
+        return skuService.upsert(req.toReq(operator));
+    }
+
+    /**
+     * HTTP 层请求体：字段命名对前端友好，toReq() 转成 Service 领域模型。
+     */
+    @Data
+    static class UpsertReq {
+        Long id;
+        String code;
+        String name;
+        Long spuId;
+        String image;
+        BigDecimal price;
+        BigDecimal marketPrice;
+        Integer priority;
+        EnableEnum status;
+        /** 销售属性取值（SKU 维度，存于 goods_attr_ref） */
+        List<SkuService.SkuAttrValueReq> attrs;
+        /** 附件（直接归属该 SKU，存于 goods_attachment） */
+        List<Attachment> attachments;
+
+        public SkuService.UpsertReq toReq(WebOperator operator) {
+            return SkuService.UpsertReq.builder()
+                    .sku(Sku.builder()
+                            .id(id)
+                            .code(code)
+                            .name(name)
+                            .spuId(spuId)
+                            .image(image)
+                            .price(price)
+                            .marketPrice(marketPrice)
+                            .priority(priority)
+                            .status(status)
+                            .build())
+                    .attrs(attrs)
+                    .attachments(attachments)
+                    .scene("更新SKU")
+                    .operator(operator)
+                    .build();
+        }
+    }
+}

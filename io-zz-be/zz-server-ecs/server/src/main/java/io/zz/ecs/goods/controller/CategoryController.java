@@ -1,6 +1,8 @@
 package io.zz.ecs.goods.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import io.zz.ecs.goods.entity.Attachment;
+import io.zz.ecs.goods.entity.AttrRef;
 import io.zz.ecs.goods.entity.Category;
 import io.zz.ecs.goods.service.CategoryService;
 import io.zz.support.common.enums.EnableEnum;
@@ -23,8 +25,8 @@ import java.util.Map;
 /**
  * 商品分类（树形）管理端接口。
  * <p>
- * /tree 一次性返回全量树（默认按 priority 排序）；/upsert 编辑时支持变更上级分类，
- * 后端负责防环与子树 idPath 级联刷新。
+ * /tree 一次性返回全量树（默认按 priority 排序）；/upsert 的上级分类创建后不可修改（同 OrgService），
+ * 编辑时仅更新名称 / 图标 / 排序 / 状态 / 属性 / 附件。
  */
 @RestController
 @RequestMapping("/goods/category")
@@ -89,6 +91,10 @@ public class CategoryController {
         /** 显示顺序（升序） */
         Integer priority;
         EnableEnum status;
+        /** 属性取值（分类维度，存于 goods_attr_ref；仅传 attrId/attrCode/attrName/attrValue） */
+        List<AttrRef> attrs;
+        /** 附件（直接归属该分类，存于 goods_attachment） */
+        List<Attachment> attachments;
 
         public CategoryService.UpsertReq toReq(WebOperator operator) {
             return CategoryService.UpsertReq.builder()
@@ -101,6 +107,8 @@ public class CategoryController {
                             .priority(priority)
                             .status(status)
                             .build())
+                    .attrs(attrs)
+                    .attachments(attachments)
                     .scene("更新商品分类")
                     .operator(operator)
                     .build();

@@ -3,6 +3,8 @@ package io.zz.ecs.goods.service;
 import io.zz.ecs.goods.entity.Attr;
 import io.zz.ecs.goods.entity.Brand;
 import io.zz.ecs.goods.entity.Category;
+import io.zz.ecs.goods.entity.Sku;
+import io.zz.ecs.goods.entity.Spu;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Builder;
 import org.mapstruct.Mapper;
@@ -32,4 +34,14 @@ public interface BeanConverter {
 
     @BeanMapping(builder = @Builder(disableBuilder = true))
     AttrService.AttrDTO fromAttr(Attr attr);
+
+    @BeanMapping(builder = @Builder(disableBuilder = true))
+    SpuService.SpuDTO fromSpu(Spu spu);
+
+    @BeanMapping(builder = @Builder(disableBuilder = true))
+    SkuService.SkuDTO fromSku(Sku sku);
+
+    /** SPU 详情内嵌的 SKU 摘要（needSku=true 时使用） */
+    @BeanMapping(builder = @Builder(disableBuilder = true))
+    SpuService.SpuSkuDTO fromSpuSku(Sku sku);
 }

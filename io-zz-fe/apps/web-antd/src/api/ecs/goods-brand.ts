@@ -90,6 +90,11 @@ export async function getGoodsBrandDetailApi(id: number) {
   return requestClient.post<GoodsBrandDTO>('/ecs/goods/brand/detail', { id });
 }
 
+/** 品牌列表（用于下拉选项等） */
+export async function getGoodsBrandListApi(params?: GoodsBrandPageQuery) {
+  return requestClient.post<GoodsBrandDTO[]>('/ecs/goods/brand/list', params ?? {});
+}
+
 /** 新增/修改品牌（幂等 upsert） */
 export async function upsertGoodsBrandApi(params: GoodsBrandUpsertParams) {
   return requestClient.post<{ brand: GoodsBrandDTO }>('/ecs/goods/brand/upsert', params);

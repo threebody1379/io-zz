@@ -1,0 +1,109 @@
+### 分页
+POST {{host}}/goods/sku/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 列表（按所属 SPU / 名称模糊 / 分类过滤）
+POST {{host}}/goods/sku/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "spuId": 1,
+  "nameLike": "黑色",
+  "categoryId": 1
+}
+
+### 详情（needAttrs=true 回填销售属性取值，needAttachments=true 回填附件）
+POST {{host}}/goods/sku/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needAttrs": true,
+  "needAttachments": true
+}
+
+### 新增（销售属性取值存于 goods_attr_ref，ref_type=SKU）
+POST {{host}}/goods/sku/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "SKU-IPHONE15-256-BLACK",
+  "name": "iPhone 15 黑色 256G",
+  "spuId": 1,
+  "image": "https://example.com/sku/iphone15-black.png",
+  "price": 5999.00,
+  "marketPrice": 6999.00,
+  "priority": 1,
+  "attrs": [
+    {"attrId": 1, "attrCode": "COLOR", "attrName": "颜色", "attrValue": "BLACK"},
+    {"attrId": 2, "attrCode": "CAPACITY", "attrName": "容量", "attrValue": "256G"}
+  ]
+}
+
+### 更新（含销售属性覆盖）
+POST {{host}}/goods/sku/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "name": "iPhone 15 黑色 256G（更新）",
+  "price": 5899.00,
+  "status": "ENABLE",
+  "attrs": [
+    {"attrId": 1, "attrCode": "COLOR", "attrName": "颜色", "attrValue": "BLACK"}
+  ]
+}
+
+### 统计（按状态分组统计 SKU 数量）
+POST {{host}}/goods/sku/stat
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "id", "distinct": true}
+    ],
+    "groupByFields": ["status"],
+    "limit": 200
+  }
+}
+
+### 下拉选项
+POST {{host}}/goods/sku/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{}
+
+### 更新（含附件：直接归属该 SKU，存于 goods_attachment；attachments 全量覆盖）
+POST {{host}}/goods/sku/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "name": "iPhone 15 黑色 256G",
+  "attachments": [
+    { "name": "细节图", "fileType": "IMAGE", "url": "https://example.com/oss/detail.png", "priority": 0 }
+  ]
+}

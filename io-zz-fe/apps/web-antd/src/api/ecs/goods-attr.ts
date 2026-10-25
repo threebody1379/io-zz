@@ -114,6 +114,11 @@ export async function getGoodsAttrDetailApi(id: number) {
   return requestClient.post<GoodsAttrDTO>('/ecs/goods/attr/detail', { id });
 }
 
+/** 属性列表（用于按 scope 筛选、下拉选项等） */
+export async function getGoodsAttrListApi(params?: GoodsAttrQuery) {
+  return requestClient.post<GoodsAttrDTO[]>('/ecs/goods/attr/list', params ?? {});
+}
+
 /** 新增/修改属性（幂等 upsert） */
 export async function upsertGoodsAttrApi(params: GoodsAttrUpsertParams) {
   return requestClient.post<{ attr: GoodsAttrDTO }>('/ecs/goods/attr/upsert', params);

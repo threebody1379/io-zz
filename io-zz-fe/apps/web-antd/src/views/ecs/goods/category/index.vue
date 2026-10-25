@@ -12,6 +12,7 @@ import {
   Card,
   Drawer,
   Form,
+  Image,
   Input,
   Select,
   Space,
@@ -45,6 +46,8 @@ const statusOptions = ref<{ label: string; value: string }[]>([]);
 /** ---------- 详情抽屉 ---------- */
 const detailOpen = ref(false);
 const detailId = ref<number>();
+/** 详情组件 key：每次点击详情递增，强制重新挂载以重新查询 detail 接口 */
+const detailKey = ref(0);
 
 /** ---------- 新增/修改抽屉 ---------- */
 const upsertOpen = ref(false);
@@ -147,8 +150,10 @@ function handleExpandedRowsChange(keys: readonly (number | string)[]) {
 }
 
 /** 打开详情抽屉 */
+/** 打开详情：每次点击都重新挂载详情组件，保证重新查询一次 detail */
 function openDetail(row: GoodsCategoryTreeNode) {
   detailId.value = row.id;
+  detailKey.value += 1;
   detailOpen.value = true;
 }
 
@@ -264,7 +269,13 @@ onMounted(async () => {
             {{ record.code || '-' }}
           </template>
           <template v-if="column.key === 'icon'">
-            {{ record.icon || '-' }}
+            <Image
+              v-if="record.icon"
+              :src="record.icon"
+              :preview="false"
+              class="h-8 w-8 rounded border border-border object-contain"
+            />
+            <span v-else>-</span>
           </template>
           <template v-if="column.key === 'priority'">
             {{ record.priority ?? 0 }}
@@ -310,7 +321,7 @@ onMounted(async () => {
       title="分类详情"
       width="620px"
     >
-      <GoodsCategoryDetail :id="detailId" />
+      <GoodsCategoryDetail :key="detailKey" :id="detailId" />
       <template #footer>
         <Space>
           <Button @click="detailOpen = false">关闭</Button>

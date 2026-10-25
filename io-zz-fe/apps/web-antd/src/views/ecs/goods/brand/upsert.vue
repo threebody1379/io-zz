@@ -4,22 +4,18 @@ import type { RuleObject } from 'ant-design-vue/es/form';
 import type {
   EnableStatus,
   GoodsBrandUpsertParams,
-  OssUploadResp,
   WebOption,
 } from '#/api';
 
-import { computed, reactive, ref, watch } from 'vue';
+import { reactive, ref, watch } from 'vue';
 
 import {
   Alert,
-  Button,
   Form,
   Input,
   InputNumber,
   message,
-  Modal,
   Select,
-  Space,
   Spin,
 } from 'ant-design-vue';
 
@@ -29,7 +25,7 @@ import {
   upsertGoodsBrandApi,
 } from '#/api';
 
-import CropBackendUploader from '#/components/uploader/CropBackendUploader.vue';
+import ImageUploader from '#/components/uploader/ImageUploader.vue';
 
 /** 编辑时的品牌 ID，不传或为空表示新增 */
 const props = defineProps<{
@@ -74,31 +70,6 @@ const editRules: Record<string, RuleObject | RuleObject[]> = {
 
 /** 状态下拉选项（web-options 缓存，含内置兜底） */
 const statusOptions = ref<WebOption[]>([]);
-
-/** Logo 上传弹窗（不指定 OSS 桶，由后端默认处理） */
-const logoUploadOpen = ref(false);
-
-/** Logo 预览地址（表单值即访问 URL） */
-const logoPreview = computed(() => editForm.logo?.trim() || undefined);
-
-/**
- * Logo 上传成功：取后端返回的访问 URL 回填表单
- * @description 未取到地址时保持原值不变（参考 _core/profile/base-setting.vue）
- */
-function handleLogoUploaded(resp: OssUploadResp) {
-  const url = resp?.previewUrl?.trim() || resp?.url?.trim();
-  if (!url) {
-    message.warning('未获取到文件访问地址，请重新上传');
-    return;
-  }
-  editForm.logo = url;
-  logoUploadOpen.value = false;
-}
-
-/** 清空已上传的 Logo */
-function clearLogo() {
-  editForm.logo = undefined;
-}
 
 /** 重置为新增默认值 */
 function resetForm() {
@@ -166,10 +137,10 @@ async function submit(): Promise<boolean> {
       // 编码：仅新增且用户填写时透传（后端亦会自动生成）
       params.code = editForm.code;
     }
-    // 可选字段：有值才传，避免空字符串触发后端校验
-    if (editForm.logo) params.logo = editForm.logo;
-    if (editForm.firstLetter) params.firstLetter = editForm.firstLetter;
-    if (editForm.description) params.description = editForm.description;
+    // 可选字段：undefined 表示未改动；清空时传空串，才能真正覆盖后端旧值
+    if (editForm.logo !== undefined) params.logo = editForm.logo;
+    if (editForm.firstLetter !== undefined) params.firstLetter = editForm.firstLetter;
+    if (editForm.description !== undefined) params.description = editForm.description;
     await upsertGoodsBrandApi(params);
     message.success(isEdit.value ? '修改成功' : '新增成功');
     emit('success');
@@ -222,34 +193,12 @@ defineExpose({ saving, submit });
         />
       </Form.Item>
       <Form.Item label="Logo" name="logo">
-        <div class="flex items-center gap-3">
-          <img
-            v-if="logoPreview"
-            :src="logoPreview"
-            alt="品牌Logo"
-            class="h-14 w-14 rounded border border-border object-contain"
-          />
-          <div
-            v-else
-            class="flex h-14 w-14 items-center justify-center rounded border border-dashed border-border text-xs text-muted-foreground"
-          >
-            暂无
-          </div>
-          <Space>
-            <Button size="small" @click="logoUploadOpen = true">上传 Logo</Button>
-            <Button
-              v-if="editForm.logo"
-              danger
-              size="small"
-              @click="clearLogo"
-            >
-              移除
-            </Button>
-          </Space>
-          <span class="text-xs text-muted-foreground">
-            上传图片（1:1 裁剪）后获得访问地址，保存时提交
-          </span>
-        </div>
+        <ImageUploader
+          v-model="editForm.logo"
+          biz-type="brand-logo"
+          tip="上传图片（1:1 裁剪）后获得访问地址，保存时提交"
+          upload-text="上传 Logo"
+        />
       </Form.Item>
       <Form.Item label="排序" name="priority">
         <InputNumber
@@ -275,22 +224,5 @@ defineExpose({ saving, submit });
         />
       </Form.Item>
     </Form>
-
-    <!-- Logo 上传：复用通用上传组件，成功后回填访问 URL -->
-    <Modal
-      v-model:open="logoUploadOpen"
-      :footer="null"
-      destroy-on-close
-      title="上传品牌 Logo"
-      width="620px"
-    >
-      <!-- 选择图片后先按 1:1 裁剪，裁剪结果再上传；未指定 OSS 桶时由后端默认处理 -->
-      <CropBackendUploader
-        allow-no-bucket
-        biz-type="brand-logo"
-        crop-aspect-ratio="1:1"
-        @success="handleLogoUploaded"
-      />
-    </Modal>
   </Spin>
 </template>

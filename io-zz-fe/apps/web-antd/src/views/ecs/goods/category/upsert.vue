@@ -3,6 +3,7 @@ import type { RuleObject } from 'ant-design-vue/es/form';
 
 import type {
   EnableStatus,
+  GoodsAttachmentInput,
   GoodsCategoryTreeNode,
   GoodsCategoryUpsertParams,
   WebOption,
@@ -26,6 +27,8 @@ import {
   getGoodsCategoryTreeApi,
   upsertGoodsCategoryApi,
 } from '#/api';
+import AttachmentManager from '#/components/attachment/AttachmentManager.vue';
+import ImageUploader from '#/components/uploader/ImageUploader.vue';
 
 /** 编辑时的分类 ID，不传或为空表示新增 */
 const props = defineProps<{
@@ -71,7 +74,10 @@ const editRules: Record<string, RuleObject | RuleObject[]> = {
 /** 状态下拉选项（web-options 缓存，含内置兜底） */
 const statusOptions = ref<WebOption[]>([]);
 
-/** ---------- 上级分类（/tree 树形下拉，编辑时排除自身及后代防环） ---------- */
+/** 附件录入项（存于 goods_attachment，独立于表单校验） */
+const attachments = ref<GoodsAttachmentInput[]>([]);
+
+/** ---------- 上级分类（/tree 树形下拉，仅新增可选；创建后不可修改） ---------- */
 const parentLoading = ref(false);
 const parentTree = ref<GoodsCategoryTreeNode[]>([]);
 
@@ -82,51 +88,22 @@ interface TreeSelectData {
   value: number;
 }
 
-/** 收集以 rootId 为根的子树的全部节点 ID（含自身） */
-function collectSubtreeIds(
-  nodes: GoodsCategoryTreeNode[],
-  rootId: number,
-  acc: Set<number>,
-): boolean {
-  for (const node of nodes) {
-    if (node.id === rootId) {
-      const stack = [node];
-      while (stack.length > 0) {
-        const current = stack.pop();
-        if (!current) {
-          break;
-        }
-        acc.add(current.id);
-        stack.push(...(current.children ?? []));
-      }
-      return true;
-    }
-    if (collectSubtreeIds(node.children ?? [], rootId, acc)) {
-      return true;
-    }
-  }
-  return false;
+/** 分类树 → TreeSelect 数据结构 */
+function toTreeSelectData(nodes: GoodsCategoryTreeNode[]): TreeSelectData[] {
+  return nodes.map((node) => {
+    const children = toTreeSelectData(node.children ?? []);
+    return {
+      children: children.length > 0 ? children : undefined,
+      title: node.name,
+      value: node.id,
+    };
+  });
 }
 
-/** 候选父分类（编辑时过滤掉自身 + 后代，防止成环；与后端防环校验一致） */
-const parentTreeData = computed<TreeSelectData[]>(() => {
-  const excluded = new Set<number>();
-  if (isEdit.value && editForm.id !== undefined) {
-    collectSubtreeIds(parentTree.value, editForm.id, excluded);
-  }
-  const toData = (nodes: GoodsCategoryTreeNode[]): TreeSelectData[] =>
-    nodes
-      .filter((node) => !excluded.has(node.id))
-      .map((node) => {
-        const children = toData(node.children ?? []);
-        return {
-          children: children.length > 0 ? children : undefined,
-          title: node.name,
-          value: node.id,
-        };
-      });
-  return toData(parentTree.value);
-});
+/** 上级分类候选（全量分类树） */
+const parentTreeData = computed<TreeSelectData[]>(() =>
+  toTreeSelectData(parentTree.value),
+);
 
 /** 加载全量分类树（父分类下拉候选） */
 async function loadParentCategories() {
@@ -147,6 +124,7 @@ function resetForm() {
   editForm.parentId = undefined;
   editForm.priority = 0;
   editForm.status = 'ENABLE';
+  attachments.value = [];
 }
 
 watch(
@@ -168,6 +146,12 @@ watch(
         editForm.parentId = detail.parentId ?? undefined;
         editForm.priority = detail.priority ?? 0;
         editForm.status = detail.status ?? 'ENABLE';
+        attachments.value = (detail.attachments ?? []).map((a) => ({
+          name: a.name,
+          fileType: a.fileType ?? 'IMAGE',
+          url: a.url ?? '',
+          priority: a.priority ?? 0,
+        }));
       } catch {
         message.error('分类详情加载失败');
       } finally {
@@ -213,10 +197,12 @@ async function submit(): Promise<boolean> {
     if (editForm.parentId !== undefined) {
       params.parentId = editForm.parentId;
     }
-    // 图标：有值才传，避免空字符串触发后端校验
-    if (editForm.icon) {
+    // 图标：undefined 表示未改动；清空时传空串，才能真正覆盖后端旧值
+    if (editForm.icon !== undefined) {
       params.icon = editForm.icon;
     }
+    // 附件：ref 维度全量覆盖
+    params.attachments = attachments.value;
     await upsertGoodsCategoryApi(params);
     message.success(isEdit.value ? '修改成功' : '新增成功');
     emit('success');
@@ -251,10 +237,11 @@ defineExpose({ saving, submit });
         />
       </Form.Item>
       <Form.Item label="上级分类" name="parentId">
-        <!-- 编辑时允许变更上级：候选已排除自身及后代，后端同样做防环校验 -->
+        <!-- 上级分类创建后不可修改（与后端校验一致），仅新增时可选 -->
         <TreeSelect
           v-model:value="editForm.parentId"
           allow-clear
+          :disabled="isEdit"
           :loading="parentLoading"
           :not-found-content="parentLoading ? undefined : '未找到匹配的分类'"
           :tree-data="parentTreeData"
@@ -265,7 +252,12 @@ defineExpose({ saving, submit });
         />
       </Form.Item>
       <Form.Item label="图标" name="icon">
-        <Input v-model:value="editForm.icon" placeholder="请输入分类图标URL" />
+        <ImageUploader
+          v-model="editForm.icon"
+          biz-type="category-icon"
+          tip="上传图片（1:1 裁剪）后获得访问地址，保存时提交"
+          upload-text="上传图标"
+        />
       </Form.Item>
       <Form.Item label="排序" name="priority">
         <InputNumber
@@ -284,5 +276,10 @@ defineExpose({ saving, submit });
         />
       </Form.Item>
     </Form>
+
+    <div class="mt-4">
+      <div class="mb-2 text-sm font-medium">附件</div>
+      <AttachmentManager v-model="attachments" />
+    </div>
   </Spin>
 </template>

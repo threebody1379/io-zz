@@ -3,6 +3,8 @@ package io.zz.ecs.goods.service;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
+import io.zz.ecs.goods.entity.Attachment;
+import io.zz.ecs.goods.entity.AttrRef;
 import io.zz.ecs.goods.entity.Category;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.enums.TreeDirectionEnum;
@@ -24,7 +26,7 @@ import java.util.Set;
  * 商品分类（树形）查询与维护。
  * <p>
  * 分类为树形基础数据：parentId 指向上级分类（根节点为 null），idPath 记录祖先 id 链（分号包裹、含自身），
- * 便于按层级/子树检索；上级变更时级联刷新子树 idPath，并禁止将上级设置为自身或后代（防环）。
+ * 便于按层级/子树检索；上级分类创建后不可修改（同 OrgServiceImpl），idPath 只在创建时计算一次。
  * 请求/返回模型一律定义在 Service 接口内部，Controller 只定义自己的 HTTP 请求体并 toReq() 转换。
  */
 public interface CategoryService {
@@ -68,6 +70,13 @@ public interface CategoryService {
         EnableEnum status;
 
         // 非数据库字段必须 ignore，否则会被拼进 SQL
+        /** 是否返回属性取值（goods_attr_ref）；详情/编辑表单按需打开，列表/树默认不返回 */
+        @CriteriaField(ignore = true)
+        Boolean needAttrs;
+        /** 是否返回附件（goods_attachment）；仅在需要时按对象批量回填，避免列表多余查询 */
+        @CriteriaField(ignore = true)
+        Boolean needAttachments;
+
         @CriteriaField(ignore = true)
         Integer limitSize;
         @CriteriaField(ignore = true)
@@ -122,6 +131,10 @@ public interface CategoryService {
     @AllArgsConstructor
     class UpsertReq {
         Category category;
+        /** 属性取值（分类维度，存于 goods_attr_ref；refType/refId 由后端按所属对象设置） */
+        List<AttrRef> attrs;
+        /** 附件（直接归属该分类，存于 goods_attachment；仅传 name/fileType/url/priority） */
+        List<Attachment> attachments;
         String scene;
         WebOperator operator;
     }
@@ -134,12 +147,28 @@ public interface CategoryService {
         CategoryDTO category;
     }
 
+    /** 分类上的属性取值（来自 goods_attr_ref） */
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class CategoryAttrValueDTO {
+        Long attrId;
+        String attrCode;
+        String attrName;
+        String attrValue;
+    }
+
     @Data
     @SuperBuilder
     //XXX 一定要写 @NoArgsConstructor，避免反序列化失败
     @NoArgsConstructor
     @EqualsAndHashCode(callSuper = true)
     class CategoryDTO extends Category {
+        /** 属性取值（来自 goods_attr_ref，仅展示/回填用） */
+        List<CategoryAttrValueDTO> attrs;
+        /** 附件（来自 goods_attachment，仅展示用） */
+        List<Attachment> attachments;
     }
 
     @Data
@@ -148,6 +177,10 @@ public interface CategoryService {
     @AllArgsConstructor
     class CategoryTreeNodeDTO extends Category
             implements TreeUtils.TreeNode<CategoryTreeNodeDTO, Long> {
+        /** 属性取值（来自 goods_attr_ref，needAttrs=true 时回填） */
+        List<CategoryAttrValueDTO> attrs;
+        /** 附件（来自 goods_attachment，needAttachments=true 时回填） */
+        List<Attachment> attachments;
         private List<CategoryTreeNodeDTO> children;
     }
 }

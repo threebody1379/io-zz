@@ -6,7 +6,12 @@ import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import io.zz.ecs.goods.dao.CategoryMapper;
+import io.zz.ecs.goods.entity.Attachment;
+import io.zz.ecs.goods.entity.AttrRef;
+import io.zz.ecs.goods.entity.RefTypeEnum;
 import io.zz.ecs.goods.entity.Category;
+import io.zz.ecs.goods.service.AttachmentService;
+import io.zz.ecs.goods.service.AttrRefService;
 import io.zz.ecs.goods.service.BeanConverter;
 import io.zz.ecs.goods.service.CategoryService;
 import io.zz.support.common.enums.EnableEnum;
@@ -14,7 +19,6 @@ import io.zz.support.common.enums.TreeDirectionEnum;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.utils.TreeUtils;
-import io.zz.support.common.web.WebOperator;
 import io.zz.support.dao.support.converter.PageConverter;
 import io.zz.support.dao.support.mysql.MybatisPlusHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
@@ -22,11 +26,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.apache.commons.lang3.BooleanUtils;
 import org.springframework.util.CollectionUtils;
 
-import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -41,7 +44,7 @@ import java.util.stream.Collectors;
  * 树形约束：
  * 1. parentId 指向上级分类，根节点为 null（前端上级下拉不选即为顶级分类）；
  * 2. idPath 记录祖先 id 链，分号包裹且含自身（如 {@code ;1;5;}），便于按层级/子树检索；
- * 3. 编辑时禁止把上级改为自身或后代（防环），上级变更后级联刷新整棵子树的 idPath。
+ * 3. 上级分类创建后不可修改（同 OrgServiceImpl），idPath 只在创建时计算一次，无需级联刷新子树。
  */
 @Slf4j
 @Service
@@ -49,7 +52,11 @@ import java.util.stream.Collectors;
 public class CategoryServiceImpl
         extends ServiceImpl<CategoryMapper, Category> implements CategoryService {
 
+    private static final RefTypeEnum REF_TYPE_CATEGORY = RefTypeEnum.CATEGORY;
+
     private final BeanConverter beanConverter;
+    private final AttachmentService attachmentService;
+    private final AttrRefService attrRefService;
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
@@ -59,7 +66,7 @@ public class CategoryServiceImpl
         Zssert.checkNonNull(req.getOperator(), "操作人不能为空");
         Zssert.checkStringNotEmpty(category.getName(), "分类名称不能为空");
 
-        // 旧值：用于上级变更判断
+        // 旧值：用于不可修改字段校验（编码 / 上级分类）
         CategoryDTO exist = Optional.ofNullable(category.getId())
                 .map(e -> list(ListReq.builder().id(e).build()).stream().findFirst().orElse(null))
                 .orElse(null);
@@ -67,21 +74,16 @@ public class CategoryServiceImpl
             Zssert.checkNonNull(exist, ResultCode.ENTITY_NOT_FOUND, "商品分类不存在");
         }
 
-        // 上级分类：存在性校验；编辑且上级变更时禁止改为自身或后代（防环）
+        // 上级分类：创建后不可修改（同 OrgServiceImpl）；新建时校验父分类存在
         Category parent = null;
-        boolean parentChanged = !Objects.equals(
-                Optional.ofNullable(exist).map(Category::getParentId).orElse(null),
-                category.getParentId());
-        if (category.getParentId() != null) {
-            // 防环仅对编辑已有节点有意义（新建节点无后代）
-            if (category.getId() != null && parentChanged) {
-                Zssert.check(!category.getParentId().equals(category.getId()),
-                        ResultCode.INVALID_PARAMS, "上级分类不能是自身");
-                Zssert.check(!collectSubtreeIds(category.getId()).contains(category.getParentId()),
-                        ResultCode.INVALID_PARAMS, "上级分类不能是自身的后代分类");
+        if (category.getId() == null) {
+            if (category.getParentId() != null) {
+                parent = getById(category.getParentId());
+                Zssert.checkNonNull(parent, ResultCode.INVALID_PARAMS, "上级分类不存在");
             }
-            parent = getById(category.getParentId());
-            Zssert.checkNonNull(parent, ResultCode.INVALID_PARAMS, "上级分类不存在");
+        } else {
+            Zssert.check(Objects.equals(exist.getParentId(), category.getParentId()),
+                    ResultCode.INVALID_PARAMS, "上级分类不能修改");
         }
 
         if (category.getId() == null) {
@@ -104,11 +106,11 @@ public class CategoryServiceImpl
             category.setModifier(req.getOperator().getOperatorName());
             category.setModifierId(req.getOperator().getOperatorId());
             save(category);
-            // idPath 含自身，save 之后拿到 id 再回填：根节点为 ;id;，子节点为 父idPath + id;
-            String idPath = buildIdPath(parent, category.getId());
+            // 自增 ID 落库后才知道自身 ID，回填含自身的 idPath：根节点 ;id;，子节点 父idPath + id;
             lambdaUpdate()
                     .eq(Category::getId, category.getId())
-                    .set(Category::getIdPath, idPath)
+                    .set(Category::getIdPath,
+                            (parent == null ? ";" : parent.getIdPath()) + category.getId() + ";")
                     .set(Category::getModifier, category.getModifier())
                     .set(Category::getModifierId, category.getModifierId())
                     .update();
@@ -121,22 +123,21 @@ public class CategoryServiceImpl
             if (MybatisPlusHelper.nonNullContent(category, "id")) {
                 updateById(category);
             }
-            if (parentChanged) {
-                // updateById 默认忽略 null 字段，上级变更（含移回根节点）需显式落库
-                String newIdPath = buildIdPath(parent, category.getId());
-                lambdaUpdate()
-                        .eq(Category::getId, category.getId())
-                        .set(Category::getParentId, category.getParentId())
-                        .set(Category::getIdPath, newIdPath)
-                        .set(Category::getModifier, category.getModifier())
-                        .set(Category::getModifierId, category.getModifierId())
-                        .update();
-                // 上级变更后级联刷新子树 idPath，保证层级路径一致
-                refreshSubtreeIdPath(category.getId(), newIdPath, req.getOperator());
-            }
         }
 
-        CategoryDTO upserted = list(ListReq.builder().id(category.getId()).build())
+        // 属性取值：ref 维度全量覆盖（分类维度，存于 goods_attr_ref）；attrs 为 null 表示不修改，空数组表示清空
+        if (req.getAttrs() != null) {
+            attrRefService.replaceRefs(REF_TYPE_CATEGORY, category.getId(), req.getAttrs(),
+                    req.getOperator());
+        }
+
+        // 附件：ref 维度全量覆盖（直接存 goods_attachment）；attachments 为 null 表示不修改，空数组表示清空
+        if (req.getAttachments() != null) {
+            attachmentService.replaceByRef(REF_TYPE_CATEGORY, category.getId(),
+                    req.getAttachments(), req.getOperator());
+        }
+
+        CategoryDTO upserted = list(ListReq.builder().id(category.getId()).needAttrs(true).build())
                 .stream().findFirst().orElseThrow(ResultCode.INVALID_PARAMS::toException);
         return UpsertDTO.builder()
                 .category(upserted)
@@ -150,7 +151,12 @@ public class CategoryServiceImpl
         }
         QueryWrapper<Category> wrapper = req.toQueryWrapper();
         IPage<Category> page = page(PageConverter.toMybatis(req, Category.class), wrapper);
-        return page.convert(beanConverter::fromCategory);
+        IPage<CategoryDTO> res = page.convert(beanConverter::fromCategory);
+        if (page.getRecords().isEmpty()) {
+            return res;
+        }
+        assemble(res.getRecords(), req);
+        return res;
     }
 
     @Override
@@ -163,9 +169,11 @@ public class CategoryServiceImpl
         } else {
             wrapper.lambda().orderByAsc(Category::getIdPath).orderByAsc(Category::getPriority);
         }
-        return list(wrapper).stream()
+        List<CategoryDTO> records = list(wrapper).stream()
                 .map(beanConverter::fromCategory)
                 .collect(Collectors.toList());
+        assemble(records, req);
+        return records;
     }
 
     /**
@@ -174,6 +182,37 @@ public class CategoryServiceImpl
     @Override
     public List<Map<String, Object>> stat(StatReq req) {
         return SimpleStatHelper.stat(Category.class, baseMapper, req.toQueryWrapper(), req.getStat());
+    }
+
+    /**
+     * 关联数据一律批量查 + groupingBy，禁止在循环里查库。
+     */
+    private void assemble(List<CategoryDTO> records, ListReq req) {
+        if (CollectionUtils.isEmpty(records)) {
+            return;
+        }
+        List<Long> categoryIds = records.stream().map(CategoryDTO::getId).toList();
+        // 属性取值：按需加载
+        if (BooleanUtils.isTrue(req.getNeedAttrs())) {
+            Map<Long, List<AttrRef>> refMap = attrRefService.listByRefs(REF_TYPE_CATEGORY, categoryIds);
+            records.forEach(r -> {
+                List<AttrRef> refs = refMap.getOrDefault(r.getId(), List.of());
+                r.setAttrs(refs.stream()
+                        .map(ar -> CategoryService.CategoryAttrValueDTO.builder()
+                                .attrId(ar.getAttrId())
+                                .attrCode(ar.getAttrCode())
+                                .attrName(ar.getAttrName())
+                                .attrValue(ar.getAttrValue())
+                                .build())
+                        .collect(Collectors.toList()));
+            });
+        }
+        // 附件：按需加载
+        if (BooleanUtils.isTrue(req.getNeedAttachments())) {
+            Map<Long, List<Attachment>> attachments =
+                    attachmentService.listByRefs(REF_TYPE_CATEGORY, categoryIds);
+            records.forEach(e -> e.setAttachments(attachments.getOrDefault(e.getId(), List.of())));
+        }
     }
 
     @Override
@@ -206,87 +245,23 @@ public class CategoryServiceImpl
         if (treeReq.getLimitSize() == null) {
             treeReq.setLimitSize(10000);
         }
+        // 转换器按实体参数映射，assemble 回填的 attrs / attachments 需手动带到树节点
         List<CategoryTreeNodeDTO> categories = list(treeReq).stream()
-                .map(beanConverter::categoryToTreeNode)
+                .map(e -> {
+                    CategoryTreeNodeDTO node = beanConverter.categoryToTreeNode(e);
+                    node.setAttrs(e.getAttrs());
+                    node.setAttachments(e.getAttachments());
+                    return node;
+                })
                 .toList();
-
+        // direction 模式为局部祖先链 / 子树，根节点按「parentId 不在集合中」自动识别
         List<CategoryTreeNodeDTO> tree = TreeUtils.buildTree(categories,
                 treeReq.getDirection() == null ? treeReq.getRootId() : null);
-        sortTree(tree);
-        return tree;
-    }
-
-    /**
-     * 计算自身 idPath（分号包裹、含自身）：根节点为 ;id;，子节点为 父idPath + id;
-     */
-    private String buildIdPath(Category parent, Long selfId) {
-        String parentPath = parent == null ? ";" : parent.getIdPath();
-        return parentPath + selfId + ";";
-    }
-
-    /**
-     * 收集节点自身及全部后代 ID（含自身），用于防环校验。
-     * idPath 分号包裹且含自身，一次 like 即可命中整棵子树。
-     */
-    private Set<Long> collectSubtreeIds(Long rootId) {
-        return list(Wrappers.<Category>lambdaQuery()
-                .select(Category::getId)
-                .like(Category::getIdPath, ";" + rootId + ";")
-                .last("limit 10000")).stream()
-                .map(Category::getId)
-                .collect(Collectors.toCollection(LinkedHashSet::new));
-    }
-
-    /**
-     * 上级变更后，按新路径逐层刷新子孙节点 idPath（BFS 保证父先于子处理）
-     *
-     * @param movedId      被移动节点 ID
-     * @param movedNewPath 被移动节点的新 idPath
-     */
-    private void refreshSubtreeIdPath(Long movedId, String movedNewPath, WebOperator operator) {
-        Map<Long, String> newPaths = new HashMap<>();
-        newPaths.put(movedId, movedNewPath);
-        List<Long> levelIds = List.of(movedId);
-        List<Category> updates = new ArrayList<>();
-        while (!levelIds.isEmpty()) {
-            List<Category> children = list(Wrappers.<Category>lambdaQuery()
-                    .in(Category::getParentId, levelIds)
-                    .last("limit 10000"));
-            if (children.isEmpty()) {
-                break;
-            }
-            List<Long> nextIds = new ArrayList<>();
-            for (Category child : children) {
-                String childPath = newPaths.get(child.getParentId()) + child.getId() + ";";
-                newPaths.put(child.getId(), childPath);
-                nextIds.add(child.getId());
-                if (!childPath.equals(child.getIdPath())) {
-                    updates.add(Category.builder()
-                            .id(child.getId())
-                            .idPath(childPath)
-                            .modifier(operator.getOperatorName())
-                            .modifierId(operator.getOperatorId())
-                            .build());
-                }
-            }
-            levelIds = nextIds;
-        }
-        if (!updates.isEmpty()) {
-            updateBatchById(updates);
-        }
-    }
-
-    /**
-     * 树节点统一按 priority 升序（空值靠后）、id 升序排列
-     */
-    private void sortTree(List<CategoryTreeNodeDTO> nodes) {
-        if (CollectionUtils.isEmpty(nodes)) {
-            return;
-        }
-        nodes.sort(Comparator
+        // 每层统一按 priority 升序（空值靠后）、id 升序
+        TreeUtils.sortTree(tree, Comparator
                 .comparing(Category::getPriority,
                         Comparator.nullsLast(Comparator.<Integer>naturalOrder()))
                 .thenComparing(Category::getId));
-        nodes.forEach(e -> sortTree(e.getChildren()));
+        return tree;
     }
 }

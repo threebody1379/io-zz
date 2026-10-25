@@ -51,6 +51,8 @@ const statusOptions = ref<WebOption[]>([]);
 /** 详情抽屉 */
 const detailOpen = ref(false);
 const detailId = ref<number>();
+/** 详情组件 key：每次点击详情递增，强制重新挂载以重新查询 detail 接口 */
+const detailKey = ref(0);
 
 /** 新增/修改抽屉 */
 const upsertOpen = ref(false);
@@ -112,8 +114,10 @@ function handleTableChange(pagination: { current?: number; pageSize?: number }) 
   loadData();
 }
 
+/** 打开详情：每次点击都重新挂载详情组件，保证重新查询一次 detail */
 function openDetail(row: GoodsBrandDTO) {
   detailId.value = row.id;
+  detailKey.value += 1;
   detailOpen.value = true;
 }
 
@@ -255,7 +259,7 @@ onMounted(() => {
     </Card>
 
     <Drawer v-model:open="detailOpen" placement="right" title="品牌详情" width="620px">
-      <GoodsBrandDetail :id="detailId" />
+      <GoodsBrandDetail :key="detailKey" :id="detailId" />
       <template #footer>
         <Space>
           <Button @click="detailOpen = false">关闭</Button>
