@@ -1,7 +1,7 @@
 import type { RouteRecordRaw } from 'vue-router';
 
 /**
- * 电商中心：会员（主表 + 积分规则）、商品分类、商品、商品SKU、订单
+ * 电商中心：会员（主表 + 积分规则）、订单
  * @description 生产环境菜单由后端 /mine/resource 动态生成，本文件仅提供本地开发访问入口；
  * 后端资源表正式录入对应菜单后可删除。
  *
@@ -41,33 +41,6 @@ const ecsRoutes: RouteRecordRaw[] = [
         path: '',
       },
     ],
-  },
-  {
-    component: () => import('#/views/ecs/product-category/index.vue'),
-    meta: {
-      icon: 'lucide:folder-tree',
-      title: '商品分类',
-    },
-    name: 'EcsProductCategory',
-    path: '/ecs/product-category',
-  },
-  {
-    component: () => import('#/views/ecs/product/index.vue'),
-    meta: {
-      icon: 'lucide:package',
-      title: '商品管理',
-    },
-    name: 'EcsProduct',
-    path: '/ecs/product',
-  },
-  {
-    component: () => import('#/views/ecs/product-sku/index.vue'),
-    meta: {
-      icon: 'lucide:boxes',
-      title: '商品SKU',
-    },
-    name: 'EcsProductSku',
-    path: '/ecs/product-sku',
   },
   {
     component: () => import('#/views/ecs/order/index.vue'),
