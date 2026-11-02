@@ -13,6 +13,7 @@ export * from './member-account-trans';
 export * from './member-address';
 export * from './member-invoice-title';
 export * from './member-point-rule';
+export * from './merchant';
 export * from './order';
 export * from './pay-channel';
 export * from './pay-order';

@@ -25,12 +25,13 @@ export interface RegionValue {
 </script>
 
 <script setup lang="ts">
+import type { DefaultOptionType } from 'ant-design-vue/es/cascader';
+
 import type { RegionDTO, RegionTreeNodeDTO } from '#/api';
 
 import { computed, onMounted, ref, watch } from 'vue';
 
 import { Cascader } from 'ant-design-vue';
-import type { DefaultOptionType } from 'ant-design-vue/es/cascader';
 
 import { getRegionListApi, getRegionTreeApi } from '#/api';
 
@@ -55,14 +56,15 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
   disabled: false,
+  modelValue: () => ({}),
   withTown: true,
 });
 
 const emit = defineEmits<{
-  /** 选择变化（名称 + 编码） */
-  'update:modelValue': [value: RegionValue];
   /** 选择变化（与 update:modelValue 同载荷，便于父级监听） */
   change: [value: RegionValue];
+  /** 选择变化（名称 + 编码） */
+  'update:modelValue': [value: RegionValue];
 }>();
 
 /** Cascader 选项（区划节点，value 为节点 id，code 为行政区划编码） */
@@ -95,11 +97,11 @@ function loadLevelTree(level: number): Promise<RegionTreeNodeDTO[]> {
 }
 
 /** 省列表缓存（模块级，全局只请求一次） */
-let provincesCache: Promise<RegionTreeNodeDTO[]> | null = null;
+let provincesCache: null | Promise<RegionTreeNodeDTO[]> = null;
 /** 市列表缓存（模块级，全局只请求一次） */
-let citiesCache: Promise<RegionTreeNodeDTO[]> | null = null;
+let citiesCache: null | Promise<RegionTreeNodeDTO[]> = null;
 /** 区县列表缓存（模块级，全局只请求一次） */
-let districtsCache: Promise<RegionTreeNodeDTO[]> | null = null;
+let districtsCache: null | Promise<RegionTreeNodeDTO[]> = null;
 /** 镇列表缓存（按区县 parentId 惰性查询） */
 const townCache = new Map<number, Promise<RegionDTO[]>>();
 
@@ -185,8 +187,16 @@ async function loadTowns(districtId: number): Promise<RegionDTO[]> {
   const list = await promise;
   // 挂载到树的区县节点下：供 Cascader 展示与按编码回填
   const node = findNode(treeOptions.value, districtId);
-  if (node && !node.children?.length) {
-    node.children = list.map((item) => toOption(item));
+  if (node) {
+    if (list.length) {
+      if (!node.children?.length) {
+        node.children = list.map((item) => toOption(item));
+      }
+    } else {
+      // 部分区县没有镇/乡/街道（如直辖市、开发区）：区县自身作为叶子，
+      // 否则 Cascader 认为还要展开第四级，导致选不到区县、编辑态也无法回填
+      node.isLeaf = true;
+    }
   }
   return list;
 }
@@ -203,7 +213,16 @@ async function handleLoadData(selectedOptions?: DefaultOptionType[]) {
   if (!last || selectedOptions?.length !== 3 || last.children?.length) {
     return;
   }
-  await loadTowns(last.value);
+  // 只负责把镇列表挂到区县节点下；无镇时 loadTowns 会把区县标记为叶子
+  const list = await loadTowns(last.value);
+  if (!list.length && selectedOptions?.length === 3) {
+    // 无镇区县：直接按「选到区县」回填，面板保持展开
+    // （不主动 blur：blur 后输入框失焦，再次点击常常打不开面板）
+    handleChange(
+      selectedOptions.map((item) => item.value as number | string),
+      selectedOptions,
+    );
+  }
 }
 
 /**
@@ -237,6 +256,9 @@ async function hydrate(value: RegionValue) {
     return;
   }
   if (!value.townCode) {
+    // 无镇编码：先判定该区县下是否有镇（无镇时区县会被标记为叶子），
+    // 否则三级路径指向非叶子节点，回填时无法正常显示
+    await loadTowns(district.id as number);
     activePath.value = [
       province.id as number,
       city.id as number,

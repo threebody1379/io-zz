@@ -1,0 +1,10 @@
+/**
+ * 电商-订单中心（order）模块。
+ * <p>
+ * 承载自有商城订单：订单统一落 {@code order}（订单主表），按行拆分 {@code order_item}（订单明细）、
+ * {@code order_discount}（订单优惠明细）；每次成功收款落 {@code order_payment}（订单支付）。
+ * 外部平台（天猫 / 京东 / 携程 / 美团等）暂不接入，后续对接时再扩展。
+ * <p>
+ * 拆分原则：主表只放订单级汇总与状态，金额明细下沉子表；子表全部通过 {@code order_id} 归集。
+ */
+package io.zz.ecs.order;

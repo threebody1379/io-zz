@@ -109,6 +109,15 @@ const ecsRoutes: RouteRecordRaw[] = [
     path: '/ecs/order',
   },
   {
+    component: () => import('#/views/ecs/merchant/merchant/index.vue'),
+    meta: {
+      icon: 'lucide:store',
+      title: '商户门店',
+    },
+    name: 'EcsMerchant',
+    path: '/ecs/merchant',
+  },
+  {
     component: () => import('#/views/ecs/pay/order/index.vue'),
     meta: {
       icon: 'lucide:receipt',
