@@ -5,6 +5,7 @@ import io.zz.ecs.merchant.service.MerchantService;
 import io.zz.ecs.order.entity.Order;
 import io.zz.ecs.order.entity.OrderItem;
 import io.zz.ecs.order.processor.AbstractOrderProcessor;
+import io.zz.ecs.order.service.OrderLogService;
 import io.zz.ecs.order.service.OrderPayService;
 import io.zz.ecs.order.service.OrderService;
 import io.zz.ecs.pay.entity.PayOrder;
@@ -41,9 +42,10 @@ public class OrderPrepayProcessor extends AbstractOrderProcessor {
     private final PayOrderQueryService payOrderQueryService;
     private final MerchantService merchantService;
 
-    public OrderPrepayProcessor(OrderService orderService, PayOrderService payOrderService,
-                                PayOrderQueryService payOrderQueryService, MerchantService merchantService) {
-        super(orderService);
+    public OrderPrepayProcessor(OrderService orderService, OrderLogService orderLogService,
+                                PayOrderService payOrderService, PayOrderQueryService payOrderQueryService,
+                                MerchantService merchantService) {
+        super(orderService, orderLogService);
         this.payOrderService = payOrderService;
         this.payOrderQueryService = payOrderQueryService;
         this.merchantService = merchantService;

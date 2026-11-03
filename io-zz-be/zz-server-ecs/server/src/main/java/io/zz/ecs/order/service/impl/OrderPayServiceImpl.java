@@ -1,11 +1,11 @@
 package io.zz.ecs.order.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import io.zz.ecs.order.dao.OrderLogMapper;
 import io.zz.ecs.order.dao.OrderPaymentMapper;
 import io.zz.ecs.order.entity.Order;
 import io.zz.ecs.order.entity.OrderLog;
 import io.zz.ecs.order.entity.OrderPayment;
+import io.zz.ecs.order.service.OrderLogService;
 import io.zz.ecs.order.service.OrderPayService;
 import io.zz.ecs.order.service.OrderService;
 import io.zz.ecs.pay.entity.PayChannel;
@@ -37,9 +37,9 @@ import java.util.Optional;
 public class OrderPayServiceImpl implements OrderPayService {
 
     private final OrderService orderService;
+    private final OrderLogService orderLogService;
     private final PayOrderQueryService payOrderQueryService;
     private final OrderPaymentMapper orderPaymentMapper;
-    private final OrderLogMapper orderLogMapper;
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
@@ -159,7 +159,7 @@ public class OrderPayServiceImpl implements OrderPayService {
      */
     private void recordLog(OrderService.OrderDTO order, Order.Status toStatus, BigDecimal amount,
                            LocalDateTime payTime, String payNo) {
-        orderLogMapper.insert(OrderLog.builder()
+        orderLogService.record(OrderLogService.RecordReq.builder()
                 .orderId(order.getId())
                 .orderNo(order.getOrderNo())
                 .action(OrderLog.Action.PAY)
@@ -167,10 +167,7 @@ public class OrderPayServiceImpl implements OrderPayService {
                 .toStatus(toStatus)
                 .content("支付成功 " + amount.toPlainString() + " 元，支付单 " + payNo)
                 .logTime(payTime)
-                .creator(WebOperator.SYS.getOperatorName())
-                .creatorId(WebOperator.SYS.getOperatorId())
-                .modifier(WebOperator.SYS.getOperatorName())
-                .modifierId(WebOperator.SYS.getOperatorId())
+                .operator(WebOperator.SYS)
                 .build());
     }
 

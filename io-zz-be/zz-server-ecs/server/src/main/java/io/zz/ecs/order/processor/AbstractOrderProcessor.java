@@ -1,9 +1,12 @@
 package io.zz.ecs.order.processor;
 
 import io.zz.ecs.order.entity.Order;
+import io.zz.ecs.order.entity.OrderLog;
+import io.zz.ecs.order.service.OrderLogService;
 import io.zz.ecs.order.service.OrderService;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
+import io.zz.support.common.web.WebOperator;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 
@@ -11,17 +14,20 @@ import java.math.BigDecimal;
 import java.util.Optional;
 
 /**
- * 订单动作处理器基类：统一订单加载与可支付校验口径。
+ * 订单动作处理器基类：统一订单加载、可支付校验与操作日志留痕口径。
  * <p>
- * 子类只写自己的动作逻辑；这里<b>不写订单</b>——下单 / 状态流转一律走 {@code OrderService#upsert}。
+ * 子类只写自己的动作逻辑；这里<b>不写订单</b>——下单 / 状态流转一律走 {@code OrderService#upsert}，
+ * 日志一律走 {@link OrderLogService}，保证操作人、时间与摘要口径一致。
  */
 @Slf4j
 public abstract class AbstractOrderProcessor implements OrderProcessor {
 
     protected final OrderService orderService;
+    protected final OrderLogService orderLogService;
 
-    protected AbstractOrderProcessor(OrderService orderService) {
+    protected AbstractOrderProcessor(OrderService orderService, OrderLogService orderLogService) {
         this.orderService = orderService;
+        this.orderLogService = orderLogService;
     }
 
     /**
@@ -60,5 +66,25 @@ public abstract class AbstractOrderProcessor implements OrderProcessor {
                 ResultCode.INVALID_PARAMS, "订单[{}]已支付，无需重复支付", order.getOrderNo());
         Zssert.check(waitPayAmount(order).signum() > 0, ResultCode.INVALID_PARAMS,
                 "订单[{}]待付金额为 0，无需支付", order.getOrderNo());
+    }
+
+    /**
+     * 写订单操作日志（append-only）。
+     * <p>
+     * 非状态类操作（改价、备注等）{@code fromStatus} / {@code toStatus} 传 null；
+     * 日志时间取动作发生时间，缺省由日志服务补当前时间。
+     */
+    protected void recordLog(OrderService.OrderDTO order, OrderLog.Action action,
+                             Order.Status fromStatus, Order.Status toStatus, String content,
+                             WebOperator operator) {
+        orderLogService.record(OrderLogService.RecordReq.builder()
+                .orderId(order.getId())
+                .orderNo(order.getOrderNo())
+                .action(action)
+                .fromStatus(fromStatus)
+                .toStatus(toStatus)
+                .content(content)
+                .operator(operator)
+                .build());
     }
 }

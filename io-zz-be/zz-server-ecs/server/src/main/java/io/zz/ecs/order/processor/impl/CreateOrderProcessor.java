@@ -8,7 +8,9 @@ import io.zz.ecs.merchant.entity.Merchant;
 import io.zz.ecs.merchant.service.MerchantService;
 import io.zz.ecs.order.entity.Order;
 import io.zz.ecs.order.entity.OrderItem;
+import io.zz.ecs.order.entity.OrderLog;
 import io.zz.ecs.order.processor.AbstractOrderProcessor;
+import io.zz.ecs.order.service.OrderLogService;
 import io.zz.ecs.order.service.OrderService;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
@@ -47,9 +49,10 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
     private final MerchantService merchantService;
     private final MemberAddressService memberAddressService;
 
-    public CreateOrderProcessor(OrderService orderService, SkuService skuService,
-                                MerchantService merchantService, MemberAddressService memberAddressService) {
-        super(orderService);
+    public CreateOrderProcessor(OrderService orderService, OrderLogService orderLogService,
+                                SkuService skuService, MerchantService merchantService,
+                                MemberAddressService memberAddressService) {
+        super(orderService, orderLogService);
         this.skuService = skuService;
         this.merchantService = merchantService;
         this.memberAddressService = memberAddressService;
@@ -171,6 +174,12 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
                 .build());
 
         OrderService.OrderDTO created = upserted.getOrder();
+        // 下单留痕：fromStatus 为空（订单由此动作产生），toStatus 即建单后的初始状态
+        recordLog(created, OrderLog.Action.CREATE, null, created.getStatus(),
+                "会员下单成功，应付 " + Optional.ofNullable(created.getPayAmount())
+                        .orElse(BigDecimal.ZERO).toPlainString()
+                        + " 元，共 " + Optional.ofNullable(created.getTotalQuantity()).orElse(0) + " 件商品",
+                context.getOperator());
         log.info("会员下单成功: memberId={}, merchantId={}, orderNo={}, payAmount={}",
                 param.getMemberId(), param.getMerchantId(),
                 Optional.ofNullable(created).map(Order::getOrderNo).orElse(null),

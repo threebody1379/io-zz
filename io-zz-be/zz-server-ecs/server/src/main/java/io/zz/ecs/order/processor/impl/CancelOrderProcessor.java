@@ -1,9 +1,9 @@
 package io.zz.ecs.order.processor.impl;
 
-import io.zz.ecs.order.dao.OrderLogMapper;
 import io.zz.ecs.order.entity.Order;
 import io.zz.ecs.order.entity.OrderLog;
 import io.zz.ecs.order.processor.AbstractOrderProcessor;
+import io.zz.ecs.order.service.OrderLogService;
 import io.zz.ecs.order.service.OrderPayService;
 import io.zz.ecs.order.service.OrderService;
 import io.zz.ecs.pay.entity.PayOrder;
@@ -43,14 +43,12 @@ public class CancelOrderProcessor extends AbstractOrderProcessor {
 
     private final PayOrderService payOrderService;
     private final PayOrderQueryService payOrderQueryService;
-    private final OrderLogMapper orderLogMapper;
 
-    public CancelOrderProcessor(OrderService orderService, PayOrderService payOrderService,
-                                PayOrderQueryService payOrderQueryService, OrderLogMapper orderLogMapper) {
-        super(orderService);
+    public CancelOrderProcessor(OrderService orderService, OrderLogService orderLogService,
+                                PayOrderService payOrderService, PayOrderQueryService payOrderQueryService) {
+        super(orderService, orderLogService);
         this.payOrderService = payOrderService;
         this.payOrderQueryService = payOrderQueryService;
-        this.orderLogMapper = orderLogMapper;
     }
 
     @Override
@@ -85,7 +83,8 @@ public class CancelOrderProcessor extends AbstractOrderProcessor {
                 .operator(context.getOperator())
                 .build()).getOrder();
 
-        recordLog(cancelled, fromStatus, reason, now, context.getOperator());
+        recordLog(cancelled, OrderLog.Action.CANCEL, fromStatus, Order.Status.CANCELLED, reason,
+                context.getOperator());
 
         // 已收款项（定金）不会随取消自动退回，交退款动作处理
         if (fromStatus.hasPaid()) {
@@ -116,26 +115,6 @@ public class CancelOrderProcessor extends AbstractOrderProcessor {
                     .build());
             log.info("订单取消关闭支付单: orderNo={}, payNo={}", orderNo, pay.getPayNo());
         }
-    }
-
-    /**
-     * 订单日志：append-only，记录取消这一状态流转。
-     */
-    private void recordLog(OrderService.OrderDTO order, Order.Status fromStatus, String reason,
-                           LocalDateTime cancelTime, WebOperator operator) {
-        orderLogMapper.insert(OrderLog.builder()
-                .orderId(order.getId())
-                .orderNo(order.getOrderNo())
-                .action(OrderLog.Action.CANCEL)
-                .fromStatus(fromStatus)
-                .toStatus(Order.Status.CANCELLED)
-                .content(reason)
-                .logTime(cancelTime)
-                .creator(operator.getOperatorName())
-                .creatorId(operator.getOperatorId())
-                .modifier(operator.getOperatorName())
-                .modifierId(operator.getOperatorId())
-                .build());
     }
 
     /**
