@@ -52,6 +52,52 @@ Authorization: Raw {}
   ]
 }
 
+### 下单（action=CREATE：只传 skuId + quantity + 收货地址ID，商品 / 地址快照与金额全部由后端计算）
+POST {{host}}/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "CREATE",
+  "memberId": 1,
+  "merchantId": 1,
+  "sourceChannel": "MINI_APP",
+  "receiverAddressId": 1,
+  "buyerRemark": "请下午送达",
+  "items": [
+    {
+      "skuId": 1,
+      "quantity": 2
+    }
+  ]
+}
+
+### 发起支付（action=PAY：按订单待付金额建支付单并唤起渠道；同渠道同金额未关闭的支付单会复用）
+POST {{host}}/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "PAY",
+  "orderNo": "OD1810000000000000001",
+  "channelCode": "mock-native",
+  "clientIp": "127.0.0.1"
+}
+
+### 取消订单（action=CANCEL：仅待支付 / 部分支付可取消，同时关闭未支付的支付单并写 order_log）
+POST {{host}}/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "CANCEL",
+  "orderNo": "OD1810000000000000001",
+  "reason": "不想要了"
+}
+
 ### 更新订单（单号 / 商户 / 会员 / 类型不可变；items 传 null 表示不动明细）
 POST {{host}}/order/upsert
 Accept: application/json

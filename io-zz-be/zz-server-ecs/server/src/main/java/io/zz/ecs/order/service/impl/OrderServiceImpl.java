@@ -17,6 +17,7 @@ import io.zz.ecs.order.entity.OrderItem;
 import io.zz.ecs.order.entity.OrderPayment;
 import io.zz.ecs.order.event.inner.OrderEventCode;
 import io.zz.ecs.order.event.inner.payload.OrderUpsertedPayload;
+import io.zz.ecs.order.processor.OrderProcessor;
 import io.zz.ecs.order.service.BeanConverter;
 import io.zz.ecs.order.service.OrderService;
 import io.zz.support.common.exception.ResultCode;
@@ -30,6 +31,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
@@ -54,6 +56,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements OrderService {
 
+    private final ApplicationContext applicationContext;
     private final EventProducer eventProducer;
     private final BeanConverter beanConverter;
     private final OrderItemMapper orderItemMapper;
@@ -281,6 +284,45 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         return UpsertDTO.builder()
                 .order(upserted)
                 .build();
+    }
+
+    /**
+     * 动作统一入口：加载订单后按 Action 取对应处理器，处理器共用同一个 ProcessContext。
+     * <p>
+     * 所有动作在同一个事务内执行，处理器抛错整体回滚（事件默认在事务提交后发送）；
+     * 下单（CREATE）尚无订单可加载，不预加载。
+     */
+    @Override
+    @Transactional(rollbackFor = Throwable.class)
+    public OrderProcessor.ProcessResult process(ProcessReq req) {
+        Zssert.checkNonNull(req, "处理请求不能为空");
+        OrderProcessor.Action action = Optional.ofNullable(req.getAction())
+                .orElseThrow(() -> ResultCode.INVALID_PARAMS.toException("处理动作不能为空"));
+        Zssert.checkNonNull(req.getOperator(), "操作人不能为空");
+
+        OrderDTO order = action.isLoadOrder() ? requireOrder(req.getId(), req.getOrderNo()) : null;
+        OrderProcessor processor = applicationContext.getBean(action.getProcessor());
+        return processor.process(OrderProcessor.ProcessContext.builder()
+                .action(action)
+                .order(order)
+                .params(Optional.ofNullable(req.getParams()).orElse(Map.of()))
+                .operator(req.getOperator())
+                .build());
+    }
+
+    /**
+     * 按 ID 或订单号加载订单（含明细），id 优先：两个条件同时传时若都拼进查询会取交集。
+     */
+    private OrderDTO requireOrder(Long id, String orderNo) {
+        Zssert.isTrue(id != null || StringUtils.isNotBlank(orderNo), "订单ID与订单号不能同时为空");
+        return list(ListReq.builder()
+                .id(id)
+                .orderNo(id == null ? orderNo : null)
+                .needItems(true)
+                .limitSize(1)
+                .build())
+                .stream().findFirst()
+                .orElseThrow(() -> ResultCode.ENTITY_NOT_FOUND.toException("订单不存在"));
     }
 
     @Override

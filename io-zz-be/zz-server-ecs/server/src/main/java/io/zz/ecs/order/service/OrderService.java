@@ -7,6 +7,7 @@ import io.zz.ecs.order.entity.Order;
 import io.zz.ecs.order.entity.OrderDiscount;
 import io.zz.ecs.order.entity.OrderItem;
 import io.zz.ecs.order.entity.OrderPayment;
+import io.zz.ecs.order.processor.OrderProcessor;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.req.IPageReq;
 import io.zz.support.dao.support.mysql.QueryWrapperHelper;
@@ -43,6 +44,16 @@ public interface OrderService {
     List<Map<String, Object>> stat(StatReq statReq);
 
     UpsertDTO upsert(UpsertReq upsertReq);
+
+    /**
+     * 订单动作统一入口：校验请求 -> 加载订单（{@link OrderProcessor.Action#isLoadOrder()} 为 false 的动作除外）
+     * -> 按 {@link ProcessReq#getAction()} 分发到对应的 {@link OrderProcessor}。
+     * <p>
+     * 动作参数放在 {@link ProcessReq#getParams()}，由各处理器通过
+     * {@link OrderProcessor.ProcessContext#params(Class)} 解析自己需要的字段；
+     * 返回值统一为 {@link OrderProcessor.ProcessResult}（订单 + 各动作额外数据）。
+     */
+    OrderProcessor.ProcessResult process(ProcessReq processReq);
 
     @Data
     @Builder
@@ -144,6 +155,28 @@ public interface OrderService {
     @AllArgsConstructor
     class UpsertDTO {
         OrderDTO order;
+    }
+
+    /**
+     * 订单动作请求：所有动作共用一套入参。
+     * <p>
+     * 只有定位订单与分发动作需要的字段放在这里，各动作自己的业务参数统一放 {@link #params}，
+     * 由处理器自行解析（新增动作不需要改请求模型）。
+     */
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class ProcessReq {
+        /** 动作（必填） */
+        OrderProcessor.Action action;
+        /** 订单ID（与 orderNo 二选一；下单无需传） */
+        Long id;
+        /** 订单号（与 id 二选一；下单无需传） */
+        String orderNo;
+        /** 动作参数：请求体原样传入，处理器按需解析 */
+        Map<String, Object> params;
+        WebOperator operator;
     }
 
     @Data

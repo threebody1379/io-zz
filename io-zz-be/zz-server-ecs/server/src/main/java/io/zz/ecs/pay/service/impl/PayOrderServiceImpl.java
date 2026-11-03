@@ -262,11 +262,17 @@ public class PayOrderServiceImpl extends ServiceImpl<PayOrderMapper, PayOrder> i
 
         PayOrderDTO upserted = requireOrder(order.getId(), null);
         if (isChanged) {
-            eventProducer.send(PayEventCode.PAY_ORDER_UPSERTED,
-                    PayOrderUpsertedPayload.builder()
-                            .newValue(upserted)
-                            .oldValue(exist)
-                            .build());
+            PayOrderUpsertedPayload payload = PayOrderUpsertedPayload.builder()
+                    .newValue(upserted)
+                    .oldValue(exist)
+                    .build();
+            eventProducer.send(PayEventCode.PAY_ORDER_UPSERTED, payload);
+            // 支付成功额外广播语义事件：下游（订单回写 / 消息通知 / 对账）各自注册独立事件码，
+            // 避免多个业务争抢 UPSERTED 的唯一 handler
+            if (upserted.getStatus() == PayOrder.Status.SUCCESS
+                    && (exist == null || exist.getStatus() != PayOrder.Status.SUCCESS)) {
+                eventProducer.send(PayEventCode.PAY_ORDER_PAID, payload);
+            }
         }
         return UpsertDTO.builder()
                 .order(upserted)
