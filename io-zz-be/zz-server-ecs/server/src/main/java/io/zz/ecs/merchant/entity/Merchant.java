@@ -21,8 +21,9 @@ import java.math.BigDecimal;
  * 门店编码同时用于线下支付：下单支付时作为 {@code pay_order.store_no} 透传给渠道
  * （微信 {@code store_info.id} / 支付宝 {@code store_id}），因此编码创建后不可变。
  * <p>
- * 订单侧不存裸编码：{@code order.merchant_id} 关联本表，{@code merchant_code} / {@code merchant_name}
- * 为快照冗余。门店地址结构对齐 {@code member_address}（省/市/区/镇 + region code + detail）。
+ * 订单侧只存 {@code order.merchant_id}（不冗余编码 / 名称）：线下下单支付时按 ID 取本表编码对齐
+ * {@code pay_order.store_no}，展示名称 / 编码时同样回查本表，避免改名后快照失真。
+ * 门店地址结构对齐 {@code member_address}（省/市/区/镇 + region code + detail）。
  */
 @Data
 @SuperBuilder

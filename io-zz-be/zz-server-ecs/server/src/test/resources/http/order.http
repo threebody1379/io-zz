@@ -1,4 +1,72 @@
-### 分页
+### 下拉选项（订单类型 / 来源平台 / 交易场景 / 状态 / 支付状态 / 币种 / 特性 / 优惠类型 / 承担方）
+POST {{host}}/order/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 新增订单（线下门店自提单：商户只传 merchantId，明细金额由后端按单价×数量计算）
+POST {{host}}/order/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "orderType": "PHYSICAL",
+  "sourcePlatform": "SELF",
+  "merchantId": 1,
+  "memberId": 1,
+  "tradeScene": "OFFLINE",
+  "freightAmount": 0,
+  "receiverName": "张三",
+  "receiverPhone": "13800000000",
+  "receiverProvince": "广东省",
+  "receiverProvinceCode": "440000",
+  "receiverCity": "深圳市",
+  "receiverCityCode": "440300",
+  "receiverDistrict": "南山区",
+  "receiverDistrictCode": "440305",
+  "receiverDetail": "科技园南路 100 号",
+  "buyerRemark": "周末自提",
+  "items": [
+    {
+      "skuId": 1,
+      "spuId": 1,
+      "productName": "拿铁（大杯）",
+      "skuCode": "LATTE-L",
+      "price": 32.00,
+      "quantity": 2,
+      "unit": "杯"
+    }
+  ],
+  "discounts": [
+    {
+      "type": "COUPON",
+      "bearer": "MERCHANT",
+      "code": "C20261103001",
+      "name": "满 50 减 10",
+      "amount": 10.00
+    }
+  ]
+}
+
+### 更新订单（单号 / 商户 / 会员 / 类型不可变；items 传 null 表示不动明细）
+POST {{host}}/order/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "status": "PAID",
+  "payStatus": "PAID",
+  "payTime": "2026-11-03T10:20:00",
+  "sellerRemark": "已电话确认"
+}
+
+### 订单分页（按下单时间倒序，含门店名称回填）
 POST {{host}}/order/page
 Accept: application/json
 Content-Type: application/json
@@ -7,67 +75,59 @@ Authorization: Raw {}
 {
   "page": 1,
   "pageSize": 10,
-  "sort": ["id__DESC"]
+  "sort": ["id__DESC"],
+  "merchantId": 1,
+  "statuses": ["PENDING", "PAID"],
+  "needMerchant": true
 }
 
-### 列表（含订单项）
+### 订单列表（带明细 / 优惠 / 收款记录）
 POST {{host}}/order/list
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
 
 {
-  "needItems": true
+  "needItems": true,
+  "needDiscounts": true,
+  "needPayments": true,
+  "needMerchant": true,
+  "limitSize": 50
 }
 
-### 详情
+### 按订单号模糊查询
+POST {{host}}/order/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "orderNoLike": "OD1810"
+}
+
+### 订单详情
 POST {{host}}/order/detail
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
 
 {
-  "id": 1,
-  "needItems": true
+  "id": 1
 }
 
-### 新增（带订单项）
-POST {{host}}/order/upsert
+### 订单统计（按状态分组统计订单数与应付金额）
+POST {{host}}/order/stat
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
 
 {
-  "orderNo": "ECS202610230001",
-  "memberId": 1,
-  "memberName": "张三",
-  "totalAmount": 5999.00,
-  "payAmount": 5999.00,
-  "orderStatus": "PAID",
-  "receiverName": "张三",
-  "receiverPhone": "13800000000",
-  "receiverAddress": "上海市浦东新区xx路1号",
-  "items": [
-    {"productId": 1, "productName": "iPhone 16", "skuCode": "IP16-128", "price": 5999.00, "quantity": 1, "amount": 5999.00}
-  ]
-}
-
-### 更新
-POST {{host}}/order/upsert
-Accept: application/json
-Content-Type: application/json
-Authorization: Raw {}
-
-{
-  "id": 1,
-  "orderStatus": "SHIPPED"
-}
-
-### 下拉选项
-POST {{host}}/order/web-options
-Accept: application/json
-Content-Type: application/json
-Authorization: Raw {}
-
-{
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "id", "distinct": true},
+      {"statType": "SUM", "field": "payAmount", "alias": "pay_total"}
+    ],
+    "groupByFields": ["status"],
+    "limit": 200
+  }
 }

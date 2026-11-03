@@ -3,6 +3,7 @@ package io.zz.ecs.order.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import io.zz.ecs.pay.entity.PayChannel;
 import io.zz.support.dao.entity.UpsertEntity;
 import io.zz.support.dao.support.utils.BitMask;
 import lombok.AllArgsConstructor;
@@ -48,8 +49,17 @@ public class OrderPayment extends UpsertEntity {
     /** 支付单号（支付中心 pay_order.pay_no，唯一） */
     private String payNo;
 
-    /** 支付渠道，见 {@link Channel}（对齐 pay_channel.type） */
-    private Channel channelCode;
+    /** 支付渠道类型，见 {@link ChannelType}（对齐 pay_channel.type） */
+    private ChannelType channelType;
+
+    /** 支付渠道编码（收款时的渠道配置快照，对齐 pay_channel.code / pay_order.channel_code，如 wxpay-mini） */
+    private String channelCode;
+
+    /** 渠道支付场景快照（对齐 pay_order.pay_scene，如 MINI 小程序 / MICRO_PAY 付款码） */
+    private PayChannel.Scene payScene;
+
+    /** 门店编码快照（merchant.code，对齐 pay_order.store_no；线上订单为空） */
+    private String storeNo;
 
     /** 支付方式，见 {@link PayMethod}（组合支付时按方式拆多条） */
     private PayMethod payMethod;
@@ -82,12 +92,12 @@ public class OrderPayment extends UpsertEntity {
     private String orgName;
 
     /**
-     * 支付渠道（对齐 {@code PayChannel.Type}）：只区分外部渠道类型，
-     * 具体渠道配置（如 wxpay-mini / alipay-app）由 pay_order.channel_code 承载，可按 {@link #payNo} 回溯。
+     * 支付渠道类型（对齐 {@code pay_channel.type}）：只区分外部渠道大类，
+     * 具体渠道配置（如 wxpay-mini / alipay-app）由 {@link #channelCode} 快照，可按 {@link #payNo} 回溯支付单。
      */
     @Getter
     @AllArgsConstructor
-    public enum Channel {
+    public enum ChannelType {
         WECHAT("微信支付"),
         ALIPAY("支付宝"),
         UNIONPAY("银联支付"),

@@ -13,15 +13,18 @@ CREATE TABLE `order`
     `order_no`        varchar(64)   not null default '' comment '订单号（唯一，后端生成，创建后不可变）',
     `order_type`      varchar(24)   not null default '' comment '订单类型：PHYSICAL/VIRTUAL/HOTEL/TICKET/FLIGHT/FOOD/OTHER',
     `source_platform` varchar(24)   not null default 'SELF' comment '订单来源平台：SELF-自有商城（外部平台暂不接入）',
-    `merchant_id`     bigint unsigned not null default 0 comment '商户ID（merchant.id）',
-    `merchant_code`   varchar(64)   not null default '' comment '商户编码（冗余 merchant.code，即门店编码，对齐 pay_order.store_no）',
-    `merchant_name`   varchar(128)  not null default '' comment '商户名称（冗余 merchant.name）',
+    `source_channel`  varchar(24)   not null default 'OTHER' comment '下单入口：MINI_APP/APP/H5/WEB/POS/ADMIN/OTHER',
+    `merchant_id`     bigint unsigned not null default 0 comment '商户ID（merchant.id，门店编码/名称展示时回查 merchant）',
     `trade_scene`     varchar(16)   not null default 'ONLINE' comment '交易场景：ONLINE-线上 / OFFLINE-线下门店',
-    `member_id`       bigint unsigned not null default 0 comment '会员ID',
-    `member_name`     varchar(128)  not null default '' comment '会员名称（冗余 member.nickname）',
+    `delivery_type`   varchar(16)   not null default 'EXPRESS' comment '履约方式：EXPRESS-快递发货 / PICKUP-门店自提 / VERIFY-到店核销 / VIRTUAL-虚拟发货',
+    `terminal_no`     varchar(64)   not null default '' comment '收银终端号（线下 POS 下单快照）',
+    `cashier_id`      bigint        null comment '收银员ID（线下订单，业绩与对账归属）',
+    `member_id`       bigint unsigned not null default 0 comment '会员ID（member.id，昵称展示时回查 member）',
     `status`          varchar(24)   not null default 'PENDING' comment '订单状态：PENDING-待支付 / PARTIAL_PAID-部分支付（预售定金已付待补尾款）/ PAID / FULFILLING / SHIPPED / COMPLETED / CANCELLED / CLOSED / REFUNDING / REFUNDED',
     `pay_status`      varchar(24)   not null default 'UNPAID' comment '支付状态：UNPAID/PARTIAL/PAID/PARTIAL_REFUNDED/REFUNDED',
     `currency`        varchar(8)    not null default 'CNY' comment '币种：CNY',
+    `item_count`      int           not null default 0 comment '订单行数（明细条数汇总）',
+    `total_quantity`  int           not null default 0 comment '商品总件数（明细数量汇总）',
     `item_amount`     decimal(14, 2) not null default 0.00 comment '商品金额（各行小计之和）',
     `freight_amount`  decimal(14, 2) not null default 0.00 comment '运费',
     `discount_amount` decimal(14, 2) not null default 0.00 comment '优惠金额（订单优惠明细之和）',
@@ -29,6 +32,7 @@ CREATE TABLE `order`
     `pay_amount`      decimal(14, 2) not null default 0.00 comment '应付金额 = 订单总金额 - 优惠金额',
     `paid_amount`     decimal(14, 2) not null default 0.00 comment '实收金额（支付记录汇总回写）',
     `refund_amount`   decimal(14, 2) not null default 0.00 comment '已退金额（退款累计回写）',
+    `receiver_address_id` bigint unsigned null comment '收货地址来源ID（member_address.id，快照字段由此复制，便于回溯）',
     `receiver_name`     varchar(64)   not null default '' comment '收货人',
     `receiver_phone`    varchar(128)  not null default '' comment '收货电话（加密存储）',
     `receiver_province` varchar(64)   not null default '' comment '省',
@@ -45,6 +49,7 @@ CREATE TABLE `order`
     `remark`           varchar(512)  not null default '' comment '备注',
     `cancel_reason`    varchar(512)  not null default '' comment '取消原因',
     `order_time`      datetime(3)   null comment '下单时间',
+    `expire_time`     datetime(3)   null comment '待支付超时时间（到点由关单任务置为 CLOSED，对齐 pay_order.expire_time）',
     `pay_time`        datetime(3)   null comment '支付时间',
     `delivery_time`   datetime(3)   null comment '发货/履约开始时间',
     `finish_time`     datetime(3)   null comment '完成时间',
@@ -67,7 +72,6 @@ CREATE TABLE `order`
     KEY `idx_order_status` (`status`, `id`),
     KEY `idx_order_pay_status` (`pay_status`, `id`),
     KEY `idx_order_merchant` (`merchant_id`),
-    KEY `idx_order_merchant_code` (`merchant_code`),
     KEY `idx_order_create_time` (`create_time`)
 ) COMMENT ='订单主表';
 
@@ -117,7 +121,10 @@ CREATE TABLE `order_payment`
     `order_id`      bigint unsigned not null default 0 comment '所属订单ID（order.id）',
     `order_no`      varchar(64)   not null default '' comment '所属订单号（冗余）',
     `pay_no`        varchar(64)   not null default '' comment '支付单号（pay_order.pay_no，唯一）',
-    `channel_code`  varchar(16)   not null default '' comment '支付渠道：WECHAT/ALIPAY/UNIONPAY/MOCK（对齐 pay_channel.type）',
+    `channel_type`  varchar(16)   null comment '支付渠道类型：WECHAT/ALIPAY/UNIONPAY/MOCK（对齐 pay_channel.type）',
+    `channel_code`  varchar(32)   not null default '' comment '支付渠道编码（渠道配置快照，对齐 pay_channel.code，如 wxpay-mini）',
+    `pay_scene`     varchar(16)   null comment '渠道支付场景快照（对齐 pay_order.pay_scene）：JSAPI/MINI/APP/H5/NATIVE/MICRO_PAY',
+    `store_no`      varchar(64)   not null default '' comment '门店编码快照（merchant.code，对齐 pay_order.store_no）',
     `pay_method`    varchar(24)   not null default '' comment '支付方式：WECHAT/ALIPAY/UNIONPAY/BANK_CARD/BALANCE/POINT/CASH/OTHER',
     `status`        varchar(24)   not null default 'SUCCESS' comment '收款状态：SUCCESS/PARTIAL_REFUNDED/REFUNDED',
     `amount`        decimal(14, 2) not null default 0.00 comment '支付金额',
@@ -175,3 +182,30 @@ CREATE TABLE `order_discount`
     KEY `idx_order_discount_item` (`order_item_id`),
     KEY `idx_order_discount_code` (`code`)
 ) COMMENT ='订单优惠明细';
+
+-- 订单操作日志：只追加不修改（append-only），状态流转与人工操作都留痕；
+-- 操作人取基类 creator / creator_id，modifier / modify_time 仅为表结构统一保留，写入后不再更新
+CREATE TABLE `order_log`
+(
+    `id`          bigint unsigned primary key auto_increment,
+    `order_id`    bigint unsigned not null default 0 comment '所属订单ID（order.id）',
+    `order_no`    varchar(64)   not null default '' comment '所属订单号（冗余，便于按单号追溯）',
+    `action`      varchar(24)   not null comment '操作类型：CREATE/PAY/CANCEL/CLOSE/SHIP/CONFIRM/COMPLETE/REFUND/VERIFY/UPDATE/REMARK',
+    `from_status` varchar(24)   null comment '变更前订单状态（非状态类操作为空）',
+    `to_status`   varchar(24)   null comment '变更后订单状态（非状态类操作为空）',
+    `content`     varchar(512)  not null default '' comment '日志摘要',
+    `log_time`    datetime(3)   null comment '日志时间',
+
+    `tenant_id`   bigint        not null default 0 comment '租户',
+    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
+    `ext`         json          null comment '额外信息, 使用json便于查询',
+    `creator_id`  bigint        not null comment '创建者id（操作人id）',
+    `creator`     varchar(64)   not null comment '创建者（操作人）',
+    `create_time` datetime(3)   not null default current_timestamp(3),
+    `modifier_id` bigint        null comment '更新者id',
+    `modifier`    varchar(64)   null comment '更新者',
+    `modify_time` datetime(3)   not null default current_timestamp(3) on update current_timestamp(3),
+    KEY `idx_order_log_order` (`order_id`, `id`),
+    KEY `idx_order_log_no` (`order_no`),
+    KEY `idx_order_log_time` (`log_time`)
+) COMMENT ='订单操作日志';
