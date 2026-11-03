@@ -7,7 +7,7 @@ import io.zz.ecs.order.entity.Order;
 import io.zz.ecs.order.entity.OrderDiscount;
 import io.zz.ecs.order.entity.OrderItem;
 import io.zz.ecs.order.entity.OrderPayment;
-import io.zz.ecs.order.processor.OrderProcessor;
+import io.zz.ecs.order.processor.order.OrderProcessor;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.req.IPageReq;
 import io.zz.support.dao.support.mysql.QueryWrapperHelper;
@@ -85,6 +85,9 @@ public interface OrderService {
         LocalDateTime orderTimeFrom;
         @CriteriaField(field = "order_time", operator = Operator.LE)
         LocalDateTime orderTimeTo;
+        /** 过期时间不晚于该时刻（用于捞待支付超时单；NULL 不参与比较） */
+        @CriteriaField(field = "expire_time", operator = Operator.LE)
+        LocalDateTime expireTimeBefore;
 
         // 非数据库字段必须 ignore，否则会被拼进 SQL
         @CriteriaField(ignore = true)

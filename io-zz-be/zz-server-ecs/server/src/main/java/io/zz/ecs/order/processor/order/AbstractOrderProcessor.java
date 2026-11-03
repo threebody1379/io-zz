@@ -1,4 +1,4 @@
-package io.zz.ecs.order.processor;
+package io.zz.ecs.order.processor.order;
 
 import io.zz.ecs.order.entity.Order;
 import io.zz.ecs.order.entity.OrderLog;

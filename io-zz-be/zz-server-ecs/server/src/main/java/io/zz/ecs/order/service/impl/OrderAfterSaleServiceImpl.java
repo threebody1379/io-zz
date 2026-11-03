@@ -1,0 +1,302 @@
+package io.zz.ecs.order.service.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import io.zz.ecs.order.dao.OrderAfterSaleItemMapper;
+import io.zz.ecs.order.dao.OrderAfterSaleMapper;
+import io.zz.ecs.order.entity.OrderAfterSale;
+import io.zz.ecs.order.entity.OrderAfterSaleItem;
+import io.zz.ecs.order.event.inner.OrderEventCode;
+import io.zz.ecs.order.event.inner.payload.OrderAfterSaleUpsertedPayload;
+import io.zz.ecs.order.service.BeanConverter;
+import io.zz.ecs.order.service.OrderAfterSaleService;
+import io.zz.support.common.exception.ResultCode;
+import io.zz.support.common.exception.Zssert;
+import io.zz.support.common.web.WebOperator;
+import io.zz.support.dao.support.converter.PageConverter;
+import io.zz.support.dao.support.mysql.MybatisPlusHelper;
+import io.zz.support.dao.support.mysql.SimpleStatHelper;
+import io.zz.support.dao.support.utils.BitMask;
+import io.zz.support.event.producer.EventProducer;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.BooleanUtils;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.CollectionUtils;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * 售后中心：主表只承载售后级汇总（申请件数 / 退款金额），金额事实来源是明细（order_after_sale_item）。
+ * <p>
+ * 退款金额 / 实际退款 / 物流 / 换货信息由退款与换货动作回写，本服务在 upsert 时只做：
+ * 状态机 CAS 校验、明细小计汇总、明细落库。金额计算（每行 refundAmount）由动作侧或前端传入，
+ * 这里只做汇总，不重算单价 × 数量（明细已经是申请时快照）。
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class OrderAfterSaleServiceImpl extends ServiceImpl<OrderAfterSaleMapper, OrderAfterSale>
+        implements OrderAfterSaleService {
+
+    private final EventProducer eventProducer;
+    private final BeanConverter beanConverter;
+    private final OrderAfterSaleItemMapper afterSaleItemMapper;
+
+    @Override
+    @Transactional(rollbackFor = Throwable.class)
+    public UpsertDTO upsert(UpsertReq req) {
+        OrderAfterSale afterSale = req.getAfterSale();
+        Zssert.checkNonNull(afterSale, "售后单不能为空");
+        Zssert.checkNonNull(req.getOperator(), "操作人不能为空");
+
+        AfterSaleDTO exist = Optional.ofNullable(afterSale.getId())
+                .map(e -> list(ListReq.builder().id(e).needItems(true).build())
+                        .stream().findFirst().orElse(null))
+                .orElse(null);
+        if (afterSale.getId() != null) {
+            Zssert.checkNonNull(exist, ResultCode.ENTITY_NOT_FOUND, "售后单不存在");
+            // 终态售后（已拒绝 / 已完成 / 已关闭）不再接受任何变更
+            Zssert.check(!Optional.ofNullable(exist.getStatus()).map(OrderAfterSale.Status::isFinal).orElse(false),
+                    ResultCode.INVALID_PARAMS, "售后单[{}]已终态，不能修改", exist.getAfterSaleNo());
+        }
+
+        // 特性位：基于库中旧值叠加
+        if (!CollectionUtils.isEmpty(req.getEnableFeatures())
+                || !CollectionUtils.isEmpty(req.getDisableFeatures())) {
+            Long feature = Optional.ofNullable(exist).map(OrderAfterSale::getFeature).orElse(0L);
+            feature = BitMask.enableBits(feature, Optional.ofNullable(req.getEnableFeatures())
+                    .orElse(Set.of()).toArray(new BitMask[0]));
+            feature = BitMask.disableBits(feature, Optional.ofNullable(req.getDisableFeatures())
+                    .orElse(Set.of()).toArray(new BitMask[0]));
+            afterSale.setFeature(feature);
+        }
+
+        // 明细：汇总申请件数 / 退款金额；外键（afterSaleId / 订单外键）不可改
+        if (req.getItems() != null) {
+            Zssert.checkNotEmpty(req.getItems(), "售后明细不能为空");
+            int applyQuantity = req.getItems().stream()
+                    .mapToInt(e -> Optional.ofNullable(e.getQuantity()).orElse(0))
+                    .sum();
+            BigDecimal refundAmount = req.getItems().stream()
+                    .map(e -> Optional.ofNullable(e.getRefundAmount()).orElse(BigDecimal.ZERO))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            afterSale.setApplyQuantity(applyQuantity);
+            // 换货单无退款金额（发新货），退款类以明细汇总为准
+            if (afterSale.getType() != OrderAfterSale.Type.EXCHANGE) {
+                afterSale.setRefundAmount(refundAmount);
+            }
+        }
+
+        if (afterSale.getId() == null) {
+            // 建单：必须挂靠订单与明细；单号 / 状态由后端生成
+            Zssert.checkNonNull(afterSale.getOrderId(), "关联订单不能为空");
+            Zssert.checkNonNull(afterSale.getType(), "售后类型不能为空");
+            Zssert.checkNotEmpty(req.getItems(), "售后明细不能为空");
+            if (StringUtils.isBlank(afterSale.getAfterSaleNo())) {
+                afterSale.setAfterSaleNo(OrderAfterSale.AFTER_SALE_NO_PREFIX + IdWorker.getIdStr());
+            } else {
+                Zssert.check(count(Wrappers.<OrderAfterSale>lambdaQuery()
+                                .eq(OrderAfterSale::getAfterSaleNo, afterSale.getAfterSaleNo())) == 0,
+                        ResultCode.INVALID_PARAMS, "售后单号[{}]已存在", afterSale.getAfterSaleNo());
+            }
+            afterSale.setStatus(OrderAfterSale.Status.APPLYING);
+            afterSale.setReasonType(Objects.requireNonNullElse(afterSale.getReasonType(),
+                    OrderAfterSale.ReasonType.OTHER));
+            afterSale.setActualRefundAmount(BigDecimal.ZERO);
+            afterSale.setApplyTime(Objects.requireNonNullElseGet(afterSale.getApplyTime(), LocalDateTime::now));
+            afterSale.setImages(Optional.ofNullable(afterSale.getImages()).orElse(List.of()));
+        } else {
+            // 创建后不可变：单号 / 订单 / 会员 / 商户 / 类型
+            afterSale.setAfterSaleNo(exist.getAfterSaleNo());
+            afterSale.setOrderId(exist.getOrderId());
+            afterSale.setOrderNo(exist.getOrderNo());
+            afterSale.setMemberId(exist.getMemberId());
+            afterSale.setMerchantId(exist.getMerchantId());
+            afterSale.setType(exist.getType());
+            // 实际退款 / 退款单号 / 物流 / 换货信息只由退款与换货动作回写，不接受管理端直接改
+            afterSale.setActualRefundAmount(exist.getActualRefundAmount());
+            afterSale.setRefundNo(exist.getRefundNo());
+
+            // 状态机 CAS：状态变更时，新状态必须可由旧状态到达（新状态的来源集合包含旧状态）
+            if (afterSale.getStatus() != null && afterSale.getStatus() != exist.getStatus()) {
+                Zssert.check(Optional.ofNullable(exist.getStatus())
+                                .map(old -> afterSale.getStatus().getPrev().contains(old)).orElse(false),
+                        ResultCode.INVALID_PARAMS, "售后单[{}]状态[{}]不能流转到[{}]",
+                        exist.getAfterSaleNo(), exist.getStatus(), afterSale.getStatus());
+            }
+        }
+
+        boolean isChanged;
+        if (afterSale.getId() == null) {
+            afterSale.setCreator(req.getOperator().getOperatorName());
+            afterSale.setCreatorId(req.getOperator().getOperatorId());
+            afterSale.setModifier(req.getOperator().getOperatorName());
+            afterSale.setModifierId(req.getOperator().getOperatorId());
+            if (afterSale.getOrgId() == null) {
+                afterSale.setOrgId(req.getOperator().getOperatorOrgId());
+                afterSale.setOrgName(req.getOperator().getOperatorOrgName());
+            }
+            isChanged = true;
+            save(afterSale);
+        } else {
+            // 当 update 中除 id 外其他字段都是 null 时，会出现 sql 异常，需要避免
+            boolean nonNullContent = MybatisPlusHelper.nonNullContent(afterSale, "id");
+            afterSale.setModifier(req.getOperator().getOperatorName());
+            afterSale.setModifierId(req.getOperator().getOperatorId());
+            isChanged = nonNullContent && updateById(afterSale);
+        }
+
+        // 明细落库：insert / update 分两批，外键不可改，售后单号随主表快照
+        if (req.getItems() != null) {
+            List<OrderAfterSaleItem> inserts = req.getItems().stream()
+                    .filter(e -> e.getId() == null)
+                    .map(e -> e.toBuilder()
+                            .afterSaleId(afterSale.getId())
+                            .afterSaleNo(afterSale.getAfterSaleNo())
+                            .orderId(afterSale.getOrderId())
+                            .orderNo(afterSale.getOrderNo())
+                            .creator(req.getOperator().getOperatorName())
+                            .creatorId(req.getOperator().getOperatorId())
+                            .modifier(req.getOperator().getOperatorName())
+                            .modifierId(req.getOperator().getOperatorId())
+                            .build())
+                    .collect(Collectors.toList());
+            if (!inserts.isEmpty()) {
+                afterSaleItemMapper.insert(inserts);
+                isChanged = true;
+            }
+            List<OrderAfterSaleItem> updates = req.getItems().stream()
+                    .filter(e -> e.getId() != null)
+                    .map(e -> {
+                        Zssert.check(e.getAfterSaleId() == null, ResultCode.INVALID_PARAMS, "售后明细所属售后单不能修改");
+                        return e.toBuilder()
+                                .modifier(req.getOperator().getOperatorName())
+                                .modifierId(req.getOperator().getOperatorId())
+                                .build();
+                    })
+                    .collect(Collectors.toList());
+            if (!updates.isEmpty()) {
+                afterSaleItemMapper.updateById(updates);
+                isChanged = true;
+            }
+        }
+
+        AfterSaleDTO upserted = list(ListReq.builder()
+                        .id(afterSale.getId())
+                        .needItems(true)
+                        .build())
+                .stream().findFirst()
+                .orElseThrow(ResultCode.INVALID_PARAMS::toException);
+        if (isChanged) {
+            eventProducer.send(OrderEventCode.ORDER_AFTER_SALE_UPSERTED, OrderAfterSaleUpsertedPayload.builder()
+                    .newValue(upserted)
+                    .oldValue(Optional.ofNullable(exist).map(beanConverter::fromAfterSale).orElse(null))
+                    .build());
+        }
+        return UpsertDTO.builder()
+                .afterSale(upserted)
+                .build();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Throwable.class)
+    public void completeRefund(Long afterSaleId, BigDecimal actualRefundAmount, String refundNo, WebOperator operator) {
+        OrderAfterSale exist = getById(afterSaleId);
+        if (exist == null) {
+            return;
+        }
+        // 幂等：已终态的售后单不再回写
+        if (Optional.ofNullable(exist.getStatus()).map(OrderAfterSale.Status::isFinal).orElse(false)) {
+            return;
+        }
+        Zssert.check(exist.getStatus() == OrderAfterSale.Status.REFUNDING,
+                ResultCode.INVALID_PARAMS, "售后单[{}]状态[{}]不能回写退款完成",
+                exist.getAfterSaleNo(), exist.getStatus());
+        AfterSaleDTO oldValue = beanConverter.fromAfterSale(exist);
+        exist.setStatus(OrderAfterSale.Status.COMPLETED);
+        exist.setActualRefundAmount(Optional.ofNullable(actualRefundAmount).orElse(BigDecimal.ZERO));
+        exist.setRefundNo(refundNo);
+        exist.setFinishTime(LocalDateTime.now());
+        exist.setModifier(operator.getOperatorName());
+        exist.setModifierId(operator.getOperatorId());
+        updateById(exist);
+        AfterSaleDTO newValue = list(ListReq.builder().id(afterSaleId).needItems(true).build())
+                .stream().findFirst()
+                .orElseThrow(ResultCode.INVALID_PARAMS::toException);
+        eventProducer.send(OrderEventCode.ORDER_AFTER_SALE_UPSERTED, OrderAfterSaleUpsertedPayload.builder()
+                .newValue(newValue)
+                .oldValue(oldValue)
+                .build());
+    }
+
+    @Override
+    public IPage<AfterSaleDTO> page(PageReq req) {
+        if (CollectionUtils.isEmpty(req.getSort())) {
+            req.setSort(List.of("id__DESC"));
+        }
+        QueryWrapper<OrderAfterSale> wrapper = req.toQueryWrapper();
+        IPage<OrderAfterSale> page = page(PageConverter.toMybatis(req, OrderAfterSale.class), wrapper);
+
+        IPage<AfterSaleDTO> res = page.convert(beanConverter::fromAfterSale);
+        if (page.getRecords().isEmpty()) {
+            return res;
+        }
+        assemble(res.getRecords(), req);
+        return res;
+    }
+
+    @Override
+    public List<AfterSaleDTO> list(ListReq req) {
+        QueryWrapper<OrderAfterSale> wrapper = req.toQueryWrapper()
+                .last("limit " + Optional.ofNullable(req.getLimitSize()).orElse(200));
+        if (!CollectionUtils.isEmpty(req.getOrderByAsc())) {
+            req.getOrderByAsc().forEach(e -> wrapper.lambda().orderByAsc(e));
+        } else {
+            // 售后默认按申请时间倒序，同秒内按 id 倒序，保证分页稳定
+            wrapper.lambda().orderByDesc(OrderAfterSale::getApplyTime).orderByDesc(OrderAfterSale::getId);
+        }
+        List<AfterSaleDTO> records = list(wrapper).stream()
+                .map(beanConverter::fromAfterSale)
+                .collect(Collectors.toList());
+        assemble(records, req);
+        return records;
+    }
+
+    /**
+     * 聚合统计：只读，不发事件、不带操作人
+     */
+    @Override
+    public List<Map<String, Object>> stat(StatReq req) {
+        return SimpleStatHelper.stat(OrderAfterSale.class, baseMapper, req.toQueryWrapper(), req.getStat());
+    }
+
+    /**
+     * 关联数据批量查 + groupingBy，禁止循环查库；needItems=true 时按售后单ID一次 IN 回查明细。
+     */
+    private void assemble(List<AfterSaleDTO> records, ListReq req) {
+        if (CollectionUtils.isEmpty(records) || !BooleanUtils.isTrue(req.getNeedItems())) {
+            return;
+        }
+        List<Long> afterSaleIds = records.stream().map(AfterSaleDTO::getId).toList();
+        Map<Long, List<OrderAfterSaleItem>> items = afterSaleItemMapper.selectList(Wrappers.<OrderAfterSaleItem>lambdaQuery()
+                        .in(OrderAfterSaleItem::getAfterSaleId, afterSaleIds)
+                        .last("limit 10000")
+                        .orderByAsc(OrderAfterSaleItem::getId))
+                .stream()
+                .collect(Collectors.groupingBy(OrderAfterSaleItem::getAfterSaleId));
+        records.forEach(e -> e.setItems(items.getOrDefault(e.getId(), List.of())));
+    }
+}

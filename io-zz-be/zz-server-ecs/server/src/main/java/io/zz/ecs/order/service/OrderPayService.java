@@ -4,7 +4,7 @@ package io.zz.ecs.order.service;
  * 订单收款回写。
  * <p>
  * 主动发起支付属于外部动作，统一走 {@code POST /order/process}（{@code action=PAY}，见
- * {@code io.zz.ecs.order.processor.impl.OrderPrepayProcessor}）；
+ * {@code io.zz.ecs.order.processor.order.impl.OrderPrepayProcessor}）；
  * 本接口只承载「支付成功后回写订单」这一被动收敛逻辑，由支付中心 {@code PAY_ORDER_PAID} 事件驱动。
  * <p>
  * 订单主表的 {@code paid_amount} / {@code pay_status} 一律按 {@code order_payment} 汇总，

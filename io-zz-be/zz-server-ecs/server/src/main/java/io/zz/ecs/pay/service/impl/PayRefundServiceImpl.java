@@ -7,6 +7,7 @@ import io.zz.ecs.pay.dao.PayRefundMapper;
 import io.zz.ecs.pay.entity.PayRefund;
 import io.zz.ecs.pay.entity.PayRequestLog;
 import io.zz.ecs.pay.event.inner.PayEventCode;
+import io.zz.ecs.pay.event.inner.payload.PayRefundSucceededPayload;
 import io.zz.ecs.pay.event.inner.payload.PayRefundUpsertedPayload;
 import io.zz.ecs.pay.service.PayChannelService;
 import io.zz.ecs.pay.service.PayOrderQueryService;
@@ -167,6 +168,12 @@ public class PayRefundServiceImpl extends ServiceImpl<PayRefundMapper, PayRefund
                             .newValue(upserted)
                             .oldValue(exist)
                             .build());
+        }
+        // 退款成功语义事件：状态首次推进到 SUCCESS 时单独广播，供下游（订单退款回写）订阅
+        if (exist != null && exist.getStatus() != PayRefund.Status.SUCCESS
+                && upserted.getStatus() == PayRefund.Status.SUCCESS) {
+            eventProducer.send(PayEventCode.PAY_REFUND_SUCCEEDED,
+                    PayRefundSucceededPayload.builder().refund(upserted).build());
         }
         return UpsertDTO.builder()
                 .refund(upserted)

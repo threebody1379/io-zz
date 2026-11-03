@@ -1,8 +1,11 @@
-package io.zz.ecs.order.processor;
+package io.zz.ecs.order.processor.order;
 
-import io.zz.ecs.order.processor.impl.CancelOrderProcessor;
-import io.zz.ecs.order.processor.impl.CreateOrderProcessor;
-import io.zz.ecs.order.processor.impl.OrderPrepayProcessor;
+import io.zz.ecs.order.processor.order.impl.CancelOrderProcessor;
+import io.zz.ecs.order.processor.order.impl.CreateOrderProcessor;
+import io.zz.ecs.order.processor.order.impl.ExchangeOrderProcessor;
+import io.zz.ecs.order.processor.order.impl.OrderPrepayProcessor;
+import io.zz.ecs.order.processor.order.impl.QueryOrderProcessor;
+import io.zz.ecs.order.processor.order.impl.RefundOrderProcessor;
 import io.zz.ecs.order.service.OrderService;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.json.JsonUtil;
@@ -80,6 +83,12 @@ public interface OrderProcessor {
         PAY("发起支付", OrderPrepayProcessor.class, true),
         /** 取消订单：仅未付齐的订单可取消，同时关闭未支付的支付单 */
         CANCEL("取消订单", CancelOrderProcessor.class, true),
+        /** 主动查单：同步支付中心状态并补回写，解决回调丢失 / 事件延迟 */
+        QUERY("主动查单", QueryOrderProcessor.class, true),
+        /** 发起退款：对订单已收款发起支付侧退款，订单置 REFUNDING，退款成功由事件回写 */
+        REFUND("发起退款", RefundOrderProcessor.class, true),
+        /** 换货：由原订单生成一张换货单（新订单，orderType=EXCHANGE），换货后续流转另行处理 */
+        EXCHANGE("换货", ExchangeOrderProcessor.class, true),
         ;
 
         private final String desc;

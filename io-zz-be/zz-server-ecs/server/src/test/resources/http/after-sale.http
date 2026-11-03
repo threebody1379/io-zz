@@ -1,0 +1,111 @@
+### 售后下拉选项（类型 / 状态 / 原因类型 / 特性）
+POST {{host}}/order/after-sale/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 申请售后：仅退款（type=REFUND，需传关联订单与明细；退款金额由明细汇总）
+POST {{host}}/order/after-sale/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "type": "REFUND",
+  "orderId": 1,
+  "orderNo": "OD1810000000000000001",
+  "memberId": 1,
+  "merchantId": 1,
+  "reasonType": "NOT_WANT",
+  "reason": "不想要了",
+  "items": [
+    {
+      "orderItemId": 1,
+      "skuId": 1,
+      "productName": "测试商品",
+      "price": 10.00,
+      "quantity": 1,
+      "refundAmount": 10.00
+    }
+  ]
+}
+
+### 申请售后：退货退款（type=RETURN_REFUND，买家需寄回实物）
+POST {{host}}/order/after-sale/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "type": "RETURN_REFUND",
+  "orderId": 1,
+  "orderNo": "OD1810000000000000001",
+  "memberId": 1,
+  "merchantId": 1,
+  "reasonType": "QUALITY",
+  "reason": "质量问题",
+  "items": [
+    {
+      "orderItemId": 1,
+      "skuId": 1,
+      "productName": "测试商品",
+      "price": 10.00,
+      "quantity": 1,
+      "refundAmount": 10.00
+    }
+  ]
+}
+
+### 申请售后：换货（type=EXCHANGE，发同/异款新货，无退款金额）
+POST {{host}}/order/after-sale/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "type": "EXCHANGE",
+  "orderId": 1,
+  "orderNo": "OD1810000000000000001",
+  "memberId": 1,
+  "merchantId": 1,
+  "reasonType": "SIZE",
+  "reason": "尺码不符",
+  "items": [
+    {
+      "orderItemId": 1,
+      "skuId": 1,
+      "productName": "测试商品",
+      "price": 10.00,
+      "quantity": 1,
+      "exchangeSkuId": 2,
+      "exchangeQuantity": 1
+    }
+  ]
+}
+
+### 审核通过（status=APPROVED；仅退款/已付款取消从审核直接进退款流程，退货退款/换货需先寄回）
+POST {{host}}/order/after-sale/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "status": "APPROVED",
+  "auditRemark": "同意"
+}
+
+### 售后分页查询
+POST {{host}}/order/after-sale/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 20,
+  "statuses": ["APPLYING", "APPROVED"]
+}

@@ -98,6 +98,30 @@ Authorization: Raw {}
   "reason": "不想要了"
 }
 
+### 主动查单（action=QUERY：把订单关联支付单状态与支付中心对齐并补回写，解决回调丢失 / 事件延迟）
+POST {{host}}/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "QUERY",
+  "orderNo": "OD1810000000000000001"
+}
+
+### 发起退款（action=REFUND：对订单已收款向支付中心发起退款，订单置 REFUNDING；refundAmount 不传默认退全单剩余可退额度）
+POST {{host}}/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "REFUND",
+  "orderNo": "OD1810000000000000001",
+  "reason": "用户申请退款",
+  "refundAmount": 64.00
+}
+
 ### 更新订单（单号 / 商户 / 会员 / 类型不可变；items 传 null 表示不动明细）
 POST {{host}}/order/upsert
 Accept: application/json

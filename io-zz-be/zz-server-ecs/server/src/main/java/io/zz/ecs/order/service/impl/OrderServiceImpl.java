@@ -17,7 +17,7 @@ import io.zz.ecs.order.entity.OrderItem;
 import io.zz.ecs.order.entity.OrderPayment;
 import io.zz.ecs.order.event.inner.OrderEventCode;
 import io.zz.ecs.order.event.inner.payload.OrderUpsertedPayload;
-import io.zz.ecs.order.processor.OrderProcessor;
+import io.zz.ecs.order.processor.order.OrderProcessor;
 import io.zz.ecs.order.service.BeanConverter;
 import io.zz.ecs.order.service.OrderService;
 import io.zz.support.common.exception.ResultCode;

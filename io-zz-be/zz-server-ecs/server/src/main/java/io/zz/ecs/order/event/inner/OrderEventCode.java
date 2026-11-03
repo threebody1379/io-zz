@@ -11,6 +11,7 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum OrderEventCode implements IEventCode {
     ORDER_UPSERTED("order-upserted", "订单变更"),
+    ORDER_AFTER_SALE_UPSERTED("order-after-sale-upserted", "售后单变更"),
     ;
 
     private final String eventName;

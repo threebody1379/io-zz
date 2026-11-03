@@ -222,6 +222,7 @@ public class Order extends UpsertEntity {
         TICKET("门票玩乐"),
         FLIGHT("机票火车票"),
         FOOD("餐饮外卖"),
+        EXCHANGE("换货"),
         OTHER("其它"),
         ;
         private final String desc;
