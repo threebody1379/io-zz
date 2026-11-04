@@ -57,12 +57,11 @@ public class RefundOrderProcessor extends AbstractOrderProcessor {
 
         Order.Status fromStatus = order.getStatus();
         Zssert.checkNonNull(fromStatus, ResultCode.INVALID_PARAMS, "订单[{}]状态为空，不能退款", order.getOrderNo());
-        // 终态（已完成 / 已取消 / 已关闭 / 已退款）不再接受退款
-        Zssert.check(!fromStatus.isFinal(), ResultCode.INVALID_PARAMS,
-                "订单[{}]已终态[{}]，不能退款", order.getOrderNo(), fromStatus.getDesc());
-        // 仅已收款（含部分支付）可退；未付齐的订单应先取消而非退款
-        Zssert.check(fromStatus.isPaid() && fromStatus != Order.Status.PARTIAL_PAID,
-                ResultCode.INVALID_PARAMS, "订单[{}]当前状态[{}]不能退款，请先取消", order.getOrderNo(), fromStatus.getDesc());
+        // 已完成订单同样可发起售后退款（COMPLETED 是履约终态而非资金终态）；
+        // 未付齐的 PARTIAL_PAID 应先走取消售后单，REFUNDING 自身用于分次退款
+        Zssert.check(Order.Status.refundAllowedFrom().contains(fromStatus),
+                ResultCode.INVALID_PARAMS, "订单[{}]当前状态[{}]不能退款，请先取消",
+                order.getOrderNo(), fromStatus.getDesc());
 
         BigDecimal paidAmount = Optional.ofNullable(order.getPaidAmount()).orElse(BigDecimal.ZERO);
         BigDecimal refundedAmount = Optional.ofNullable(order.getRefundAmount()).orElse(BigDecimal.ZERO);
@@ -112,7 +111,7 @@ public class RefundOrderProcessor extends AbstractOrderProcessor {
         Zssert.check(remaining.signum() <= 0, ResultCode.INVALID_PARAMS,
                 "退款金额[%s]超过可退金额[%s]", requested, refundable);
 
-        // 发起退款即进入退款中（CAS 不在此处校验，upsert 不限制状态跳转；订单未终态已前置校验）
+        // 发起退款即进入退款中：状态机 CAS 由 OrderServiceImpl#upsert 统一校验（准入已在本动作前置）
         OrderService.OrderDTO refunded = orderService.upsert(OrderService.UpsertReq.builder()
                 .order(Order.builder()
                         .id(order.getId())

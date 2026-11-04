@@ -13,11 +13,9 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
 /**
- * 商户附件：门店图片、证照等文件，直接归属商户（{@link #merchantId}）。
- * <p>
- * 一个商户可挂多条（门头图 / 门店环境 / 营业执照 / 许可证），
- * {@link #usageType} 区分用途，{@link #priority} 控制展示顺序；
- * 门店主图仍在 {@code merchant.logo}，本表存多图与证照，不单独建关联表。
+ * 商户 / 门店附件：统一落在 {@code merchant_attachment}，以 {@link #refType} + {@link #refId}
+ * 标识归属（证照等主体资料归商户 MERCHANT，门头图 / 门店环境等经营资料归门店 STORE），
+ * 不单独建关联表；{@link #usageType} 区分用途，{@link #priority} 控制展示顺序。
  */
 @Data
 @SuperBuilder(toBuilder = true)
@@ -29,8 +27,11 @@ public class MerchantAttachment extends UpsertEntity {
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    /** 归属商户 / 门店ID（merchant.id） */
-    private Long merchantId;
+    /** 归属对象类型，见 {@link RefType} */
+    private RefType refType;
+
+    /** 归属对象ID（merchant.id / merchant_store.id） */
+    private Long refId;
 
     /** 附件名称（便于展示 / 检索） */
     private String name;
@@ -49,6 +50,18 @@ public class MerchantAttachment extends UpsertEntity {
 
     /** 状态：ENABLE / DISABLE */
     private EnableEnum status;
+
+    /**
+     * 归属对象类型（与数据库 {@code ref_type} 列值一致，存枚举名）。
+     */
+    @Getter
+    @AllArgsConstructor
+    public enum RefType {
+        MERCHANT("商户"),
+        STORE("门店"),
+        ;
+        private final String desc;
+    }
 
     /**
      * 附件用途。

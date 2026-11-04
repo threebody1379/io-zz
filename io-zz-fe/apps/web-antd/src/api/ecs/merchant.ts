@@ -1,7 +1,8 @@
-// 商户 / 门店（merchant）模块接口
+// 商户主体（merchant）模块接口
 // 对接 ecs-server /ecs/merchant/**
 // 约定：POST + JSON body；upsert 幂等（带 id 更新、不带新增）；
-// 编码创建后不可变；附件为全量覆盖（null 不改、空数组清空）
+// 商户编码创建后不可变；商户级附件（证照）为全量覆盖（null 不改、空数组清空）
+// 门店档案见 ./store.ts（一商户多门店）
 import type {
   BaseDTO,
   BaseUpsertParams,
@@ -22,8 +23,8 @@ const OPTIONS_PATH = '/ecs/merchant/web-options';
 /** 商户类型（对应后端 Merchant.Type） */
 export type MerchantType = 'JOIN' | 'OTHER' | 'SELF';
 
-/** 门店能力（对应后端 Merchant.Feature 特性位） */
-export type MerchantFeature = 'DELIVERY' | 'SELF_PICKUP';
+/** 附件归属对象类型（对应后端 MerchantAttachment.RefType） */
+export type MerchantAttachmentRefType = 'MERCHANT' | 'STORE';
 
 /** 附件用途（对应后端 MerchantAttachment.UsageType） */
 export type MerchantAttachmentUsageType =
@@ -36,8 +37,15 @@ export type MerchantAttachmentUsageType =
 /** 附件文件类型（对应后端 MerchantAttachment.FileType） */
 export type MerchantAttachmentFileType = 'IMAGE' | 'VIDEO';
 
-/** 商户附件（merchant_attachment） */
+/**
+ * 商户 / 门店附件（merchant_attachment，仅展示用）
+ * @description 附件直接归属某个对象（refType + refId）
+ */
 export interface MerchantAttachment {
+  /** 归属对象类型：MERCHANT / STORE */
+  refType?: MerchantAttachmentRefType;
+  /** 归属对象ID（merchant.id / merchant_store.id） */
+  refId?: number;
   /** 附件名称 */
   name?: string;
   /** 附件用途 */
@@ -54,7 +62,7 @@ export interface MerchantAttachment {
 
 /**
  * 附件录入项
- * @description merchantId 由后端按所属商户设置，前端只传业务字段
+ * @description refType / refId 由后端按归属设置，前端只传业务字段
  */
 export interface MerchantAttachmentInput {
   name?: string;
@@ -64,57 +72,25 @@ export interface MerchantAttachmentInput {
   priority?: number;
 }
 
-/** 商户 / 门店实体（一商户对应一门店，code 即门店编码） */
+/** 商户主体（结算 / 资质 / 组织归属，一个商户可挂多个门店） */
 export interface MerchantDTO extends BaseDTO {
-  /** 商户 / 门店编码（唯一，创建后不可变） */
+  /** 商户编码（唯一，创建后不可变） */
   code?: string;
-  /** 商户 / 门店名称 */
+  /** 商户名称 */
   name: string;
   /** 商户类型 */
   type?: MerchantType;
-  /** 门头图 / Logo */
-  logo?: string;
-  /** 联系人 */
+  /** 商户联系人 */
   contactName?: string;
-  /** 联系电话 */
+  /** 商户联系电话 */
   phone?: string;
-  /** 营业时间 */
-  businessHours?: string;
-  /** 省 */
-  province?: string;
-  /** 省编码（region.code） */
-  provinceCode?: string;
-  /** 市 */
-  city?: string;
-  /** 市编码（region.code） */
-  cityCode?: string;
-  /** 区 / 县 */
-  district?: string;
-  /** 区 / 县编码（region.code） */
-  districtCode?: string;
-  /** 镇 / 乡 / 街道 */
-  town?: string;
-  /** 镇编码（region.code） */
-  townCode?: string;
-  /** 详细地址 */
-  detail?: string;
-  /** 经度 */
-  longitude?: number;
-  /** 纬度 */
-  latitude?: number;
-  /** 高德 POI ID（地图选点选中具体地点时有值） */
-  poiId?: string;
-  /** POI 名称（地图选点选中的地点名） */
-  poiName?: string;
   /** 商户说明 */
   description?: string;
   /** 显示顺序（升序） */
   priority?: number;
   /** 状态（EnableEnum） */
   status?: EnableStatus;
-  /** 门店能力（由 feature 位解析） */
-  features?: MerchantFeature[];
-  /** 附件（needAttachments=true 时返回） */
+  /** 商户级附件（证照，needAttachments=true 时返回） */
   attachments?: MerchantAttachment[];
 }
 
@@ -130,8 +106,10 @@ export interface MerchantPageQuery extends PageParams {
   status?: EnableStatus;
   /** 所属组织 */
   orgId?: number;
-  /** 是否带附件 */
+  /** 是否带证照附件 */
   needAttachments?: boolean;
+  /** 列表查询最多返回条数（后端默认 200） */
+  limitSize?: number;
 }
 
 /**
@@ -145,51 +123,17 @@ export interface MerchantUpsertParams extends BaseUpsertParams {
   name: string;
   /** 商户类型 */
   type?: MerchantType;
-  /** 门头图 / Logo */
-  logo?: string;
-  /** 联系人 */
+  /** 商户联系人 */
   contactName?: string;
-  /** 联系电话 */
+  /** 商户联系电话 */
   phone?: string;
-  /** 营业时间 */
-  businessHours?: string;
-  /** 省 */
-  province?: string;
-  /** 省编码 */
-  provinceCode?: string;
-  /** 市 */
-  city?: string;
-  /** 市编码 */
-  cityCode?: string;
-  /** 区 / 县 */
-  district?: string;
-  /** 区 / 县编码 */
-  districtCode?: string;
-  /** 镇 / 乡 / 街道 */
-  town?: string;
-  /** 镇编码 */
-  townCode?: string;
-  /** 详细地址 */
-  detail?: string;
-  /** 经度 */
-  longitude?: number;
-  /** 纬度 */
-  latitude?: number;
-  /** 高德 POI ID */
-  poiId?: string;
-  /** POI 名称 */
-  poiName?: string;
   /** 商户说明 */
   description?: string;
   /** 显示顺序 */
   priority?: number;
   /** 状态 */
   status?: EnableStatus;
-  /** 需要开启的门店能力 */
-  enabledFeatures?: MerchantFeature[];
-  /** 需要关闭的门店能力（后端按位叠加，未选中的必须显式关闭） */
-  disabledFeatures?: MerchantFeature[];
-  /** 附件全量覆盖：不传不改，空数组清空 */
+  /** 商户级附件全量覆盖：不传不改，空数组清空 */
   attachments?: MerchantAttachmentInput[];
 }
 
@@ -199,7 +143,7 @@ function merchantWebOptionsApi() {
 }
 
 /**
- * 商户字典（缓存）：statuses / types / features / usageTypes / fileTypes
+ * 商户字典（缓存）：statuses / types / usageTypes / fileTypes / refTypes
  */
 export function getMerchantWebOptionsApi(): Promise<WebOptionGroup> {
   return cachedWebOptions(OPTIONS_PATH, merchantWebOptionsApi);
@@ -221,7 +165,7 @@ export async function getMerchantListApi(params?: MerchantPageQuery) {
   return requestClient.post<MerchantDTO[]>('/ecs/merchant/list', params ?? {});
 }
 
-/** 商户详情（含附件） */
+/** 商户详情（含证照附件） */
 export async function getMerchantDetailApi(id: number) {
   return requestClient.post<MerchantDTO>('/ecs/merchant/detail', { id });
 }

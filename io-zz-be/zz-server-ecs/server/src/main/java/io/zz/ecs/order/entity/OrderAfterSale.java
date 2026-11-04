@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
-import io.zz.support.dao.entity.UpsertEntity;
+import io.zz.support.dao.entity.UpsertTenantEntity;
 import io.zz.support.dao.support.utils.BitMask;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -36,7 +36,7 @@ import java.util.function.Supplier;
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 @TableName(value = "order_after_sale", autoResultMap = true)
-public class OrderAfterSale extends UpsertEntity {
+public class OrderAfterSale extends UpsertTenantEntity {
 
     /** 售后单号前缀：与 MyBatis-Plus 雪花ID拼接成单号（{@code AS + IdWorker.getIdStr()}） */
     public static final String AFTER_SALE_NO_PREFIX = "AS";
@@ -58,6 +58,9 @@ public class OrderAfterSale extends UpsertEntity {
 
     /** 商户ID（merchant.id，冗余，便于按商户查售后） */
     private Long merchantId;
+
+    /** 门店ID（merchant_store.id，冗余，便于按门店查售后） */
+    private Long storeId;
 
     /** 售后类型，见 {@link Type} */
     private Type type;

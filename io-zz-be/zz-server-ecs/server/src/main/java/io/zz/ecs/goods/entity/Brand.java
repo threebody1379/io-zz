@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import io.zz.support.common.enums.EnableEnum;
-import io.zz.support.dao.entity.UpsertEntity;
+import io.zz.support.dao.entity.UpsertTenantEntity;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
@@ -20,7 +20,7 @@ import lombok.experimental.SuperBuilder;
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 @TableName(value = "goods_brand", autoResultMap = true)
-public class Brand extends UpsertEntity {
+public class Brand extends UpsertTenantEntity {
     @TableId(type = IdType.AUTO)
     private Long id;
 

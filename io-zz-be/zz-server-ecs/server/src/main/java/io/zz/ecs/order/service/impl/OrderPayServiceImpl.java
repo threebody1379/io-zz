@@ -13,6 +13,7 @@ import io.zz.ecs.pay.entity.PayOrder;
 import io.zz.ecs.pay.service.PayChannelService;
 import io.zz.ecs.pay.service.PayOrderQueryService;
 import io.zz.support.common.exception.Zssert;
+import io.zz.support.common.enums.Currency;
 import io.zz.support.common.web.WebOperator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -117,6 +118,7 @@ public class OrderPayServiceImpl implements OrderPayService {
         }
         orderService.upsert(OrderService.UpsertReq.builder()
                 .order(update)
+                .paymentWriteback(true)
                 .scene("支付成功回写")
                 .operator(WebOperator.SYS)
                 .build());
@@ -137,12 +139,13 @@ public class OrderPayServiceImpl implements OrderPayService {
                 .channelType(channelType)
                 .channelCode(Optional.ofNullable(payOrder.getChannelCode()).orElse(""))
                 .payScene(payOrder.getPayScene())
-                .storeNo(Optional.ofNullable(payOrder.getStoreNo()).orElse(""))
+                .merchantId(payOrder.getMerchantId())
+                .storeId(payOrder.getStoreId())
                 .payMethod(toPayMethod(channelType))
                 .status(OrderPayment.Status.SUCCESS)
                 .amount(amount)
                 .refundAmount(BigDecimal.ZERO)
-                .currency(Optional.ofNullable(order.getCurrency()).orElse(Order.Currency.CNY))
+                .currency(Optional.ofNullable(order.getCurrency()).orElse(Currency.CNY))
                 .channelOrderNo(Optional.ofNullable(payOrder.getChannelOrderNo()).orElse(""))
                 .payTime(payTime)
                 .orgId(order.getOrgId())
@@ -160,6 +163,8 @@ public class OrderPayServiceImpl implements OrderPayService {
     private void recordLog(OrderService.OrderDTO order, Order.Status toStatus, BigDecimal amount,
                            LocalDateTime payTime, String payNo) {
         orderLogService.record(OrderLogService.RecordReq.builder()
+                .refType(OrderLog.RefType.ORDER)
+                .refId(order.getId())
                 .orderId(order.getId())
                 .orderNo(order.getOrderNo())
                 .action(OrderLog.Action.PAY)

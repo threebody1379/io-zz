@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import io.zz.ecs.order.entity.OrderAfterSale;
 import io.zz.ecs.order.entity.OrderAfterSaleItem;
+import io.zz.ecs.order.processor.aftersale.OrderAfterSaleProcessor;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.req.IPageReq;
 import io.zz.support.dao.support.mysql.QueryWrapperHelper;
@@ -47,6 +48,14 @@ public interface OrderAfterSaleService {
     UpsertDTO upsert(UpsertReq upsertReq);
 
     /**
+     * 售后动作统一入口：按 {@link OrderAfterSaleProcessor.Action} 分发到对应处理器。
+     * <p>
+     * 动作参数放在 {@link ProcessReq#getParams()}，由各处理器通过
+     * {@link OrderAfterSaleProcessor.ProcessContext#params(Class)} 解析，新增动作不需要改请求模型。
+     */
+    OrderAfterSaleProcessor.ProcessResult process(ProcessReq processReq);
+
+    /**
      * 退款完成回写：将「退款中」的售后单推进到 COMPLETED，回填实际退款金额与退款单号。
      * <p>
      * 幂等：售后单已是终态（COMPLETED / CLOSED / REJECTED）时直接跳过；仅 REFUNDING 状态可回写。
@@ -68,6 +77,7 @@ public interface OrderAfterSaleService {
         String orderNo;
         Long memberId;
         Long merchantId;
+        Long storeId;
         OrderAfterSale.Type type;
         @CriteriaField(field = "type", operator = Operator.IN)
         Set<OrderAfterSale.Type> types;
@@ -125,6 +135,28 @@ public interface OrderAfterSaleService {
         Set<OrderAfterSale.Feature> disableFeatures;
 
         String scene;
+        WebOperator operator;
+    }
+
+    /**
+     * 售后动作请求：所有动作共用一套入参。
+     * <p>
+     * 只有定位售后单与分发动作需要的字段放在这里，各动作自己的业务参数统一放 {@link #params}，
+     * 由处理器自行解析（新增动作不需要改请求模型）。
+     */
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class ProcessReq {
+        /** 动作（必填） */
+        OrderAfterSaleProcessor.Action action;
+        /** 售后单ID（与 afterSaleNo 二选一；建单无需传） */
+        Long id;
+        /** 售后单号（与 id 二选一；建单无需传） */
+        String afterSaleNo;
+        /** 动作参数：请求体原样传入，处理器按需解析 */
+        Map<String, Object> params;
         WebOperator operator;
     }
 

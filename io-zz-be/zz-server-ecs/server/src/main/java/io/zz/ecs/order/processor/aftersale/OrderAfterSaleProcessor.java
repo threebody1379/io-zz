@@ -72,7 +72,10 @@ public interface OrderAfterSaleProcessor {
     @Getter
     @AllArgsConstructor
     enum Action {
+        /** 申请 / 建单：会员发起逆向交易，生成待审核售后单（复用既有 upsert 逻辑） */
+        APPLY("申请售后", ApplyAfterSaleProcessor.class, false),
         ;
+
         private final String desc;
         private final Class<? extends OrderAfterSaleProcessor> processor;
         private final boolean loadAfterSale;

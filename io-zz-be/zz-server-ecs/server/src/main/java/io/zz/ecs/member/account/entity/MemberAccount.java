@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import io.zz.support.common.enums.EnableEnum;
-import io.zz.support.dao.entity.UpsertEntity;
+import io.zz.support.dao.entity.UpsertTenantEntity;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
@@ -22,7 +22,7 @@ import java.math.BigDecimal;
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 @TableName(value = "member_account", autoResultMap = true)
-public class MemberAccount extends UpsertEntity {
+public class MemberAccount extends UpsertTenantEntity {
     @TableId(type = IdType.AUTO)
     private Long id;
 

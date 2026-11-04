@@ -175,6 +175,7 @@ public class CancelOrderProcessor extends AbstractOrderProcessor {
                 .orderNo(order.getOrderNo())
                 .memberId(order.getMemberId())
                 .merchantId(order.getMerchantId())
+                .storeId(order.getStoreId())
                 .type(OrderAfterSale.Type.CANCEL)
                 .reason(reason)
                 .payNo(paid ? firstPaidNo(order.getId()) : null)

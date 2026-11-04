@@ -5,6 +5,7 @@ import io.zz.ecs.pay.processor.PayOrderProcessor;
 import io.zz.ecs.pay.service.PayOrderQueryService.PayOrderDTO;
 import io.zz.ecs.pay.service.PayOrderService;
 import io.zz.support.common.exception.Zssert;
+import io.zz.support.common.enums.Currency;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -47,7 +48,8 @@ public class CreateOrderProcessor implements PayOrderProcessor {
                         .bizNo(param.getBizNo())
                         .tradeScene(param.getTradeScene())
                         .channelCode(param.getChannelCode())
-                        .storeNo(param.getStoreNo())
+                        .merchantId(param.getMerchantId())
+                        .storeId(param.getStoreId())
                         .terminalNo(param.getTerminalNo())
                         .cashierId(param.getCashierId())
                         .memberId(param.getMemberId())
@@ -82,8 +84,10 @@ public class CreateOrderProcessor implements PayOrderProcessor {
         private PayOrder.TradeScene tradeScene;
         /** 支付渠道编码（与 terminalNo 二选一：传终端时由终端绑定的渠道反查） */
         private String channelCode;
-        /** 门店编码：OFFLINE 时必填 */
-        private String storeNo;
+        /** 商户ID（merchant.id；传门店时由门店档案回查覆盖） */
+        private Long merchantId;
+        /** 门店ID（merchant_store.id，线下支付必填；pay 侧按 ID 回查门店档案与归属商户） */
+        private Long storeId;
         /** 终端号 / 设备号（线下收银台、自助机） */
         private String terminalNo;
         /** 收银员ID（线下） */
@@ -97,7 +101,7 @@ public class CreateOrderProcessor implements PayOrderProcessor {
         /** 应付金额（必填，大于0） */
         private BigDecimal amount;
         /** 币种（默认 CNY） */
-        private PayOrder.Currency currency;
+        private Currency currency;
         /** 渠道异步通知地址（为空时使用渠道配置里的 callbackUrl） */
         private String callbackUrl;
         /** 支付过期时间（默认建单后 30 分钟） */

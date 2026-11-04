@@ -11,6 +11,7 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum MerchantEventCode implements IEventCode {
     MERCHANT_UPSERTED("merchant-upserted", "商户变更"),
+    MERCHANT_STORE_UPSERTED("store-upserted", "门店变更"),
     ;
 
     private final String eventName;

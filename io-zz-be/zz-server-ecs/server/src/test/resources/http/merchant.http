@@ -1,4 +1,4 @@
-### 下拉选项（状态 / 商户类型 / 门店能力 / 附件用途 / 文件类型）
+### 下拉选项（状态 / 商户类型 / 附件归属类型 / 附件用途 / 文件类型）
 POST {{host}}/merchant/web-options
 Accept: application/json
 Content-Type: application/json
@@ -7,7 +7,7 @@ Authorization: Raw {}
 {
 }
 
-### 新增商户（含门头图与营业执照附件）
+### 新增商户主体（证照附件归商户，门店属性见 store.http）
 POST {{host}}/merchant/upsert
 Accept: application/json
 Content-Type: application/json
@@ -15,35 +15,14 @@ Authorization: Raw {}
 
 {
   "code": "M0001",
-  "name": "深圳南山店",
+  "name": "深圳南山连锁",
   "type": "SELF",
-  "logo": "https://oss.example.com/merchant/logo.png",
   "contactName": "张三",
   "phone": "0755-12345678",
-  "businessHours": "09:00-22:00",
-  "province": "广东省",
-  "provinceCode": "440000",
-  "city": "深圳市",
-  "cityCode": "440300",
-  "district": "南山区",
-  "districtCode": "440305",
-  "town": "粤海街道",
-  "townCode": "440305001",
-  "detail": "科技园南路 100 号",
-  "longitude": 113.943216,
-  "latitude": 22.546676,
-  "description": "旗舰店",
+  "description": "连锁总部",
   "priority": 0,
   "status": "ENABLE",
-  "enabledFeatures": ["SELF_PICKUP", "DELIVERY"],
   "attachments": [
-    {
-      "name": "门头图",
-      "usageType": "LOGO",
-      "fileType": "IMAGE",
-      "url": "https://oss.example.com/merchant/M0001-front.png",
-      "priority": 0
-    },
     {
       "name": "营业执照",
       "usageType": "LICENSE",
@@ -76,7 +55,7 @@ Authorization: Raw {}
   "attachments": []
 }
 
-### 商户列表（带附件）
+### 商户列表（带证照附件）
 POST {{host}}/merchant/list
 Accept: application/json
 Content-Type: application/json

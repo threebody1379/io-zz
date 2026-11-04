@@ -18,6 +18,8 @@ import { cachedWebOptions, ENABLE_STATUS_OPTIONS } from '../common';
 
 import type { GoodsAttachmentDTO, GoodsAttachmentInput } from './goods-attachment';
 
+import type { OrderDeliveryType, OrderItemType } from './order';
+
 /** web-options 缓存路径 */
 const OPTIONS_PATH = '/ecs/goods/sku/web-options';
 
@@ -46,6 +48,10 @@ export interface GoodsSkuDTO extends BaseDTO {
   code?: string;
   /** SKU名称（含规格，如 iPhone15 黑色 256G） */
   name: string;
+  /** 商品类型：PHYSICAL 实物 / VIRTUAL 虚拟 */
+  type?: OrderItemType;
+  /** 支持的履约方式（JSON 数组，存 DeliveryType 编码；空表示按商品类型缺省） */
+  deliveryMethods?: OrderDeliveryType[];
   /** 所属SPU ID */
   spuId?: number;
   /** 所属SPU名称（冗余） */

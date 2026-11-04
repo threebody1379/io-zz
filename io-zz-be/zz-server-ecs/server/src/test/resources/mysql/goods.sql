@@ -142,6 +142,8 @@ CREATE TABLE `goods_sku`
     `status`        varchar(16)   not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
     `org_id`        bigint        null comment '所属组织ID',
     `org_name`      varchar(64)   null comment '所属组织名称',
+    `type`          varchar(16)   not null default 'PHYSICAL' comment '商品类型：PHYSICAL 实物 / VIRTUAL 虚拟',
+    `delivery_methods` json          null comment '支持的履约方式（JSON 数组，存 DeliveryType 编码：EXPRESS 快递/PICKUP 自提/VERIFY 核销/VIRTUAL 虚拟；空表示按商品类型缺省）',
 
     `tenant_id`   bigint        not null default 0 comment '租户',
     `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
@@ -173,7 +175,6 @@ CREATE TABLE `goods_attr_ref`
     `attr_name`  varchar(128)  not null default '' comment '属性名称（冗余）',
     `attr_value` varchar(512)  not null default '' comment '属性值（SELECT/MULTI_SELECT 存选项 code；INPUT 存手工文本）',
 
-    `tenant_id`   bigint        not null default 0 comment '租户',
     `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
     `ext`         json          null comment '额外信息, 使用json便于查询',
     `creator_id`  bigint        not null comment '创建者id',
@@ -183,8 +184,7 @@ CREATE TABLE `goods_attr_ref`
     `modifier`    varchar(64)   null comment '更新者',
     `modify_time` datetime(3)   not null default current_timestamp(3) on update current_timestamp(3),
     KEY `idx_goods_attr_ref_ref` (`ref_type`, `ref_id`),
-    KEY `idx_goods_attr_ref_attr_id` (`attr_id`),
-    KEY `idx_goods_attr_ref_tenant` (`tenant_id`)
+    KEY `idx_goods_attr_ref_attr_id` (`attr_id`)
 ) COMMENT ='商品属性关联值（通用：属性定义挂到 CATEGORY/SPU/SKU 上的实际取值）';
 
 -- 商品附件：上传的图片 / 视频等文件，直接归属某个对象（biz_type=SPU/SKU/CATEGORY + ref_id）。
@@ -200,7 +200,6 @@ CREATE TABLE `goods_attachment`
     `priority`    int           not null default 0 comment '显示顺序（升序）',
     `status`      varchar(16)   not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
 
-    `tenant_id`   bigint        not null default 0 comment '租户',
     `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
     `ext`         json          null comment '额外信息, 使用json便于查询',
     `creator_id`  bigint        not null comment '创建者id',
@@ -210,6 +209,5 @@ CREATE TABLE `goods_attachment`
     `modifier`    varchar(64)   null comment '更新者',
     `modify_time` datetime(3)   not null default current_timestamp(3) on update current_timestamp(3),
     KEY `idx_goods_attachment_ref` (`ref_type`, `ref_id`),
-    KEY `idx_goods_attachment_status` (`status`),
-    KEY `idx_goods_attachment_tenant` (`tenant_id`)
+    KEY `idx_goods_attachment_status` (`status`)
 ) COMMENT ='商品附件（图片/视频等，直接归属 SPU/SKU/CATEGORY）';

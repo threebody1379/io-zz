@@ -1,5 +1,7 @@
 package io.zz.ecs.pay.channel.impl.wechat;
 
+import io.zz.ecs.merchant.dao.MerchantStoreMapper;
+import io.zz.ecs.merchant.entity.MerchantStore;
 import io.zz.ecs.pay.entity.PayChannel;
 import io.zz.ecs.pay.entity.PayOrder;
 import io.zz.ecs.pay.entity.PayRefund;
@@ -11,6 +13,7 @@ import io.zz.support.common.exception.BusinessException;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.json.JsonUtil;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
@@ -38,7 +41,16 @@ import java.util.Optional;
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class WechatPayChannelProcessor implements PayChannelProcessor {
+
+    private final MerchantStoreMapper merchantStoreMapper;
+
+    /** 按支付单的门店ID回查门店档案（编码即渠道门店号；支付单不落编码 / 名称快照） */
+    private MerchantStore store(PayOrder order) {
+        return order.getStoreId() == null || order.getStoreId() <= 0
+                ? null : merchantStoreMapper.selectById(order.getStoreId());
+    }
 
     private static final String DEFAULT_BASE_URL = "https://api.mch.weixin.qq.com";
     private static final String CURRENCY = "CNY";
@@ -288,6 +300,9 @@ public class WechatPayChannelProcessor implements PayChannelProcessor {
 
     /**
      * 线下场景信息：付款码支付要求上报客户端IP，终端号与门店用于风控与对账。
+     * <p>
+     * 支付单只存 store_id，门店号（{@code store_info.id}）与名称按 ID 回查 merchant_store，
+     * 不再依赖支付单上的编码 / 名称快照。
      */
     private Map<String, Object> sceneInfo(PayOrder order) {
         Map<String, Object> scene = new LinkedHashMap<>();
@@ -296,12 +311,13 @@ public class WechatPayChannelProcessor implements PayChannelProcessor {
         if (StringUtils.hasText(order.getTerminalNo())) {
             scene.put("device_id", order.getTerminalNo());
         }
-        if (StringUtils.hasText(order.getStoreNo())) {
-            Map<String, Object> store = new LinkedHashMap<>();
-            store.put("id", order.getStoreNo());
-            store.put("name", Optional.ofNullable(order.getOrgName()).orElse(order.getStoreNo()));
-            store.put("address", Optional.ofNullable(order.getStoreNo()).orElse(""));
-            scene.put("store_info", store);
+        MerchantStore store = store(order);
+        if (store != null && StringUtils.hasText(store.getCode())) {
+            Map<String, Object> storeInfo = new LinkedHashMap<>();
+            storeInfo.put("id", store.getCode());
+            storeInfo.put("name", Optional.ofNullable(store.getName())
+                    .filter(StringUtils::hasText).orElse(store.getCode()));
+            scene.put("store_info", storeInfo);
         }
         return scene;
     }

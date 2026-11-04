@@ -1,14 +1,20 @@
 package io.zz.ecs.goods.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
 import io.zz.support.common.enums.EnableEnum;
-import io.zz.support.dao.entity.UpsertEntity;
+import io.zz.support.dao.entity.UpsertTenantEntity;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
 import java.math.BigDecimal;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 
 /**
  * 商品 SKU（库存量单位）实体。
@@ -22,7 +28,7 @@ import java.math.BigDecimal;
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 @TableName(value = "goods_sku", autoResultMap = true)
-public class Sku extends UpsertEntity {
+public class Sku extends UpsertTenantEntity {
     @TableId(type = IdType.AUTO)
     private Long id;
 
@@ -65,9 +71,73 @@ public class Sku extends UpsertEntity {
     /** 状态：ENABLE / DISABLE */
     private EnableEnum status;
 
+    /** 商品类型：PHYSICAL 实物 / VIRTUAL 虚拟（缺省实物） */
+    @Builder.Default
+    private ProductType type = ProductType.PHYSICAL;
+
+    /**
+     * 支持的履约方式（{@link DeliveryType} 枚举列表，JSON 数组按枚举 name 持久化，
+     * 如 ["EXPRESS","PICKUP","VERIFY"]；与 {@code goods_attr.scopes} 的枚举数组同一处理方式）。
+     * <p>
+     * 空（未声明）表示按商品类型缺省：虚拟商品恒 VIRTUAL，实物默认 EXPRESS/PICKUP/VERIFY。
+     * 下单流程据此校验并选择每行履约方式，取代原先「按商品类型硬推导」的逻辑；
+     * 该字段由 SKU 显式声明，使「某 SKU 仅支持部分履约方式」成为可配置能力。
+     */
+    @TableField(value = "delivery_methods", typeHandler = Jackson3TypeHandler.class)
+    private List<DeliveryType> deliveryMethods;
+
+    /** 是否显式声明了可用履约方式（声明后严格按此集合校验，不再回退类型缺省） */
+    public boolean hasDeliveryMethods() {
+        return deliveryMethods != null && !deliveryMethods.isEmpty();
+    }
+
+    /** 可用履约方式集合（去重去空，枚举专用 EnumSet，便于下单流程快速判断） */
+    public Set<DeliveryType> getDeliveryMethodSet() {
+        EnumSet<DeliveryType> set = EnumSet.noneOf(DeliveryType.class);
+        if (deliveryMethods != null) {
+            deliveryMethods.stream().filter(Objects::nonNull).forEach(set::add);
+        }
+        return set;
+    }
+
     /** 所属组织ID（冗余，便于数据隔离与展示） */
     private Long orgId;
 
     /** 所属组织名称 */
     private String orgName;
+
+    /**
+     * 商品类型：实物 / 虚拟。
+     * <p>
+     * 是 {@code goods_sku.type} 与 {@code order_item.item_type}（下单时快照）共同的取值来源；
+     * MyBatis 按枚举 name 持久化。
+     */
+    @Getter
+    @AllArgsConstructor
+    public enum ProductType {
+        PHYSICAL("实物商品"),
+        VIRTUAL("虚拟商品"),
+        ;
+
+        private final String desc;
+    }
+
+    /**
+     * 履约方式：决定某一行 / 某一个 SKU 怎么交付。
+     * <p>
+     * 作为商品域的权威枚举：SKU 通过 {@code deliveryMethods} 声明其支持的履约方式，
+     * 订单行据此校验与选取；{@code VIRTUAL} 只用于虚拟商品行。
+     * 原定义于 {@code Order} 内部，因「可用履约方式」本质是 SKU 的能力而迁移至此。
+     */
+    @Getter
+    @AllArgsConstructor
+    public enum DeliveryType {
+        EXPRESS("快递发货"),
+        PICKUP("门店自提"),
+        VERIFY("到店核销"),
+        VIRTUAL("虚拟发货"),
+        ;
+
+        private final String desc;
+    }
 }

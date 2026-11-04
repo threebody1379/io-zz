@@ -94,6 +94,7 @@ CREATE TABLE `member_account_trans`
     `trans_no`        VARCHAR(64)  NOT NULL DEFAULT '' COMMENT '交易流水号（唯一）',
     `biz_type`        VARCHAR(32)  NOT NULL DEFAULT '' COMMENT '业务类型：CHECKIN/CONSUMPTION/SUBTRACT/REFUND/ADJUST',
     `biz_no`          VARCHAR(128) NOT NULL DEFAULT '' COMMENT '业务单号（如签到记录号、订单号）',
+    `biz_unique_key`  VARCHAR(320) GENERATED ALWAYS AS (IF(`biz_no` = '', NULL, CONCAT(`account_id`, ':', `biz_type`, ':', `biz_no`, ':', `direction`))) STORED COMMENT '资金流水幂等键：空 bizNo 不参与唯一',
     `direction`       VARCHAR(16)  NOT NULL DEFAULT '' COMMENT '交易方向：IN-进项 / OUT-出项',
     `amount`          DECIMAL(14, 2) NOT NULL DEFAULT 0.00 COMMENT '交易金额（恒为正数，方向由 direction 表达）',
     `before_snapshot` json          null comment '交易前金额快照 {total,available,frozen,cumulative}',
@@ -104,7 +105,6 @@ CREATE TABLE `member_account_trans`
     `org_id`      bigint        null comment '所属组织ID',
     `org_name`    varchar(64)   null comment '所属组织名称',
 
-    `tenant_id`   bigint        not null default 0 comment '租户',
     `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
     `ext`         json          null comment '额外信息, 使用json便于查询',
     `creator_id`  bigint        not null comment '创建者id',
@@ -114,6 +114,7 @@ CREATE TABLE `member_account_trans`
     `modifier`    varchar(64)   null comment '更新者',
     `modify_time` datetime(3)   not null default current_timestamp(3) on update current_timestamp(3),
     UNIQUE KEY `uk_member_account_trans_no` (`trans_no`),
+    UNIQUE KEY `uk_member_account_trans_biz` (`biz_unique_key`),
     KEY `idx_member_account_trans_account` (`account_id`, `id`),
     KEY `idx_member_account_trans_member` (`member_id`, `id`),
     KEY `idx_member_account_trans_biz` (`account_id`, `biz_type`, `biz_no`)
@@ -137,7 +138,6 @@ CREATE TABLE `member_account_freeze`
     `org_id`      bigint        null comment '所属组织ID',
     `org_name`    varchar(64)   null comment '所属组织名称',
 
-    `tenant_id`   bigint        not null default 0 comment '租户',
     `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
     `ext`         json          null comment '额外信息, 使用json便于查询',
     `creator_id`  bigint        not null comment '创建者id',
@@ -172,7 +172,6 @@ CREATE TABLE `member_address`
     `org_id`      bigint        null comment '所属组织ID',
     `org_name`    varchar(64)   null comment '所属组织名称',
 
-    `tenant_id`   bigint        not null default 0 comment '租户',
     `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
     `ext`         json          null comment '额外信息, 使用json便于查询',
     `creator_id`  bigint        not null comment '创建者id',
@@ -197,7 +196,6 @@ CREATE TABLE `member_invoice_title`
     `org_id`      bigint        null comment '所属组织ID',
     `org_name`    varchar(64)   null comment '所属组织名称',
 
-    `tenant_id`   bigint        not null default 0 comment '租户',
     `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
     `ext`         json          null comment '额外信息, 使用json便于查询',
     `creator_id`  bigint        not null comment '创建者id',

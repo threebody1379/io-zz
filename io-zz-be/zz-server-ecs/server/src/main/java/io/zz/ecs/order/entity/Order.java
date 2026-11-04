@@ -3,8 +3,10 @@ package io.zz.ecs.order.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import io.zz.support.dao.entity.UpsertEntity;
+import io.zz.support.common.enums.Currency;
+import io.zz.support.dao.entity.UpsertTenantEntity;
 import io.zz.support.dao.mybatisplus.plugins.encrypt.EncryptField;
+import io.zz.ecs.goods.entity.Sku;
 import io.zz.support.dao.support.utils.BitMask;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -16,6 +18,7 @@ import lombok.experimental.SuperBuilder;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.EnumSet;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -24,8 +27,8 @@ import java.util.function.Supplier;
  * <p>
  * 主表只承载订单级信息与汇总额度，行级金额下沉到 {@link OrderItem}，
  * 优惠明细在 {@link OrderDiscount}，收款记录在 {@link OrderPayment}；
- * 商户 / 门店档案在 {@code io.zz.ecs.merchant} 模块，本表只存 {@link #merchantId}；
- * 门店编码 / 名称不冗余（改名会让快照失真），展示与支付取编码时按 ID 回查商户档案。
+ * 商户 / 门店档案在 {@code io.zz.ecs.merchant} 模块，本表同时存 {@link #merchantId}（归属 / 结算）
+ * 与 {@link #storeId}（履约 / 对账 / 渠道门店号）；编码与名称不冗余，展示时按 ID 回查档案。
  * <p>
  * 表名 {@code order} 是 MySQL 保留字，{@code @TableName} 必须带反引号，否则生成的 SQL 语法错误。
  * 金额口径：totalAmount = itemAmount + freightAmount；payAmount = totalAmount - discountAmount；
@@ -37,7 +40,7 @@ import java.util.function.Supplier;
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 @TableName(value = "`order`", autoResultMap = true)
-public class Order extends UpsertEntity {
+public class Order extends UpsertTenantEntity {
 
     /** 订单号前缀：与 MyBatis-Plus 雪花ID拼接成单号（{@code OD + IdWorker.getIdStr()}） */
     public static final String ORDER_NO_PREFIX = "OD";
@@ -48,22 +51,23 @@ public class Order extends UpsertEntity {
     /** 订单号（唯一，后端生成；创建后不可变） */
     private String orderNo;
 
-    /** 订单类型，见 {@link OrderType} */
-    private OrderType orderType;
-
     /** 订单来源平台，见 {@link Platform}（当前仅 SELF 自有商城） */
     private Platform sourcePlatform;
 
-    /** 下单入口，见 {@link SourceChannel}（小程序 / APP / H5 / 线下 POS / 后台代客下单） */
-    private SourceChannel sourceChannel;
-
     /**
-     * 商户ID（merchant.id）。
+     * 商户ID（merchant.id）：归属与结算主体。
      * <p>
-     * 只存 ID：门店编码 / 名称以商户档案为准，展示时按 ID 回查；线下订单发起支付时需要的门店编码
-     * （{@code pay_order.store_no}）也由支付侧按 ID 取，不在本表冗余（改名不会留下失真快照）。
+     * 商户编码 / 名称以档案为准，展示时按 ID 回查，不冗余（改名不会留下失真快照）。
      */
     private Long merchantId;
+
+    /**
+     * 门店ID（merchant_store.id）：履约、对账与线下支付门店归属。
+     * <p>
+     * 线下支付渠道需要的门店号由支付侧按此 ID 回查 {@code merchant_store.code}，
+     * 支付单只存门店ID，不冗余编码与名称。
+     */
+    private Long storeId;
 
     /**
      * 会员ID（member.id）。
@@ -75,9 +79,6 @@ public class Order extends UpsertEntity {
 
     /** 交易场景：线上 / 线下门店（对齐 pay_order.trade_scene） */
     private TradeScene tradeScene;
-
-    /** 履约方式，见 {@link DeliveryType}（与交易场景正交：线上下单也可以门店自提） */
-    private DeliveryType deliveryType;
 
     /** 收银终端号（线下 POS 下单快照，线上为空） */
     private String terminalNo;
@@ -209,33 +210,17 @@ public class Order extends UpsertEntity {
     }
 
     /**
-     * 订单类型：决定履约方式（发货 / 核销 / 入住 / 出行）。
-     * <p>
-     * 一个平台可以产多种类型（如美团既有外卖也有到店），类型与来源平台正交，分开放两个字段。
-     */
-    @Getter
-    @AllArgsConstructor
-    public enum OrderType {
-        PHYSICAL("实物商品"),
-        VIRTUAL("虚拟商品"),
-        HOTEL("酒店住宿"),
-        TICKET("门票玩乐"),
-        FLIGHT("机票火车票"),
-        FOOD("餐饮外卖"),
-        EXCHANGE("换货"),
-        OTHER("其它"),
-        ;
-        private final String desc;
-    }
-
-    /**
      * 订单状态。
      * <p>
      * 主流程：PENDING → PAID → FULFILLING / SHIPPED → COMPLETED；
      * 预售 / 定金场景：PENDING → PARTIAL_PAID（定金已付、待补尾款）→ PAID；
-     * 逆向：PENDING / PARTIAL_PAID → CANCELLED / CLOSED（超时关闭，已收款项走退款），
-     * 已支付订单走退款 REFUNDING → REFUNDED。
+     * 逆向：PENDING / PARTIAL_PAID → CANCELLED / CLOSED（超时关闭，已收款项走取消售后单退款），
+     * 已支付订单走退款 REFUNDING → REFUNDED；其中 COMPLETED 是履约终态但不是资金终态，
+     * 售后退货退款同样可以进入 REFUNDING，准入集合见 {@link #refundAllowedFrom()}。
      * 虚拟 / 酒店 / 旅游类没有发货环节，用 FULFILLING 表达履约中（入住 / 出行 / 核销）。
+     * <p>
+     * 履约态（FULFILLING / SHIPPED / COMPLETED）由各行 {@link OrderItem.FulfillStatus} 聚合得出，
+     * 只由 FULFILL 动作写入：同一订单允许部分行先完成履约。
      * <p>
      * 部分支付不是「已支付」：款项未齐不能发货 / 履约，但已收款可退，
      * 金额口径看 {@code paidAmount} / {@code payAmount}，支付维度看 {@link PayStatus#PARTIAL}。
@@ -291,9 +276,24 @@ public class Order extends UpsertEntity {
             return this == PENDING || this == PARTIAL_PAID;
         }
 
-        /** 是否终态（终态订单不再接受支付 / 发货 / 取消等动作） */
+        /**
+         * 是否履约 / 交易终态：不再接受支付 / 发货 / 取消等正向动作，也拒绝管理端改单。
+         * <p>
+         * COMPLETED 属于此类，但资金逆向不受此限制（售后退货退款常见于已完成订单）：
+         * 退款准入走 {@link #refundAllowedFrom()}，由 {@code OrderServiceImpl#upsert} 的退款动作白名单放行。
+         */
         public boolean isFinal() {
             return this == COMPLETED || this == CANCELLED || this == CLOSED || this == REFUNDED;
+        }
+
+        /**
+         * 可发起 / 继续退款的状态（资金逆向准入集合），不按 {@link #isFinal()} 判定。
+         * <p>
+         * 与 {@link #REFUNDING} 的 {@link #getPrev()} 保持一致，另含 REFUNDING 自身以支持分次退款
+         * （状态不变，不触发 CAS）；未付齐的 PARTIAL_PAID 应先走取消售后单，不在此集合内。
+         */
+        public static Set<Status> refundAllowedFrom() {
+            return EnumSet.of(PAID, FULFILLING, SHIPPED, COMPLETED, REFUNDING);
         }
     }
 
@@ -325,48 +325,12 @@ public class Order extends UpsertEntity {
     }
 
     /**
-     * 履约方式：决定订单怎么交付，与 {@link TradeScene} 正交
+     * 履约方式：决定某一行怎么交付，与 {@link TradeScene} 正交
      * （线上交易也可以门店自提，线下交易也可能只是到店核销）。
+     * <p>
+     * 枚举复用在 {@link OrderItem#deliveryType} 上，是行级权威口径；{@code VIRTUAL} 只用于虚拟商品行。
+     * 主表 {@link #deliveryType} 只是聚合后的展示值，不代表混合订单只有一种交付方式。
      */
-    @Getter
-    @AllArgsConstructor
-    public enum DeliveryType {
-        EXPRESS("快递发货"),
-        PICKUP("门店自提"),
-        VERIFY("到店核销"),
-        VIRTUAL("虚拟发货"),
-        ;
-        private final String desc;
-    }
-
-    /**
-     * 下单入口：用户 / 收银员从哪儿下的单，与 {@link Platform}（渠道平台）正交。
-     */
-    @Getter
-    @AllArgsConstructor
-    public enum SourceChannel {
-        MINI_APP("微信小程序"),
-        APP("APP"),
-        H5("H5"),
-        WEB("网页"),
-        POS("线下收银台"),
-        ADMIN("后台代客下单"),
-        OTHER("其它"),
-        ;
-        private final String desc;
-    }
-
-    /**
-     * 币种（对齐 PayOrder.Currency），当前仅支持人民币。
-     */
-    @Getter
-    @AllArgsConstructor
-    public enum Currency {
-        CNY("人民币"),
-        ;
-        private final String desc;
-    }
-
     /**
      * 特性位。
      */

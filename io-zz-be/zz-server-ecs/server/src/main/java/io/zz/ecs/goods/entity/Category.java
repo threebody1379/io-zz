@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import io.zz.support.common.enums.EnableEnum;
-import io.zz.support.dao.entity.UpsertEntity;
+import io.zz.support.dao.entity.UpsertTenantEntity;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
@@ -21,7 +21,7 @@ import lombok.experimental.SuperBuilder;
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 @TableName(value = "goods_category", autoResultMap = true)
-public class Category extends UpsertEntity {
+public class Category extends UpsertTenantEntity {
     @TableId(type = IdType.AUTO)
     private Long id;
 

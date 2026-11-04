@@ -18,3 +18,4 @@ export * from './order';
 export * from './pay-channel';
 export * from './pay-order';
 export * from './pay-refund';
+export * from './store';

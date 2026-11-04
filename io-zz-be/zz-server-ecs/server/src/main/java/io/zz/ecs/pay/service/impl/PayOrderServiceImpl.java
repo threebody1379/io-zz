@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import io.zz.ecs.merchant.dao.MerchantStoreMapper;
+import io.zz.ecs.merchant.entity.MerchantStore;
 import io.zz.ecs.pay.channel.PayChannelProcessor;
 import io.zz.ecs.pay.dao.PayOrderMapper;
 import io.zz.ecs.pay.dao.PayRefundMapper;
@@ -19,6 +21,7 @@ import io.zz.ecs.pay.service.PayOrderQueryService;
 import io.zz.ecs.pay.service.PayOrderQueryService.PayOrderDTO;
 import io.zz.ecs.pay.service.PayOrderService;
 import io.zz.ecs.pay.service.PayRequestLogService;
+import io.zz.support.common.enums.Currency;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
@@ -61,6 +64,7 @@ public class PayOrderServiceImpl extends ServiceImpl<PayOrderMapper, PayOrder> i
     private final PayOrderQueryService payOrderQueryService;
     private final PayRequestLogService payRequestLogService;
     private final PayRefundMapper payRefundMapper;
+    private final MerchantStoreMapper merchantStoreMapper;
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
@@ -86,8 +90,9 @@ public class PayOrderServiceImpl extends ServiceImpl<PayOrderMapper, PayOrder> i
             //   存在待支付单据   -> 直接复用（重复提交 / 前端重试 / 消息重投）；
             //   已存在收款单据   -> 拒绝，避免同一业务单重复收款；
             //   只剩失败 / 已关闭 -> 属于重新支付，允许开出新单据。
-            // 这里用应用层判定而不是 DB 唯一键：重新支付必须允许产生新单据，唯一键会把这条路径一起堵死。
-            // 并发场景由 /pay/order/process 的分布式锁按 bizType+bizNo 串行化兜底
+            // 重新支付必须允许产生新单据，故唯一键只对「非终态单据」生效（active_biz_key 生成列），
+            // 关单 / 失败后该列变 NULL 即可重新开单。并发撞键由下方 DuplicateKeyException 回查复用兜底，
+            // 不再依赖 /pay/order/process 的分布式锁（内部调用会绕过它）
             List<PayOrderDTO> bizOrders = payOrderQueryService.list(PayOrderQueryService.ListReq.builder()
                     .bizType(order.getBizType())
                     .bizNo(order.getBizNo())
@@ -152,15 +157,28 @@ public class PayOrderServiceImpl extends ServiceImpl<PayOrderMapper, PayOrder> i
             order.setChannelCode(channel.getCode());
             // 渠道场景快照：主扫即 NATIVE，决定 prepay 返回二维码还是唤起参数
             order.setPayScene(channel.getScene());
-            // 线下门店支付必须归属门店，线上默认为 ONLINE
+            // 线上默认为 ONLINE；门店与商户归属在建单时按档案归一，只落 ID、不存编码与名称快照
             order.setTradeScene(Optional.ofNullable(order.getTradeScene())
                     .orElse(PayOrder.TradeScene.ONLINE));
+            if (order.getStoreId() != null && order.getStoreId() > 0) {
+                MerchantStore store = merchantStoreMapper.selectById(order.getStoreId());
+                Zssert.checkNonNull(store, ResultCode.ENTITY_NOT_FOUND, "门店不存在");
+                Zssert.check(!Objects.equals(EnableEnum.DISABLE, store.getStatus()),
+                        ResultCode.INVALID_PARAMS, "门店[{}]已停用", store.getName());
+                // 以门店档案为准：归属商户 / 组织由门店带出，调用方传值不覆盖
+                order.setMerchantId(store.getMerchantId());
+                if (order.getOrgId() == null) {
+                    order.setOrgId(store.getOrgId());
+                    order.setOrgName(store.getOrgName());
+                }
+            }
             if (order.getTradeScene() == PayOrder.TradeScene.OFFLINE) {
-                Zssert.checkStringNotEmpty(order.getStoreNo(), "线下支付的 storeNo 不能为空");
+                Zssert.check(order.getStoreId() != null && order.getStoreId() > 0,
+                        ResultCode.INVALID_PARAMS, "线下支付必须关联门店（storeId）");
             }
             order.setPaidAmount(BigDecimal.ZERO);
             order.setRefundAmount(BigDecimal.ZERO);
-            order.setCurrency(Optional.ofNullable(order.getCurrency()).orElse(PayOrder.Currency.CNY));
+            order.setCurrency(Optional.ofNullable(order.getCurrency()).orElse(Currency.CNY));
             order.setStatus(PayOrder.Status.INIT);
             order.setChannelOrderNo("");
             order.setExpireTime(Optional.ofNullable(order.getExpireTime())
@@ -174,7 +192,22 @@ public class PayOrderServiceImpl extends ServiceImpl<PayOrderMapper, PayOrder> i
                 order.setOrgName(req.getOperator().getOperatorOrgName());
             }
             isChanged = true;
-            save(order);
+            try {
+                save(order);
+            } catch (org.springframework.dao.DuplicateKeyException e) {
+                // 并发重复建单被 active_biz_key 唯一键兜住：回查同一业务单仍在等待付款的单据复用
+                log.info("支付单并发建单冲突，回查复用: bizType={}, bizNo={}",
+                        order.getBizType(), order.getBizNo());
+                PayOrderDTO concurrent = payOrderQueryService.list(PayOrderQueryService.ListReq.builder()
+                                .bizType(order.getBizType())
+                                .bizNo(order.getBizNo())
+                                .build())
+                        .stream()
+                        .filter(x -> !x.getStatus().isFinal())
+                        .max(Comparator.comparing(PayOrderDTO::getId))
+                        .orElseThrow(() -> ResultCode.INVALID_PARAMS.toException("支付单创建冲突，请重试"));
+                return UpsertDTO.builder().order(concurrent).build();
+            }
         } else {
             // 更新：状态流转带 CAS 前置状态，只写非空字段，未传的字段保持原值
             LambdaUpdateWrapper<PayOrder> wrapper = Wrappers.<PayOrder>lambdaUpdate()
@@ -282,14 +315,17 @@ public class PayOrderServiceImpl extends ServiceImpl<PayOrderMapper, PayOrder> i
     /**
      * 动作统一入口：加载支付单后按 Action 取对应处理器，处理器共用同一个 ProcessContext。
      * <p>
-     * 所有动作在同一个事务内执行（含渠道交互与状态流转），处理器抛错整体回滚，
-     * 但渠道请求 / 通知日志是独立事务，不会因业务回滚而丢失。
+     * 渠道交互是同步 HTTP（连接 5s / 请求 15s），不能包在数据库事务里：这里不开事务，
+     * 处理器的写库动作由各自 upsert / record 的短事务提交，渠道请求日志仍走 REQUIRES_NEW 独立事务；
+     * 状态推进统一由 upsert 的 allowedFrom CAS 保证并发安全。
+     * <p>
+     * 例外：REFUND_EXECUTE 需要 for update 串行化「额度校验 → 出款 → 回写」，事务由
+     * RefundExecuteProcessor 自己开启，避免把行锁范围扩散到其它动作。
      * <p>
      * 建单（CREATE）尚无支付单可加载；以退款单定位的动作（REFUND_EXECUTE）不预加载支付单，
      * 退款单校验与支付单加载由处理器自行完成。
      */
     @Override
-    @Transactional(rollbackFor = Throwable.class)
     public PayOrderProcessor.ProcessResult process(ProcessReq req) {
         Zssert.checkNonNull(req, "处理请求不能为空");
         PayOrderProcessor.Action action = Optional.ofNullable(req.getAction())

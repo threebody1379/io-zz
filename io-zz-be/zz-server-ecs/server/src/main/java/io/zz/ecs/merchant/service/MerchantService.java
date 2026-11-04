@@ -10,7 +10,6 @@ import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.req.IPageReq;
 import io.zz.support.dao.support.mysql.QueryWrapperHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
-import io.zz.support.dao.support.utils.BitMask;
 import io.zz.support.dao.support.wrapper.CriteriaField;
 import io.zz.support.dao.support.wrapper.Operator;
 import lombok.AllArgsConstructor;
@@ -25,7 +24,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 商户 / 门店维护。请求/返回模型一律定义在 Service 接口内部，Controller 只定义自己的 HTTP 请求体并 toReq() 转换。
+ * 商户主体维护（结算 / 资质 / 组织归属）。经营地点与门店属性见 {@link MerchantStoreService}。
+ * 请求/返回模型一律定义在 Service 接口内部，Controller 只定义自己的 HTTP 请求体并 toReq() 转换。
  */
 public interface MerchantService {
 
@@ -50,7 +50,7 @@ public interface MerchantService {
         // 属性名 ids ≠ 列名 id，必须显式映射；集合默认 IN
         @CriteriaField(field = "id", operator = Operator.IN)
         Set<Long> ids;
-        // 商户 / 门店编码等值
+        // 商户编码等值
         String code;
         // 名称模糊匹配
         @CriteriaField(field = "name", operator = Operator.LIKE)
@@ -102,12 +102,9 @@ public interface MerchantService {
     class UpsertReq {
         Merchant merchant;
         /**
-         * 附件全量覆盖：null 表示不修改，空列表表示清空
+         * 商户级附件（证照）全量覆盖：null 表示不修改，空列表表示清空
          */
         List<MerchantAttachment> attachments;
-
-        Set<Merchant.Feature> enableFeatures;
-        Set<Merchant.Feature> disableFeatures;
 
         String scene;
         WebOperator operator;
@@ -127,10 +124,7 @@ public interface MerchantService {
     @NoArgsConstructor
     @EqualsAndHashCode(callSuper = true)
     class MerchantDTO extends Merchant {
+        /** 商户级附件（营业执照 / 经营许可证等） */
         private List<MerchantAttachment> attachments;
-
-        public Set<Merchant.Feature> getFeatures() {
-            return BitMask.getEnabledBitMasks(Merchant.Feature.values(), getFeature());
-        }
     }
 }

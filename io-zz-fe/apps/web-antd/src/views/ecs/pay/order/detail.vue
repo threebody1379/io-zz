@@ -350,9 +350,9 @@ watch(
               </div>
             </div>
             <div>
-              <div class="text-xs text-muted-foreground">门店编码</div>
+              <div class="text-xs text-muted-foreground">商户ID / 门店ID</div>
               <div class="mt-1 break-all text-sm">
-                {{ detailData.storeNo || '-' }}
+                {{ detailData.merchantId ?? '-' }} / {{ detailData.storeId ?? '-' }}
               </div>
             </div>
             <div>

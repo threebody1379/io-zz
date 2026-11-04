@@ -1,5 +1,7 @@
 package io.zz.ecs.pay.channel.impl.alipay;
 
+import io.zz.ecs.merchant.dao.MerchantStoreMapper;
+import io.zz.ecs.merchant.entity.MerchantStore;
 import io.zz.ecs.pay.entity.PayChannel;
 import io.zz.ecs.pay.entity.PayOrder;
 import io.zz.ecs.pay.entity.PayRefund;
@@ -11,6 +13,7 @@ import io.zz.support.common.exception.BusinessException;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.json.JsonUtil;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
@@ -39,7 +42,16 @@ import java.util.TreeMap;
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class AlipayPayChannelProcessor implements PayChannelProcessor {
+
+    private final MerchantStoreMapper merchantStoreMapper;
+
+    /** 按支付单的门店ID回查门店档案（编码即渠道门店号；支付单不落编码 / 名称快照） */
+    private MerchantStore store(PayOrder order) {
+        return order.getStoreId() == null || order.getStoreId() <= 0
+                ? null : merchantStoreMapper.selectById(order.getStoreId());
+    }
 
     private static final String DEFAULT_GATEWAY = "https://openapi.alipay.com/gateway.do";
     private static final String SUCCESS_CODE = "10000";
@@ -116,9 +128,10 @@ public class AlipayPayChannelProcessor implements PayChannelProcessor {
         biz.put("scene", "bar_code");
         biz.put("auth_code", authCode);
         biz.put("timeout_express", "5m");
-        // 门店信息：线下被扫必填（支付宝据此做门店对账）
-        if (StringUtils.hasText(order.getStoreNo())) {
-            biz.put("store_id", order.getStoreNo());
+        // 门店信息：线下被扫必填（支付宝据此做门店对账），门店号按 store_id 回查档案
+        MerchantStore store = store(order);
+        if (store != null && StringUtils.hasText(store.getCode())) {
+            biz.put("store_id", store.getCode());
         }
         Map<String, Object> resp = invokeOrNull(config, M_PAY, biz,
                 callbackUrl(order.getCallbackUrl(), config), "付款码支付", logWriter);

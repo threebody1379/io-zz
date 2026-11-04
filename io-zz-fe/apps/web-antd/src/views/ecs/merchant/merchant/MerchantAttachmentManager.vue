@@ -22,9 +22,10 @@ import {
 import BackendUploader from '#/components/uploader/BackendUploader.vue';
 
 /**
- * 商户附件管理器（可编辑）
- * @description 维护 merchant_attachment（直接归属商户）：上传即追加一条，
- * 可编辑名称、用途、顺序，移除；merchantId 由后端按所属商户设置。
+ * 商户 / 门店附件管理器（可编辑）
+ * @description 维护 merchant_attachment：商户主体页用于证照（refType=MERCHANT），
+ * 门店页用于门头图 / 环境图（refType=STORE）；上传即追加一条，
+ * 可编辑名称、用途、顺序，移除；refType / refId 由后端按归属设置。
  */
 interface Props {
   disabled?: boolean;

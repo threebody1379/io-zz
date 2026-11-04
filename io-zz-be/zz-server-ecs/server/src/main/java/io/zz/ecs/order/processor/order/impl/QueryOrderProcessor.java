@@ -27,7 +27,7 @@ import java.util.Map;
  * 因此比 {@code /order/process} 的其它交易动作更安全，可放心由运营 / 用户反复点击。
  */
 @Slf4j
-@Component
+@Component("orderQueryOrderProcessor")
 public class QueryOrderProcessor extends AbstractOrderProcessor {
 
     private final PayOrderService payOrderService;

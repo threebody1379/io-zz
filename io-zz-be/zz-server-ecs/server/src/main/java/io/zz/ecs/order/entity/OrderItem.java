@@ -3,21 +3,29 @@ package io.zz.ecs.order.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import io.zz.ecs.goods.entity.Sku;
 import io.zz.support.dao.entity.UpsertEntity;
+import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * 订单明细：订单行，一个订单至少一行。
  * <p>
  * 商品信息全部为下单时快照（商品改名、改价不影响历史订单）；
  * 优惠按行分摊后写入 {@link #discountAmount}，实付口径 {@link #payAmount} = amount - discountAmount。
+ * <p>
+ * 履约方式以行 {@link #deliveryType} 为准：同一订单允许混合（实物快递 + 虚拟发放）而不拆单，
+ * 仍是一笔应付、一个支付单；主表 {@link Order#deliveryType} 只是由所有行聚合出的展示值。
  */
 @Data
 @SuperBuilder(toBuilder = true)
@@ -82,4 +90,57 @@ public class OrderItem extends UpsertEntity {
 
     /** 备注 */
     private String remark;
+
+    /** 明细商品类型（下单时快照 SKU 类型）：PHYSICAL 实物 / VIRTUAL 虚拟 */
+    private Sku.ProductType itemType;
+
+    /**
+     * 本行履约方式，见 {@link Sku.DeliveryType}（行级权威口径，创建后不可变）。
+     * <p>
+     * 建单时由商品类型与买家选择推导：虚拟商品恒 {@code VIRTUAL}，实物行可取 EXPRESS / PICKUP / VERIFY；
+     * 同一订单允许各行不同。收货地址、运费与履约动作都按本字段判断，主表同名字段只作展示。
+     */
+    private Sku.DeliveryType deliveryType;
+
+    /**
+     * 本行履约状态：同一订单的各行独立流转，允许「虚拟商品先履约、实物后履约」等部分履约场景。
+     * <p>
+     * 订单主表履约态（{@link Order.Status#FULFILLING} / {@link Order.Status#SHIPPED} /
+     * {@link Order.Status#COMPLETED}）由所有行聚合得出，只由 FULFILL 动作写入，不在别处直接改。
+     */
+    private FulfillStatus fulfillStatus;
+
+    /**
+     * 行履约状态。
+     * <p>
+     * 主流程：{@code PENDING → FULFILLING → COMPLETED}；虚拟商品发放即完成，
+     * 可直接 {@code PENDING → COMPLETED}（故 COMPLETED 的 prev 含 PENDING）。
+     * 实物「已发货 / 发放中」停留 FULFILLING，确认收货 / 核销后置 COMPLETED。
+     * <p>
+     * 与 {@link Order.Status} 同构：每个状态携带可到达本状态的来源集合 {@link #getPrev()}，
+     * 状态变更按该集合做 CAS，禁止任意跳转；lambda 承载集合，取值时才构建。
+     */
+    @Getter
+    @AllArgsConstructor
+    public enum FulfillStatus {
+        PENDING("待履约", Set::of),
+        FULFILLING("履约中", () -> Set.of(PENDING)),
+        COMPLETED("已履约", () -> Set.of(PENDING, FULFILLING)),
+        ;
+
+        private final String desc;
+
+        /** 可到达本状态的来源集合（CAS 前置集合），空集表示只由建单产生 */
+        @Getter(AccessLevel.NONE)
+        private final Supplier<Set<FulfillStatus>> prevSupplier;
+
+        public Set<FulfillStatus> getPrev() {
+            return prevSupplier.get();
+        }
+
+        /** 是否已完成履约（终态，不再接受履约动作） */
+        public boolean isFinal() {
+            return this == COMPLETED;
+        }
+    }
 }

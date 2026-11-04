@@ -10,7 +10,7 @@ import io.zz.ecs.member.account.entity.config.ConsumptionRuleConfig;
 import io.zz.ecs.member.account.entity.config.DeductRuleConfig;
 import io.zz.ecs.member.account.entity.config.IPointRuleConfig;
 import io.zz.support.common.enums.EnableEnum;
-import io.zz.support.dao.entity.UpsertEntity;
+import io.zz.support.dao.entity.UpsertTenantEntity;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
@@ -33,7 +33,7 @@ import java.util.Map;
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 @TableName(value = "member_account_point_rule", autoResultMap = true)
-public class MemberAccountPointRule extends UpsertEntity {
+public class MemberAccountPointRule extends UpsertTenantEntity {
     @TableId(type = IdType.AUTO)
     private Long id;
 

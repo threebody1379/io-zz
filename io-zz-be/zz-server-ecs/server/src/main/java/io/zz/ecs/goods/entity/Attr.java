@@ -9,7 +9,7 @@ import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.web.WebOption;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
-import io.zz.support.dao.entity.UpsertEntity;
+import io.zz.support.dao.entity.UpsertTenantEntity;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
@@ -27,7 +27,7 @@ import java.util.List;
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 @TableName(value = "goods_attr", autoResultMap = true)
-public class Attr extends UpsertEntity {
+public class Attr extends UpsertTenantEntity {
     @TableId(type = IdType.AUTO)
     private Long id;
 

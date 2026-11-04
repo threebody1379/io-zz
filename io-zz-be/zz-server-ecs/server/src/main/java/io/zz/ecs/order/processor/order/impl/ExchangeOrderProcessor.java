@@ -24,9 +24,10 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
- * 换货建单：由原订单生成一张「换货单」（新订单，{@link Order.OrderType#EXCHANGE}）。
+ * 换货建单：由原订单生成一张「换货单」（新订单，订单类型由换货明细的商品类型派生）。
  * <p>
- * 本期只负责「创建换货单」：会员 / 商户 / 履约方式 / 收货信息沿用原订单快照，
+ * 本期只负责「创建换货单」：会员 / 商户 / 收货信息沿用原订单快照，
+ * 行履约方式同款换货沿用原行、异款换货按新商品类型推导，主表履约方式由 upsert 从行聚合；
  * 商品按请求指定（异款换货，回查 SKU 快照）或沿用原订单明细（同款换货）。
  * <p>
  * 待后续处理（换货业务逻辑）：是否免支付 / 0 元、与售后单 {@code exchangeOrderNo} 的关联、
@@ -52,21 +53,27 @@ public class ExchangeOrderProcessor extends AbstractOrderProcessor {
         OrderService.OrderDTO origin = context.requireOrder();
         Param param = context.params(Param.class);
 
+        // 异款换货的新行沿用原订单的实体交付方式；虚拟商品恒 VIRTUAL。
+        // 主表 deliveryType 已移除，改为从原订单明细取首个实物行的履约方式，缺省 PICKUP
+        Sku.DeliveryType physicalDefault = Optional.ofNullable(origin.getItems()).orElse(List.of()).stream()
+                .filter(i -> i.getItemType() != Sku.ProductType.VIRTUAL)
+                .map(OrderItem::getDeliveryType)
+                .filter(e -> e != null)
+                .findFirst()
+                .orElse(Sku.DeliveryType.PICKUP);
         // 换货商品：指定明细（异款换货）优先，未指定则沿用原订单明细（同款换货）
         List<OrderItem> items = Optional.ofNullable(param.getItems()).filter(e -> !e.isEmpty())
-                .map(this::snapshotBySku)
+                .map(reqItems -> snapshotBySku(reqItems, physicalDefault))
                 .orElseGet(() -> copyFromOrigin(origin));
         Zssert.check(!items.isEmpty(), ResultCode.INVALID_PARAMS, "换货商品不能为空");
 
         LocalDateTime now = LocalDateTime.now();
         Order order = Order.builder()
                 .merchantId(origin.getMerchantId())
+                .storeId(origin.getStoreId())
                 .memberId(origin.getMemberId())
-                .orderType(Order.OrderType.EXCHANGE)
                 .sourcePlatform(origin.getSourcePlatform())
-                .sourceChannel(origin.getSourceChannel())
                 .tradeScene(origin.getTradeScene())
-                .deliveryType(origin.getDeliveryType())
                 .currency(origin.getCurrency())
                 .freightAmount(BigDecimal.ZERO)
                 .buyerRemark(param.getRemark())
@@ -120,14 +127,17 @@ public class ExchangeOrderProcessor extends AbstractOrderProcessor {
                         .spec(e.getSpec())
                         .price(e.getPrice())
                         .quantity(e.getQuantity())
+                        .itemType(e.getItemType())
+                        .deliveryType(e.getDeliveryType())
                         .build())
                 .collect(Collectors.toList());
     }
 
     /**
      * 异款换货：按 skuId 合并数量，一次 IN 回查可用 SKU 取当前快照（名称 / 编码 / 图片 / 单价）。
+     * 新行履约方式按商品类型推导：虚拟商品 VIRTUAL，实物沿用原订单的实体交付方式。
      */
-    private List<OrderItem> snapshotBySku(List<Param.Item> reqItems) {
+    private List<OrderItem> snapshotBySku(List<Param.Item> reqItems, Sku.DeliveryType physicalDefault) {
         Map<Long, Integer> quantities = new LinkedHashMap<>();
         Map<Long, String> remarks = new LinkedHashMap<>();
         reqItems.forEach(e -> {
@@ -151,6 +161,8 @@ public class ExchangeOrderProcessor extends AbstractOrderProcessor {
                                     "商品[{}]不存在或已下架", e.getKey()));
                     Zssert.checkNonNull(sku.getPrice(), ResultCode.INVALID_PARAMS,
                             "商品[{}]未设置售价", sku.getName());
+                    Sku.ProductType itemType = sku.getType() != null
+                            ? sku.getType() : Sku.ProductType.PHYSICAL;
                     return OrderItem.builder()
                             .skuId(sku.getId())
                             .spuId(sku.getSpuId())
@@ -160,6 +172,9 @@ public class ExchangeOrderProcessor extends AbstractOrderProcessor {
                             .price(sku.getPrice())
                             .quantity(e.getValue())
                             .remark(remarks.get(e.getKey()))
+                            .itemType(itemType)
+                            .deliveryType(itemType == Sku.ProductType.VIRTUAL
+                                    ? Sku.DeliveryType.VIRTUAL : physicalDefault)
                             .build();
                 })
                 .collect(Collectors.toList());

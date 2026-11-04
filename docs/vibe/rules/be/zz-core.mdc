@@ -34,7 +34,7 @@ service/        XxxService              接口 + 内部静态 Req/DTO 类
 service/impl/   XxxServiceImpl          业务实现
 service/        BeanConverter           MapStruct 转换器（每模块一个）
 dao/            XxxMapper               @Mapper + BaseMapper<Xxx>
-entity/         Xxx / XxxItem           继承 UpsertEntity
+entity/         Xxx / XxxItem           需隔离继承 UpsertTenantEntity/InsertTenantEntity
 event/inner/    XxxEventCode            本服务内事件码
 event/inner/handler/ XxxHandler         事件消费者
 event/inner/payload/ XxxUpsertedPayload 事件体
@@ -60,7 +60,7 @@ event/inner/payload/ XxxUpsertedPayload 事件体
 - `io.zz.support.common.exception.Zssert` / `ResultCode` / `BusinessException`
 - `io.zz.support.common.web.WebOperator`（operatorId / operatorName / operatorOrgId / operatorOrgName，常量 `SYS`、`EMPTY`）、`WebOption`（code / name / ext）
 - `io.zz.support.common.web.req.IPageReq`（page / pageSize / sort / isSearchCount）
-- `io.zz.support.dao.entity.UpsertEntity`、`io.zz.support.dao.support.utils.BitMask`
+- `io.zz.support.dao.entity.UpsertTenantEntity` / `InsertTenantEntity`（需租户隔离）、`UpsertEntity` / `InsertEntity`（全局共享表）、`io.zz.support.dao.support.utils.BitMask`
 - `io.zz.support.dao.support.mysql.QueryWrapperHelper`、`MybatisPlusHelper`
 - `io.zz.support.dao.support.converter.PageConverter`
 - `io.zz.support.event.producer.EventProducer`、`io.zz.support.event.consumer.EventConsumer`

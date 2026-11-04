@@ -69,7 +69,7 @@ public abstract class AbstractOrderProcessor implements OrderProcessor {
     }
 
     /**
-     * 写订单操作日志（append-only）。
+     * 写订单操作日志（append-only，归属 {@code refType=ORDER} + {@code refId=订单ID}）。
      * <p>
      * 非状态类操作（改价、备注等）{@code fromStatus} / {@code toStatus} 传 null；
      * 日志时间取动作发生时间，缺省由日志服务补当前时间。
@@ -78,6 +78,8 @@ public abstract class AbstractOrderProcessor implements OrderProcessor {
                              Order.Status fromStatus, Order.Status toStatus, String content,
                              WebOperator operator) {
         orderLogService.record(OrderLogService.RecordReq.builder()
+                .refType(OrderLog.RefType.ORDER)
+                .refId(order.getId())
                 .orderId(order.getId())
                 .orderNo(order.getOrderNo())
                 .action(action)

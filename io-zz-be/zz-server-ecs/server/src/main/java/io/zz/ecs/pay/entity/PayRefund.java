@@ -3,7 +3,7 @@ package io.zz.ecs.pay.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import io.zz.support.dao.entity.UpsertEntity;
+import io.zz.support.dao.entity.UpsertTenantEntity;
 import io.zz.support.dao.support.utils.BitMask;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -28,7 +28,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 @TableName(value = "pay_refund", autoResultMap = true)
-public class PayRefund extends UpsertEntity {
+public class PayRefund extends UpsertTenantEntity {
 
     /** 退款单号前缀：与 MyBatis-Plus 雪花ID拼接成单号（{@code RFD + IdWorker.getIdStr()}） */
     public static final String REFUND_NO_PREFIX = "RFD";

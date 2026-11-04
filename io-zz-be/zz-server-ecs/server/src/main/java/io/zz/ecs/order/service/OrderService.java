@@ -3,11 +3,15 @@ package io.zz.ecs.order.service;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
+import io.zz.ecs.goods.entity.Sku;
+import io.zz.ecs.merchant.service.MerchantService.MerchantDTO;
+import io.zz.ecs.merchant.service.MerchantStoreService.MerchantStoreDTO;
 import io.zz.ecs.order.entity.Order;
 import io.zz.ecs.order.entity.OrderDiscount;
 import io.zz.ecs.order.entity.OrderItem;
 import io.zz.ecs.order.entity.OrderPayment;
 import io.zz.ecs.order.processor.order.OrderProcessor;
+import io.zz.support.common.enums.Currency;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.req.IPageReq;
 import io.zz.support.dao.support.mysql.QueryWrapperHelper;
@@ -55,6 +59,28 @@ public interface OrderService {
      */
     OrderProcessor.ProcessResult process(ProcessReq processReq);
 
+    /**
+     * 行履约：把指定明细批量推进到目标履约状态，再由「所有行」聚合回写订单主表履约态。
+     * <p>
+     * 行状态只在这里写（{@code upsert} 会忽略明细传入的 fulfillStatus），避免多处写入导致
+     * 行状态与订单状态分叉；每次推进都按 {@link OrderItem.FulfillStatus#getPrev()} 做 CAS。
+     */
+    OrderDTO fulfill(FulfillReq fulfillReq);
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class FulfillReq {
+        Long orderId;
+        /** 本次履约的明细ID（必须都属于该订单） */
+        Set<Long> itemIds;
+        /** 目标状态：只允许 FULFILLING / COMPLETED */
+        OrderItem.FulfillStatus target;
+        String remark;
+        WebOperator operator;
+    }
+
     @Data
     @Builder
     @NoArgsConstructor
@@ -69,16 +95,19 @@ public interface OrderService {
         String orderNo;
         @CriteriaField(field = "order_no", operator = Operator.LIKE)
         String orderNoLike;
-        Order.OrderType orderType;
+        /** 按明细商品类型筛选：命中「至少含一行该类型商品」的订单（非订单表字段，走 IN 子查询） */
+        @CriteriaField(ignore = true)
+        Sku.ProductType itemType;
         Order.Platform sourcePlatform;
         Long merchantId;
+        Long storeId;
         Long memberId;
         Order.TradeScene tradeScene;
         Order.Status status;
         @CriteriaField(field = "status", operator = Operator.IN)
         Set<Order.Status> statuses;
         Order.PayStatus payStatus;
-        Order.Currency currency;
+        Currency currency;
         Long orgId;
         // 下单时间区间（闭区间，前端传 ISO 时间串）
         @CriteriaField(field = "order_time", operator = Operator.GE)
@@ -96,7 +125,7 @@ public interface OrderService {
         Boolean needDiscounts;
         @CriteriaField(ignore = true)
         Boolean needPayments;
-        /** 是否回查 merchant 补门店编码 / 名称（表里只存 merchant_id，不冗余） */
+        /** 是否回查完整商户 / 门店档案（表里只存 merchant_id / store_id，不冗余） */
         @CriteriaField(ignore = true)
         Boolean needMerchant;
 
@@ -106,7 +135,12 @@ public interface OrderService {
         List<SFunction<Order, Long>> orderByAsc;
 
         public QueryWrapper<Order> toQueryWrapper() {
-            return QueryWrapperHelper.fromBean(this, Order.class);
+            QueryWrapper<Order> wrapper = QueryWrapperHelper.fromBean(this, Order.class);
+            if (itemType != null) {
+                wrapper.apply("id IN (SELECT oi.order_id FROM order_item oi WHERE oi.item_type = {0})",
+                        itemType.name());
+            }
+            return wrapper;
         }
     }
 
@@ -147,6 +181,13 @@ public interface OrderService {
 
         Set<Order.Feature> enableFeatures;
         Set<Order.Feature> disableFeatures;
+
+        /**
+         * 支付 / 退款事件回写专用：允许更新 {@code paidAmount} / {@code refundAmount}，
+         * 普通（管理端 / 动作侧）upsert 一律用库中旧值覆盖这两个字段。
+         * 只由 {@code OrderPayServiceImpl#handlePaid} 与 {@code OrderRefundHandler#onRefundSucceeded} 设置。
+         */
+        boolean paymentWriteback;
 
         String scene;
         WebOperator operator;
@@ -194,10 +235,10 @@ public interface OrderService {
         private List<OrderDiscount> discounts;
         /** 收款记录（order_payment，支付中心回写） */
         private List<OrderPayment> payments;
-        /** 门店编码（needMerchant=true 时按 merchantId 回查，非落库字段） */
-        private String merchantCode;
-        /** 门店名称（needMerchant=true 时按 merchantId 回查，非落库字段） */
-        private String merchantName;
+        /** 商户档案（needMerchant=true 时按 merchantId 回查，非落库字段） */
+        private MerchantDTO merchant;
+        /** 门店档案（needMerchant=true 时按 storeId 回查，非落库字段） */
+        private MerchantStoreDTO store;
 
         public Set<Order.Feature> getFeatures() {
             return BitMask.getEnabledBitMasks(Order.Feature.values(), getFeature());

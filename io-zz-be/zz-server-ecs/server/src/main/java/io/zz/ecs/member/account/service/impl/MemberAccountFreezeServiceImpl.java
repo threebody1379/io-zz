@@ -8,6 +8,7 @@ import io.zz.ecs.member.account.entity.MemberAccountFreeze;
 import io.zz.ecs.member.account.entity.MemberAccountTrans;
 import io.zz.ecs.member.account.service.BeanConverter;
 import io.zz.ecs.member.account.service.MemberAccountFreezeService;
+import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.dao.support.converter.PageConverter;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
@@ -109,11 +110,14 @@ public class MemberAccountFreezeServiceImpl extends ServiceImpl<MemberAccountFre
         Zssert.checkNonNull(id, "冻结记录不能为空");
         Zssert.checkNonNull(status, "冻结状态不能为空");
         Zssert.checkNonNull(operator, "操作人不能为空");
-        updateById(MemberAccountFreeze.builder()
-                .id(id)
-                .status(status)
-                .modifier(operator.getOperatorName())
-                .modifierId(operator.getOperatorId())
-                .build());
+        // DB 级 CAS：只有仍在 FREEZING 的记录可被终结，重复调用 / 并发扣减不能二次改写终态
+        Zssert.check(lambdaUpdate()
+                        .eq(MemberAccountFreeze::getId, id)
+                        .eq(MemberAccountFreeze::getStatus, MemberAccountFreeze.Status.FREEZING)
+                        .set(MemberAccountFreeze::getStatus, status)
+                        .set(MemberAccountFreeze::getModifier, operator.getOperatorName())
+                        .set(MemberAccountFreeze::getModifierId, operator.getOperatorId())
+                        .update(),
+                ResultCode.INVALID_PARAMS, "冻结记录[%s]已处理，不能重复操作", id);
     }
 }

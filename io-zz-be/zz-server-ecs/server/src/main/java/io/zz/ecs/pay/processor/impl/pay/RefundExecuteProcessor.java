@@ -24,6 +24,7 @@ import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
@@ -37,6 +38,10 @@ import java.util.Optional;
  * <p>
  * 退款单必须挂在当前支付单下（防止跨单退款）；渠道拒绝或异常都按退款失败落库并返回，
  * 不抛错阻塞调用方，便于对账后再次执行。
+ * <p>
+ * 本处理器是唯一保留「事务内调渠道」的动作：出款前用 for update 串行化额度校验与状态推进，
+ * 行锁 / 当前读必须活到回写完成才能防住同一退款单重复出款。彻底拆开需要先引入
+ * REFUNDING 在途占位 + 悬挂退款单对账补偿，否则渠道已出款而本地回写失败会无人收敛。
  */
 @Slf4j
 @Component
@@ -50,6 +55,7 @@ public class RefundExecuteProcessor extends AbstractPayOrderProcessor {
     private final PayBeanConverter beanConverter;
 
     @Override
+    @Transactional(rollbackFor = Throwable.class)
     public ProcessResult process(ProcessContext context) {
         context.check();
         Param param = context.params(Param.class);

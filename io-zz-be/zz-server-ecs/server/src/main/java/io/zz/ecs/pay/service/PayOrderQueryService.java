@@ -56,7 +56,8 @@ public interface PayOrderQueryService {
         String channelCode;
         PayOrder.TradeScene tradeScene;
         PayChannel.Scene payScene;
-        String storeNo;
+        Long merchantId;
+        Long storeId;
         String terminalNo;
         Long cashierId;
         PayOrder.Status status;

@@ -1,4 +1,4 @@
-### 下拉选项（订单类型 / 来源平台 / 交易场景 / 状态 / 支付状态 / 币种 / 特性 / 优惠类型 / 承担方）
+### 下拉选项（明细商品类型 / 来源平台 / 交易场景 / 履约方式 / 状态 / 支付状态 / 币种 / 特性 / 优惠类型 / 承担方 / 行履约状态）
 POST {{host}}/order/web-options
 Accept: application/json
 Content-Type: application/json
@@ -7,52 +7,8 @@ Authorization: Raw {}
 {
 }
 
-### 新增订单（线下门店自提单：商户只传 merchantId，明细金额由后端按单价×数量计算）
-POST {{host}}/order/upsert
-Accept: application/json
-Content-Type: application/json
-Authorization: Raw {}
-
-{
-  "orderType": "PHYSICAL",
-  "sourcePlatform": "SELF",
-  "merchantId": 1,
-  "memberId": 1,
-  "tradeScene": "OFFLINE",
-  "freightAmount": 0,
-  "receiverName": "张三",
-  "receiverPhone": "13800000000",
-  "receiverProvince": "广东省",
-  "receiverProvinceCode": "440000",
-  "receiverCity": "深圳市",
-  "receiverCityCode": "440300",
-  "receiverDistrict": "南山区",
-  "receiverDistrictCode": "440305",
-  "receiverDetail": "科技园南路 100 号",
-  "buyerRemark": "周末自提",
-  "items": [
-    {
-      "skuId": 1,
-      "spuId": 1,
-      "productName": "拿铁（大杯）",
-      "skuCode": "LATTE-L",
-      "price": 32.00,
-      "quantity": 2,
-      "unit": "杯"
-    }
-  ],
-  "discounts": [
-    {
-      "type": "COUPON",
-      "bearer": "MERCHANT",
-      "code": "C20261103001",
-      "name": "满 50 减 10",
-      "amount": 10.00
-    }
-  ]
-}
-
 ### 下单（action=CREATE：只传 skuId + quantity + 收货地址ID，商品 / 地址快照与金额全部由后端计算）
+### 履约方式可在 items[].deliveryType 逐行指定，不传则按整单 deliveryType / 收货地址兜底；虚拟商品恒 VIRTUAL
 POST {{host}}/order/process
 Accept: application/json
 Content-Type: application/json
@@ -62,12 +18,43 @@ Authorization: Raw {}
   "action": "CREATE",
   "memberId": 1,
   "merchantId": 1,
-  "sourceChannel": "MINI_APP",
+  "storeId": 1,
   "receiverAddressId": 1,
   "buyerRemark": "请下午送达",
   "items": [
     {
       "skuId": 1,
+      "quantity": 2
+    }
+  ]
+}
+
+### 下单（混合履约不拆单：整单 EXPRESS 为实物行默认，虚拟商品自动 VIRTUAL，实物行可逐行覆盖）
+### 仍是一张订单 / 一个支付单；任一行 EXPRESS 时 receiverAddressId 必填。skuId 需替换为库中已存在的 SKU
+POST {{host}}/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "CREATE",
+  "memberId": 1,
+  "merchantId": 1,
+  "storeId": 1,
+  "deliveryType": "EXPRESS",
+  "receiverAddressId": 1,
+  "items": [
+    {
+      "skuId": 1,
+      "quantity": 1
+    },
+    {
+      "skuId": 2,
+      "quantity": 1,
+      "deliveryType": "PICKUP"
+    },
+    {
+      "skuId": 3,
       "quantity": 2
     }
   ]
@@ -120,6 +107,35 @@ Authorization: Raw {}
   "orderNo": "OD1810000000000000001",
   "reason": "用户申请退款",
   "refundAmount": 64.00
+}
+
+### 明细履约（action=FULFILL：按行推进履约状态，同一订单各行可处于不同阶段）
+### 虚拟商品发放即完成，可直接 PENDING → COMPLETED；实物行仍待履约时订单保持 FULFILLING
+### 日志动作按本次行的 deliveryType 判定：VIRTUAL / VERIFY 走核销，其余走确认收货
+POST {{host}}/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "FULFILL",
+  "id": 1,
+  "itemIds": [3],
+  "status": "COMPLETED",
+  "remark": "虚拟卡密已发放"
+}
+
+### 明细履约（实物发货：PENDING → FULFILLING；全部行都发起履约后订单自动 SHIPPED，全部完成后 COMPLETED）
+POST {{host}}/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "FULFILL",
+  "id": 1,
+  "itemIds": [4],
+  "status": "FULFILLING"
 }
 
 ### 更新订单（单号 / 商户 / 会员 / 类型不可变；items 传 null 表示不动明细）

@@ -10,7 +10,18 @@ provider:
 
 ## Entity
 
-固定继承 `io.zz.support.dao.entity.UpsertEntity`，注解五件套：
+**需要租户隔离的实体一律继承 `UpsertTenantEntity` / `InsertTenantEntity`**，且表中必须有 `tenant_id` 列。
+`TenantHandler` 按实体是否含 `tenantId` 字段判定受控表，继承非租户基类会被当作「全局共享数据」跳过隔离条件。
+
+| 场景 | 基类 | 表结构 |
+| --- | --- | --- |
+| 需隔离、可更新（默认） | `UpsertTenantEntity` | `tenant_id` + `modifier_id/modifier/modify_time` |
+| 需隔离、append-only / 纯关联表 | `InsertTenantEntity` | `tenant_id`，不建 `modifier*` 列，代码也不写 `setModifier` |
+| 全局共享数据（无 `tenant_id` 列） | `UpsertEntity` / `InsertEntity` | 无 `tenant_id` |
+
+**不需要 `tenant_id` 的表**：只有能独立检索 / 独立管理的主档与主单据才做租户隔离。从属于主表的子表、关联表，以及 append-only 日志 / 流水表（如 `order_item`、`order_log`、`*_trans`、`*_request_log`），可见性由已隔离的父表通过 `xxxId` 间接决定，不重复隔离：这类表**不建 `tenant_id` 列**，实体继承 `UpsertEntity` / `InsertEntity`，`TenantHandler` 会自动跳过。列与基类必须同时成对调整，否则插件会向不存在的列注入条件导致 SQL 报错。
+
+注解五件套（示例为默认的可更新业务表）：
 
 ```java
 @Data
@@ -19,7 +30,7 @@ provider:
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 @TableName(value = "xxx", autoResultMap = true)   // autoResultMap 必须开，JSON 字段才生效
-public class Xxx extends UpsertEntity {
+public class Xxx extends UpsertTenantEntity {
     @TableId(type = IdType.AUTO)
     private Long id;
     // 业务字段；JSON 扩展字段用 @TableField(typeHandler = Jackson3TypeHandler.class)
@@ -28,8 +39,10 @@ public class Xxx extends UpsertEntity {
 
 基类已提供的字段（**禁止在子类重复声明**）：
 
-- `InsertEntity`：`tenantId`、`feature`（特性位）、`ext`（JSON 扩展）、`creatorId`、`creator`、`createTime`
-- `UpsertEntity`：`modifierId`、`modifier`、`modifyTime`
+- `InsertEntity`：`feature`（特性位）、`ext`（JSON 扩展）、`creatorId`、`creator`、`createTime`
+- `InsertTenantEntity`：上述 + `tenantId`
+- `UpsertTenantEntity`：上述 + `modifierId`、`modifier`、`modifyTime`
+- 非租户版 `UpsertEntity` = `InsertEntity` + `modifierId`、`modifier`、`modifyTime`（**不含** `tenantId`）
 
 特性位枚举写在实体内：
 

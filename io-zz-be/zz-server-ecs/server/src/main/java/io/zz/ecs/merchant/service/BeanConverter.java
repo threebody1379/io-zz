@@ -1,7 +1,9 @@
 package io.zz.ecs.merchant.service;
 
 import io.zz.ecs.merchant.entity.Merchant;
+import io.zz.ecs.merchant.entity.MerchantStore;
 import io.zz.ecs.merchant.service.MerchantService;
+import io.zz.ecs.merchant.service.MerchantStoreService;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Builder;
 import org.mapstruct.Mapper;
@@ -21,4 +23,7 @@ public interface BeanConverter {
      */
     @BeanMapping(builder = @Builder(disableBuilder = true))
     MerchantService.MerchantDTO fromMerchant(Merchant merchant);
+
+    @BeanMapping(builder = @Builder(disableBuilder = true))
+    MerchantStoreService.MerchantStoreDTO fromMerchantStore(MerchantStore store);
 }

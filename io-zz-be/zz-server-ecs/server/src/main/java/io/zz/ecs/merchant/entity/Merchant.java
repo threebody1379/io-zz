@@ -4,8 +4,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import io.zz.support.common.enums.EnableEnum;
-import io.zz.support.dao.entity.UpsertEntity;
-import io.zz.support.dao.support.utils.BitMask;
+import io.zz.support.dao.entity.UpsertTenantEntity;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -13,17 +12,14 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
-import java.math.BigDecimal;
-
 /**
- * 商户 / 门店：一商户对应一门店，{@link #code} 即门店编码。
+ * 商户主体：结算 / 资质 / 组织归属，一个商户下可挂多个 {@link MerchantStore}（门店）。
  * <p>
- * 门店编码同时用于线下支付：下单支付时作为 {@code pay_order.store_no} 透传给渠道
- * （微信 {@code store_info.id} / 支付宝 {@code store_id}），因此编码创建后不可变。
+ * {@link #code} 是商户编码（唯一、创建后不可变），不再作为线下支付渠道的门店号；
+ * 门店号统一取 {@code merchant_store.code}，见 {@link MerchantStore#getCode()}。
  * <p>
- * 订单侧只存 {@code order.merchant_id}（不冗余编码 / 名称）：线下下单支付时按 ID 取本表编码对齐
- * {@code pay_order.store_no}，展示名称 / 编码时同样回查本表，避免改名后快照失真。
- * 门店地址结构对齐 {@code member_address}（省/市/区/镇 + region code + detail）。
+ * 经营地点、门头图、营业时间、门店能力位等属性全部归门店；本表只保留主体资料与主体联系人。
+ * 订单 / 支付单同时存 {@code merchant_id} 与 {@code store_id}：前者用于归属与结算，后者用于履约与对账。
  */
 @Data
 @SuperBuilder
@@ -31,69 +27,24 @@ import java.math.BigDecimal;
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 @TableName(value = "merchant", autoResultMap = true)
-public class Merchant extends UpsertEntity {
+public class Merchant extends UpsertTenantEntity {
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    /** 商户 / 门店编码（唯一，创建后不可变；创建时留空由系统生成） */
+    /** 商户编码（唯一，创建后不可变；创建时留空由系统生成） */
     private String code;
 
-    /** 商户 / 门店名称 */
+    /** 商户名称 */
     private String name;
 
     /** 商户类型，见 {@link Type} */
     private Type type;
 
-    /** 门头图 / Logo URL */
-    private String logo;
-
-    /** 联系人 */
+    /** 商户联系人（主体联系人，门店联系人见 MerchantStore.contactName） */
     private String contactName;
 
-    /** 联系电话 */
+    /** 商户联系电话 */
     private String phone;
-
-    /** 营业时间（如 09:00-22:00，多时段用逗号分隔） */
-    private String businessHours;
-
-    /** 省 */
-    private String province;
-
-    /** 省编码（region.code） */
-    private String provinceCode;
-
-    /** 市 */
-    private String city;
-
-    /** 市编码（region.code） */
-    private String cityCode;
-
-    /** 区/县 */
-    private String district;
-
-    /** 区/县编码（region.code） */
-    private String districtCode;
-
-    /** 镇/乡/街道（选填） */
-    private String town;
-
-    /** 镇编码（region.code，选填） */
-    private String townCode;
-
-    /** 详细地址（门牌号 / 街道） */
-    private String detail;
-
-    /** 经度（WGS84，选填） */
-    private BigDecimal longitude;
-
-    /** 纬度（WGS84，选填） */
-    private BigDecimal latitude;
-
-    /** 高德 POI ID（地图选点选中具体地点时有值） */
-    private String poiId;
-
-    /** POI 名称（地图选点选中的地点名，用于展示与检索） */
-    private String poiName;
 
     /** 商户说明 */
     private String description;
@@ -111,7 +62,7 @@ public class Merchant extends UpsertEntity {
     private String orgName;
 
     /**
-     * 商户类型：自营门店 / 入驻商户。
+     * 商户类型：自营 / 入驻 / 其它。
      */
     @Getter
     @AllArgsConstructor
@@ -120,19 +71,6 @@ public class Merchant extends UpsertEntity {
         JOIN("入驻"),
         OTHER("其它"),
         ;
-        private final String desc;
-    }
-
-    /**
-     * 特性位：门店能力，不要加 boolean 字段。
-     */
-    @Getter
-    @AllArgsConstructor
-    public enum Feature implements BitMask {
-        SELF_PICKUP(1L << 0, "支持自提"),
-        DELIVERY(1L << 1, "支持配送"),
-        ;
-        private final long mask;
         private final String desc;
     }
 }

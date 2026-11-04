@@ -1,7 +1,5 @@
 package io.zz.ecs.order.processor.order.impl;
 
-import io.zz.ecs.merchant.entity.Merchant;
-import io.zz.ecs.merchant.service.MerchantService;
 import io.zz.ecs.order.entity.Order;
 import io.zz.ecs.order.entity.OrderItem;
 import io.zz.ecs.order.processor.order.AbstractOrderProcessor;
@@ -14,6 +12,7 @@ import io.zz.ecs.pay.service.PayOrderQueryService;
 import io.zz.ecs.pay.service.PayOrderService;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
+import io.zz.support.common.enums.Currency;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -40,15 +39,12 @@ public class OrderPrepayProcessor extends AbstractOrderProcessor {
 
     private final PayOrderService payOrderService;
     private final PayOrderQueryService payOrderQueryService;
-    private final MerchantService merchantService;
 
     public OrderPrepayProcessor(OrderService orderService, OrderLogService orderLogService,
-                                PayOrderService payOrderService, PayOrderQueryService payOrderQueryService,
-                                MerchantService merchantService) {
+                                PayOrderService payOrderService, PayOrderQueryService payOrderQueryService) {
         super(orderService, orderLogService);
         this.payOrderService = payOrderService;
         this.payOrderQueryService = payOrderQueryService;
-        this.merchantService = merchantService;
     }
 
     @Override
@@ -126,7 +122,8 @@ public class OrderPrepayProcessor extends AbstractOrderProcessor {
     }
 
     /**
-     * 建支付单：金额按订单待付金额快照，biz_no 存订单号；线下订单需要门店编码对齐 pay_order.store_no。
+     * 建支付单：金额按订单待付金额快照，biz_no 存订单号；
+     * 订单按 store_id 关联门店，支付单只传门店ID，渠道门店号由支付侧按 ID 回查门店档案。
      */
     private Long createPayOrder(OrderService.OrderDTO order, BigDecimal amount, String channelCode,
                                 ProcessContext context) {
@@ -144,16 +141,17 @@ public class OrderPrepayProcessor extends AbstractOrderProcessor {
         params.put("body", orderBody(order));
         params.put("amount", amount);
         params.put("currency", Optional.ofNullable(order.getCurrency()).map(Enum::name)
-                .orElse(PayOrder.Currency.CNY.name()));
+                .orElse(Currency.CNY.name()));
         params.put("expireTime", order.getExpireTime());
-        // 线下门店支付必须带门店编码：订单只存 merchant_id，编码按商户档案回查
+        // 线下门店支付必须关联门店；支付单只传 storeId，门店编码 / 名称由支付侧回查档案
         if (tradeScene == PayOrder.TradeScene.OFFLINE) {
-            Merchant merchant = merchantService.list(MerchantService.ListReq.builder()
-                            .id(order.getMerchantId())
-                            .build())
-                    .stream().findFirst().orElse(null);
-            Zssert.checkNonNull(merchant, ResultCode.ENTITY_NOT_FOUND, "线下支付必须关联商户档案");
-            params.put("storeNo", merchant.getCode());
+            Zssert.check(order.getStoreId() != null && order.getStoreId() > 0,
+                    ResultCode.INVALID_PARAMS, "线下支付必须关联门店（storeId）");
+        }
+        // 门店归属随订单带过去，便于支付单按门店对账
+        if (order.getStoreId() != null && order.getStoreId() > 0) {
+            params.put("storeId", order.getStoreId());
+            params.put("merchantId", order.getMerchantId());
         }
 
         PayOrderProcessor.ProcessResult created = payOrderService.process(PayOrderService.ProcessReq.builder()

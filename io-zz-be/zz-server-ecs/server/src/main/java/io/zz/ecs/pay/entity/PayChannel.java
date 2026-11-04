@@ -12,7 +12,7 @@ import io.zz.ecs.pay.entity.config.UnionPayChannelConfig;
 import io.zz.ecs.pay.entity.config.WechatChannelConfig;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.json.JsonUtil;
-import io.zz.support.dao.entity.UpsertEntity;
+import io.zz.support.dao.entity.UpsertTenantEntity;
 import io.zz.support.dao.support.utils.BitMask;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -42,7 +42,7 @@ import java.util.Map;
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 @TableName(value = "pay_channel", autoResultMap = true)
-public class PayChannel extends UpsertEntity {
+public class PayChannel extends UpsertTenantEntity {
     @TableId(type = IdType.AUTO)
     private Long id;
 

@@ -3,7 +3,8 @@ package io.zz.ecs.pay.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import io.zz.support.dao.entity.UpsertEntity;
+import io.zz.support.common.enums.Currency;
+import io.zz.support.dao.entity.UpsertTenantEntity;
 import io.zz.support.dao.support.utils.BitMask;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -32,7 +33,7 @@ import java.util.function.Supplier;
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
 @TableName(value = "pay_order", autoResultMap = true)
-public class PayOrder extends UpsertEntity {
+public class PayOrder extends UpsertTenantEntity {
 
     /** 支付单号前缀：与 MyBatis-Plus 雪花ID拼接成单号（{@code PAY + IdWorker.getIdStr()}） */
     public static final String PAY_NO_PREFIX = "PAY";
@@ -64,8 +65,11 @@ public class PayOrder extends UpsertEntity {
      */
     private PayChannel.Scene payScene;
 
-    /** 门店编码（线下门店必填，用于检索与对账） */
-    private String storeNo;
+    /** 商户ID（merchant.id，归属 / 结算主体；由门店档案回查） */
+    private Long merchantId;
+
+    /** 门店ID（merchant_store.id；渠道门店号与名称按此 ID 回查门店档案，支付单不落编码 / 名称快照） */
+    private Long storeId;
 
     /** 终端号 / 设备号（线下收银台、自助机） */
     private String terminalNo;
@@ -91,7 +95,7 @@ public class PayOrder extends UpsertEntity {
     /** 已退款金额（由退款单累计回写） */
     private BigDecimal refundAmount;
 
-    /** 币种（默认 CNY），见 {@link Currency} */
+    /** 币种（默认 CNY，见 io.zz.support.common.enums.Currency） */
     private Currency currency;
 
     /** 支付状态，见 {@link Status} */
@@ -204,17 +208,6 @@ public class PayOrder extends UpsertEntity {
     public enum TradeScene {
         ONLINE("线上"),
         OFFLINE("线下门店"),
-        ;
-        private final String desc;
-    }
-
-    /**
-     * 币种：金额一律按该币种最小单位换算后落库，当前仅支持人民币。
-     */
-    @Getter
-    @AllArgsConstructor
-    public enum Currency {
-        CNY("人民币"),
         ;
         private final String desc;
     }

@@ -2,15 +2,15 @@ package io.zz.ecs.order.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import io.zz.ecs.order.entity.OrderAfterSale;
-import io.zz.ecs.order.entity.OrderAfterSaleItem;
+import io.zz.ecs.order.processor.aftersale.OrderAfterSaleProcessor;
 import io.zz.ecs.order.service.OrderAfterSaleService;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.WebOption;
-import lombok.Data;
+import io.zz.support.redis.lock.DistributedLock;
 import lombok.RequiredArgsConstructor;
-import org.springframework.validation.annotation.Validated;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -19,19 +19,23 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.Optional;
 
 /**
- * 售后中心接口：查询 / 维护走标准 page / list / detail / upsert / stat。
+ * 售后中心接口：查询走标准 page / list / detail / stat，写操作统一走 {@code /process} 按 {@code action} 分发。
  * <p>
  * 售后单承载取消订单 / 仅退款 / 退货退款 / 换货四类逆向交易；
- * 状态流转（审核 / 寄回 / 退款 / 换货发货）由后续动作处理器推进，本接口只负责 CRUD 与状态机校验。
+ * 建单（APPLY）与状态流转（审核 / 寄回 / 退款 / 换货发货）均由动作处理器推进，不再提供 upsert 写入口。
  */
 @RestController
 @RequestMapping("/order/after-sale")
 @RequiredArgsConstructor
 public class OrderAfterSaleController {
+    /** 处理动作的分布式锁场景，最终 key 形如 {@code 服务名:环境:support:lock:after-sale:process:id:1} */
+    private static final String LOCK_SCENE = "after-sale:process";
+
     private final OrderAfterSaleService afterSaleService;
+    private final DistributedLock distributedLock;
 
     @PostMapping("/web-options")
     public Map<String, Object> webOptions() {
@@ -69,10 +73,73 @@ public class OrderAfterSaleController {
                 .orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);
     }
 
-    @PostMapping("/upsert")
-    public OrderAfterSaleService.UpsertDTO upsert(@RequestBody @Validated UpsertReq req,
-                                                 WebOperator operator) {
-        return afterSaleService.upsert(req.toReq(operator));
+    /**
+     * 统一动作入口：售后单的审核 / 寄回 / 退款 / 换货发货等动作都从这里按 {@code action} 分发
+     * （{@link OrderAfterSaleProcessor.Action}）。
+     * <p>
+     * 当前先行引入「申请 / 建单」动作（{@code APPLY}，复用既有 upsert 逻辑），其余动作后续逐项扩展；
+     * 请求体即动作参数，例如
+     * {@code {"action":"APPLY","orderId":1,"type":"REFUND_ONLY","memberId":1,"items":[{"skuId":1,"applyQuantity":1}]}}。
+     * 各处理器只解析自己需要的字段，未识别字段忽略。
+     * <p>
+     * 整个分发过程持有分布式锁：优先按售后单（{@code id} → {@code afterSaleNo}）加锁，
+     * 无法定位售后单时（如建单）退化为按操作人加锁，避免并发重复建单。
+     */
+    @PostMapping("/process")
+    public OrderAfterSaleProcessor.ProcessResult process(@RequestBody Map<String, Object> params,
+                                                        WebOperator operator) {
+        Object actionValue = params.get("action");
+        Zssert.checkNonNull(actionValue, "处理动作不能为空");
+
+        OrderAfterSaleProcessor.Action action;
+        try {
+            action = OrderAfterSaleProcessor.Action.valueOf(String.valueOf(actionValue));
+        } catch (IllegalArgumentException e) {
+            throw ResultCode.INVALID_PARAMS.toException("不支持的处理动作: " + actionValue);
+        }
+
+        Long id = Optional.ofNullable(params.get("id"))
+                .map(String::valueOf).map(Long::valueOf).orElse(null);
+        String afterSaleNo = Optional.ofNullable(params.get("afterSaleNo"))
+                .map(String::valueOf).filter(StringUtils::hasText).orElse(null);
+
+        return distributedLock.execute(LOCK_SCENE, lockBizKey(id, afterSaleNo, operator), () -> {
+            OrderAfterSaleProcessor.ProcessResult result = afterSaleService.process(
+                    OrderAfterSaleService.ProcessReq.builder()
+                            .action(action)
+                            .id(id)
+                            .afterSaleNo(afterSaleNo)
+                            .params(params)
+                            .operator(operator)
+                            .build());
+            // 处理器用异常表达失败，success=false 是保留给「业务失败但不算异常」的场景
+            if (!Boolean.TRUE.equals(result.getSuccess())) {
+                throw ResultCode.INVALID_PARAMS.toException(result.getMsg());
+            }
+            return result;
+        });
+    }
+
+    /**
+     * 锁粒度：有 {@code id} 锁售后单、否则用 {@code afterSaleNo}，都没有时退化为操作人维度。
+     * <p>
+     * 建单没有售后单标识，必须按操作人加锁：否则同一用户的并发建单会同时通过 Service 内的幂等判定。
+     */
+    private String lockBizKey(Long id, String afterSaleNo, WebOperator operator) {
+        if (id != null) {
+            return "id:" + id;
+        }
+        if (StringUtils.hasText(afterSaleNo)) {
+            return "afterSaleNo:" + afterSaleNo;
+        }
+        String operatorKey = Optional.ofNullable(operator)
+                .map(WebOperator::getOperatorId)
+                .map(String::valueOf)
+                .or(() -> Optional.ofNullable(operator)
+                        .map(WebOperator::getOperatorName)
+                        .filter(StringUtils::hasText))
+                .orElse("anonymous");
+        return "operator:" + operatorKey;
     }
 
     @PostMapping("/stat")
@@ -80,81 +147,4 @@ public class OrderAfterSaleController {
         return afterSaleService.stat(req);
     }
 
-    /**
-     * HTTP 层请求体：字段命名对前端友好，toReq() 转成 Service 领域模型。
-     * <p>
-     * 单号留空由后端生成（{@code AS + 雪花ID}）；建单时状态恒为待审核，
-     * 明细的退款金额由动作侧 / 前端按申请快照传入，本接口不重算单价 × 数量。
-     */
-    @Data
-    static class UpsertReq {
-        Long id;
-        String afterSaleNo;
-        Long orderId;
-        String orderNo;
-        Long memberId;
-        Long merchantId;
-        OrderAfterSale.Type type;
-        OrderAfterSale.Status status;
-        OrderAfterSale.ReasonType reasonType;
-        String reason;
-        List<String> images;
-        Integer applyQuantity;
-        java.math.BigDecimal refundAmount;
-        String payNo;
-
-        String returnLogisticsCompany;
-        String returnLogisticsNo;
-        java.time.LocalDateTime returnTime;
-        String exchangeLogisticsCompany;
-        String exchangeLogisticsNo;
-        java.time.LocalDateTime exchangeSendTime;
-        String exchangeOrderNo;
-
-        String auditRemark;
-        String cancelReason;
-        String remark;
-
-        Set<OrderAfterSale.Feature> enabledFeatures;
-        Set<OrderAfterSale.Feature> disabledFeatures;
-
-        /** 售后明细：建单必填；null 表示不修改 */
-        List<OrderAfterSaleItem> items;
-
-        public OrderAfterSaleService.UpsertReq toReq(WebOperator operator) {
-            return OrderAfterSaleService.UpsertReq.builder()
-                    .afterSale(OrderAfterSale.builder()
-                            .id(id)
-                            .afterSaleNo(afterSaleNo)
-                            .orderId(orderId)
-                            .orderNo(orderNo)
-                            .memberId(memberId)
-                            .merchantId(merchantId)
-                            .type(type)
-                            .status(status)
-                            .reasonType(reasonType)
-                            .reason(reason)
-                            .images(images)
-                            .applyQuantity(applyQuantity)
-                            .refundAmount(refundAmount)
-                            .payNo(payNo)
-                            .returnLogisticsCompany(returnLogisticsCompany)
-                            .returnLogisticsNo(returnLogisticsNo)
-                            .returnTime(returnTime)
-                            .exchangeLogisticsCompany(exchangeLogisticsCompany)
-                            .exchangeLogisticsNo(exchangeLogisticsNo)
-                            .exchangeSendTime(exchangeSendTime)
-                            .exchangeOrderNo(exchangeOrderNo)
-                            .auditRemark(auditRemark)
-                            .cancelReason(cancelReason)
-                            .remark(remark)
-                            .build())
-                    .items(items)
-                    .enableFeatures(enabledFeatures)
-                    .disableFeatures(disabledFeatures)
-                    .scene("更新售后单")
-                    .operator(operator)
-                    .build();
-        }
-    }
 }

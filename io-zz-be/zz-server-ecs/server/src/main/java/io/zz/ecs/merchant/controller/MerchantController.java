@@ -17,14 +17,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /**
- * 商户 / 门店管理端接口。
+ * 商户主体管理端接口（门店档案见 {@code /store}）。
  */
 @RestController
 @RequestMapping("/merchant")
@@ -46,12 +44,6 @@ public class MerchantController {
                         .name(e.getDesc())
                         .build())
                 .toList();
-        List<WebOption> features = Arrays.stream(Merchant.Feature.values())
-                .map(e -> WebOption.builder()
-                        .code(e.name())
-                        .name(e.getDesc())
-                        .build())
-                .toList();
         List<WebOption> usageTypes = Arrays.stream(MerchantAttachment.UsageType.values())
                 .map(e -> WebOption.builder()
                         .code(e.name())
@@ -64,8 +56,14 @@ public class MerchantController {
                         .name(e.getDesc())
                         .build())
                 .toList();
-        return Map.of("statuses", statuses, "types", types, "features", features,
-                "usageTypes", usageTypes, "fileTypes", fileTypes);
+        List<WebOption> refTypes = Arrays.stream(MerchantAttachment.RefType.values())
+                .map(e -> WebOption.builder()
+                        .code(e.name())
+                        .name(e.getDesc())
+                        .build())
+                .toList();
+        return Map.of("statuses", statuses, "types", types,
+                "usageTypes", usageTypes, "fileTypes", fileTypes, "refTypes", refTypes);
     }
 
     @PostMapping("/page")
@@ -98,7 +96,7 @@ public class MerchantController {
     }
 
     /**
-     * HTTP 层请求体：字段命名对前端友好，toReq() 转成 Service 领域模型。
+     * HTTP 层请求体：只承载商户主体字段，门店属性由 {@code /store/upsert} 维护。
      * 编码创建后不可变，编辑时忽略传入值；创建时留空由系统生成（雪花 ID）。
      */
     @Data
@@ -107,28 +105,13 @@ public class MerchantController {
         String code;
         String name;
         Merchant.Type type;
-        String logo;
         String contactName;
         String phone;
-        String businessHours;
-        String province;
-        String provinceCode;
-        String city;
-        String cityCode;
-        String district;
-        String districtCode;
-        String town;
-        String townCode;
-        String detail;
-        BigDecimal longitude;
-        BigDecimal latitude;
         String description;
         Integer priority;
         EnableEnum status;
-        Set<Merchant.Feature> enabledFeatures;
-        Set<Merchant.Feature> disabledFeatures;
         /**
-         * 附件全量覆盖：null 表示不修改，空数组表示清空
+         * 商户级附件（证照）全量覆盖：null 表示不修改，空数组表示清空
          */
         List<MerchantAttachment> attachments;
 
@@ -139,28 +122,13 @@ public class MerchantController {
                             .code(code)
                             .name(name)
                             .type(type)
-                            .logo(logo)
                             .contactName(contactName)
                             .phone(phone)
-                            .businessHours(businessHours)
-                            .province(province)
-                            .provinceCode(provinceCode)
-                            .city(city)
-                            .cityCode(cityCode)
-                            .district(district)
-                            .districtCode(districtCode)
-                            .town(town)
-                            .townCode(townCode)
-                            .detail(detail)
-                            .longitude(longitude)
-                            .latitude(latitude)
                             .description(description)
                             .priority(priority)
                             .status(status)
                             .build())
                     .attachments(attachments)
-                    .enableFeatures(enabledFeatures)
-                    .disableFeatures(disabledFeatures)
                     .scene("更新商户")
                     .operator(operator)
                     .build();

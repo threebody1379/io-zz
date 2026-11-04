@@ -5,13 +5,16 @@ import io.zz.ecs.goods.service.SkuService;
 import io.zz.ecs.member.core.entity.MemberAddress;
 import io.zz.ecs.member.core.service.MemberAddressService;
 import io.zz.ecs.merchant.entity.Merchant;
+import io.zz.ecs.merchant.entity.MerchantStore;
 import io.zz.ecs.merchant.service.MerchantService;
+import io.zz.ecs.merchant.service.MerchantStoreService;
 import io.zz.ecs.order.entity.Order;
 import io.zz.ecs.order.entity.OrderItem;
 import io.zz.ecs.order.entity.OrderLog;
 import io.zz.ecs.order.processor.order.AbstractOrderProcessor;
 import io.zz.ecs.order.service.OrderLogService;
 import io.zz.ecs.order.service.OrderService;
+import io.zz.support.common.enums.Currency;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
@@ -21,40 +24,86 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
  * 下单：会员选购商品 → 生成待支付订单。
  * <p>
- * 只做「下单语义」的校验与快照组装（会员 / 商户 / SKU / 收货地址全部回查库中数据），
+ * 只做「下单语义」的校验与快照组装（会员 / 商户 / 门店 / SKU / 收货地址全部回查库中数据），
  * 金额口径、单号、初始状态、落库与事件统一交给 {@link OrderService#upsert}，避免两条写入口径不一致。
+ * <p>
+ * 一商户多门店：商户是归属 / 结算主体，门店是履约主体；下单必须指定门店且门店归属该商户、未被停用，
+ * 订单同时落 {@code merchant_id} 与 {@code store_id}，线下支付由支付侧按门店ID回查门店编码。
  * <p>
  * 快照原则：商品（名称 / 编码 / 图片 / 单价）与收货地址（收货人 / 电话 / 省市区 / 详址）全部按下单时刻
  * 的库中数据复制，商品改价、地址修改都不影响历史订单；订单表不存商品信息与收货地址来源ID。
  * 金额原则：运费、优惠、应付金额只由后端计算，请求里不接受金额字段。
+ * 履约原则：行级 {@code deliveryType} 是权威口径，虚拟商品恒 VIRTUAL，实物行按 SKU 声明的可用履约方式
+ * （{@code Sku.deliveryMethods}，未声明则 EXPRESS/PICKUP/VERIFY）校验与选取（可按行覆盖）；
+ * 订单不再提供整单履约方式，实物行未指定时按「有收货地址→EXPRESS，否则 PICKUP」再按 SKU 优先级推导。
+ * 同一订单允许混合履约但不拆单，仍是一笔应付。
  */
 @Slf4j
-@Component
+@Component("orderCreateOrderProcessor")
 public class CreateOrderProcessor extends AbstractOrderProcessor {
 
     /** 待支付超时时间（分钟）：到点由关单任务置 CLOSED，对齐 pay_order.expire_time */
     private static final long PAY_EXPIRE_MINUTES = 30;
 
+    /** 实物履约方式缺省优先级（无显式选择时从 SKU 可用集合挑选） */
+    private static final List<Sku.DeliveryType> PREFERRED_DELIVERY_ORDER =
+            List.of(Sku.DeliveryType.EXPRESS, Sku.DeliveryType.PICKUP, Sku.DeliveryType.VERIFY);
+
+    /**
+     * 解析实物行的履约方式：虚拟商品恒 VIRTUAL（调用方已短路处理）；实物行按 SKU 可用履约方式校验 / 选取。
+     *
+     * @param sku            SKU（含 deliveryMethods 声明；空则按类型缺省 EXPRESS/PICKUP/VERIFY）
+     * @param rowOverride    行级覆盖的履约方式（可空）
+     * @param addressDefault 有收货地址缺省 EXPRESS，否则 PICKUP
+     */
+    private Sku.DeliveryType resolveDeliveryType(Sku sku, Sku.DeliveryType rowOverride,
+                                                   Sku.DeliveryType addressDefault) {
+        Set<Sku.DeliveryType> available = sku.hasDeliveryMethods()
+                ? sku.getDeliveryMethodSet()
+                : EnumSet.of(Sku.DeliveryType.EXPRESS, Sku.DeliveryType.PICKUP, Sku.DeliveryType.VERIFY);
+
+        if (rowOverride != null && rowOverride != Sku.DeliveryType.VIRTUAL) {
+            Zssert.check(available.contains(rowOverride),
+                    ResultCode.INVALID_PARAMS,
+                    "商品[{}]不支持履约方式[{}]，可选：{}", sku.getName(), rowOverride, available);
+            return rowOverride;
+        }
+        // 未指定行级覆盖：优先地址缺省，否则取可用集合内最优先项
+        if (available.contains(addressDefault)) {
+            return addressDefault;
+        }
+        for (Sku.DeliveryType prefer : PREFERRED_DELIVERY_ORDER) {
+            if (available.contains(prefer)) {
+                return prefer;
+            }
+        }
+        return available.iterator().next();
+    }
+
     private final SkuService skuService;
     private final MerchantService merchantService;
+    private final MerchantStoreService merchantStoreService;
     private final MemberAddressService memberAddressService;
 
     public CreateOrderProcessor(OrderService orderService, OrderLogService orderLogService,
                                 SkuService skuService, MerchantService merchantService,
-                                MemberAddressService memberAddressService) {
+                                MerchantStoreService merchantStoreService, MemberAddressService memberAddressService) {
         super(orderService, orderLogService);
         this.skuService = skuService;
         this.merchantService = merchantService;
+        this.merchantStoreService = merchantStoreService;
         this.memberAddressService = memberAddressService;
     }
 
@@ -65,6 +114,7 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
 
         Zssert.checkNonNull(param.getMemberId(), "会员不能为空");
         Zssert.checkNonNull(param.getMerchantId(), "商户不能为空");
+        Zssert.checkNonNull(param.getStoreId(), "门店不能为空");
         Zssert.checkNotEmpty(param.getItems(), "下单商品不能为空");
 
         // 商户：必须存在且未停用；订单归属组织随商户带入（数据隔离口径一致）
@@ -76,9 +126,21 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
         Zssert.check(!Objects.equals(EnableEnum.DISABLE, merchant.getStatus()),
                 ResultCode.INVALID_PARAMS, "商户[{}]已停用", merchant.getName());
 
-        // 同一 SKU 多行合并数量：明细不允许出现重复行，备注取首行
+        // 门店：必须存在、属于该商户且未停用；线下支付门店号按门店档案回查
+        MerchantStore store = merchantStoreService.list(MerchantStoreService.ListReq.builder()
+                        .id(param.getStoreId())
+                        .build())
+                .stream().findFirst().orElse(null);
+        Zssert.checkNonNull(store, ResultCode.ENTITY_NOT_FOUND, "门店不存在");
+        Zssert.check(Objects.equals(store.getMerchantId(), merchant.getId()),
+                ResultCode.INVALID_PARAMS, "门店[{}]不属于商户[{}]", store.getName(), merchant.getName());
+        Zssert.check(!Objects.equals(EnableEnum.DISABLE, store.getStatus()),
+                ResultCode.INVALID_PARAMS, "门店[{}]已停用", store.getName());
+
+        // 同一 SKU 多行合并数量：明细不允许出现重复行，备注与行履约方式取首行
         Map<Long, Integer> quantities = new LinkedHashMap<>();
         Map<Long, String> remarks = new LinkedHashMap<>();
+        Map<Long, Sku.DeliveryType> deliveryTypes = new LinkedHashMap<>();
         param.getItems().forEach(e -> {
             Zssert.checkNonNull(e, "下单商品不能为空");
             Zssert.checkNonNull(e.getSkuId(), "商品SKU不能为空");
@@ -86,6 +148,8 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
                     ResultCode.INVALID_PARAMS, "商品数量必须大于 0");
             quantities.merge(e.getSkuId(), e.getQuantity(), Integer::sum);
             Optional.ofNullable(e.getRemark()).ifPresent(r -> remarks.putIfAbsent(e.getSkuId(), r));
+            Optional.ofNullable(e.getDeliveryType())
+                    .ifPresent(t -> deliveryTypes.putIfAbsent(e.getSkuId(), t));
         });
 
         // 商品快照：一次 IN 批量回查，名称 / 编码 / 图片 / 单价以库中数据为准
@@ -112,6 +176,7 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
                             .price(sku.getPrice())
                             .quantity(e.getValue())
                             .remark(remarks.get(e.getKey()))
+                            .itemType(sku.getType() != null ? sku.getType() : Sku.ProductType.PHYSICAL)
                             .build();
                 })
                 .collect(Collectors.toList());
@@ -127,21 +192,33 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
                         .orElseThrow(() -> ResultCode.ENTITY_NOT_FOUND.toException("收货地址不存在或已停用")))
                 .orElse(null);
 
-        Order.DeliveryType deliveryType = Objects.requireNonNullElse(param.getDeliveryType(),
-                address != null ? Order.DeliveryType.EXPRESS : Order.DeliveryType.PICKUP);
-        Zssert.check(deliveryType != Order.DeliveryType.EXPRESS || address != null,
+        // 实物行履约方式：由 SKU 声明的可用履约方式（deliveryMethods）校验 / 选取，取代原「按商品类型硬推导」；
+        // 虚拟商品恒 VIRTUAL；实物行未指定时按「有地址→EXPRESS，否则 PICKUP」再按 SKU 优先级推导
+        Sku.DeliveryType addressDefault = address != null
+                ? Sku.DeliveryType.EXPRESS : Sku.DeliveryType.PICKUP;
+        items.forEach(item -> {
+            if (item.getItemType() == Sku.ProductType.VIRTUAL) {
+                item.setDeliveryType(Sku.DeliveryType.VIRTUAL);
+                return;
+            }
+            Sku sku = skus.get(item.getSkuId());
+            Sku.DeliveryType rowType = resolveDeliveryType(sku,
+                    deliveryTypes.get(item.getSkuId()), addressDefault);
+            item.setDeliveryType(rowType);
+        });
+        // 地址校验按行：只要有一行快递发货，整单就必须有收货地址快照
+        Zssert.check(items.stream().noneMatch(e -> e.getDeliveryType() == Sku.DeliveryType.EXPRESS)
+                        || address != null,
                 ResultCode.INVALID_PARAMS, "快递发货必须选择收货地址");
 
         LocalDateTime now = LocalDateTime.now();
         Order order = Order.builder()
                 .merchantId(merchant.getId())
+                .storeId(store.getId())
                 .memberId(param.getMemberId())
-                .orderType(Objects.requireNonNullElse(param.getOrderType(), Order.OrderType.PHYSICAL))
                 .sourcePlatform(Order.Platform.SELF)
-                .sourceChannel(Objects.requireNonNullElse(param.getSourceChannel(), Order.SourceChannel.OTHER))
                 .tradeScene(Order.TradeScene.ONLINE)
-                .deliveryType(deliveryType)
-                .currency(Order.Currency.CNY)
+                .currency(Currency.CNY)
                 .itemCount(items.size())
                 .totalQuantity(items.stream().mapToInt(OrderItem::getQuantity).sum())
                 .freightAmount(calculateFreight())
@@ -180,8 +257,8 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
                         .orElse(BigDecimal.ZERO).toPlainString()
                         + " 元，共 " + Optional.ofNullable(created.getTotalQuantity()).orElse(0) + " 件商品",
                 context.getOperator());
-        log.info("会员下单成功: memberId={}, merchantId={}, orderNo={}, payAmount={}",
-                param.getMemberId(), param.getMerchantId(),
+        log.info("会员下单成功: memberId={}, merchantId={}, storeId={}, orderNo={}, payAmount={}",
+                param.getMemberId(), param.getMerchantId(), param.getStoreId(),
                 Optional.ofNullable(created).map(Order::getOrderNo).orElse(null),
                 Optional.ofNullable(created).map(Order::getPayAmount).orElse(null));
         return ProcessResult.success(created);
@@ -189,14 +266,15 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
 
     /**
      * 运费：暂未接入运费规则（按商户 / 收货地区 / 件数计价），统一 0 元。
-     * 金额只允许后端计算，前端不得传运费；后续接入规则时在此扩展。
+     * 金额只允许后端计算，前端不得传运费；后续接入规则时只对 EXPRESS 行计价，
+     * VIRTUAL / PICKUP / VERIFY 行不计运费，结果仍汇总到主表 {@code freight_amount}。
      */
     private BigDecimal calculateFreight() {
         return BigDecimal.ZERO;
     }
 
     /**
-     * 下单参数：只描述「买什么、送到哪」，不接收任何金额字段。
+     * 下单参数：只描述「买什么、在哪个门店、怎么交付、送到哪」，不接收任何金额字段。
      */
     @Data
     public static class Param {
@@ -204,13 +282,9 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
         private Long memberId;
         /** 商户ID（merchant.id） */
         private Long merchantId;
-        /** 下单入口，缺省 OTHER */
-        private Order.SourceChannel sourceChannel;
-        /** 订单类型，缺省 PHYSICAL（实物商品） */
-        private Order.OrderType orderType;
-        /** 履约方式：传了收货地址缺省 EXPRESS，未传缺省 PICKUP */
-        private Order.DeliveryType deliveryType;
-        /** 收货地址ID（member_address.id，只用于取快照） */
+        /** 门店ID（merchant_store.id，必填且必须归属该商户） */
+        private Long storeId;
+        /** 收货地址ID（member_address.id，只用于取快照；填了按快递发货，不填按门店自提） */
         private Long receiverAddressId;
         /** 买家留言 */
         private String buyerRemark;
@@ -223,6 +297,8 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
             private Long skuId;
             /** 购买数量 */
             private Integer quantity;
+            /** 本行履约方式（可选；虚拟商品恒 VIRTUAL，实物行不允许 VIRTUAL） */
+            private Sku.DeliveryType deliveryType;
             /** 行备注 */
             private String remark;
         }

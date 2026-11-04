@@ -19,6 +19,7 @@ import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -45,6 +46,7 @@ public class OrderRefundHandler {
     private final PayOrderQueryService payOrderQueryService;
     private final OrderPaymentMapper orderPaymentMapper;
 
+    @Transactional(rollbackFor = Throwable.class)
     public void onRefundSucceeded(Event event, EventConsumer.Context context) {
         PayRefundSucceededPayload payload = event.normalize(PayRefundSucceededPayload.class);
         if (payload.getRefund() == null) {
@@ -92,8 +94,11 @@ public class OrderRefundHandler {
             return;
         }
         BigDecimal payRefundAmount = Optional.ofNullable(payOrder.getRefundAmount()).orElse(BigDecimal.ZERO);
-        orderPayment.setRefundAmount(payRefundAmount);
-        orderPaymentMapper.updateById(orderPayment);
+        // 只增不减：并发 / 乱序事件携带的旧权威值不能覆盖已回写的更大金额
+        orderPaymentMapper.update(null, Wrappers.<OrderPayment>lambdaUpdate()
+                .eq(OrderPayment::getId, orderPayment.getId())
+                .lt(OrderPayment::getRefundAmount, payRefundAmount)
+                .set(OrderPayment::getRefundAmount, payRefundAmount));
 
         List<OrderPayment> payments = orderPaymentMapper.selectList(Wrappers.<OrderPayment>lambdaQuery()
                 .select(OrderPayment::getRefundAmount)
@@ -118,12 +123,15 @@ public class OrderRefundHandler {
                 .build();
         orderService.upsert(OrderService.UpsertReq.builder()
                 .order(update)
+                .paymentWriteback(true)
                 .scene("退款成功回写")
                 .operator(WebOperator.SYS)
                 .build());
 
         Order.Status fromStatus = order.getStatus();
         orderLogService.record(OrderLogService.RecordReq.builder()
+                .refType(OrderLog.RefType.ORDER)
+                .refId(order.getId())
                 .orderId(order.getId())
                 .orderNo(orderNo)
                 .action(OrderLog.Action.REFUND)

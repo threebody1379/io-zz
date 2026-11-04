@@ -6,6 +6,7 @@ import io.zz.ecs.pay.entity.PayOrder;
 import io.zz.ecs.pay.processor.PayOrderProcessor;
 import io.zz.ecs.pay.service.PayOrderQueryService;
 import io.zz.ecs.pay.service.PayOrderService;
+import io.zz.support.common.enums.Currency;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
@@ -55,7 +56,7 @@ public class PayOrderController {
                         .name(e.getDesc())
                         .build())
                 .toList();
-        List<WebOption> currencies = Arrays.stream(PayOrder.Currency.values())
+        List<WebOption> currencies = Arrays.stream(Currency.values())
                 .map(e -> WebOption.builder()
                         .code(e.name())
                         .name(e.getDesc())

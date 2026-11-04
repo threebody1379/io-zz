@@ -136,7 +136,20 @@ public class PayRefundServiceImpl extends ServiceImpl<PayRefundMapper, PayRefund
                 refund.setOrgName(Optional.ofNullable(order.getOrgName()).orElse(req.getOperator().getOperatorOrgName()));
             }
             isChanged = true;
-            save(refund);
+            try {
+                save(refund);
+            } catch (org.springframework.dao.DuplicateKeyException e) {
+                // 并发重复建单被 biz_unique_key 唯一键兜住：回查同一支付单下的业务退款单复用
+                log.info("退款单并发建单冲突，回查复用: payNo={}, bizNo={}",
+                        order.getPayNo(), refund.getBizNo());
+                PayRefundDTO concurrent = payRefundQueryService.list(PayRefundQueryService.ListReq.builder()
+                                .payOrderId(order.getId())
+                                .bizNo(refund.getBizNo())
+                                .build())
+                        .stream().findFirst()
+                        .orElseThrow(() -> ResultCode.INVALID_PARAMS.toException("退款单创建冲突，请重试"));
+                return UpsertDTO.builder().refund(concurrent).build();
+            }
         } else {
             // 退款单更新统一走这里：描述类字段（reason/callbackUrl/remark/feature）与动作字段
             // （status/channelRefundNo/refundTime）都通过同一个 updating 落库，并由下方统一广播 UPSERTED 事件。
@@ -151,6 +164,21 @@ public class PayRefundServiceImpl extends ServiceImpl<PayRefundMapper, PayRefund
                     .channelRefundNo(refund.getChannelRefundNo())
                     .refundTime(refund.getRefundTime())
                     .build();
+            // 状态机：成功 / 关闭是终态，不允许回退或二次推进；FAILED 允许重试出款。
+            // 重复回调 / 并发重试都可能基于同一旧状态通过校验，故再落一道 DB 级 CAS
+            if (refund.getStatus() != null && refund.getStatus() != exist.getStatus()) {
+                Zssert.check(exist.getStatus() != PayRefund.Status.SUCCESS
+                                && exist.getStatus() != PayRefund.Status.CLOSED,
+                        ResultCode.INVALID_PARAMS, "退款单[%s]已终态[%s]，不能变更",
+                        exist.getRefundNo(), exist.getStatus().getDesc());
+                Zssert.check(lambdaUpdate()
+                                .eq(PayRefund::getId, exist.getId())
+                                .eq(PayRefund::getStatus, exist.getStatus())
+                                .set(PayRefund::getStatus, refund.getStatus())
+                                .update(),
+                        ResultCode.INVALID_PARAMS, "退款单[%s]状态已被并发推进，请刷新后重试",
+                        exist.getRefundNo());
+            }
             boolean nonNullContent = MybatisPlusHelper.nonNullContent(updating, "id");
             updating.setModifier(req.getOperator().getOperatorName());
             updating.setModifierId(req.getOperator().getOperatorId());

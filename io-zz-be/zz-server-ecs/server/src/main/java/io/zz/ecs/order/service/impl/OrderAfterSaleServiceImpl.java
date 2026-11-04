@@ -7,12 +7,19 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import io.zz.ecs.order.dao.OrderAfterSaleItemMapper;
 import io.zz.ecs.order.dao.OrderAfterSaleMapper;
+import io.zz.ecs.order.dao.OrderItemMapper;
+import io.zz.ecs.order.dao.OrderMapper;
+import io.zz.ecs.order.entity.Order;
 import io.zz.ecs.order.entity.OrderAfterSale;
 import io.zz.ecs.order.entity.OrderAfterSaleItem;
+import io.zz.ecs.order.entity.OrderItem;
+import io.zz.ecs.order.entity.OrderLog;
 import io.zz.ecs.order.event.inner.OrderEventCode;
 import io.zz.ecs.order.event.inner.payload.OrderAfterSaleUpsertedPayload;
+import io.zz.ecs.order.processor.aftersale.OrderAfterSaleProcessor;
 import io.zz.ecs.order.service.BeanConverter;
 import io.zz.ecs.order.service.OrderAfterSaleService;
+import io.zz.ecs.order.service.OrderLogService;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
@@ -25,6 +32,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.BooleanUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
@@ -51,9 +59,13 @@ import java.util.stream.Collectors;
 public class OrderAfterSaleServiceImpl extends ServiceImpl<OrderAfterSaleMapper, OrderAfterSale>
         implements OrderAfterSaleService {
 
+    private final ApplicationContext applicationContext;
     private final EventProducer eventProducer;
     private final BeanConverter beanConverter;
     private final OrderAfterSaleItemMapper afterSaleItemMapper;
+    private final OrderLogService orderLogService;
+    private final OrderMapper orderMapper;
+    private final OrderItemMapper orderItemMapper;
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
@@ -105,6 +117,8 @@ public class OrderAfterSaleServiceImpl extends ServiceImpl<OrderAfterSaleMapper,
             Zssert.checkNonNull(afterSale.getOrderId(), "关联订单不能为空");
             Zssert.checkNonNull(afterSale.getType(), "售后类型不能为空");
             Zssert.checkNotEmpty(req.getItems(), "售后明细不能为空");
+            // 退款金额不能由前端任意给定：与订单实付 / 已退 / 在途占用及行实付对齐
+            checkRefundable(afterSale, req.getItems());
             if (StringUtils.isBlank(afterSale.getAfterSaleNo())) {
                 afterSale.setAfterSaleNo(OrderAfterSale.AFTER_SALE_NO_PREFIX + IdWorker.getIdStr());
             } else {
@@ -119,12 +133,13 @@ public class OrderAfterSaleServiceImpl extends ServiceImpl<OrderAfterSaleMapper,
             afterSale.setApplyTime(Objects.requireNonNullElseGet(afterSale.getApplyTime(), LocalDateTime::now));
             afterSale.setImages(Optional.ofNullable(afterSale.getImages()).orElse(List.of()));
         } else {
-            // 创建后不可变：单号 / 订单 / 会员 / 商户 / 类型
+            // 创建后不可变：单号 / 订单 / 会员 / 商户 / 门店 / 类型
             afterSale.setAfterSaleNo(exist.getAfterSaleNo());
             afterSale.setOrderId(exist.getOrderId());
             afterSale.setOrderNo(exist.getOrderNo());
             afterSale.setMemberId(exist.getMemberId());
             afterSale.setMerchantId(exist.getMerchantId());
+            afterSale.setStoreId(exist.getStoreId());
             afterSale.setType(exist.getType());
             // 实际退款 / 退款单号 / 物流 / 换货信息只由退款与换货动作回写，不接受管理端直接改
             afterSale.setActualRefundAmount(exist.getActualRefundAmount());
@@ -156,7 +171,11 @@ public class OrderAfterSaleServiceImpl extends ServiceImpl<OrderAfterSaleMapper,
             boolean nonNullContent = MybatisPlusHelper.nonNullContent(afterSale, "id");
             afterSale.setModifier(req.getOperator().getOperatorName());
             afterSale.setModifierId(req.getOperator().getOperatorId());
-            isChanged = nonNullContent && updateById(afterSale);
+            // 状态流转下沉为 DB 级 CAS：应用层 getPrev 校验基于快照，挡不住并发推进 / 重复投递
+            isChanged = nonNullContent && update(afterSale, Wrappers.<OrderAfterSale>lambdaUpdate()
+                    .eq(OrderAfterSale::getId, afterSale.getId())
+                    .eq(afterSale.getStatus() != null && afterSale.getStatus() != exist.getStatus(),
+                            OrderAfterSale::getStatus, exist.getStatus()));
         }
 
         // 明细落库：insert / update 分两批，外键不可改，售后单号随主表快照
@@ -201,6 +220,14 @@ public class OrderAfterSaleServiceImpl extends ServiceImpl<OrderAfterSaleMapper,
                 .stream().findFirst()
                 .orElseThrow(ResultCode.INVALID_PARAMS::toException);
         if (isChanged) {
+            // 售后单日志归属售后单（AFTER_SALE + 售后单ID），orderId / orderNo 仍填关联订单便于串联
+            recordAfterSaleLog(upserted,
+                    exist == null ? OrderLog.Action.CREATE : OrderLog.Action.UPDATE,
+                    exist == null
+                            ? "申请售后[" + upserted.getAfterSaleNo() + "]，状态 " + upserted.getStatus()
+                            : "售后单[" + upserted.getAfterSaleNo() + "]变更，状态 " + exist.getStatus()
+                            + " → " + upserted.getStatus(),
+                    req.getOperator());
             eventProducer.send(OrderEventCode.ORDER_AFTER_SALE_UPSERTED, OrderAfterSaleUpsertedPayload.builder()
                     .newValue(upserted)
                     .oldValue(Optional.ofNullable(exist).map(beanConverter::fromAfterSale).orElse(null))
@@ -209,6 +236,97 @@ public class OrderAfterSaleServiceImpl extends ServiceImpl<OrderAfterSaleMapper,
         return UpsertDTO.builder()
                 .afterSale(upserted)
                 .build();
+    }
+
+    /**
+     * 建单校验：退款金额不接受前端任意给定，必须与订单实付、已退、在途售后占用及行实付对齐。
+     * 换货单不发退款，只校验明细归属与数量。
+     */
+    private void checkRefundable(OrderAfterSale afterSale, List<OrderAfterSaleItem> items) {
+        Order order = orderMapper.selectById(afterSale.getOrderId());
+        Zssert.checkNonNull(order, ResultCode.ENTITY_NOT_FOUND, "关联订单不存在");
+
+        Set<Long> itemIds = items.stream()
+                .map(OrderAfterSaleItem::getOrderItemId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Zssert.check(itemIds.size() == items.size(), ResultCode.INVALID_PARAMS, "售后明细必须关联订单行");
+        Map<Long, OrderItem> itemMap = itemIds.isEmpty() ? Map.of()
+                : orderItemMapper.selectList(Wrappers.<OrderItem>lambdaQuery()
+                        .in(OrderItem::getId, itemIds)).stream()
+                .collect(Collectors.toMap(OrderItem::getId, e -> e));
+        BigDecimal lineLimit = BigDecimal.ZERO;
+        for (OrderAfterSaleItem item : items) {
+            OrderItem origin = itemMap.get(item.getOrderItemId());
+            Zssert.checkNonNull(origin, ResultCode.INVALID_PARAMS, "售后明细关联的订单行不存在");
+            Zssert.check(Objects.equals(origin.getOrderId(), order.getId()),
+                    ResultCode.INVALID_PARAMS, "售后明细不属于该订单");
+            int quantity = Optional.ofNullable(item.getQuantity()).orElse(0);
+            Zssert.check(quantity > 0 && quantity <= Optional.ofNullable(origin.getQuantity()).orElse(0),
+                    ResultCode.INVALID_PARAMS, "售后数量超过订单行购买数量");
+            BigDecimal linePaid = Optional.ofNullable(origin.getPayAmount()).orElse(BigDecimal.ZERO);
+            BigDecimal lineRefund = Optional.ofNullable(item.getRefundAmount()).orElse(BigDecimal.ZERO);
+            Zssert.check(lineRefund.signum() >= 0 && lineRefund.compareTo(linePaid) <= 0,
+                    ResultCode.INVALID_PARAMS, "行退款金额超过该行实付金额");
+            lineLimit = lineLimit.add(linePaid);
+        }
+
+        if (afterSale.getType() == OrderAfterSale.Type.EXCHANGE) {
+            return;
+        }
+        BigDecimal paid = Optional.ofNullable(order.getPaidAmount()).orElse(BigDecimal.ZERO);
+        BigDecimal refunded = Optional.ofNullable(order.getRefundAmount()).orElse(BigDecimal.ZERO);
+        BigDecimal inFlight = lambdaQuery()
+                .eq(OrderAfterSale::getOrderId, order.getId())
+                .last("limit 10000")
+                .list().stream()
+                .filter(e -> !e.getStatus().isFinal())
+                .map(e -> Optional.ofNullable(e.getRefundAmount()).orElse(BigDecimal.ZERO))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal refundable = paid.subtract(refunded).subtract(inFlight).min(lineLimit);
+        BigDecimal apply = Optional.ofNullable(afterSale.getRefundAmount()).orElse(BigDecimal.ZERO);
+        Zssert.check(apply.signum() >= 0 && apply.compareTo(refundable) <= 0,
+                ResultCode.INVALID_PARAMS,
+                "申请退款金额[" + apply + "]超过可退金额[" + refundable + "]");
+    }
+
+    /**
+     * 动作统一入口：加载售后单后按 Action 取对应处理器，处理器共用同一个 ProcessContext。
+     * <p>
+     * 所有动作在同一个事务内执行，处理器抛错整体回滚（事件默认在事务提交后发送）；
+     * 建单（APPLY）尚无售后单可加载，不预加载。
+     */
+    @Override
+    @Transactional(rollbackFor = Throwable.class)
+    public OrderAfterSaleProcessor.ProcessResult process(ProcessReq req) {
+        Zssert.checkNonNull(req, "处理请求不能为空");
+        OrderAfterSaleProcessor.Action action = Optional.ofNullable(req.getAction())
+                .orElseThrow(() -> ResultCode.INVALID_PARAMS.toException("处理动作不能为空"));
+        Zssert.checkNonNull(req.getOperator(), "操作人不能为空");
+
+        AfterSaleDTO afterSale = action.isLoadAfterSale() ? requireAfterSale(req.getId(), req.getAfterSaleNo()) : null;
+        OrderAfterSaleProcessor processor = applicationContext.getBean(action.getProcessor());
+        return processor.process(OrderAfterSaleProcessor.ProcessContext.builder()
+                .action(action)
+                .afterSale(afterSale)
+                .params(Optional.ofNullable(req.getParams()).orElse(Map.of()))
+                .operator(req.getOperator())
+                .build());
+    }
+
+    /**
+     * 按 ID 或售后单号加载售后单（含明细），id 优先：两个条件同时传时若都拼进查询会取交集。
+     */
+    private AfterSaleDTO requireAfterSale(Long id, String afterSaleNo) {
+        Zssert.isTrue(id != null || StringUtils.isNotBlank(afterSaleNo), "售后单ID与售后单号不能同时为空");
+        return list(ListReq.builder()
+                        .id(id)
+                        .afterSaleNo(id == null ? afterSaleNo : null)
+                        .needItems(true)
+                        .limitSize(1)
+                        .build())
+                .stream().findFirst()
+                .orElseThrow(() -> ResultCode.ENTITY_NOT_FOUND.toException("售后单不存在"));
     }
 
     @Override
@@ -233,12 +351,34 @@ public class OrderAfterSaleServiceImpl extends ServiceImpl<OrderAfterSaleMapper,
         exist.setModifier(operator.getOperatorName());
         exist.setModifierId(operator.getOperatorId());
         updateById(exist);
+        recordAfterSaleLog(exist, OrderLog.Action.REFUND,
+                "售后退款完成[" + exist.getAfterSaleNo() + "]，实际退款 "
+                        + exist.getActualRefundAmount().toPlainString() + " 元，退款单 " + refundNo,
+                operator);
         AfterSaleDTO newValue = list(ListReq.builder().id(afterSaleId).needItems(true).build())
                 .stream().findFirst()
                 .orElseThrow(ResultCode.INVALID_PARAMS::toException);
         eventProducer.send(OrderEventCode.ORDER_AFTER_SALE_UPSERTED, OrderAfterSaleUpsertedPayload.builder()
                 .newValue(newValue)
                 .oldValue(oldValue)
+                .build());
+    }
+
+    /**
+     * 售后单操作日志（append-only）：归属 AFTER_SALE + 售后单ID，关联订单字段冗余。
+     * <p>
+     * 售后单状态与订单状态不同，fromStatus / toStatus 留空，状态变化写在 content 里。
+     */
+    private void recordAfterSaleLog(OrderAfterSale afterSale, OrderLog.Action action,
+                                    String content, WebOperator operator) {
+        orderLogService.record(OrderLogService.RecordReq.builder()
+                .refType(OrderLog.RefType.AFTER_SALE)
+                .refId(afterSale.getId())
+                .orderId(afterSale.getOrderId())
+                .orderNo(afterSale.getOrderNo())
+                .action(action)
+                .content(content)
+                .operator(operator)
                 .build());
     }
 

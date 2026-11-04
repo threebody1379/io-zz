@@ -8,12 +8,13 @@ Authorization: Raw {}
 }
 
 ### 申请售后：仅退款（type=REFUND，需传关联订单与明细；退款金额由明细汇总）
-POST {{host}}/order/after-sale/upsert
+POST {{host}}/order/after-sale/process
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
 
 {
+  "action": "APPLY",
   "type": "REFUND",
   "orderId": 1,
   "orderNo": "OD1810000000000000001",
@@ -34,12 +35,13 @@ Authorization: Raw {}
 }
 
 ### 申请售后：退货退款（type=RETURN_REFUND，买家需寄回实物）
-POST {{host}}/order/after-sale/upsert
+POST {{host}}/order/after-sale/process
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
 
 {
+  "action": "APPLY",
   "type": "RETURN_REFUND",
   "orderId": 1,
   "orderNo": "OD1810000000000000001",
@@ -60,12 +62,13 @@ Authorization: Raw {}
 }
 
 ### 申请售后：换货（type=EXCHANGE，发同/异款新货，无退款金额）
-POST {{host}}/order/after-sale/upsert
+POST {{host}}/order/after-sale/process
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
 
 {
+  "action": "APPLY",
   "type": "EXCHANGE",
   "orderId": 1,
   "orderNo": "OD1810000000000000001",
@@ -87,12 +90,13 @@ Authorization: Raw {}
 }
 
 ### 审核通过（status=APPROVED；仅退款/已付款取消从审核直接进退款流程，退货退款/换货需先寄回）
-POST {{host}}/order/after-sale/upsert
+POST {{host}}/order/after-sale/process
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
 
 {
+  "action": "APPLY",
   "id": 1,
   "status": "APPROVED",
   "auditRemark": "同意"

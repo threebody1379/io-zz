@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import type { MerchantDTO, WebOption } from '#/api';
+import type { MerchantDTO, MerchantStoreDTO, WebOption } from '#/api';
 
-import { computed, ref, watch } from 'vue';
+import { ref, watch } from 'vue';
 
 import { Image, Spin, Tag } from 'ant-design-vue';
 
-import { getMerchantDetailApi, getMerchantWebOptionsApi } from '#/api';
+import {
+  getMerchantDetailApi,
+  getMerchantWebOptionsApi,
+  getMerchantStoreListApi,
+} from '#/api';
 import { formatDateTime } from '#/utils/time';
 
 /** 详情 ID，undefined 时清空 */
@@ -15,16 +19,15 @@ const props = defineProps<{
 
 const loading = ref(false);
 const detailData = ref<MerchantDTO | null>(null);
+const stores = ref<MerchantStoreDTO[]>([]);
 
 const typeOptions = ref<WebOption[]>([]);
-const featureOptions = ref<WebOption[]>([]);
 const usageOptions = ref<WebOption[]>([]);
 const fileTypeOptions = ref<WebOption[]>([]);
 
 getMerchantWebOptionsApi()
   .then((groups) => {
     typeOptions.value = groups.types ?? [];
-    featureOptions.value = groups.features ?? [];
     usageOptions.value = groups.usageTypes ?? [];
     fileTypeOptions.value = groups.fileTypes ?? [];
   })
@@ -49,33 +52,18 @@ function statusColor(status?: MerchantDTO['status']) {
   return 'default';
 }
 
-/** 地址拼装：省市区镇 + 详细地址 */
-const addressText = computed(() => {
-  const data = detailData.value;
-  if (!data) return '-';
-  const text = [data.province, data.city, data.district, data.town, data.detail]
-    .filter((item) => !!item)
-    .join(' ');
-  return text || '-';
-});
-
-/** 经纬度展示 */
-const coordinateText = computed(() => {
-  const data = detailData.value;
-  if (!data || data.longitude == null || data.latitude == null) return '-';
-  return `${data.longitude}, ${data.latitude}`;
-});
-
 watch(
   () => props.id,
   async (id) => {
     loading.value = true;
     detailData.value = null;
+    stores.value = [];
     try {
       if (id === undefined || !Number.isInteger(id) || id <= 0) {
         return;
       }
       detailData.value = await getMerchantDetailApi(id as number);
+      stores.value = await getMerchantStoreListApi({ merchantId: id, limitSize: 200 });
     } catch {
       // 错误提示由请求层统一处理
     } finally {
@@ -135,40 +123,8 @@ watch(
             </div>
           </div>
           <div>
-            <div class="text-xs text-muted-foreground">营业时间</div>
-            <div class="mt-1 break-all text-sm">
-              {{ detailData.businessHours || '-' }}
-            </div>
-          </div>
-          <div>
             <div class="text-xs text-muted-foreground">排序</div>
             <div class="mt-1 text-sm">{{ detailData.priority ?? 0 }}</div>
-          </div>
-          <div class="col-span-2">
-            <div class="text-xs text-muted-foreground">门店能力</div>
-            <div class="mt-1 flex flex-wrap gap-2">
-              <template v-if="detailData.features?.length">
-                <Tag
-                  v-for="feature in detailData.features"
-                  :key="feature"
-                  color="blue"
-                >
-                  {{ optionText(featureOptions, feature) }}
-                </Tag>
-              </template>
-              <span v-else>-</span>
-            </div>
-          </div>
-          <div class="col-span-2">
-            <div class="text-xs text-muted-foreground">门头图</div>
-            <div class="mt-1">
-              <Image
-                v-if="detailData.logo"
-                :src="detailData.logo"
-                class="h-16 w-16 rounded border border-border object-contain"
-              />
-              <span v-else>-</span>
-            </div>
           </div>
           <div class="col-span-2">
             <div class="text-xs text-muted-foreground">商户说明</div>
@@ -181,67 +137,46 @@ watch(
 
       <div class="my-5 border-t border-dashed border-border"></div>
 
-      <!-- 门店地址 -->
+      <!-- 旗下门店 -->
       <section>
         <div class="mb-3 flex items-center gap-2">
           <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
-          <span class="text-sm font-semibold">门店地址</span>
+          <span class="text-sm font-semibold">旗下门店（{{ stores.length }}）</span>
         </div>
-        <div class="grid grid-cols-2 gap-x-6 gap-y-4">
-          <div class="col-span-2">
-            <div class="text-xs text-muted-foreground">地址</div>
-            <div class="mt-1 break-all text-sm">{{ addressText }}</div>
-          </div>
-          <div>
-            <div class="text-xs text-muted-foreground">省编码</div>
-            <div class="mt-1 break-all text-sm">
-              {{ detailData.provinceCode || '-' }}
-            </div>
-          </div>
-          <div>
-            <div class="text-xs text-muted-foreground">市编码</div>
-            <div class="mt-1 break-all text-sm">
-              {{ detailData.cityCode || '-' }}
-            </div>
-          </div>
-          <div>
-            <div class="text-xs text-muted-foreground">区县编码</div>
-            <div class="mt-1 break-all text-sm">
-              {{ detailData.districtCode || '-' }}
-            </div>
-          </div>
-          <div>
-            <div class="text-xs text-muted-foreground">镇编码</div>
-            <div class="mt-1 break-all text-sm">
-              {{ detailData.townCode || '-' }}
-            </div>
-          </div>
-          <div class="col-span-2">
-            <div class="text-xs text-muted-foreground">经纬度</div>
-            <div class="mt-1 break-all text-sm">{{ coordinateText }}</div>
-          </div>
-          <div>
-            <div class="text-xs text-muted-foreground">位置名称</div>
-            <div class="mt-1 break-all text-sm">
-              {{ detailData.poiName || '-' }}
-            </div>
-          </div>
-          <div>
-            <div class="text-xs text-muted-foreground">POI ID</div>
-            <div class="mt-1 break-all text-sm">
-              {{ detailData.poiId || '-' }}
-            </div>
-          </div>
+        <div v-if="stores.length === 0" class="text-sm text-muted-foreground">
+          该商户暂无门店
         </div>
+        <ul v-else class="mt-2 space-y-2">
+          <li
+            v-for="store in stores"
+            :key="store.id"
+            class="rounded border border-border p-2 text-sm"
+          >
+            <div class="flex items-center justify-between">
+              <span class="font-medium">{{ store.name }}</span>
+              <Tag :color="store.status === 'ENABLE' ? 'success' : 'error'">
+                {{ store.status === 'ENABLE' ? '启用' : '禁用' }}
+              </Tag>
+            </div>
+            <div class="mt-1 text-xs text-muted-foreground">
+              门店编码：{{ store.code || '-' }} · 营业时间：{{
+                store.businessHours || '-'
+              }}
+            </div>
+            <div class="mt-1 text-xs text-muted-foreground">
+              {{ [store.province, store.city, store.district, store.detail].filter(Boolean).join(' ') || '地址未填写' }}
+            </div>
+          </li>
+        </ul>
       </section>
 
       <div class="my-5 border-t border-dashed border-border"></div>
 
-      <!-- 附件 -->
+      <!-- 商户级证照附件 -->
       <section>
         <div class="mb-3 flex items-center gap-2">
           <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
-          <span class="text-sm font-semibold">附件</span>
+          <span class="text-sm font-semibold">证照附件</span>
         </div>
         <div
           v-if="detailData.attachments?.length"

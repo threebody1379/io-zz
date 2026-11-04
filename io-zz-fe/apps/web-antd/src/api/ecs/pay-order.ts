@@ -38,7 +38,7 @@ export type PayOrderStatus =
 /** 交易场景（对应后端 PayOrder.TradeScene） */
 export type PayOrderTradeScene = 'OFFLINE' | 'ONLINE';
 
-/** 币种（对应后端 PayOrder.Currency） */
+/** 币种（对应后端 io.zz.support.common.enums.Currency） */
 export type PayOrderCurrency = 'CNY';
 
 /** 支付单特性位（对应后端 PayOrder.Feature） */
@@ -58,8 +58,10 @@ export interface PayOrderDTO extends BaseDTO {
   channelCode?: string;
   /** 渠道场景快照 */
   payScene?: PayChannelScene;
-  /** 门店编码（线下） */
-  storeNo?: string;
+  /** 商户ID（merchant.id，由门店档案回查） */
+  merchantId?: number;
+  /** 门店ID（merchant_store.id；渠道门店号与名称按此 ID 回查档案） */
+  storeId?: number;
   /** 终端号 / 设备号 */
   terminalNo?: string;
   /** 收银员 ID（线下） */
@@ -122,8 +124,10 @@ export interface PayOrderPageQuery extends PageParams {
   tradeScene?: PayOrderTradeScene;
   /** 渠道场景（精确匹配） */
   payScene?: PayChannelScene;
-  /** 门店编码（精确匹配） */
-  storeNo?: string;
+  /** 商户ID（精确匹配） */
+  merchantId?: number;
+  /** 门店ID（精确匹配） */
+  storeId?: number;
   /** 终端号（精确匹配） */
   terminalNo?: string;
   /** 收银员 ID（精确匹配） */

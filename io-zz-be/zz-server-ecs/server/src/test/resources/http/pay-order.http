@@ -65,7 +65,7 @@ Authorization: Raw {}
   "callbackUrl": "https://example.com/pay/callback"
 }
 
-### 线下门店主扫建单（action=CREATE，tradeScene=OFFLINE 时 storeNo 必填）
+### 线下门店主扫建单（action=CREATE，tradeScene=OFFLINE 必须传 storeId；门店号由支付侧按 ID 回查档案）
 POST {{host}}/pay/order/process
 Accept: application/json
 Content-Type: application/json
@@ -77,7 +77,8 @@ Authorization: Raw {}
   "bizNo": "ECS202610260001",
   "tradeScene": "OFFLINE",
   "channelCode": "mock-native",
-  "storeNo": "SZ-NANSHAN-01",
+  "merchantId": 1,
+  "storeId": 1,
   "terminalNo": "POS-001",
   "cashierId": 2001,
   "subject": "门店收银台收款 ECS202610260001",
@@ -146,7 +147,8 @@ Authorization: Raw {}
   "bizType": "ORDER",
   "bizNo": "ECS202610260002",
   "tradeScene": "OFFLINE",
-  "storeNo": "SZ-NANSHAN-01",
+  "merchantId": 1,
+  "storeId": 2,
   "terminalNo": "POS-002",
   "cashierId": 2001,
   "subject": "门店付款码收款 ECS202610260002",

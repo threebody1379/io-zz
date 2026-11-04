@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import io.zz.ecs.merchant.dao.MerchantAttachmentMapper;
 import io.zz.ecs.merchant.entity.MerchantAttachment;
+import io.zz.ecs.merchant.entity.MerchantAttachment.RefType;
 import io.zz.ecs.merchant.service.MerchantAttachmentService;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.Zssert;
@@ -23,7 +24,7 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
- * 商户附件维护：附件直接归属商户（merchant_id），先删后插做全量覆盖。
+ * 商户 / 门店附件维护：按 refType + refId 维度先删后插做全量覆盖。
  */
 @Slf4j
 @Service
@@ -33,36 +34,40 @@ public class MerchantAttachmentServiceImpl
         implements MerchantAttachmentService {
 
     @Override
-    public Map<Long, List<MerchantAttachment>> listByMerchantIds(Collection<Long> merchantIds) {
-        if (CollectionUtils.isEmpty(merchantIds)) {
+    public Map<Long, List<MerchantAttachment>> listByRefs(RefType refType, Collection<Long> refIds) {
+        if (refType == null || CollectionUtils.isEmpty(refIds)) {
             return Map.of();
         }
         return list(Wrappers.<MerchantAttachment>lambdaQuery()
-                .in(MerchantAttachment::getMerchantId, merchantIds)
-                .last("limit 10000"))
+                        .eq(MerchantAttachment::getRefType, refType)
+                        .in(MerchantAttachment::getRefId, refIds)
+                        .last("limit 10000"))
                 .stream()
                 .sorted(Comparator.comparing(MerchantAttachment::getPriority,
                                 Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(MerchantAttachment::getId))
-                .collect(Collectors.groupingBy(MerchantAttachment::getMerchantId));
+                .collect(Collectors.groupingBy(MerchantAttachment::getRefId));
     }
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
-    public void replaceByMerchant(Long merchantId, List<MerchantAttachment> attachments,
-                                  WebOperator operator) {
-        Zssert.checkNonNull(merchantId, "商户ID不能为空");
+    public void replaceByRef(RefType refType, Long refId, List<MerchantAttachment> attachments,
+                             WebOperator operator) {
+        Zssert.checkNonNull(refType, "归属对象类型不能为空");
+        Zssert.checkNonNull(refId, "归属对象ID不能为空");
         Zssert.checkNonNull(operator, "操作人不能为空");
-        // 先删后插：该商户下的附件全量覆盖
+        // 先删后插：同一归属对象全量覆盖，不影响其它对象的附件
         remove(Wrappers.<MerchantAttachment>lambdaQuery()
-                .eq(MerchantAttachment::getMerchantId, merchantId));
+                .eq(MerchantAttachment::getRefType, refType)
+                .eq(MerchantAttachment::getRefId, refId));
         if (CollectionUtils.isEmpty(attachments)) {
             return;
         }
         List<MerchantAttachment> toSave = attachments.stream()
                 .filter(a -> StringUtils.isNotBlank(a.getUrl()))
                 .map(a -> MerchantAttachment.builder()
-                        .merchantId(merchantId)
+                        .refType(refType)
+                        .refId(refId)
                         .name(a.getName())
                         .usageType(Objects.requireNonNullElse(a.getUsageType(),
                                 MerchantAttachment.UsageType.OTHER))

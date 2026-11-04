@@ -4,13 +4,14 @@ import type { TableColumnsType } from 'ant-design-vue';
 import type {
   EnableStatus,
   MerchantDTO,
-  MerchantFeature,
   MerchantPageQuery,
   MerchantType,
   WebOption,
 } from '#/api';
 
 import { onMounted, reactive, ref } from 'vue';
+
+import { useRouter } from 'vue-router';
 
 import { Page } from '@vben/common-ui';
 
@@ -36,6 +37,8 @@ import { formatDateTime } from '#/utils/time';
 import MerchantDetail from './detail.vue';
 import MerchantUpsert from './upsert.vue';
 
+const router = useRouter();
+
 /** 查询表单 */
 const queryForm = reactive<{
   code?: string;
@@ -59,7 +62,6 @@ const total = ref(0);
 /** 下拉字典 */
 const statusOptions = ref<WebOption[]>([]);
 const typeOptions = ref<WebOption[]>([]);
-const featureOptions = ref<WebOption[]>([]);
 
 /** 详情抽屉 */
 const detailOpen = ref(false);
@@ -75,11 +77,9 @@ const upsertRef = ref<InstanceType<typeof MerchantUpsert>>();
 /** 列表列定义 */
 const columns: TableColumnsType = [
   { dataIndex: 'code', key: 'code', title: '商户编码', width: 150 },
-  { dataIndex: 'name', key: 'name', title: '商户名称', minWidth: 160 },
+  { dataIndex: 'name', key: 'name', title: '商户名称', minWidth: 180 },
   { dataIndex: 'type', key: 'type', title: '类型', width: 100 },
-  { dataIndex: 'contact', key: 'contact', title: '联系人/电话', width: 170 },
-  { dataIndex: 'address', key: 'address', title: '门店地址', minWidth: 220 },
-  { dataIndex: 'features', key: 'features', title: '门店能力', width: 170 },
+  { dataIndex: 'contact', key: 'contact', title: '联系人/电话', width: 180 },
   { dataIndex: 'priority', key: 'priority', title: '排序', width: 80 },
   { dataIndex: 'status', key: 'status', title: '状态', width: 90 },
   { dataIndex: 'createTime', key: 'createTime', title: '创建时间', width: 180 },
@@ -88,25 +88,13 @@ const columns: TableColumnsType = [
     key: 'operation',
     title: '操作',
     fixed: 'right',
-    width: 130,
+    width: 190,
   },
 ];
 
 function optionText(options: WebOption[], code?: string) {
   if (!code) return '-';
   return options.find((item) => item.code === code)?.name ?? code;
-}
-
-/** 地址简写：省市区 + 详细地址 */
-function addressText(row: MerchantDTO) {
-  const text = [row.province, row.city, row.district, row.detail]
-    .filter((item) => !!item)
-    .join(' ');
-  return text || '-';
-}
-
-function featureText(feature: MerchantFeature) {
-  return optionText(featureOptions.value, feature);
 }
 
 /** 加载列表（只传有值字段） */
@@ -169,6 +157,11 @@ function openEdit(row: MerchantDTO) {
   upsertOpen.value = true;
 }
 
+/** 查看该商户下的门店 */
+function openStores(row: MerchantDTO) {
+  router.push({ path: '/ecs/merchant/store', query: { merchantId: row.id } });
+}
+
 /** 从详情发起修改 */
 function goEditFromDetail() {
   const id = detailId.value;
@@ -196,7 +189,6 @@ onMounted(() => {
   getMerchantWebOptionsApi()
     .then((groups) => {
       typeOptions.value = groups.types ?? [];
-      featureOptions.value = groups.features ?? [];
     })
     .catch(() => {
       // 字典失败时回退原始编码展示
@@ -282,7 +274,7 @@ onMounted(() => {
           total,
         }"
         row-key="id"
-        :scroll="{ x: 1400 }"
+        :scroll="{ x: 1200 }"
         @change="handleTableChange"
       >
         <template #bodyCell="{ column, record }">
@@ -294,25 +286,6 @@ onMounted(() => {
             <div class="text-xs text-muted-foreground">
               {{ (record as MerchantDTO).phone || '-' }}
             </div>
-          </template>
-          <template v-if="column.key === 'address'">
-            {{ addressText(record as MerchantDTO) }}
-          </template>
-          <template v-if="column.key === 'features'">
-            <Space
-              v-if="(record as MerchantDTO).features?.length"
-              :size="4"
-              wrap
-            >
-              <Tag
-                v-for="feature in (record as MerchantDTO).features"
-                :key="feature"
-                color="blue"
-              >
-                {{ featureText(feature) }}
-              </Tag>
-            </Space>
-            <span v-else>-</span>
           </template>
           <template v-if="column.key === 'priority'">
             {{ (record as MerchantDTO).priority ?? 0 }}
@@ -333,6 +306,13 @@ onMounted(() => {
           </template>
           <template v-if="column.key === 'operation'">
             <Space>
+              <Button
+                size="small"
+                type="link"
+                @click="openStores(record as MerchantDTO)"
+              >
+                门店
+              </Button>
               <Button
                 size="small"
                 type="link"
@@ -373,7 +353,7 @@ onMounted(() => {
       destroy-on-close
       placement="right"
       :title="upsertId === undefined ? '新增商户' : '修改商户'"
-      width="760px"
+      width="720px"
     >
       <MerchantUpsert
         v-if="upsertOpen"

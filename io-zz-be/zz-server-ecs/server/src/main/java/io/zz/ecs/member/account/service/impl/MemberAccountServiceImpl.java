@@ -141,6 +141,11 @@ public class MemberAccountServiceImpl extends ServiceImpl<MemberAccountMapper, M
         Zssert.checkNonNull(req.getOperator(), "操作人不能为空");
         Zssert.check(req.getAccountId() != null || req.getMemberId() != null,
                 ResultCode.INVALID_PARAMS, "账户或会员不能为空");
+        // 资金动作必须带业务单号：应用层去重与流水幂等唯一键都依赖它，缺失会让重试 / 消息重投重复入账
+        if (req.getAction() == MemberAccountProcessor.Action.ADD
+                || req.getAction() == MemberAccountProcessor.Action.SUBTRACT) {
+            Zssert.checkStringNotEmpty(req.getBizNo(), "资金交易必须携带业务单号");
+        }
 
         // 行锁加载账户，同一事务内的金额变更串行执行，防止并发超扣/超冻
         List<MemberAccount> accounts = lambdaQuery()

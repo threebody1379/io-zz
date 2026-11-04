@@ -19,7 +19,6 @@ import io.zz.support.common.exception.Zssert;
 import io.zz.support.dao.support.converter.PageConverter;
 import io.zz.support.dao.support.mysql.MybatisPlusHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
-import io.zz.support.dao.support.utils.BitMask;
 import io.zz.support.event.producer.EventProducer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -32,11 +31,10 @@ import org.springframework.util.CollectionUtils;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * 商户 / 门店维护：编码唯一且创建后不可变，创建时留空由系统生成；附件按商户维度全量覆盖。
+ * 商户主体维护：编码唯一且创建后不可变，创建时留空由系统生成；证照附件按商户维度全量覆盖。
  */
 @Slf4j
 @Service
@@ -55,7 +53,7 @@ public class MerchantServiceImpl extends ServiceImpl<MerchantMapper, Merchant> i
         Zssert.checkNonNull(req.getOperator(), "操作人不能为空");
         Zssert.checkStringNotEmpty(merchant.getName(), "商户名称不能为空");
 
-        // 旧值：用于特性位叠加与事件 oldValue
+        // 旧值：用于事件 oldValue
         MerchantDTO exist = Optional.ofNullable(merchant.getId())
                 .map(e -> list(ListReq.builder().id(e).build()).stream().findFirst().orElse(null))
                 .orElse(null);
@@ -63,20 +61,9 @@ public class MerchantServiceImpl extends ServiceImpl<MerchantMapper, Merchant> i
             Zssert.checkNonNull(exist, ResultCode.ENTITY_NOT_FOUND, "商户不存在");
         }
 
-        // 特性位：基于库中旧值叠加
-        if (!CollectionUtils.isEmpty(req.getEnableFeatures())
-                || !CollectionUtils.isEmpty(req.getDisableFeatures())) {
-            Long feature = Optional.ofNullable(exist).map(Merchant::getFeature).orElse(0L);
-            feature = BitMask.enableBits(feature, Optional.ofNullable(req.getEnableFeatures())
-                    .orElse(Set.of()).toArray(new BitMask[0]));
-            feature = BitMask.disableBits(feature, Optional.ofNullable(req.getDisableFeatures())
-                    .orElse(Set.of()).toArray(new BitMask[0]));
-            merchant.setFeature(feature);
-        }
-
         boolean isChanged;
         if (merchant.getId() == null) {
-            // 编码：唯一且不可重复；创建时留空由系统生成（雪花 ID）
+            // 商户编码：唯一且不可重复；创建时留空由系统生成（雪花 ID）
             if (StringUtils.isBlank(merchant.getCode())) {
                 merchant.setCode(IdWorker.getIdStr(Merchant.class));
             } else {
@@ -101,7 +88,7 @@ public class MerchantServiceImpl extends ServiceImpl<MerchantMapper, Merchant> i
             isChanged = true;
             save(merchant);
         } else {
-            // 编码创建后不可变（线下支付渠道报文按编码透传门店号）
+            // 商户编码创建后不可变（门店编码另见 merchant_store.code）
             merchant.setCode(exist.getCode());
             // 当 update 中除 id 外其他字段都是 null 时，会出现 sql 异常，需要避免
             boolean nonNullContent = MybatisPlusHelper.nonNullContent(merchant, "id");
@@ -110,10 +97,10 @@ public class MerchantServiceImpl extends ServiceImpl<MerchantMapper, Merchant> i
             isChanged = nonNullContent && updateById(merchant);
         }
 
-        // 附件：null 表示不修改，空列表表示清空
+        // 商户级附件（refType=MERCHANT）：null 表示不修改，空列表表示清空
         if (req.getAttachments() != null) {
-            merchantAttachmentService.replaceByMerchant(merchant.getId(), req.getAttachments(),
-                    req.getOperator());
+            merchantAttachmentService.replaceByRef(MerchantAttachment.RefType.MERCHANT, merchant.getId(),
+                    req.getAttachments(), req.getOperator());
             isChanged = true;
         }
 
@@ -180,7 +167,7 @@ public class MerchantServiceImpl extends ServiceImpl<MerchantMapper, Merchant> i
         }
         List<Long> merchantIds = records.stream().map(MerchantDTO::getId).toList();
         Map<Long, List<MerchantAttachment>> attachments =
-                merchantAttachmentService.listByMerchantIds(merchantIds);
+                merchantAttachmentService.listByRefs(MerchantAttachment.RefType.MERCHANT, merchantIds);
         records.forEach(e -> e.setAttachments(attachments.getOrDefault(e.getId(), List.of())));
     }
 }

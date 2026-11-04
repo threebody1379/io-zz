@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import io.zz.ecs.pay.entity.PayChannel;
+import io.zz.support.common.enums.Currency;
 import io.zz.support.dao.entity.UpsertEntity;
 import io.zz.support.dao.support.utils.BitMask;
 import lombok.AllArgsConstructor;
@@ -58,8 +59,11 @@ public class OrderPayment extends UpsertEntity {
     /** 渠道支付场景快照（对齐 pay_order.pay_scene，如 MINI 小程序 / MICRO_PAY 付款码） */
     private PayChannel.Scene payScene;
 
-    /** 门店编码快照（merchant.code，对齐 pay_order.store_no；线上订单为空） */
-    private String storeNo;
+    /** 商户ID快照（merchant.id，对齐 pay_order.merchant_id；归属 / 结算主体） */
+    private Long merchantId;
+
+    /** 门店ID快照（merchant_store.id，对齐 pay_order.store_id；线上订单为空） */
+    private Long storeId;
 
     /** 支付方式，见 {@link PayMethod}（组合支付时按方式拆多条） */
     private PayMethod payMethod;
@@ -74,7 +78,7 @@ public class OrderPayment extends UpsertEntity {
     private BigDecimal refundAmount;
 
     /** 币种（默认 CNY，对齐 pay_order.currency） */
-    private Order.Currency currency;
+    private Currency currency;
 
     /** 渠道侧交易号（微信 transaction_id / 支付宝 trade_no，对齐 pay_order.channel_order_no） */
     private String channelOrderNo;
