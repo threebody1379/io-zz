@@ -6,6 +6,8 @@ import type {
   GoodsSkuDTO,
   GoodsSkuPageQuery,
   GoodsSpuDTO,
+  OrderDeliveryType,
+  OrderItemType,
   WebOption,
 } from '#/api';
 
@@ -26,9 +28,14 @@ import {
 } from 'ant-design-vue';
 
 import {
+  getAvailableDeliveryTypesByType,
+  getGoodsSkuDeliveryTypeOptions,
   getGoodsSkuPageApi,
   getGoodsSkuStatusOptions,
+  getGoodsSkuTypeOptions,
   getGoodsSpuListApi,
+  GOODS_SKU_DELIVERY_TYPE_OPTIONS,
+  GOODS_SKU_TYPE_OPTIONS,
 } from '#/api';
 import QueryCard from '#/components/list-page/QueryCard.vue';
 import TableCard from '#/components/list-page/TableCard.vue';
@@ -60,6 +67,9 @@ const records = ref<GoodsSkuDTO[]>([]);
 const total = ref(0);
 
 const statusOptions = ref<WebOption[]>([]);
+/** 商品类型 / 履约方式字典（内置兜底作为初值） */
+const typeOptions = ref<WebOption[]>(GOODS_SKU_TYPE_OPTIONS);
+const deliveryTypeOptions = ref<WebOption[]>(GOODS_SKU_DELIVERY_TYPE_OPTIONS);
 const spuOptions = ref<{ label: string; value: number }[]>([]);
 
 const detailOpen = ref(false);
@@ -79,25 +89,67 @@ const columns: TableColumnsType = [
   { dataIndex: 'brandName', key: 'brandName', title: '品牌', width: 120 },
   { dataIndex: 'image', key: 'image', title: '图片', width: 100 },
   { dataIndex: 'price', key: 'price', title: '销售价', width: 110 },
+  { dataIndex: 'type', key: 'type', title: '商品类型', width: 100 },
+  {
+    dataIndex: 'deliveryMethods',
+    key: 'deliveryMethods',
+    title: '支持履约方式',
+    width: 220,
+  },
   { dataIndex: 'status', key: 'status', title: '状态', width: 100 },
-  { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 140 },
+  {
+    dataIndex: 'operation',
+    key: 'operation',
+    title: '操作',
+    fixed: 'right',
+    width: 140,
+  },
 ];
 
 const presetBanner = computed(() =>
   presetSpuId.value !== undefined
-    ? { id: presetSpuId.value, name: presetSpuName.value || `ID ${presetSpuId.value}` }
+    ? {
+        id: presetSpuId.value,
+        name: presetSpuName.value || `ID ${presetSpuId.value}`,
+      }
     : undefined,
 );
 
 function statusText(status?: EnableStatus) {
-  return statusOptions.value.find((item) => item.code === status)?.name ?? status ?? '-';
+  return (
+    statusOptions.value.find((item) => item.code === status)?.name ??
+    status ??
+    '-'
+  );
+}
+
+function typeText(type?: OrderItemType) {
+  return (
+    typeOptions.value.find((item) => item.code === type)?.name ?? type ?? '-'
+  );
+}
+
+function deliveryTypeText(code?: OrderDeliveryType) {
+  return (
+    deliveryTypeOptions.value.find((item) => item.code === code)?.name ??
+    code ??
+    '-'
+  );
+}
+
+/** 未显式声明时按商品类型的可用集合展示（后端 Sku.ProductType 口径） */
+function defaultDeliveryCodes(row: GoodsSkuDTO): OrderDeliveryType[] {
+  return getAvailableDeliveryTypesByType(row.type, typeOptions.value);
 }
 
 async function loadData() {
   loading.value = true;
   try {
     const { name, spuId, status } = queryForm;
-    const params: GoodsSkuPageQuery = { page: pager.current, pageSize: pager.pageSize };
+    const params: GoodsSkuPageQuery = {
+      page: pager.current,
+      pageSize: pager.pageSize,
+    };
     if (name) params.name = name;
     if (spuId) params.spuId = spuId;
     if (status) params.status = status;
@@ -129,7 +181,10 @@ function clearPreset() {
   handleSearch();
 }
 
-function handleTableChange(pagination: { current?: number; pageSize?: number }) {
+function handleTableChange(pagination: {
+  current?: number;
+  pageSize?: number;
+}) {
   pager.current = pagination.current ?? 1;
   pager.pageSize = pagination.pageSize ?? 10;
   loadData();
@@ -176,7 +231,8 @@ watch(
     const spuId = query.spuId ? Number(query.spuId) : undefined;
     if (spuId && Number.isInteger(spuId)) {
       presetSpuId.value = spuId;
-      presetSpuName.value = typeof query.spuName === 'string' ? query.spuName : undefined;
+      presetSpuName.value =
+        typeof query.spuName === 'string' ? query.spuName : undefined;
       queryForm.spuId = spuId;
     }
   },
@@ -186,6 +242,13 @@ watch(
 onMounted(async () => {
   const options = await getGoodsSkuStatusOptions();
   statusOptions.value = options;
+  // 候选字典加载失败由 API 层回退内置字典，不阻塞列表加载
+  getGoodsSkuTypeOptions().then((list) => {
+    typeOptions.value = list;
+  });
+  getGoodsSkuDeliveryTypeOptions().then((list) => {
+    deliveryTypeOptions.value = list;
+  });
   await getGoodsSpuListApi({ status: 'ENABLE', limitSize: 1000 })
     .then((list: GoodsSpuDTO[]) => {
       spuOptions.value = list.map((s) => ({ label: s.name, value: s.id }));
@@ -199,9 +262,15 @@ onMounted(async () => {
   <Page>
     <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
       <template v-if="presetBanner" #tip>
-        <div class="flex items-center justify-between rounded bg-muted px-3 py-2 text-sm">
-          <span>当前筛选 SPU：<b>{{ presetBanner.name }}</b></span>
-          <Button size="small" type="link" @click="clearPreset">查看全部 SKU</Button>
+        <div
+          class="flex items-center justify-between rounded bg-muted px-3 py-2 text-sm"
+        >
+          <span
+            >当前筛选 SPU：<b>{{ presetBanner.name }}</b></span
+          >
+          <Button size="small" type="link" @click="clearPreset"
+            >查看全部 SKU</Button
+          >
         </div>
       </template>
 
@@ -230,7 +299,12 @@ onMounted(async () => {
           allow-clear
           class="w-36"
           placeholder="请选择状态"
-          :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
+          :options="
+            statusOptions.map((item) => ({
+              label: item.name,
+              value: item.code,
+            }))
+          "
         />
       </Form.Item>
     </QueryCard>
@@ -251,6 +325,7 @@ onMounted(async () => {
           showTotal: (t: number) => `共 ${t} 条`,
           total,
         }"
+        :scroll="{ x: 1500 }"
         row-key="id"
         @change="handleTableChange"
       >
@@ -274,24 +349,78 @@ onMounted(async () => {
             <span v-else>-</span>
           </template>
           <template v-if="column.key === 'price'">
-            {{ (record as GoodsSkuDTO).price != null ? `¥${(record as GoodsSkuDTO).price}` : '-' }}
+            {{
+              (record as GoodsSkuDTO).price != null
+                ? `¥${(record as GoodsSkuDTO).price}`
+                : '-'
+            }}
+          </template>
+          <template v-if="column.key === 'type'">
+            {{ typeText((record as GoodsSkuDTO).type) }}
+          </template>
+          <template v-if="column.key === 'deliveryMethods'">
+            <template v-if="(record as GoodsSkuDTO).deliveryMethods?.length">
+              <Tag
+                v-for="code in (record as GoodsSkuDTO).deliveryMethods ?? []"
+                :key="code"
+                class="m-0"
+              >
+                {{ deliveryTypeText(code) }}
+              </Tag>
+            </template>
+            <template v-else>
+              <span
+                v-if="defaultDeliveryCodes(record as GoodsSkuDTO).length > 1"
+                class="mr-1 text-xs text-muted-foreground"
+              >
+                按缺省
+              </span>
+              <Tag
+                v-for="code in defaultDeliveryCodes(record as GoodsSkuDTO)"
+                :key="code"
+                class="m-0"
+              >
+                {{ deliveryTypeText(code) }}
+              </Tag>
+            </template>
           </template>
           <template v-if="column.key === 'status'">
-            <Tag :color="(record as GoodsSkuDTO).status === 'ENABLE' ? 'success' : 'error'">
+            <Tag
+              :color="
+                (record as GoodsSkuDTO).status === 'ENABLE'
+                  ? 'success'
+                  : 'error'
+              "
+            >
               {{ statusText((record as GoodsSkuDTO).status) }}
             </Tag>
           </template>
           <template v-if="column.key === 'operation'">
             <Space>
-              <Button size="small" type="link" @click="openDetail(record as GoodsSkuDTO)">详情</Button>
-              <Button size="small" type="link" @click="openEdit(record as GoodsSkuDTO)">修改</Button>
+              <Button
+                size="small"
+                type="link"
+                @click="openDetail(record as GoodsSkuDTO)"
+                >详情</Button
+              >
+              <Button
+                size="small"
+                type="link"
+                @click="openEdit(record as GoodsSkuDTO)"
+                >修改</Button
+              >
             </Space>
           </template>
         </template>
       </Table>
     </TableCard>
 
-    <Drawer v-model:open="detailOpen" placement="right" title="SKU详情" width="640px">
+    <Drawer
+      v-model:open="detailOpen"
+      placement="right"
+      title="SKU详情"
+      width="640px"
+    >
       <GoodsSkuDetail :key="detailKey" :id="detailId" />
       <template #footer>
         <Space>
@@ -318,8 +447,15 @@ onMounted(async () => {
       />
       <template #footer>
         <Space class="flex w-full justify-end">
-          <Button :disabled="!!upsertRef?.saving" @click="upsertOpen = false">取消</Button>
-          <Button :loading="!!upsertRef?.saving" type="primary" @click="handleUpsertSave">保存</Button>
+          <Button :disabled="!!upsertRef?.saving" @click="upsertOpen = false"
+            >取消</Button
+          >
+          <Button
+            :loading="!!upsertRef?.saving"
+            type="primary"
+            @click="handleUpsertSave"
+            >保存</Button
+          >
         </Space>
       </template>
     </Drawer>

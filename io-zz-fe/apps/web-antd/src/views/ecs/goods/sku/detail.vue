@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import type { GoodsAttrDTO, GoodsSkuDTO } from '#/api';
+import type {
+  GoodsAttrDTO,
+  GoodsSkuDTO,
+  OrderDeliveryType,
+  OrderItemType,
+  WebOption,
+} from '#/api';
 
 import { computed, ref, watch } from 'vue';
 
@@ -7,7 +13,15 @@ import { Spin, Tag } from 'ant-design-vue';
 
 import { formatDateTime } from '#/utils/time';
 
-import { getGoodsAttrListApi, getGoodsSkuDetailApi } from '#/api';
+import {
+  getAvailableDeliveryTypesByType,
+  getGoodsAttrListApi,
+  getGoodsSkuDeliveryTypeOptions,
+  getGoodsSkuDetailApi,
+  getGoodsSkuTypeOptions,
+  GOODS_SKU_DELIVERY_TYPE_OPTIONS,
+  GOODS_SKU_TYPE_OPTIONS,
+} from '#/api';
 import AttachmentGallery from '#/components/attachment/AttachmentGallery.vue';
 
 const props = defineProps<{
@@ -16,6 +30,42 @@ const props = defineProps<{
 
 const loading = ref(false);
 const detailData = ref<null | GoodsSkuDTO>(null);
+
+/** 商品类型 / 履约方式字典（内置兜底作为初值，不阻塞详情加载） */
+const typeOptions = ref<WebOption[]>(GOODS_SKU_TYPE_OPTIONS);
+const deliveryTypeOptions = ref<WebOption[]>(GOODS_SKU_DELIVERY_TYPE_OPTIONS);
+
+getGoodsSkuTypeOptions().then((options) => {
+  typeOptions.value = options;
+});
+getGoodsSkuDeliveryTypeOptions().then((options) => {
+  deliveryTypeOptions.value = options;
+});
+
+function typeText(type?: OrderItemType) {
+  return (
+    typeOptions.value.find((item) => item.code === type)?.name ?? type ?? '-'
+  );
+}
+
+/** 履约方式展示：显式声明优先，未声明按商品类型的可用集合（后端 Sku.ProductType 口径） */
+const deliveryMethodTexts = computed(() => {
+  const detail = detailData.value;
+  if (!detail) return [];
+  const declared = detail.deliveryMethods ?? [];
+  const codes =
+    declared.length > 0
+      ? declared
+      : getAvailableDeliveryTypesByType(detail.type, typeOptions.value);
+  const labels = codes.map(
+    (code: OrderDeliveryType) =>
+      deliveryTypeOptions.value.find((item) => item.code === code)?.name ??
+      code,
+  );
+  return declared.length > 0 || codes.length === 1
+    ? labels
+    : [`按缺省（${labels.join(' / ')}）`];
+});
 
 /**
  * 销售属性选项映射：attrId → (optionCode → optionName)，用于将存储的 code 翻译为展示名
@@ -96,23 +146,33 @@ watch(
         <div class="grid grid-cols-2 gap-x-6 gap-y-4">
           <div>
             <div class="text-xs text-muted-foreground">SKU名称</div>
-            <div class="mt-1 break-all text-sm">{{ detailData.name || '-' }}</div>
+            <div class="mt-1 break-all text-sm">
+              {{ detailData.name || '-' }}
+            </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">SKU编码</div>
-            <div class="mt-1 break-all text-sm">{{ detailData.code || '-' }}</div>
+            <div class="mt-1 break-all text-sm">
+              {{ detailData.code || '-' }}
+            </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">所属SPU</div>
-            <div class="mt-1 break-all text-sm">{{ detailData.spuName || '-' }}</div>
+            <div class="mt-1 break-all text-sm">
+              {{ detailData.spuName || '-' }}
+            </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">分类</div>
-            <div class="mt-1 break-all text-sm">{{ detailData.categoryName || '-' }}</div>
+            <div class="mt-1 break-all text-sm">
+              {{ detailData.categoryName || '-' }}
+            </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">品牌</div>
-            <div class="mt-1 break-all text-sm">{{ detailData.brandName || '-' }}</div>
+            <div class="mt-1 break-all text-sm">
+              {{ detailData.brandName || '-' }}
+            </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">状态</div>
@@ -131,12 +191,34 @@ watch(
           <div>
             <div class="text-xs text-muted-foreground">市场价</div>
             <div class="mt-1 break-all text-sm">
-              {{ detailData.marketPrice != null ? `¥${detailData.marketPrice}` : '-' }}
+              {{
+                detailData.marketPrice != null
+                  ? `¥${detailData.marketPrice}`
+                  : '-'
+              }}
             </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">排序</div>
-            <div class="mt-1 break-all text-sm">{{ detailData.priority ?? 0 }}</div>
+            <div class="mt-1 break-all text-sm">
+              {{ detailData.priority ?? 0 }}
+            </div>
+          </div>
+          <div>
+            <div class="text-xs text-muted-foreground">商品类型</div>
+            <div class="mt-1 text-sm">{{ typeText(detailData.type) }}</div>
+          </div>
+          <div class="col-span-2">
+            <div class="text-xs text-muted-foreground">支持履约方式</div>
+            <div class="mt-1 flex flex-wrap items-center gap-1">
+              <Tag
+                v-for="(text, i) in deliveryMethodTexts"
+                :key="i"
+                class="m-0"
+              >
+                {{ text }}
+              </Tag>
+            </div>
           </div>
           <div class="col-span-2">
             <div class="text-xs text-muted-foreground">图片</div>
@@ -162,9 +244,13 @@ watch(
           </div>
           <div class="grid grid-cols-2 gap-x-6 gap-y-4">
             <div v-for="g in groupedAttrs" :key="g.attrId" class="col-span-2">
-              <div class="text-xs text-muted-foreground">{{ g.attrName || '属性' }}</div>
+              <div class="text-xs text-muted-foreground">
+                {{ g.attrName || '属性' }}
+              </div>
               <div class="mt-1 flex flex-wrap items-center gap-1">
-                <Tag v-for="(v, i) in g.values" :key="i" class="m-0">{{ v }}</Tag>
+                <Tag v-for="(v, i) in g.values" :key="i" class="m-0">{{
+                  v
+                }}</Tag>
               </div>
             </div>
           </div>
@@ -191,19 +277,27 @@ watch(
         <div class="grid grid-cols-2 gap-x-6 gap-y-4">
           <div>
             <div class="text-xs text-muted-foreground">创建人</div>
-            <div class="mt-1 break-all text-sm">{{ detailData.creator || '-' }}</div>
+            <div class="mt-1 break-all text-sm">
+              {{ detailData.creator || '-' }}
+            </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">创建时间</div>
-            <div class="mt-1 break-all text-sm">{{ formatDateTime(detailData.createTime) }}</div>
+            <div class="mt-1 break-all text-sm">
+              {{ formatDateTime(detailData.createTime) }}
+            </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">修改人</div>
-            <div class="mt-1 break-all text-sm">{{ detailData.modifier || '-' }}</div>
+            <div class="mt-1 break-all text-sm">
+              {{ detailData.modifier || '-' }}
+            </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">修改时间</div>
-            <div class="mt-1 break-all text-sm">{{ formatDateTime(detailData.modifyTime) }}</div>
+            <div class="mt-1 break-all text-sm">
+              {{ formatDateTime(detailData.modifyTime) }}
+            </div>
           </div>
         </div>
       </section>

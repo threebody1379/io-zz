@@ -9,6 +9,8 @@ import type {
   GoodsSkuDTO,
   GoodsSkuUpsertParams,
   GoodsSpuDTO,
+  OrderDeliveryType,
+  OrderItemType,
   WebOption,
 } from '#/api';
 
@@ -25,11 +27,16 @@ import {
 } from 'ant-design-vue';
 
 import {
+  getAvailableDeliveryTypesByType,
   getGoodsAttrListApi,
+  getGoodsSkuDeliveryTypeOptions,
   getGoodsSkuDetailApi,
   getGoodsSkuStatusOptions,
+  getGoodsSkuTypeOptions,
   getGoodsSpuDetailApi,
   getGoodsSpuListApi,
+  GOODS_SKU_DELIVERY_TYPE_OPTIONS,
+  GOODS_SKU_TYPE_OPTIONS,
   upsertGoodsSkuApi,
 } from '#/api';
 
@@ -56,6 +63,7 @@ const editFormRef = ref();
 const editForm = reactive<{
   attachments: GoodsAttachmentInput[];
   code?: string;
+  deliveryMethods: OrderDeliveryType[];
   id?: number;
   image?: string;
   marketPrice?: number;
@@ -64,9 +72,11 @@ const editForm = reactive<{
   priority?: number;
   spuId?: number;
   status?: EnableStatus;
+  type: OrderItemType;
 }>({
   name: '',
   code: undefined,
+  deliveryMethods: [],
   spuId: undefined,
   image: undefined,
   price: undefined,
@@ -74,6 +84,7 @@ const editForm = reactive<{
   attachments: [],
   priority: 0,
   status: 'ENABLE',
+  type: 'PHYSICAL',
 });
 
 /** 销售属性取值（按 attrId 索引，MULTI_SELECT 为数组） */
@@ -86,7 +97,37 @@ const editRules: Record<string, RuleObject | RuleObject[]> = {
 };
 
 const statusOptions = ref<WebOption[]>([]);
+/** 字典内置兜底作为初值，避免 web-options 返回前下拉为空 */
+const typeOptions = ref<WebOption[]>(GOODS_SKU_TYPE_OPTIONS);
+const deliveryTypeOptions = ref<WebOption[]>(GOODS_SKU_DELIVERY_TYPE_OPTIONS);
 const spuOptions = ref<{ label: string; value: number }[]>([]);
+
+/** 虚拟商品恒虚拟发货，无需声明履约方式 */
+const isVirtual = computed(() => editForm.type === 'VIRTUAL');
+
+/** 当前商品类型允许的履约方式（映射由后端 Sku.ProductType 经字典下发） */
+const allowedDeliveryTypes = computed(() =>
+  getAvailableDeliveryTypesByType(editForm.type, typeOptions.value),
+);
+
+/** 可声明的履约方式下拉选项 */
+const deliveryMethodOptions = computed(() =>
+  allowedDeliveryTypes.value.map((code) => ({
+    label:
+      deliveryTypeOptions.value.find((item) => item.code === code)?.name ??
+      code,
+    value: code,
+  })),
+);
+
+/** 「按类型缺省」的说明文案，随商品类型的可用集合动态生成 */
+const deliveryMethodHint = computed(() =>
+  isVirtual.value
+    ? '虚拟商品固定按虚拟发货履约。'
+    : `下单时只能选择此处声明的方式；留空表示按缺省支持 ${deliveryMethodOptions.value
+        .map((item) => item.label)
+        .join(' / ')}。`,
+);
 
 /** 新增且由外部带入 SPU 时锁定归属，避免误挂到其它 SPU */
 const lockSpu = computed(() => !isEdit.value && props.spuId !== undefined);
@@ -103,7 +144,11 @@ function ensureSpuOption(spuId: number, spuName?: string) {
 }
 
 /** 当前 SPU 的名称/分类/品牌（只读展示，从 SPU 冗余） */
-const spuRef = reactive<{ categoryName?: string; brandName?: string; spuName?: string }>({
+const spuRef = reactive<{
+  categoryName?: string;
+  brandName?: string;
+  spuName?: string;
+}>({
   categoryName: undefined,
   brandName: undefined,
   spuName: undefined,
@@ -123,6 +168,8 @@ function resetForm() {
   editForm.attachments = [];
   editForm.priority = 0;
   editForm.status = 'ENABLE';
+  editForm.type = 'PHYSICAL';
+  editForm.deliveryMethods = [];
   Object.keys(attrValues).forEach((k) => delete attrValues[Number(k)]);
   spuRef.categoryName = undefined;
   spuRef.brandName = undefined;
@@ -201,6 +248,10 @@ watch(
         editForm.marketPrice = detail.marketPrice ?? undefined;
         editForm.priority = detail.priority ?? 0;
         editForm.status = detail.status ?? 'ENABLE';
+        editForm.type = detail.type ?? 'PHYSICAL';
+        editForm.deliveryMethods = (detail.deliveryMethods ?? []).filter(
+          (item) => item !== 'VIRTUAL',
+        );
         spuRef.spuName = detail.spuName ?? undefined;
         spuRef.categoryName = detail.categoryName ?? undefined;
         spuRef.brandName = detail.brandName ?? undefined;
@@ -240,6 +291,12 @@ watch(
 getGoodsSkuStatusOptions().then((options) => {
   statusOptions.value = options;
 });
+getGoodsSkuTypeOptions().then((options) => {
+  typeOptions.value = options;
+});
+getGoodsSkuDeliveryTypeOptions().then((options) => {
+  deliveryTypeOptions.value = options;
+});
 
 async function submit(): Promise<boolean> {
   try {
@@ -260,7 +317,14 @@ async function submit(): Promise<boolean> {
         }));
       }
       return typeof v === 'string' && v
-        ? [{ attrId: attr.id!, attrCode: attr.code, attrName: attr.name, attrValue: v }]
+        ? [
+            {
+              attrId: attr.id!,
+              attrCode: attr.code,
+              attrName: attr.name,
+              attrValue: v,
+            },
+          ]
         : [];
     });
 
@@ -270,6 +334,11 @@ async function submit(): Promise<boolean> {
       price: editForm.price,
       priority: editForm.priority ?? 0,
       status: editForm.status ?? 'ENABLE',
+      type: editForm.type,
+      // 只提交该商品类型允许的履约方式；虚拟商品表单不产生选中值，等价于不声明
+      deliveryMethods: editForm.deliveryMethods.filter((item) =>
+        allowedDeliveryTypes.value.includes(item),
+      ),
       attrs,
       attachments: editForm.attachments,
     };
@@ -304,7 +373,12 @@ defineExpose({ saving, submit });
       <template #description>
         <ul class="ml-4 list-disc space-y-1">
           <li>SKU 归属一个 SPU，分类 / 品牌自动继承 SPU（只读）。</li>
-          <li>销售属性（scope=SKU）在此勾选取值，存于通用属性关联表；编码创建后不可修改。</li>
+          <li>
+            商品类型决定可用履约方式：虚拟商品恒虚拟发货；实物商品可限定支持的方式，留空则默认支持该类型全部方式。
+          </li>
+          <li>
+            销售属性（scope=SKU）在此勾选取值，存于通用属性关联表；编码创建后不可修改。
+          </li>
         </ul>
       </template>
     </Alert>
@@ -316,7 +390,10 @@ defineExpose({ saving, submit });
       :wrapper-col="{ span: 19 }"
     >
       <Form.Item label="SKU名称" name="name">
-        <Input v-model:value="editForm.name" placeholder="请输入SKU名称（含规格）" />
+        <Input
+          v-model:value="editForm.name"
+          placeholder="请输入SKU名称（含规格）"
+        />
       </Form.Item>
       <Form.Item label="SKU编码" name="code">
         <Input
@@ -332,7 +409,12 @@ defineExpose({ saving, submit });
           placeholder="请选择SPU"
           show-search
           :options="spuOptions"
-          :filter-option="(input: string, option: any) => String(option?.label ?? '').toLowerCase().includes(input.toLowerCase())"
+          :filter-option="
+            (input: string, option: any) =>
+              String(option?.label ?? '')
+                .toLowerCase()
+                .includes(input.toLowerCase())
+          "
         />
       </Form.Item>
       <Form.Item label="分类/品牌">
@@ -368,13 +450,54 @@ defineExpose({ saving, submit });
         />
       </Form.Item>
       <Form.Item label="排序" name="priority">
-        <InputNumber v-model:value="editForm.priority" :min="0" class="w-full" placeholder="数字越小越靠前" />
+        <InputNumber
+          v-model:value="editForm.priority"
+          :min="0"
+          class="w-full"
+          placeholder="数字越小越靠前"
+        />
       </Form.Item>
       <Form.Item label="状态" name="status">
         <Select
           v-model:value="editForm.status"
-          :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
+          :options="
+            statusOptions.map((item) => ({
+              label: item.name,
+              value: item.code,
+            }))
+          "
         />
+      </Form.Item>
+      <Form.Item label="商品类型" name="type">
+        <Select
+          v-model:value="editForm.type"
+          :options="
+            typeOptions.map((item) => ({ label: item.name, value: item.code }))
+          "
+        />
+        <template #extra>
+          <div class="text-xs text-muted-foreground">
+            虚拟商品下单恒按「虚拟发货」履约，无需收货地址。
+          </div>
+        </template>
+      </Form.Item>
+      <Form.Item label="支持履约方式">
+        <Select
+          v-if="!isVirtual"
+          v-model:value="editForm.deliveryMethods"
+          :options="deliveryMethodOptions"
+          allow-clear
+          mode="multiple"
+          placeholder="留空表示按商品类型缺省"
+        />
+        <div v-else class="text-sm text-muted-foreground">
+          虚拟发货（固定，无需配置）
+        </div>
+        <template #extra>
+          <div class="text-xs text-muted-foreground">
+            {{ deliveryMethodHint }}
+          </div>
+        </template>
       </Form.Item>
 
       <!-- 销售属性（动态，按 attr 类型渲染录入控件） -->
@@ -385,14 +508,13 @@ defineExpose({ saving, submit });
             show-icon
             type="info"
           >
-            <template #description>以下属性按 SPU 的销售属性定义生成，决定该 SKU 的规格维度</template>
+            <template #description
+              >以下属性按 SPU 的销售属性定义生成，决定该 SKU
+              的规格维度</template
+            >
           </Alert>
         </Form.Item>
-        <Form.Item
-          v-for="attr in salesAttrs"
-          :key="attr.id"
-          :label="attr.name"
-        >
+        <Form.Item v-for="attr in salesAttrs" :key="attr.id" :label="attr.name">
           <Input
             v-if="attr.type === ('INPUT' as GoodsAttrType)"
             :value="(attrValues[attr.id!] as string) ?? ''"
@@ -401,20 +523,38 @@ defineExpose({ saving, submit });
           />
           <Select
             v-else-if="attr.type === ('SELECT' as GoodsAttrType)"
-            :value="(attrValues[attr.id!] as string)"
+            :value="attrValues[attr.id!] as string"
             allow-clear
             placeholder="请选择"
-            :options="(attr.options ?? []).map((o) => ({ label: o.name, value: o.code }))"
-            @update:value="(v: any) => { attrValues[attr.id!] = v as string | string[]; }"
+            :options="
+              (attr.options ?? []).map((o) => ({
+                label: o.name,
+                value: o.code,
+              }))
+            "
+            @update:value="
+              (v: any) => {
+                attrValues[attr.id!] = v as string | string[];
+              }
+            "
           />
           <Select
             v-else
-            :value="(attrValues[attr.id!] as string[])"
+            :value="attrValues[attr.id!] as string[]"
             allow-clear
             mode="multiple"
             placeholder="请选择（可多选）"
-            :options="(attr.options ?? []).map((o) => ({ label: o.name, value: o.code }))"
-            @update:value="(v: any) => { attrValues[attr.id!] = v as string | string[]; }"
+            :options="
+              (attr.options ?? []).map((o) => ({
+                label: o.name,
+                value: o.code,
+              }))
+            "
+            @update:value="
+              (v: any) => {
+                attrValues[attr.id!] = v as string | string[];
+              }
+            "
           />
         </Form.Item>
       </template>

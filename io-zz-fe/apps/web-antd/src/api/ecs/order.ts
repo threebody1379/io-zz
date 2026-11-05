@@ -34,7 +34,7 @@ export type OrderPlatform = 'SELF';
 /** 交易场景（对应后端 Order.TradeScene） */
 export type OrderTradeScene = 'OFFLINE' | 'ONLINE';
 
-/** 履约方式（对应后端 Order.DeliveryType） */
+/** 履约方式（对应后端 Sku.DeliveryType，行级权威口径） */
 export type OrderDeliveryType = 'EXPRESS' | 'PICKUP' | 'VERIFY' | 'VIRTUAL';
 
 /** 订单状态（对应后端 Order.Status） */
@@ -338,17 +338,17 @@ export interface OrderProcessParams {
   id?: number;
   /** 订单号（与 id 二选一，建单无需传） */
   orderNo?: string;
-  /** 其余动作参数（memberId / merchantId / storeId / receiverAddressId / items / deliveryType / buyerRemark / reason / channelCode / refundAmount / clientIp / itemIds / status 等）平铺在 body 顶层 */
+  /** 其余动作参数（memberId / merchantId / storeId / receiverAddressId / items（含行级 deliveryType）/ buyerRemark / reason / channelCode / refundAmount / clientIp / itemIds / status 等）平铺在 body 顶层 */
   [key: string]: unknown;
 }
 
-/** 下单明细（只传 skuId + quantity，商品快照与金额由后端回查计算） */
+/** 下单明细（商品快照与金额由后端回查计算，前端只传标识 / 数量 / 行级履约方式） */
 export interface OrderCreateItemParams {
   /** 商品SKU ID（goods_sku.id） */
   skuId: number;
   /** 购买数量（>0） */
   quantity: number;
-  /** 本行履约方式（可选；虚拟商品恒 VIRTUAL） */
+  /** 本行履约方式（虚拟商品恒 VIRTUAL；实物行须在 SKU 支持的 deliveryMethods 内，不传时后端按收货地址推导） */
   deliveryType?: OrderDeliveryType;
   /** 行备注 */
   remark?: string;
@@ -363,11 +363,11 @@ export interface OrderCreateParams extends OrderProcessParams {
   merchantId: number;
   /** 门店ID（必填，merchant_store.id，履约 / 对账 / 线下支付门店归属） */
   storeId: number;
-  /** 收货地址ID（member_address.id，只用于取快照；填了按快递发货，不填按门店自提） */
+  /** 收货地址ID（member_address.id，只用于取快照；任一行快递发货时必填，同时作为未显式指定行的缺省推导依据） */
   receiverAddressId?: number;
   /** 买家留言 */
   buyerRemark?: string;
-  /** 下单商品（只传 skuId + quantity，同一 SKU 多行后端自动合并） */
+  /** 下单商品（含行级履约方式；同一 SKU 多行后端合并数量，履约方式取首行） */
   items: OrderCreateItemParams[];
 }
 
@@ -577,7 +577,7 @@ export async function payOrderByChannelApi(params: OrderPayParams) {
   return requestClient.post<OrderProcessResult>('/ecs/order/process', params);
 }
 
-/** 下单（action=CREATE：选择会员 / 商户 / 商品明细，整包提交；商品快照与金额由后端回查计算） */
+/** 下单（action=CREATE：选择会员 / 商户 / 商品明细与每行履约方式，整包提交；商品快照与金额由后端回查计算） */
 export async function createOrderApi(params: OrderCreateParams) {
   return requestClient.post<OrderProcessResult>('/ecs/order/process', params);
 }
@@ -599,4 +599,16 @@ export function getOrderDeliveryTypeOptions(): Promise<WebOption[]> {
         : ORDER_DELIVERY_TYPE_OPTIONS,
     )
     .catch(() => ORDER_DELIVERY_TYPE_OPTIONS);
+}
+
+/**
+ * 明细商品类型字典（含 ext.availableDeliveryTypes：该类型可用的履约方式，
+ * 与后端 Sku.ProductType 同口径；字典缺失/失败回退内置字典，此时由前端兜底映射补齐）。
+ */
+export function getOrderItemTypeOptions(): Promise<WebOption[]> {
+  return getOrderWebOptions()
+    .then((groups) =>
+      groups.itemTypes?.length ? groups.itemTypes : ORDER_ITEM_TYPE_OPTIONS,
+    )
+    .catch(() => ORDER_ITEM_TYPE_OPTIONS);
 }

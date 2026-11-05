@@ -16,7 +16,10 @@ import { requestClient } from '#/api/request';
 
 import { cachedWebOptions, ENABLE_STATUS_OPTIONS } from '../common';
 
-import type { GoodsAttachmentDTO, GoodsAttachmentInput } from './goods-attachment';
+import type {
+  GoodsAttachmentDTO,
+  GoodsAttachmentInput,
+} from './goods-attachment';
 
 import type { OrderDeliveryType, OrderItemType } from './order';
 
@@ -128,6 +131,7 @@ export interface GoodsSkuPageQuery extends PageParams {
  * SKU 新增/修改参数
  * @description 仅业务字段 + 可选 id；审计字段一律不传（由后端注入）。
  * spuId 必填（归属 SPU）；attrs 为销售属性取值（SKU 维度，存于 goods_attr_ref）。
+ * deliveryMethods 传空数组表示清空声明（按商品类型缺省），不传表示不修改。
  */
 export interface GoodsSkuUpsertParams extends BaseUpsertParams {
   /** SKU编码（新增可留空由后端生成；编辑时禁用，创建后不可修改） */
@@ -146,6 +150,10 @@ export interface GoodsSkuUpsertParams extends BaseUpsertParams {
   priority?: number;
   /** 状态（EnableEnum） */
   status?: EnableStatus;
+  /** 商品类型：PHYSICAL 实物 / VIRTUAL 虚拟（新增缺省 PHYSICAL，虚拟商品下单恒虚拟发货） */
+  type?: OrderItemType;
+  /** 支持的履约方式（空数组=不声明、按商品类型缺省；不传=不修改；实物行不允许 VIRTUAL） */
+  deliveryMethods?: OrderDeliveryType[];
   /** 销售属性取值（SKU 维度，存于 goods_attr_ref） */
   attrs?: {
     /** 属性ID（goods_attr.id） */
@@ -168,7 +176,10 @@ async function goodsSkuWebOptionsApi() {
 
 /** 分页查询 SKU */
 export async function getGoodsSkuPageApi(params: GoodsSkuPageQuery) {
-  return requestClient.post<PageResult<GoodsSkuDTO>>('/ecs/goods/sku/page', params);
+  return requestClient.post<PageResult<GoodsSkuDTO>>(
+    '/ecs/goods/sku/page',
+    params,
+  );
 }
 
 /** SKU 列表（用于下拉选项等） */
@@ -187,12 +198,79 @@ export async function getGoodsSkuDetailApi(id: number) {
 
 /** 新增/修改 SKU（幂等 upsert，含销售属性覆盖） */
 export async function upsertGoodsSkuApi(params: GoodsSkuUpsertParams) {
-  return requestClient.post<{ sku: GoodsSkuDTO }>('/ecs/goods/sku/upsert', params);
+  return requestClient.post<{ sku: GoodsSkuDTO }>(
+    '/ecs/goods/sku/upsert',
+    params,
+  );
 }
 
 /** SKU 状态下拉选项（web-options 缓存，含 EnableEnum 内置兜底） */
 export function getGoodsSkuStatusOptions(): Promise<WebOption[]> {
   return cachedWebOptions(OPTIONS_PATH, goodsSkuWebOptionsApi)
-    .then((groups) => (groups.statuses?.length ? groups.statuses : ENABLE_STATUS_OPTIONS))
+    .then((groups) =>
+      groups.statuses?.length ? groups.statuses : ENABLE_STATUS_OPTIONS,
+    )
     .catch(() => ENABLE_STATUS_OPTIONS);
+}
+
+/** 商品类型兜底字典（对齐后端 Sku.ProductType） */
+export const GOODS_SKU_TYPE_OPTIONS: WebOption[] = [
+  { code: 'PHYSICAL', name: '实物商品' },
+  { code: 'VIRTUAL', name: '虚拟商品' },
+];
+
+/** 履约方式兜底字典（对齐后端 Sku.DeliveryType） */
+export const GOODS_SKU_DELIVERY_TYPE_OPTIONS: WebOption[] = [
+  { code: 'EXPRESS', name: '快递发货' },
+  { code: 'PICKUP', name: '门店自提' },
+  { code: 'VERIFY', name: '到店核销' },
+  { code: 'VIRTUAL', name: '虚拟发货' },
+];
+
+/** 商品类型下拉选项（web-options 缓存，字典缺失或请求失败回退内置字典） */
+export function getGoodsSkuTypeOptions(): Promise<WebOption[]> {
+  return cachedWebOptions(OPTIONS_PATH, goodsSkuWebOptionsApi)
+    .then((groups) =>
+      groups.types?.length ? groups.types : GOODS_SKU_TYPE_OPTIONS,
+    )
+    .catch(() => GOODS_SKU_TYPE_OPTIONS);
+}
+
+/** 履约方式下拉选项（web-options 缓存，字典缺失或请求失败回退内置字典） */
+export function getGoodsSkuDeliveryTypeOptions(): Promise<WebOption[]> {
+  return cachedWebOptions(OPTIONS_PATH, goodsSkuWebOptionsApi)
+    .then((groups) =>
+      groups.deliveryTypes?.length
+        ? groups.deliveryTypes
+        : GOODS_SKU_DELIVERY_TYPE_OPTIONS,
+    )
+    .catch(() => GOODS_SKU_DELIVERY_TYPE_OPTIONS);
+}
+
+/**
+ * 商品类型 → 可用履约方式（对齐后端 Sku.ProductType.availableDeliveryTypes）。
+ * 仅作为 web-options 未下发 / 请求失败时的兜底；运行时以 types[].ext 为准。
+ */
+export const GOODS_SKU_TYPE_DELIVERY_TYPES: Record<
+  OrderItemType,
+  OrderDeliveryType[]
+> = {
+  PHYSICAL: ['EXPRESS', 'PICKUP', 'VERIFY'],
+  VIRTUAL: ['VIRTUAL'],
+};
+
+/**
+ * 取某商品类型可用的履约方式（按缺省优先级排序）。
+ * 优先读 web-options 的 types[].ext.availableDeliveryTypes，缺失时回退内置映射。
+ */
+export function getAvailableDeliveryTypesByType(
+  type: OrderItemType | undefined,
+  typeOptions: WebOption[] = [],
+): OrderDeliveryType[] {
+  const key = type ?? 'PHYSICAL';
+  const codes = typeOptions.find((item) => item.code === key)?.ext
+    ?.availableDeliveryTypes;
+  return Array.isArray(codes) && codes.length > 0
+    ? (codes as OrderDeliveryType[])
+    : GOODS_SKU_TYPE_DELIVERY_TYPES[key];
 }

@@ -24,7 +24,6 @@ import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,8 +44,8 @@ import java.util.stream.Collectors;
  * 快照原则：商品（名称 / 编码 / 图片 / 单价）与收货地址（收货人 / 电话 / 省市区 / 详址）全部按下单时刻
  * 的库中数据复制，商品改价、地址修改都不影响历史订单；订单表不存商品信息与收货地址来源ID。
  * 金额原则：运费、优惠、应付金额只由后端计算，请求里不接受金额字段。
- * 履约原则：行级 {@code deliveryType} 是权威口径，虚拟商品恒 VIRTUAL，实物行按 SKU 声明的可用履约方式
- * （{@code Sku.deliveryMethods}，未声明则 EXPRESS/PICKUP/VERIFY）校验与选取（可按行覆盖）；
+ * 履约原则：行级 {@code deliveryType} 是权威口径，虚拟商品恒 VIRTUAL，实物行按 SKU 可用履约方式
+ * （{@code Sku.deliveryMethods} 显式声明，未声明则取 {@code Sku.ProductType} 的可用集合）校验与选取（可按行覆盖）；
  * 订单不再提供整单履约方式，实物行未指定时按「有收货地址→EXPRESS，否则 PICKUP」再按 SKU 优先级推导。
  * 同一订单允许混合履约但不拆单，仍是一笔应付。
  */
@@ -57,22 +56,17 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
     /** 待支付超时时间（分钟）：到点由关单任务置 CLOSED，对齐 pay_order.expire_time */
     private static final long PAY_EXPIRE_MINUTES = 30;
 
-    /** 实物履约方式缺省优先级（无显式选择时从 SKU 可用集合挑选） */
-    private static final List<Sku.DeliveryType> PREFERRED_DELIVERY_ORDER =
-            List.of(Sku.DeliveryType.EXPRESS, Sku.DeliveryType.PICKUP, Sku.DeliveryType.VERIFY);
-
     /**
      * 解析实物行的履约方式：虚拟商品恒 VIRTUAL（调用方已短路处理）；实物行按 SKU 可用履约方式校验 / 选取。
      *
-     * @param sku            SKU（含 deliveryMethods 声明；空则按类型缺省 EXPRESS/PICKUP/VERIFY）
+     * @param sku            SKU（含 deliveryMethods 声明；空则按 Sku.ProductType 的可用集合缺省）
      * @param rowOverride    行级覆盖的履约方式（可空）
      * @param addressDefault 有收货地址缺省 EXPRESS，否则 PICKUP
      */
     private Sku.DeliveryType resolveDeliveryType(Sku sku, Sku.DeliveryType rowOverride,
                                                    Sku.DeliveryType addressDefault) {
-        Set<Sku.DeliveryType> available = sku.hasDeliveryMethods()
-                ? sku.getDeliveryMethodSet()
-                : EnumSet.of(Sku.DeliveryType.EXPRESS, Sku.DeliveryType.PICKUP, Sku.DeliveryType.VERIFY);
+        // EnumSet 按 DeliveryType 声明顺序迭代，即缺省优先级 EXPRESS > PICKUP > VERIFY > VIRTUAL
+        Set<Sku.DeliveryType> available = sku.resolveAvailableDeliveryTypes();
 
         if (rowOverride != null && rowOverride != Sku.DeliveryType.VIRTUAL) {
             Zssert.check(available.contains(rowOverride),
@@ -83,11 +77,6 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
         // 未指定行级覆盖：优先地址缺省，否则取可用集合内最优先项
         if (available.contains(addressDefault)) {
             return addressDefault;
-        }
-        for (Sku.DeliveryType prefer : PREFERRED_DELIVERY_ORDER) {
-            if (available.contains(prefer)) {
-                return prefer;
-            }
         }
         return available.iterator().next();
     }
@@ -198,7 +187,7 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
                 ? Sku.DeliveryType.EXPRESS : Sku.DeliveryType.PICKUP;
         items.forEach(item -> {
             if (item.getItemType() == Sku.ProductType.VIRTUAL) {
-                item.setDeliveryType(Sku.DeliveryType.VIRTUAL);
+                item.setDeliveryType(Sku.ProductType.VIRTUAL.defaultDeliveryType());
                 return;
             }
             Sku sku = skus.get(item.getSkuId());

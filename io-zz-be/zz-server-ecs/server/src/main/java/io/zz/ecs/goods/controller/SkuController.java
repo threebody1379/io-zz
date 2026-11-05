@@ -39,7 +39,22 @@ public class SkuController {
                         .name(e.getDesc())
                         .build())
                 .toList();
-        return Map.of("statuses", statuses);
+        List<WebOption> types = Arrays.stream(Sku.ProductType.values())
+                .map(e -> WebOption.builder()
+                        .code(e.name())
+                        .name(e.getDesc())
+                        // 商品类型可用履约方式随字典下发，前端无需再维护一份映射
+                        .ext(Map.of("availableDeliveryTypes", e.getAvailableDeliveryTypes().stream()
+                                .map(Enum::name).toList()))
+                        .build())
+                .toList();
+        List<WebOption> deliveryTypes = Arrays.stream(Sku.DeliveryType.values())
+                .map(e -> WebOption.builder()
+                        .code(e.name())
+                        .name(e.getDesc())
+                        .build())
+                .toList();
+        return Map.of("statuses", statuses, "types", types, "deliveryTypes", deliveryTypes);
     }
 
     @PostMapping("/page")
@@ -83,6 +98,10 @@ public class SkuController {
         BigDecimal marketPrice;
         Integer priority;
         EnableEnum status;
+        /** 商品类型：PHYSICAL 实物 / VIRTUAL 虚拟（null 表示编辑时不修改） */
+        Sku.ProductType type;
+        /** 支持的履约方式；空数组表示不声明（按商品类型缺省），null 表示编辑时不修改 */
+        List<Sku.DeliveryType> deliveryMethods;
         /** 销售属性取值（SKU 维度，存于 goods_attr_ref） */
         List<SkuService.SkuAttrValueReq> attrs;
         /** 附件（直接归属该 SKU，存于 goods_attachment） */
@@ -100,6 +119,9 @@ public class SkuController {
                             .marketPrice(marketPrice)
                             .priority(priority)
                             .status(status)
+                            // 显式设置 type：null 交由 updateById 忽略，避免把已有虚拟商品重置为实物
+                            .type(type)
+                            .deliveryMethods(deliveryMethods)
                             .build())
                     .attrs(attrs)
                     .attachments(attachments)

@@ -11,6 +11,7 @@ import lombok.*;
 import lombok.experimental.SuperBuilder;
 
 import java.math.BigDecimal;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
@@ -71,17 +72,20 @@ public class Sku extends UpsertTenantEntity {
     /** 状态：ENABLE / DISABLE */
     private EnableEnum status;
 
-    /** 商品类型：PHYSICAL 实物 / VIRTUAL 虚拟（缺省实物） */
-    @Builder.Default
-    private ProductType type = ProductType.PHYSICAL;
+    /**
+     * 商品类型：PHYSICAL 实物 / VIRTUAL 虚拟。
+     * 不设 builder 默认值：null 在 upsert 中表示「编辑时不修改」，新增由 SkuServiceImpl 兜底 PHYSICAL，
+     * 避免编辑请求未带 type 时把已有虚拟商品重置为实物。
+     */
+    private ProductType type;
 
     /**
      * 支持的履约方式（{@link DeliveryType} 枚举列表，JSON 数组按枚举 name 持久化，
      * 如 ["EXPRESS","PICKUP","VERIFY"]；与 {@code goods_attr.scopes} 的枚举数组同一处理方式）。
      * <p>
-     * 空（未声明）表示按商品类型缺省：虚拟商品恒 VIRTUAL，实物默认 EXPRESS/PICKUP/VERIFY。
-     * 下单流程据此校验并选择每行履约方式，取代原先「按商品类型硬推导」的逻辑；
-     * 该字段由 SKU 显式声明，使「某 SKU 仅支持部分履约方式」成为可配置能力。
+     * 空（未声明）表示按 {@link ProductType#getAvailableDeliveryTypes()} 取缺省集合，
+     * 且该集合同时是显式声明的合法性白名单（见 {@link #resolveAvailableDeliveryTypes()}）。
+     * 下单流程据此校验并选择每行履约方式；该字段由 SKU 显式声明，使「某 SKU 仅支持部分履约方式」成为可配置能力。
      */
     @TableField(value = "delivery_methods", typeHandler = Jackson3TypeHandler.class)
     private List<DeliveryType> deliveryMethods;
@@ -91,13 +95,25 @@ public class Sku extends UpsertTenantEntity {
         return deliveryMethods != null && !deliveryMethods.isEmpty();
     }
 
-    /** 可用履约方式集合（去重去空，枚举专用 EnumSet，便于下单流程快速判断） */
+    /** 显式声明的履约方式集合（去重去空，枚举专用 EnumSet，便于下单流程快速判断） */
     public Set<DeliveryType> getDeliveryMethodSet() {
         EnumSet<DeliveryType> set = EnumSet.noneOf(DeliveryType.class);
         if (deliveryMethods != null) {
             deliveryMethods.stream().filter(Objects::nonNull).forEach(set::add);
         }
         return set;
+    }
+
+    /**
+     * 本 SKU 实际可用的履约方式：显式声明 deliveryMethods 优先，未声明时按商品类型取缺省集合。
+     * 集合按 {@link DeliveryType} 声明顺序迭代（即缺省优先级）。
+     * 命名为 resolveXxx 而非 getter，避免被 Jackson / MapStruct 当作实体属性。
+     */
+    public Set<DeliveryType> resolveAvailableDeliveryTypes() {
+        if (hasDeliveryMethods()) {
+            return getDeliveryMethodSet();
+        }
+        return (type != null ? type : ProductType.PHYSICAL).getAvailableDeliveryTypes();
     }
 
     /** 所属组织ID（冗余，便于数据隔离与展示） */
@@ -113,13 +129,28 @@ public class Sku extends UpsertTenantEntity {
      * MyBatis 按枚举 name 持久化。
      */
     @Getter
-    @AllArgsConstructor
     public enum ProductType {
-        PHYSICAL("实物商品"),
-        VIRTUAL("虚拟商品"),
+        PHYSICAL("实物商品", EnumSet.of(DeliveryType.EXPRESS, DeliveryType.PICKUP, DeliveryType.VERIFY)),
+        VIRTUAL("虚拟商品", EnumSet.of(DeliveryType.VIRTUAL)),
         ;
 
         private final String desc;
+        /**
+         * 该商品类型可用的履约方式（EnumSet 按 {@link DeliveryType} 声明顺序迭代，即缺省优先级）。
+         * SKU 未显式声明 deliveryMethods 时按此集合；显式声明时以此集合作为合法性白名单。
+         * 商品类型 → 履约方式的映射只在此处定义，下单推导与 SKU 维护校验共同复用。
+         */
+        private final Set<DeliveryType> availableDeliveryTypes;
+
+        ProductType(String desc, EnumSet<DeliveryType> availableDeliveryTypes) {
+            this.desc = desc;
+            this.availableDeliveryTypes = Collections.unmodifiableSet(availableDeliveryTypes);
+        }
+
+        /** 该类型优先级最高的缺省履约方式（虚拟商品即 VIRTUAL） */
+        public DeliveryType defaultDeliveryType() {
+            return availableDeliveryTypes.iterator().next();
+        }
     }
 
     /**

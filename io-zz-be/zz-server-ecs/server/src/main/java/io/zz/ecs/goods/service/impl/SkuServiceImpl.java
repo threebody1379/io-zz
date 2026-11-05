@@ -75,6 +75,23 @@ public class SkuServiceImpl extends ServiceImpl<SkuMapper, Sku> implements SkuSe
         sku.setBrandId(spu.getBrandId());
         sku.setBrandName(spu.getBrandName());
 
+        // 商品类型：编辑未带 type 时保持原值（updateById 忽略 null）；新增统一兜底实物
+        Sku.ProductType finalType = sku.getType() != null
+                ? sku.getType()
+                : (exist != null && exist.getType() != null
+                        ? exist.getType() : Sku.ProductType.PHYSICAL);
+        if (sku.getId() == null) {
+            sku.setType(finalType);
+        }
+
+        // 履约方式声明必须落在商品类型允许的范围内（白名单由 Sku.ProductType 定义）；
+        // 空集合表示不声明、按类型缺省；null 表示编辑时不修改
+        if (sku.getDeliveryMethods() != null) {
+            Zssert.check(finalType.getAvailableDeliveryTypes().containsAll(sku.getDeliveryMethodSet()),
+                    ResultCode.INVALID_PARAMS, "商品类型[{}]不支持所声明的履约方式，可选：{}",
+                    finalType.getDesc(), finalType.getAvailableDeliveryTypes());
+        }
+
         if (sku.getId() == null) {
             if (sku.getCode() != null) {
                 Zssert.check(count(Wrappers.<Sku>lambdaQuery()

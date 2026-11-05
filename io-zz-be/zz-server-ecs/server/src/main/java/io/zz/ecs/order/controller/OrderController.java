@@ -114,6 +114,9 @@ public class OrderController {
                 .map(e -> WebOption.builder()
                         .code(e.name())
                         .name(e.getDesc())
+                        // 与 /goods/sku/web-options 同口径：收银台据此按商品类型推导可用履约方式
+                        .ext(Map.of("availableDeliveryTypes", e.getAvailableDeliveryTypes().stream()
+                                .map(Enum::name).toList()))
                         .build())
                 .toList();
         List<WebOption> sourcePlatforms = Arrays.stream(Order.Platform.values())

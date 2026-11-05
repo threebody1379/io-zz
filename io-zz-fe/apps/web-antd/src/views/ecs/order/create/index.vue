@@ -8,6 +8,8 @@ import type {
   MerchantDTO,
   MerchantStoreDTO,
   OrderCreateParams,
+  OrderDeliveryType,
+  WebOption,
 } from '#/api';
 
 import { computed, reactive, ref, watch } from 'vue';
@@ -31,10 +33,14 @@ import { Page } from '@vben/common-ui';
 
 import {
   createOrderApi,
+  getAvailableDeliveryTypesByType,
   getGoodsSkuListApi,
   getMemberAddressListApi,
   getMerchantListApi,
   getMerchantStoreListApi,
+  getOrderDeliveryTypeOptions,
+  getOrderItemTypeOptions,
+  ORDER_DELIVERY_TYPE_OPTIONS,
 } from '#/api';
 
 import MemberSelect from '../../member/components/member-select.vue';
@@ -61,13 +67,28 @@ const form = reactive<{
 
 const editRules: Record<string, RuleObject | RuleObject[]> = {
   memberId: [
-    { required: true, message: '请选择会员', trigger: 'change', type: 'number' },
+    {
+      required: true,
+      message: '请选择会员',
+      trigger: 'change',
+      type: 'number',
+    },
   ],
   merchantId: [
-    { required: true, message: '请选择商户', trigger: 'change', type: 'number' },
+    {
+      required: true,
+      message: '请选择商户',
+      trigger: 'change',
+      type: 'number',
+    },
   ],
   storeId: [
-    { required: true, message: '请选择门店', trigger: 'change', type: 'number' },
+    {
+      required: true,
+      message: '请选择门店',
+      trigger: 'change',
+      type: 'number',
+    },
   ],
 };
 
@@ -79,6 +100,10 @@ type CreateItem = {
   price?: number;
   image?: string;
   quantity: number;
+  /** 本行履约方式（行级权威，随下单提交） */
+  deliveryType?: OrderDeliveryType;
+  /** 是否手动选择过：手动选择后不再随收货地址重算缺省值 */
+  deliveryTypeTouched?: boolean;
   remark?: string;
 };
 
@@ -92,33 +117,93 @@ const merchantOptions = ref<{ label: string; value: number }[]>([]);
 const storeOptions = ref<{ label: string; value: number }[]>([]);
 const addressOptions = ref<{ label: string; value: number }[]>([]);
 
+/** 履约方式字典（/ecs/order/web-options，内置字典兜底） */
+const deliveryTypeOptions = ref<WebOption[]>(ORDER_DELIVERY_TYPE_OPTIONS);
+
+/** 商品类型字典（含 ext.availableDeliveryTypes，映射由后端 Sku.ProductType 下发） */
+const itemTypeOptions = ref<WebOption[]>([]);
+
 /** 前端预估金额（只读提示，最终以订单明细为准） */
 const estimateAmount = computed(() =>
   items.value.reduce(
-    (sum, e) => sum + (Number(e.price ?? 0) * Number(e.quantity ?? 0)),
+    (sum, e) => sum + Number(e.price ?? 0) * Number(e.quantity ?? 0),
     0,
   ),
 );
 
 /**
- * 已选商品是否需要物流：实物且支持快递发货（SKU 未声明 deliveryMethods 时按类型缺省，含 EXPRESS）。
- * 全部为虚拟 / 仅门店自提时无需收货地址，表单不展示该字段。
+ * 每行可选的履约方式：SKU 显式声明 deliveryMethods 优先，未声明则按商品类型的可用集合；
+ * 商品类型集合同时作为声明的白名单（与后端 Sku.ProductType / SkuServiceImpl 同口径）。
+ */
+function availableDeliveryTypes(row: CreateItem): OrderDeliveryType[] {
+  const sku = row.skuId ? skuMap.get(row.skuId) : undefined;
+  if (!sku) return [];
+  const allowed = getAvailableDeliveryTypesByType(
+    sku.type,
+    itemTypeOptions.value,
+  );
+  const declared = sku.deliveryMethods?.length ? sku.deliveryMethods : allowed;
+  const allowSet = new Set(allowed);
+  return [...new Set(declared)].filter((code) => allowSet.has(code));
+}
+
+/** 履约方式下拉选项（文案取字典，字典缺项时回退编码） */
+function deliveryOptionsOf(row: CreateItem) {
+  return availableDeliveryTypes(row).map((code) => ({
+    label: deliveryTypeOptions.value.find((e) => e.code === code)?.name ?? code,
+    value: code,
+  }));
+}
+
+/** 虚拟商品行恒虚拟发货，下拉锁定 */
+function isVirtualRow(row: CreateItem) {
+  return row.skuId ? skuMap.get(row.skuId)?.type === 'VIRTUAL' : false;
+}
+
+/**
+ * 缺省履约方式：与后端一致，优先「有收货地址→EXPRESS，否则 PICKUP」；
+ * 不在可用集合内时取集合内最优先项（集合按 DeliveryType 优先级排序）。
+ */
+function defaultDeliveryType(row: CreateItem): OrderDeliveryType | undefined {
+  const available = availableDeliveryTypes(row);
+  if (available.length === 0) return undefined;
+  const addressDefault: OrderDeliveryType = form.receiverAddressId
+    ? 'EXPRESS'
+    : 'PICKUP';
+  return available.includes(addressDefault) ? addressDefault : available[0];
+}
+
+/**
+ * 是否存在支持快递发货的实物行：有则展示收货地址字段。
+ * 只看 SKU 能力而非当前选中值，避免默认自提时无法先选择收货地址。
  */
 const needLogistics = computed(() =>
-  items.value.some((e) => {
-    if (!e.skuId) return false;
-    const sku = skuMap.get(e.skuId);
-    if (!sku || sku.type === 'VIRTUAL') return false;
-    return sku.deliveryMethods?.length
-      ? sku.deliveryMethods.includes('EXPRESS')
-      : true;
-  }),
+  items.value.some((e) => availableDeliveryTypes(e).includes('EXPRESS')),
+);
+
+/** 是否存在快递发货行：只要有，整单必须带收货地址（后端同样校验） */
+const requireAddress = computed(() =>
+  items.value.some((e) => e.deliveryType === 'EXPRESS'),
 );
 
 /** 商品无需物流时清空已选地址，避免提交无效收货地址 */
 watch(needLogistics, (need) => {
   if (!need) form.receiverAddressId = undefined;
 });
+
+/**
+ * 收货地址变化：仅重算未手动选择过的行，与后端缺省推导保持一致。
+ * 选地址即默认快递发货，清空则默认门店自提；用户显式选择的行不受影响。
+ */
+watch(
+  () => form.receiverAddressId,
+  () => {
+    items.value.forEach((row) => {
+      if (row.deliveryTypeTouched) return;
+      row.deliveryType = defaultDeliveryType(row);
+    });
+  },
+);
 
 function resetForm() {
   form.memberId = undefined;
@@ -216,9 +301,8 @@ watch(
       });
       addressOptions.value = list.map((e: MemberAddressDTO) => ({
         label: `${e.receiverName ?? ''} ${e.receiverPhone ?? ''} ${
-          [e.province, e.city, e.district, e.detail]
-            .filter(Boolean)
-            .join('') || '（地址未填写）'
+          [e.province, e.city, e.district, e.detail].filter(Boolean).join('') ||
+          '（地址未填写）'
         }`,
         value: e.id as number,
       }));
@@ -228,26 +312,48 @@ watch(
   },
 );
 
-/** SKU 选中：回填名称 / 单价 / 图片（快照由后端最终落库，此处仅用于预估与展示） */
+/** SKU 选中：回填名称 / 单价 / 图片与缺省履约方式（快照由后端最终落库，此处仅用于预估与展示） */
 function onSkuChange(row: CreateItem, value: number) {
   row.skuId = value;
-  const sku = skuMap.get(value);
-  if (sku) {
-    row.name = sku.name;
-    row.price = sku.price;
-    row.image = sku.image;
-  }
+  const sku = value ? skuMap.get(value) : undefined;
+  row.name = sku?.name;
+  row.price = sku?.price;
+  row.image = sku?.image;
+  row.deliveryTypeTouched = false;
+  row.deliveryType = defaultDeliveryType(row);
+}
+
+/** 手动选择履约方式：之后不再随收货地址重算 */
+function onDeliveryTypeChange(row: CreateItem, value: OrderDeliveryType) {
+  row.deliveryType = value;
+  row.deliveryTypeTouched = true;
+}
+
+/** 商品类型 / 履约方式字典（字典接口失败时由 API 层回退内置字典） */
+async function loadDeliveryTypeOptions() {
+  const [deliveryTypes, itemTypes] = await Promise.all([
+    getOrderDeliveryTypeOptions(),
+    getOrderItemTypeOptions(),
+  ]);
+  deliveryTypeOptions.value = deliveryTypes;
+  itemTypeOptions.value = itemTypes;
 }
 
 async function loadOptions() {
-  await loadMerchantOptions();
+  await Promise.all([loadMerchantOptions(), loadDeliveryTypeOptions()]);
 }
 
-/** 明细列（SKU 可搜索选择 + 数量） */
+/** 明细列（SKU 可搜索选择 + 数量 + 行级履约方式） */
 const itemColumns: TableColumnsType = [
   { dataIndex: 'skuId', key: 'skuId', title: '商品', width: 280 },
   { dataIndex: 'price', key: 'price', title: '单价', width: 110 },
   { dataIndex: 'quantity', key: 'quantity', title: '数量', width: 120 },
+  {
+    dataIndex: 'deliveryType',
+    key: 'deliveryType',
+    title: '履约方式',
+    width: 160,
+  },
   { dataIndex: 'remark', key: 'remark', title: '行备注', width: 200 },
   { dataIndex: 'operation', key: 'operation', title: '操作', width: 80 },
 ];
@@ -273,6 +379,19 @@ async function handleSubmit() {
     message.warning('请完善商品（SKU 与数量必须大于 0）');
     return;
   }
+  if (
+    items.value.some(
+      (e) =>
+        !e.deliveryType || !availableDeliveryTypes(e).includes(e.deliveryType),
+    )
+  ) {
+    message.warning('请为每件商品选择有效的履约方式');
+    return;
+  }
+  if (requireAddress.value && !form.receiverAddressId) {
+    message.warning('存在快递发货的商品，请选择收货地址');
+    return;
+  }
 
   saving.value = true;
   try {
@@ -286,6 +405,7 @@ async function handleSubmit() {
       items: items.value.map((e) => ({
         skuId: e.skuId as number,
         quantity: e.quantity,
+        deliveryType: e.deliveryType,
         remark: e.remark ? e.remark.trim() : undefined,
       })),
     };
@@ -335,7 +455,10 @@ loadOptions();
               show-search
             />
           </Form.Item>
-          <Form.Item v-if="needLogistics" label="收货地址（选填）">
+          <Form.Item
+            v-if="needLogistics"
+            :label="requireAddress ? '收货地址（必填）' : '收货地址（选填）'"
+          >
             <Select
               v-model:value="form.receiverAddressId"
               :options="addressOptions"
@@ -345,7 +468,7 @@ loadOptions();
               show-search
             />
             <div class="mt-1 text-xs text-muted-foreground">
-              填写收货地址则按快递发货；不填则按门店自提（虚拟商品恒虚拟发货，同一订单可混合履约）
+              选择收货地址后，未手动指定履约方式的商品默认按快递发货；可在商品明细中逐行调整（虚拟商品恒虚拟发货，同一订单可混合履约）。快递发货必须选择收货地址。
             </div>
           </Form.Item>
           <Form.Item label="买家留言">
@@ -364,7 +487,7 @@ loadOptions();
           :columns="itemColumns"
           :data-source="items"
           :pagination="false"
-          :scroll="{ x: 900 }"
+          :scroll="{ x: 1060 }"
           row-key="_key"
           size="small"
         >
@@ -380,7 +503,10 @@ loadOptions();
                 style="width: 100%"
                 @search="loadSkuOptions"
                 @focus="loadSkuOptions()"
-                @change="(val: unknown) => onSkuChange(record as CreateItem, val as number)"
+                @change="
+                  (val: unknown) =>
+                    onSkuChange(record as CreateItem, val as number)
+                "
               />
             </template>
             <template v-if="column.key === 'price'">
@@ -396,6 +522,26 @@ loadOptions();
                 :min="1"
                 size="small"
                 style="width: 100%"
+              />
+            </template>
+            <template v-if="column.key === 'deliveryType'">
+              <Select
+                :value="(record as CreateItem).deliveryType"
+                :options="deliveryOptionsOf(record as CreateItem)"
+                :disabled="
+                  !(record as CreateItem).skuId ||
+                  isVirtualRow(record as CreateItem)
+                "
+                placeholder="选择履约方式"
+                size="small"
+                style="width: 100%"
+                @change="
+                  (val: unknown) =>
+                    onDeliveryTypeChange(
+                      record as CreateItem,
+                      val as OrderDeliveryType,
+                    )
+                "
               />
             </template>
             <template v-if="column.key === 'remark'">

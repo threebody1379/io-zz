@@ -34,7 +34,7 @@ Authorization: Raw {}
   "needAttachments": true
 }
 
-### 新增（销售属性取值存于 goods_attr_ref，ref_type=SKU）
+### 新增（type 实物，deliveryMethods 只开放快递/自提；销售属性取值存于 goods_attr_ref，ref_type=SKU）
 POST {{host}}/goods/sku/upsert
 Accept: application/json
 Content-Type: application/json
@@ -48,13 +48,29 @@ Authorization: Raw {}
   "price": 5999.00,
   "marketPrice": 6999.00,
   "priority": 1,
+  "type": "PHYSICAL",
+  "deliveryMethods": ["EXPRESS", "PICKUP"],
   "attrs": [
     {"attrId": 1, "attrCode": "COLOR", "attrName": "颜色", "attrValue": "BLACK"},
     {"attrId": 2, "attrCode": "CAPACITY", "attrName": "容量", "attrValue": "256G"}
   ]
 }
 
-### 更新（含销售属性覆盖）
+### 新增虚拟商品（type=VIRTUAL 时履约恒 VIRTUAL，deliveryMethods 留空即可）
+POST {{host}}/goods/sku/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "会员月卡",
+  "spuId": 1,
+  "price": 29.90,
+  "type": "VIRTUAL",
+  "deliveryMethods": []
+}
+
+### 更新（deliveryMethods 传空数组表示清空声明、恢复按商品类型缺省；不传则不修改）
 POST {{host}}/goods/sku/upsert
 Accept: application/json
 Content-Type: application/json
@@ -65,6 +81,8 @@ Authorization: Raw {}
   "name": "iPhone 15 黑色 256G（更新）",
   "price": 5899.00,
   "status": "ENABLE",
+  "type": "PHYSICAL",
+  "deliveryMethods": [],
   "attrs": [
     {"attrId": 1, "attrCode": "COLOR", "attrName": "颜色", "attrValue": "BLACK"}
   ]
@@ -86,7 +104,7 @@ Authorization: Raw {}
   }
 }
 
-### 下拉选项
+### 下拉选项（statuses 状态 / types 商品类型 / deliveryTypes 履约方式）
 POST {{host}}/goods/sku/web-options
 Accept: application/json
 Content-Type: application/json
