@@ -16,7 +16,6 @@ import { Page } from '@vben/common-ui';
 
 import {
   Button,
-  Card,
   Drawer,
   Form,
   Input,
@@ -32,6 +31,8 @@ import {
   getMemberPointRuleStatusOptions,
   getMemberPointRuleTypeOptions,
 } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
 import MemberPointRuleDetail from './detail.vue';
@@ -188,64 +189,58 @@ onMounted(() => {
 
 <template>
   <Page>
-    <Card>
-      <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
-        <Form.Item label="规则编码" name="code">
-          <Input
-            v-model:value="queryForm.code"
-            allow-clear
-            class="w-44"
-            placeholder="请输入规则编码"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="规则名称" name="name">
-          <Input
-            v-model:value="queryForm.name"
-            allow-clear
-            class="w-44"
-            placeholder="请输入规则名称"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="积分方向" name="direction">
-          <Select
-            v-model:value="queryForm.direction"
-            allow-clear
-            class="w-36"
-            placeholder="请选择方向"
-            :options="directionOptions.map((item) => ({ label: item.name, value: item.code }))"
-          />
-        </Form.Item>
-        <Form.Item label="规则类型" name="type">
-          <Select
-            v-model:value="queryForm.type"
-            allow-clear
-            class="w-36"
-            placeholder="请选择类型"
-            :options="typeOptions.map((item) => ({ label: item.name, value: item.code }))"
-          />
-        </Form.Item>
-        <Form.Item label="状态" name="status">
-          <Select
-            v-model:value="queryForm.status"
-            allow-clear
-            class="w-36"
-            placeholder="请选择状态"
-            :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
-          />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <Form.Item label="规则编码" name="code">
+        <Input
+          v-model:value="queryForm.code"
+          allow-clear
+          class="w-44"
+          placeholder="请输入规则编码"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="规则名称" name="name">
+        <Input
+          v-model:value="queryForm.name"
+          allow-clear
+          class="w-44"
+          placeholder="请输入规则名称"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="积分方向" name="direction">
+        <Select
+          v-model:value="queryForm.direction"
+          allow-clear
+          class="w-36"
+          placeholder="请选择方向"
+          :options="directionOptions.map((item) => ({ label: item.name, value: item.code }))"
+        />
+      </Form.Item>
+      <Form.Item label="规则类型" name="type">
+        <Select
+          v-model:value="queryForm.type"
+          allow-clear
+          class="w-36"
+          placeholder="请选择类型"
+          :options="typeOptions.map((item) => ({ label: item.name, value: item.code }))"
+        />
+      </Form.Item>
+      <Form.Item label="状态" name="status">
+        <Select
+          v-model:value="queryForm.status"
+          allow-clear
+          class="w-36"
+          placeholder="请选择状态"
+          :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
+        />
+      </Form.Item>
+    </QueryCard>
 
-      <div class="mb-3 flex justify-end">
+    <TableCard>
+      <template #actions>
         <Button type="primary" @click="openCreate">新增规则</Button>
-      </div>
+      </template>
 
       <Table
         :columns="columns"
@@ -290,7 +285,7 @@ onMounted(() => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <Drawer v-model:open="detailOpen" placement="right" title="积分规则详情" width="560px">
       <MemberPointRuleDetail :id="detailId" />

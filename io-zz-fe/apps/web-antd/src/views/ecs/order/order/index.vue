@@ -17,7 +17,6 @@ import { Page } from '@vben/common-ui';
 import {
   Alert,
   Button,
-  Card,
   Drawer,
   Form,
   Input,
@@ -35,6 +34,8 @@ import {
   getOrderWebOptions,
   processOrderApi,
 } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
 import CollectModal from './collect.vue';
@@ -351,83 +352,77 @@ onMounted(async () => {
 
 <template>
   <Page>
-    <Card>
-      <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
-        <Form.Item label="订单号" name="orderNo">
-          <Input
-            v-model:value="queryForm.orderNo"
-            allow-clear
-            class="w-52"
-            placeholder="请输入订单号"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="会员ID" name="memberId">
-          <InputNumber
-            v-model:value="queryForm.memberId"
-            :min="1"
-            class="w-32"
-            placeholder="会员ID"
-          />
-        </Form.Item>
-        <Form.Item label="商户ID" name="merchantId">
-          <InputNumber
-            v-model:value="queryForm.merchantId"
-            :min="1"
-            class="w-32"
-            placeholder="商户ID"
-          />
-        </Form.Item>
-        <Form.Item label="商品类型" name="itemType">
-          <Select
-            v-model:value="queryForm.itemType"
-            allow-clear
-            class="w-36"
-            placeholder="请选择"
-            :options="
-              itemTypeOptions.map((item) => ({
-                label: item.name,
-                value: item.code,
-              }))
-            "
-          />
-        </Form.Item>
-        <Form.Item label="状态" name="status">
-          <Select
-            v-model:value="queryForm.status"
-            allow-clear
-            class="w-36"
-            placeholder="请选择"
-            :options="
-              statusOptions.map((item) => ({
-                label: item.name,
-                value: item.code,
-              }))
-            "
-          />
-        </Form.Item>
-        <Form.Item label="支付状态" name="payStatus">
-          <Select
-            v-model:value="queryForm.payStatus"
-            allow-clear
-            class="w-36"
-            placeholder="请选择"
-            :options="
-              payStatusOptions.map((item) => ({
-                label: item.name,
-                value: item.code,
-              }))
-            "
-          />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <Form.Item label="订单号" name="orderNo">
+        <Input
+          v-model:value="queryForm.orderNo"
+          allow-clear
+          class="w-52"
+          placeholder="请输入订单号"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="会员ID" name="memberId">
+        <InputNumber
+          v-model:value="queryForm.memberId"
+          :min="1"
+          class="w-32"
+          placeholder="会员ID"
+        />
+      </Form.Item>
+      <Form.Item label="商户ID" name="merchantId">
+        <InputNumber
+          v-model:value="queryForm.merchantId"
+          :min="1"
+          class="w-32"
+          placeholder="商户ID"
+        />
+      </Form.Item>
+      <Form.Item label="商品类型" name="itemType">
+        <Select
+          v-model:value="queryForm.itemType"
+          allow-clear
+          class="w-36"
+          placeholder="请选择"
+          :options="
+            itemTypeOptions.map((item) => ({
+              label: item.name,
+              value: item.code,
+            }))
+          "
+        />
+      </Form.Item>
+      <Form.Item label="状态" name="status">
+        <Select
+          v-model:value="queryForm.status"
+          allow-clear
+          class="w-36"
+          placeholder="请选择"
+          :options="
+            statusOptions.map((item) => ({
+              label: item.name,
+              value: item.code,
+            }))
+          "
+        />
+      </Form.Item>
+      <Form.Item label="支付状态" name="payStatus">
+        <Select
+          v-model:value="queryForm.payStatus"
+          allow-clear
+          class="w-36"
+          placeholder="请选择"
+          :options="
+            payStatusOptions.map((item) => ({
+              label: item.name,
+              value: item.code,
+            }))
+          "
+        />
+      </Form.Item>
+    </QueryCard>
 
+    <TableCard>
       <Table
         :columns="columns"
         :data-source="records"
@@ -524,7 +519,7 @@ onMounted(async () => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <Drawer
       v-model:open="detailOpen"

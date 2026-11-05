@@ -16,7 +16,6 @@ import { Page } from '@vben/common-ui';
 
 import {
   Button,
-  Card,
   Drawer,
   Form,
   Input,
@@ -31,6 +30,8 @@ import {
   getGoodsSkuStatusOptions,
   getGoodsSpuListApi,
 } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 
 import GoodsSkuDetail from './detail.vue';
 import GoodsSkuUpsert from './upsert.vue';
@@ -196,57 +197,48 @@ onMounted(async () => {
 
 <template>
   <Page>
-    <Card>
-      <div
-        v-if="presetBanner"
-        class="mb-3 flex items-center justify-between rounded bg-muted px-3 py-2 text-sm"
-      >
-        <span>
-          当前筛选 SPU：<b>{{ presetBanner.name }}</b>
-        </span>
-        <Button size="small" type="link" @click="clearPreset">查看全部 SKU</Button>
-      </div>
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <template v-if="presetBanner" #tip>
+        <div class="flex items-center justify-between rounded bg-muted px-3 py-2 text-sm">
+          <span>当前筛选 SPU：<b>{{ presetBanner.name }}</b></span>
+          <Button size="small" type="link" @click="clearPreset">查看全部 SKU</Button>
+        </div>
+      </template>
 
-      <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
-        <Form.Item label="SKU名称" name="name">
-          <Input
-            v-model:value="queryForm.name"
-            allow-clear
-            class="w-48"
-            placeholder="请输入SKU名称"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="所属SPU" name="spuId">
-          <Select
-            v-model:value="queryForm.spuId"
-            allow-clear
-            class="w-48"
-            placeholder="请选择SPU"
-            :options="spuOptions"
-            :disabled="!!presetSpuId"
-          />
-        </Form.Item>
-        <Form.Item label="状态" name="status">
-          <Select
-            v-model:value="queryForm.status"
-            allow-clear
-            class="w-36"
-            placeholder="请选择状态"
-            :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
-          />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
+      <Form.Item label="SKU名称" name="name">
+        <Input
+          v-model:value="queryForm.name"
+          allow-clear
+          class="w-48"
+          placeholder="请输入SKU名称"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="所属SPU" name="spuId">
+        <Select
+          v-model:value="queryForm.spuId"
+          allow-clear
+          class="w-48"
+          placeholder="请选择SPU"
+          :options="spuOptions"
+          :disabled="!!presetSpuId"
+        />
+      </Form.Item>
+      <Form.Item label="状态" name="status">
+        <Select
+          v-model:value="queryForm.status"
+          allow-clear
+          class="w-36"
+          placeholder="请选择状态"
+          :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
+        />
+      </Form.Item>
+    </QueryCard>
 
-      <div class="mb-3 flex justify-end">
+    <TableCard>
+      <template #actions>
         <Button type="primary" @click="openCreate">新增SKU</Button>
-      </div>
+      </template>
 
       <Table
         :columns="columns"
@@ -297,7 +289,7 @@ onMounted(async () => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <Drawer v-model:open="detailOpen" placement="right" title="SKU详情" width="640px">
       <GoodsSkuDetail :key="detailKey" :id="detailId" />

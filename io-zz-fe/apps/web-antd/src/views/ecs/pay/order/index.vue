@@ -16,18 +16,18 @@ import { Page } from '@vben/common-ui';
 
 import {
   Button,
-  Card,
   Drawer,
   Form,
   Input,
   InputNumber,
   Select,
-  Space,
   Table,
   Tag,
 } from 'ant-design-vue';
 
 import { getPayOrderPageApi, getPayOrderWebOptions } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
 import PayOrderDetail from './detail.vue';
@@ -193,93 +193,87 @@ onMounted(async () => {
 
 <template>
   <Page>
-    <Card>
-      <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
-        <Form.Item label="支付单号" name="payNo">
-          <Input
-            v-model:value="queryForm.payNo"
-            allow-clear
-            class="w-52"
-            placeholder="请输入支付单号"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="业务单号" name="bizNo">
-          <Input
-            v-model:value="queryForm.bizNo"
-            allow-clear
-            class="w-48"
-            placeholder="请输入业务单号"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="渠道编码" name="channelCode">
-          <Input
-            v-model:value="queryForm.channelCode"
-            allow-clear
-            class="w-40"
-            placeholder="如 wxpay-mini"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="交易场景" name="tradeScene">
-          <Select
-            v-model:value="queryForm.tradeScene"
-            allow-clear
-            class="w-36"
-            placeholder="请选择"
-            :options="
-              tradeSceneOptions.map((item) => ({
-                label: item.name,
-                value: item.code,
-              }))
-            "
-          />
-        </Form.Item>
-        <Form.Item label="支付场景" name="payScene">
-          <Select
-            v-model:value="queryForm.payScene"
-            allow-clear
-            class="w-40"
-            placeholder="请选择"
-            :options="
-              paySceneOptions.map((item) => ({
-                label: item.name,
-                value: item.code,
-              }))
-            "
-          />
-        </Form.Item>
-        <Form.Item label="状态" name="status">
-          <Select
-            v-model:value="queryForm.status"
-            allow-clear
-            class="w-36"
-            placeholder="请选择"
-            :options="
-              statusOptions.map((item) => ({
-                label: item.name,
-                value: item.code,
-              }))
-            "
-          />
-        </Form.Item>
-        <Form.Item label="会员ID" name="memberId">
-          <InputNumber
-            v-model:value="queryForm.memberId"
-            :min="1"
-            class="w-32"
-            placeholder="会员ID"
-          />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <Form.Item label="支付单号" name="payNo">
+        <Input
+          v-model:value="queryForm.payNo"
+          allow-clear
+          class="w-52"
+          placeholder="请输入支付单号"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="业务单号" name="bizNo">
+        <Input
+          v-model:value="queryForm.bizNo"
+          allow-clear
+          class="w-48"
+          placeholder="请输入业务单号"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="渠道编码" name="channelCode">
+        <Input
+          v-model:value="queryForm.channelCode"
+          allow-clear
+          class="w-40"
+          placeholder="如 wxpay-mini"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="交易场景" name="tradeScene">
+        <Select
+          v-model:value="queryForm.tradeScene"
+          allow-clear
+          class="w-36"
+          placeholder="请选择"
+          :options="
+            tradeSceneOptions.map((item) => ({
+              label: item.name,
+              value: item.code,
+            }))
+          "
+        />
+      </Form.Item>
+      <Form.Item label="支付场景" name="payScene">
+        <Select
+          v-model:value="queryForm.payScene"
+          allow-clear
+          class="w-40"
+          placeholder="请选择"
+          :options="
+            paySceneOptions.map((item) => ({
+              label: item.name,
+              value: item.code,
+            }))
+          "
+        />
+      </Form.Item>
+      <Form.Item label="状态" name="status">
+        <Select
+          v-model:value="queryForm.status"
+          allow-clear
+          class="w-36"
+          placeholder="请选择"
+          :options="
+            statusOptions.map((item) => ({
+              label: item.name,
+              value: item.code,
+            }))
+          "
+        />
+      </Form.Item>
+      <Form.Item label="会员ID" name="memberId">
+        <InputNumber
+          v-model:value="queryForm.memberId"
+          :min="1"
+          class="w-32"
+          placeholder="会员ID"
+        />
+      </Form.Item>
+    </QueryCard>
 
+    <TableCard>
       <Table
         :columns="columns"
         :data-source="records"
@@ -326,7 +320,7 @@ onMounted(async () => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <Drawer v-model:open="detailOpen" placement="right" title="支付订单详情" width="880px">
       <PayOrderDetail :key="detailKey" :id="detailId" />
