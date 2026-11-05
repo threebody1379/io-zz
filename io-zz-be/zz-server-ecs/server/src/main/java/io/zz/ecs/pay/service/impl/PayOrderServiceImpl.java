@@ -113,7 +113,10 @@ public class PayOrderServiceImpl extends ServiceImpl<PayOrderMapper, PayOrder> i
                         .order(pending.get())
                         .build();
             }
-            if (bizOrders.stream().anyMatch(e -> e.getStatus().isPaid())) {
+            // 组合支付（如部分现金 + 部分扫码）下同一业务单会先后开多张支付单，
+            // 由业务方显式开启 allowRepeatedPay 并自行保证不超收
+            if (bizOrders.stream().anyMatch(e -> e.getStatus().isPaid())
+                    && !Boolean.TRUE.equals(req.getAllowRepeatedPay())) {
                 throw ResultCode.INVALID_PARAMS.toException(
                         "业务单据[%s/%s]已完成支付，不允许重复开单", order.getBizType(), order.getBizNo());
             }
@@ -152,7 +155,8 @@ public class PayOrderServiceImpl extends ServiceImpl<PayOrderMapper, PayOrder> i
                         ResultCode.INVALID_PARAMS, "终端[%s]与渠道[%s]绑定的终端[%s]不一致",
                         order.getTerminalNo(), channel.getCode(), channel.getTerminalNo());
             }
-            order.setPayNo(Optional.of(order.getPayNo()).filter(StringUtils::hasText)
+            // 建单入口不传 payNo，必须用 ofNullable：Optional.of(null) 会抛无消息 NPE
+            order.setPayNo(Optional.ofNullable(order.getPayNo()).filter(StringUtils::hasText)
                     .orElseGet(() -> PayOrder.PAY_NO_PREFIX + IdWorker.getIdStr()));
             order.setChannelCode(channel.getCode());
             // 渠道场景快照：主扫即 NATIVE，决定 prepay 返回二维码还是唤起参数

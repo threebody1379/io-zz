@@ -116,7 +116,8 @@ public class PayRefundServiceImpl extends ServiceImpl<PayRefundMapper, PayRefund
                 }
             }
 
-            refund.setRefundNo(Optional.of(refund.getRefundNo()).filter(StringUtils::hasText)
+            // 发起退款不传 refundNo，必须用 ofNullable：Optional.of(null) 会抛无消息 NPE
+            refund.setRefundNo(Optional.ofNullable(refund.getRefundNo()).filter(StringUtils::hasText)
                     .orElseGet(() -> PayRefund.REFUND_NO_PREFIX + IdWorker.getIdStr()));
             refund.setPayOrderId(order.getId());
             refund.setPayNo(order.getPayNo());

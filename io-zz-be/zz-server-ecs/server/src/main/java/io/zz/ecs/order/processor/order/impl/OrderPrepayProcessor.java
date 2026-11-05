@@ -56,6 +56,13 @@ public class OrderPrepayProcessor extends AbstractOrderProcessor {
         checkPayable(order);
 
         BigDecimal waitPay = waitPayAmount(order);
+        // 本次支付金额：不传即付清剩余待付；传了必须在 (0, 待付] 内，
+        // 用于组合支付（如一部分收现金、剩余部分扫码）与定金 + 尾款场景
+        BigDecimal payAmount = Optional.ofNullable(param.getAmount()).orElse(waitPay);
+        Zssert.check(payAmount.signum() > 0, ResultCode.INVALID_PARAMS,
+                "本次支付金额必须大于 0");
+        Zssert.check(payAmount.compareTo(waitPay) <= 0, ResultCode.INVALID_PARAMS,
+                "本次支付金额[%s]超过待付金额[%s]", payAmount, waitPay);
 
         // 该订单已有的支付单：一次查出，用于「已付待回写」防护与「未关闭单复用」
         List<PayOrderQueryService.PayOrderDTO> pays = payOrderQueryService.list(
@@ -66,11 +73,17 @@ public class OrderPrepayProcessor extends AbstractOrderProcessor {
                         .limitSize(20)
                         .build());
 
-        // 支付中心已成功但订单回写还没到（事件延迟）时不能再建新单，否则会重复支付
+        // 支付中心已成功但订单回写还没到（事件延迟）时不能再建新单，否则会重复支付。
+        // 组合支付下同一订单会有多张成功的支付单：只要「支付中心已收 > 订单已收」才说明回写滞后，
+        // 回写已落地（二者相等）时属于正常的部分收款，可以继续收剩余金额。
         List<PayOrderQueryService.PayOrderDTO> paidPays = pays.stream()
                 .filter(e -> e.getStatus() == PayOrder.Status.SUCCESS)
                 .toList();
-        if (!paidPays.isEmpty()) {
+        BigDecimal paidInCenter = paidPays.stream()
+                .map(e -> Optional.ofNullable(e.getPaidAmount()).orElse(BigDecimal.ZERO))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal orderPaid = Optional.ofNullable(order.getPaidAmount()).orElse(BigDecimal.ZERO);
+        if (paidInCenter.compareTo(orderPaid) > 0) {
             throw ResultCode.INVALID_PARAMS.toException("订单[%s]已有支付成功的支付单[%s]，支付结果处理中，请稍后刷新",
                     order.getOrderNo(), paidPays.get(0).getPayNo());
         }
@@ -79,7 +92,7 @@ public class OrderPrepayProcessor extends AbstractOrderProcessor {
         PayOrderQueryService.PayOrderDTO exist = pays.stream()
                 .filter(e -> Objects.equals(e.getChannelCode(), param.getChannelCode()))
                 .filter(e -> e.getStatus() == PayOrder.Status.INIT || e.getStatus() == PayOrder.Status.PAYING)
-                .filter(e -> e.getAmount() != null && e.getAmount().compareTo(waitPay) == 0)
+                .filter(e -> e.getAmount() != null && e.getAmount().compareTo(payAmount) == 0)
                 .findFirst().orElse(null);
 
         Long payOrderId;
@@ -88,7 +101,7 @@ public class OrderPrepayProcessor extends AbstractOrderProcessor {
             log.info("复用未完成支付单: orderNo={}, payNo={}, status={}",
                     order.getOrderNo(), exist.getPayNo(), exist.getStatus());
         } else {
-            payOrderId = createPayOrder(order, waitPay, param.getChannelCode(), context);
+            payOrderId = createPayOrder(order, payAmount, param.getChannelCode(), context);
         }
 
         // 唤起支付：买家标识 / 回跳地址只用于本次下单，不落库
@@ -143,6 +156,9 @@ public class OrderPrepayProcessor extends AbstractOrderProcessor {
         params.put("currency", Optional.ofNullable(order.getCurrency()).map(Enum::name)
                 .orElse(Currency.CNY.name()));
         params.put("expireTime", order.getExpireTime());
+        // 组合支付：同一订单允许多张成功的支付单（如先收现金，再收扫码），
+        // 超收由订单侧「本次金额 ≤ 待收金额」兜底
+        params.put("allowRepeatedPay", true);
         // 线下门店支付必须关联门店；支付单只传 storeId，门店编码 / 名称由支付侧回查档案
         if (tradeScene == PayOrder.TradeScene.OFFLINE) {
             Zssert.check(order.getStoreId() != null && order.getStoreId() > 0,
@@ -192,6 +208,11 @@ public class OrderPrepayProcessor extends AbstractOrderProcessor {
     public static class Param {
         /** 支付渠道编码（pay_channel.code，如 wxpay-mini / mock-native） */
         private String channelCode;
+        /**
+         * 本次支付金额（可选，缺省为剩余待付金额）：
+         * 小于待付金额即部分支付，配合多次收款 / 现金 + 扫码组合支付。
+         */
+        private BigDecimal amount;
         /** 微信 JSAPI / 小程序支付必填（仅内存传递，不落库） */
         private String openId;
         /** 支付宝 JSAPI 支付必填（仅内存传递，不落库） */

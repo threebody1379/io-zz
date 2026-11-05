@@ -74,6 +74,17 @@ export type OrderAction =
   | 'QUERY'
   | 'REFUND';
 
+/** 支付方式（对应后端 OrderPayment.PayMethod，组合支付时按方式拆多条收款记录） */
+export type OrderPaymentMethod =
+  | 'ALIPAY'
+  | 'BALANCE'
+  | 'BANK_CARD'
+  | 'CASH'
+  | 'OTHER'
+  | 'POINT'
+  | 'UNIONPAY'
+  | 'WECHAT';
+
 /** 收款状态（对应后端 OrderPayment.Status） */
 export type OrderPaymentStatus = 'PARTIAL_REFUNDED' | 'REFUNDED' | 'SUCCESS';
 
@@ -141,8 +152,8 @@ export interface OrderPaymentDTO extends BaseDTO {
   merchantId?: number;
   /** 门店ID快照（merchant_store.id） */
   storeId?: number;
-  /** 支付方式 */
-  payMethod?: string;
+  /** 支付方式（现金 / 微信 / 支付宝 / 银联 / 余额 / 积分 / 其它） */
+  payMethod?: OrderPaymentMethod;
   /** 收款状态 */
   status?: OrderPaymentStatus;
   /** 支付金额 */
@@ -422,6 +433,18 @@ export const ORDER_PAYMENT_STATUS_OPTIONS: WebOption[] = [
   { code: 'REFUNDED', name: '已全额退款' },
 ];
 
+/** 支付方式兜底字典（对应后端 OrderPayment.PayMethod） */
+export const ORDER_PAY_METHOD_OPTIONS: WebOption[] = [
+  { code: 'CASH', name: '现金' },
+  { code: 'WECHAT', name: '微信支付' },
+  { code: 'ALIPAY', name: '支付宝' },
+  { code: 'UNIONPAY', name: '银联' },
+  { code: 'BANK_CARD', name: '银行卡' },
+  { code: 'BALANCE', name: '账户余额' },
+  { code: 'POINT', name: '积分抵扣' },
+  { code: 'OTHER', name: '其它' },
+];
+
 /** 订单 web-options 原始请求 */
 async function orderWebOptionsApi() {
   return requestClient.post<WebOptionGroup>(OPTIONS_PATH);
@@ -524,6 +547,33 @@ export interface OrderFulfillParams extends OrderProcessParams {
 
 /** 明细履约（按行推进履约状态，支持虚拟先履约、实物后履约） */
 export async function fulfillOrderApi(params: OrderFulfillParams) {
+  return requestClient.post<OrderProcessResult>('/ecs/order/process', params);
+}
+
+/**
+ * 扫码 / 在线渠道收款（action=PAY）。
+ * amount 为本次收款金额：不传即收清剩余待收，传小于待收的金额即部分支付（与现金组合收款）。
+ */
+export interface OrderPayParams extends OrderProcessParams {
+  action: 'PAY';
+  /** 订单ID（与 orderNo 二选一） */
+  id?: number;
+  /** 订单号（与 id 二选一） */
+  orderNo?: string;
+  /** 支付渠道编码（pay_channel.code，如 store-mock / wxpay-mini） */
+  channelCode: string;
+  /** 本次支付金额（>0 且不超过待收金额；不传即收清剩余待收） */
+  amount?: number;
+  /** 下单客户端IP */
+  clientIp?: string;
+}
+
+/**
+ * 渠道收款（action=PAY）：
+ * 扫码渠道返回 payNo / codeUrl / payParams，主扫场景据此渲染二维码；
+ * 现金渠道（pay_channel.type=CASH）直接返回 payStatus=SUCCESS，收款即刻入账。
+ */
+export async function payOrderByChannelApi(params: OrderPayParams) {
   return requestClient.post<OrderProcessResult>('/ecs/order/process', params);
 }
 

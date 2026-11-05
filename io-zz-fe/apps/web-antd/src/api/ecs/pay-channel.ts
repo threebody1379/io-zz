@@ -27,11 +27,12 @@ import { cachedWebOptions, ENABLE_STATUS_OPTIONS } from '../common';
 const OPTIONS_PATH = '/ecs/pay/channel/web-options';
 
 /** 渠道类型（对应后端 PayChannel.Type，决定 config 结构） */
-export type PayChannelType = 'ALIPAY' | 'MOCK' | 'UNIONPAY' | 'WECHAT';
+export type PayChannelType = 'ALIPAY' | 'CASH' | 'MOCK' | 'UNIONPAY' | 'WECHAT';
 
 /** 支付场景（对应后端 PayChannel.Scene） */
 export type PayChannelScene =
   | 'APP'
+  | 'CASH'
   | 'H5'
   | 'JSAPI'
   | 'MICRO_PAY'
@@ -181,6 +182,13 @@ export const PAY_CHANNEL_CONFIG_FIELD_META: Record<
       placeholder: '至少 8 位，回调头 Mock-Signature 需与此一致',
     },
   },
+  // 现金渠道无外部参数：终端、优先级、状态都在渠道主表
+  CASH: {
+    remark: {
+      label: '收款备注（选填）',
+      placeholder: '如：门店收银台现金 / 找零备用金',
+    },
+  },
 };
 
 /** 渠道类型兜底字典（web-options 不可用时使用） */
@@ -189,6 +197,7 @@ export const PAY_CHANNEL_TYPE_OPTIONS: WebOption[] = [
   { code: 'ALIPAY', name: '支付宝' },
   { code: 'UNIONPAY', name: '银联支付' },
   { code: 'MOCK', name: '模拟支付（本地联调）' },
+  { code: 'CASH', name: '现金支付（门店现结）' },
 ];
 
 /** 支付场景兜底字典 */
@@ -199,6 +208,7 @@ export const PAY_CHANNEL_SCENE_OPTIONS: WebOption[] = [
   { code: 'H5', name: '手机网站支付' },
   { code: 'NATIVE', name: '主扫-扫码支付' },
   { code: 'MICRO_PAY', name: '被扫-付款码支付' },
+  { code: 'CASH', name: '现金收款' },
 ];
 
 /** 渠道特性兜底字典 */

@@ -37,6 +37,7 @@ import {
 } from '#/api';
 import { formatDateTime } from '#/utils/time';
 
+import CollectModal from './collect.vue';
 import OrderDetail from './detail.vue';
 
 /** 查询表单 */
@@ -251,15 +252,22 @@ function openDetail(row: OrderDTO) {
 
 // ---------------- 订单动作（查单 / 取消 / 支付 / 退款 / 换货） ----------------
 
-type ActionType = 'CANCEL' | 'EXCHANGE' | 'PAY' | 'QUERY' | 'REFUND';
+/** 收款弹窗（现金 / 扫码组合收款，独立组件承载） */
+const collectOpen = ref(false);
+const collectOrder = ref<null | OrderDTO>(null);
+
+function openCollect(row: OrderDTO) {
+  collectOrder.value = row;
+  collectOpen.value = true;
+}
+
+type ActionType = 'CANCEL' | 'EXCHANGE' | 'QUERY' | 'REFUND';
 
 const actionOpen = ref(false);
 const actionType = ref<ActionType>('CANCEL');
 const actionRow = ref<OrderDTO>();
 const actionLoading = ref(false);
 const actionForm = reactive<{
-  channelCode?: string;
-  clientIp?: string;
   reason?: string;
   refundAmount?: number;
 }>({});
@@ -267,7 +275,6 @@ const actionForm = reactive<{
 const actionTitle = computed(() => {
   const titles: Record<ActionType, string> = {
     CANCEL: '取消订单',
-    PAY: '发起支付',
     QUERY: '主动查单',
     REFUND: '发起退款',
     EXCHANGE: '换货建单',
@@ -291,8 +298,6 @@ function openAction(type: ActionType, row: OrderDTO) {
   actionRow.value = row;
   actionType.value = type;
   actionForm.reason = undefined;
-  actionForm.channelCode = 'mock-native';
-  actionForm.clientIp = undefined;
   actionForm.refundAmount = refundableAmount.value;
   actionOpen.value = true;
 }
@@ -305,15 +310,6 @@ async function submitAction() {
   const params: Record<string, unknown> = {};
   if (actionType.value === 'CANCEL') {
     params.reason = actionForm.reason;
-  } else if (actionType.value === 'PAY') {
-    if (!actionForm.channelCode) {
-      message.warning('请输入支付渠道编码');
-      return;
-    }
-    params.channelCode = actionForm.channelCode;
-    if (actionForm.clientIp) {
-      params.clientIp = actionForm.clientIp;
-    }
   } else if (actionType.value === 'REFUND') {
     if (!actionForm.refundAmount || actionForm.refundAmount <= 0) {
       message.warning('退款金额必须大于 0');
@@ -496,9 +492,9 @@ onMounted(async () => {
                 v-if="canCancel((record as OrderDTO).status)"
                 size="small"
                 type="link"
-                @click="openAction('PAY', record as OrderDTO)"
+                @click="openCollect(record as OrderDTO)"
               >
-                支付
+                收款
               </Button>
               <Button
                 v-if="canQuery(record as OrderDTO)"
@@ -542,6 +538,13 @@ onMounted(async () => {
       </template>
     </Drawer>
 
+    <!-- 收款：同一订单支持现金 + 扫码等多种方式组合收款 -->
+    <CollectModal
+      v-model:open="collectOpen"
+      :order="collectOrder"
+      @paid="loadData"
+    />
+
     <Modal
       v-model:open="actionOpen"
       :confirm-loading="actionLoading"
@@ -565,18 +568,6 @@ onMounted(async () => {
             show-icon
             message="取消将生成一条「取消订单」售后单；已付定金会按收款记录发起退款，订单终态为已取消。"
           />
-        </template>
-
-        <template v-else-if="actionType === 'PAY'">
-          <Form.Item label="支付渠道编码" required>
-            <Input
-              v-model:value="actionForm.channelCode"
-              placeholder="如 mock-native / wxpay-mini"
-            />
-          </Form.Item>
-          <Form.Item label="客户端IP（选填）">
-            <Input v-model:value="actionForm.clientIp" placeholder="如 1.2.3.4" />
-          </Form.Item>
         </template>
 
         <template v-else-if="actionType === 'REFUND'">

@@ -82,6 +82,32 @@ public class PrepayProcessor extends AbstractPayOrderProcessor {
         // 无条件 update 会把成功态打回支付中，这里改由允许的前置状态兜底
         String channelOrderNo = Optional.ofNullable(result.getChannelOrderNo())
                 .filter(StringUtils::hasText).orElse(null);
+
+        // 现金等线下渠道：下单即收款成功，直接把支付单推进到 SUCCESS，
+        // 由 PAY_ORDER_PAID 事件回写订单收款记录，不再等待异步通知 / 查单
+        if (result.isPaid()) {
+            PayOrderDTO paid = payOrderService.upsert(PayOrderService.UpsertReq.builder()
+                    .order(PayOrder.builder()
+                            .id(order.getId())
+                            .status(PayOrder.Status.SUCCESS)
+                            .paidAmount(order.getAmount())
+                            .payTime(LocalDateTime.now())
+                            .channelOrderNo(channelOrderNo)
+                            .clientIp(param.getClientIp())
+                            .build())
+                    .allowedFrom(PayOrder.Status.SUCCESS.getPrev())
+                    .scene("线下即时收款")
+                    .operator(context.getOperator())
+                    .build()).getOrder();
+            Zssert.check(paid.getStatus() == PayOrder.Status.SUCCESS, ResultCode.INVALID_PARAMS,
+                    "支付订单[%s]当前状态[%s]，并发操作已推进状态，本次收款未生效，请刷新后重试",
+                    paid.getPayNo(), paid.getStatus().getDesc());
+            Map<String, Object> paidData = new LinkedHashMap<>();
+            paidData.put("paidAmount", paid.getPaidAmount());
+            paidData.put("payTime", paid.getPayTime());
+            return ProcessResult.success(paid, paidData);
+        }
+
         PayOrderDTO prepaid = payOrderService.upsert(PayOrderService.UpsertReq.builder()
                 .order(PayOrder.builder()
                         .id(order.getId())

@@ -15,7 +15,6 @@ import { computed, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import {
-  Alert,
   Button,
   Card,
   Form,
@@ -100,6 +99,26 @@ const estimateAmount = computed(() =>
     0,
   ),
 );
+
+/**
+ * 已选商品是否需要物流：实物且支持快递发货（SKU 未声明 deliveryMethods 时按类型缺省，含 EXPRESS）。
+ * 全部为虚拟 / 仅门店自提时无需收货地址，表单不展示该字段。
+ */
+const needLogistics = computed(() =>
+  items.value.some((e) => {
+    if (!e.skuId) return false;
+    const sku = skuMap.get(e.skuId);
+    if (!sku || sku.type === 'VIRTUAL') return false;
+    return sku.deliveryMethods?.length
+      ? sku.deliveryMethods.includes('EXPRESS')
+      : true;
+  }),
+);
+
+/** 商品无需物流时清空已选地址，避免提交无效收货地址 */
+watch(needLogistics, (need) => {
+  if (!need) form.receiverAddressId = undefined;
+});
 
 function resetForm() {
   form.memberId = undefined;
@@ -285,22 +304,6 @@ loadOptions();
   <Page>
     <Card title="下单">
       <Spin :spinning="saving">
-        <Alert
-          class="mb-4 [&_.ant-alert-message]:text-[13px] [&_.ant-alert-description]:text-xs"
-          message="下单说明"
-          show-icon
-          type="info"
-        >
-          <template #description>
-            <ul class="ml-4 list-disc space-y-1">
-              <li>选择会员、商户、门店与商品后提交，由后端按「单价 × 数量」计算金额并生成待支付订单。</li>
-              <li>商户用于归属与结算，门店用于履约、对账与线下支付门店号；一商户可有多门店。</li>
-              <li>商品名称 / 单价 / 收货地址均为下单时快照，商品改价、地址修改不影响历史订单。</li>
-              <li>填写收货地址则按快递发货，不填则按门店自提；虚拟商品恒虚拟发货。</li>
-            </ul>
-          </template>
-        </Alert>
-
         <Form
           ref="formRef"
           :label-col="{ span: 5 }"
@@ -332,7 +335,7 @@ loadOptions();
               show-search
             />
           </Form.Item>
-          <Form.Item label="收货地址（选填）">
+          <Form.Item v-if="needLogistics" label="收货地址（选填）">
             <Select
               v-model:value="form.receiverAddressId"
               :options="addressOptions"

@@ -63,6 +63,7 @@ public class CreateOrderProcessor implements PayOrderProcessor {
                         .build())
                 .enableFeatures(param.getEnabledFeatures())
                 .disableFeatures(param.getDisabledFeatures())
+                .allowRepeatedPay(param.getAllowRepeatedPay())
                 .scene("支付单建单")
                 .operator(context.getOperator())
                 .build()).getOrder();
@@ -112,5 +113,10 @@ public class CreateOrderProcessor implements PayOrderProcessor {
         private Set<PayOrder.Feature> enabledFeatures;
         /** 建单即显式关闭的特性位 */
         private Set<PayOrder.Feature> disabledFeatures;
+        /**
+         * 是否允许同一业务单继续开新单（组合支付 / 分次收款）。
+         * 默认不允许：一个业务单只允许一张成功支付单。
+         */
+        private Boolean allowRepeatedPay;
     }
 }

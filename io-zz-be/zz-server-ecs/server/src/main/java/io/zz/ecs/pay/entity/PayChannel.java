@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
 import io.zz.ecs.pay.entity.config.AlipayChannelConfig;
+import io.zz.ecs.pay.entity.config.CashChannelConfig;
 import io.zz.ecs.pay.entity.config.IPayChannelConfig;
 import io.zz.ecs.pay.entity.config.MockChannelConfig;
 import io.zz.ecs.pay.entity.config.UnionPayChannelConfig;
@@ -112,6 +113,7 @@ public class PayChannel extends UpsertTenantEntity {
         ALIPAY("支付宝", AlipayChannelConfig.class),
         UNIONPAY("银联支付", UnionPayChannelConfig.class),
         MOCK("模拟支付（本地联调）", MockChannelConfig.class),
+        CASH("现金支付（门店现结）", CashChannelConfig.class),
         ;
 
         private final String desc;
@@ -153,6 +155,7 @@ public class PayChannel extends UpsertTenantEntity {
         H5("手机网站支付"),
         NATIVE("主扫-扫码支付"),
         MICRO_PAY("被扫-付款码支付"),
+        CASH("现金收款"),
         ;
         private final String desc;
     }

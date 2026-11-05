@@ -80,7 +80,7 @@ public interface OrderProcessor {
     enum Action {
         /** 下单：会员选购商品生成待支付订单 */
         CREATE("下单", CreateOrderProcessor.class, false),
-        /** 发起支付：按订单待付金额建支付单并向渠道下单 */
+        /** 发起支付：按订单待付金额（或本次金额）建支付单并向渠道下单（现金渠道即收款） */
         PAY("发起支付", OrderPrepayProcessor.class, true),
         /** 取消订单：仅未付齐的订单可取消，同时关闭未支付的支付单 */
         CANCEL("取消订单", CancelOrderProcessor.class, true),

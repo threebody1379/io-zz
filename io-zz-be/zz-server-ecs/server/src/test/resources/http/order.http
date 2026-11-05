@@ -73,6 +73,33 @@ Authorization: Raw {}
   "clientIp": "127.0.0.1"
 }
 
+### 部分金额扫码支付（action=PAY + amount：只收本次金额，剩余金额可继续用现金 / 其它渠道收）
+POST {{host}}/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "PAY",
+  "orderNo": "OD1810000000000000001",
+  "channelCode": "mock-native",
+  "amount": 100.00,
+  "clientIp": "127.0.0.1"
+}
+
+### 现金渠道收款（action=PAY + 现金渠道 pay_channel.type=CASH：下单即收款成功，amount 不传即收清剩余待收）
+POST {{host}}/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "PAY",
+  "orderNo": "OD1810000000000000001",
+  "channelCode": "cash",
+  "amount": 30.00
+}
+
 ### 取消订单（action=CANCEL：仅待支付 / 部分支付可取消，同时关闭未支付的支付单并写 order_log）
 POST {{host}}/order/process
 Accept: application/json

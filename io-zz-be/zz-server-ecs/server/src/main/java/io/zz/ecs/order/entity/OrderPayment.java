@@ -106,6 +106,7 @@ public class OrderPayment extends UpsertEntity {
         ALIPAY("支付宝"),
         UNIONPAY("银联支付"),
         MOCK("模拟支付（本地联调）"),
+        CASH("现金支付（门店现结）"),
         ;
         private final String desc;
     }

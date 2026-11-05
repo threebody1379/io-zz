@@ -193,11 +193,28 @@ public interface PayChannelProcessor {
         private final String channelOrderNo;
         /** 前端唤起支付所需参数（如微信 prepay_id、支付宝 form 表单） */
         private final Map<String, Object> payParams;
+        /**
+         * 渠道是否已即时收款成功（现金等线下渠道）：true 时调用方直接把支付单推进到 SUCCESS，
+         * 不再等待异步通知或查单。
+         */
+        private final boolean paid;
 
         public static PrepayResult of(String channelOrderNo, Map<String, Object> payParams) {
             return PrepayResult.builder()
                     .channelOrderNo(channelOrderNo)
                     .payParams(payParams)
+                    .paid(false)
+                    .build();
+        }
+
+        /**
+         * 线下即时收款（现金）：下单即视为收款成功，无唤起参数。
+         */
+        public static PrepayResult paid(String channelOrderNo) {
+            return PrepayResult.builder()
+                    .channelOrderNo(channelOrderNo)
+                    .payParams(Map.of())
+                    .paid(true)
                     .build();
         }
     }

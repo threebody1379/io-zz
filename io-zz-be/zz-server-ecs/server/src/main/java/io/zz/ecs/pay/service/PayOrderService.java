@@ -79,6 +79,14 @@ public interface PayOrderService {
         Set<PayOrder.Feature> enableFeatures;
         Set<PayOrder.Feature> disableFeatures;
 
+        /**
+         * 建单时是否允许同一业务单继续开新单（组合支付 / 分次收款）。
+         * <p>
+         * 默认 false：一个业务单只允许一张成功支付单，重复开单会被拒绝；
+         * 订单侧做「部分现金 + 部分扫码」时显式开启，并由业务方保证不超收。
+         */
+        Boolean allowRepeatedPay;
+
         String scene;
         WebOperator operator;
     }

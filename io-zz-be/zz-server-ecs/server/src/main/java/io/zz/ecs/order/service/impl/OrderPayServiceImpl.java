@@ -211,6 +211,7 @@ public class OrderPayServiceImpl implements OrderPayService {
             case WECHAT -> OrderPayment.PayMethod.WECHAT;
             case ALIPAY -> OrderPayment.PayMethod.ALIPAY;
             case UNIONPAY -> OrderPayment.PayMethod.UNIONPAY;
+            case CASH -> OrderPayment.PayMethod.CASH;
             default -> OrderPayment.PayMethod.OTHER;
         };
     }

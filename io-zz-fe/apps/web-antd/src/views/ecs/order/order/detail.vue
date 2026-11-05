@@ -21,6 +21,7 @@ import {
   getOrderDetailApi,
   getOrderWebOptions,
   ORDER_ITEM_FULFILL_STATUS_OPTIONS,
+  ORDER_PAY_METHOD_OPTIONS,
   ORDER_PAYMENT_STATUS_OPTIONS,
 } from '#/api';
 import { formatDateTime } from '#/utils/time';
@@ -106,16 +107,29 @@ const itemColumns: TableColumnsType = [
   { dataIndex: 'operation', key: 'operation', title: '操作', width: 140, fixed: 'right' },
 ];
 
-/** 收款记录列 */
+/** 收款记录列（组合支付：同一订单多行，按支付方式区分现金 / 扫码渠道） */
 const paymentColumns: TableColumnsType = [
-  { dataIndex: 'payNo', key: 'payNo', title: '支付单号', width: 200 },
-  { dataIndex: 'channelCode', key: 'channelCode', title: '渠道', width: 130 },
+  { dataIndex: 'payNo', key: 'payNo', title: '收款单号', width: 200 },
   { dataIndex: 'payMethod', key: 'payMethod', title: '支付方式', width: 110 },
+  { dataIndex: 'channelCode', key: 'channelCode', title: '渠道', width: 130 },
   { dataIndex: 'amount', key: 'amount', title: '支付金额', width: 110 },
   { dataIndex: 'refundAmount', key: 'refundAmount', title: '已退金额', width: 110 },
   { dataIndex: 'status', key: 'status', title: '状态', width: 110 },
   { dataIndex: 'payTime', key: 'payTime', title: '支付时间', width: 180 },
 ];
+
+/** 待收金额 = 应付 - 已收（组合支付时用于展示还差多少） */
+const waitPayAmount = computed(() =>
+  Math.max(
+    0,
+    Number(
+      (
+        Number(detailData.value?.payAmount ?? 0) -
+        Number(detailData.value?.paidAmount ?? 0)
+      ).toFixed(2),
+    ),
+  ),
+);
 
 /** 字典 code → 文本 */
 function optionText(options: WebOption[], code?: string) {
@@ -376,6 +390,12 @@ watch(
             <div class="mt-1 text-sm">{{ formatMoney(detailData.paidAmount) }}</div>
           </div>
           <div>
+            <div class="text-xs text-muted-foreground">待收金额</div>
+            <div class="mt-1 text-sm font-semibold text-primary">
+              {{ formatMoney(waitPayAmount) }}
+            </div>
+          </div>
+          <div>
             <div class="text-xs text-muted-foreground">已退金额</div>
             <div class="mt-1 text-sm">{{ formatMoney(detailData.refundAmount) }}</div>
           </div>
@@ -557,6 +577,23 @@ watch(
           size="small"
         >
           <template #bodyCell="{ column, record }">
+            <template v-if="column.key === 'payMethod'">
+              <Tag
+                :color="
+                  (record as OrderPaymentDTO).payMethod === 'CASH' ? 'green' : 'blue'
+                "
+              >
+                {{
+                  optionText(
+                    ORDER_PAY_METHOD_OPTIONS,
+                    (record as OrderPaymentDTO).payMethod,
+                  )
+                }}
+              </Tag>
+            </template>
+            <template v-if="column.key === 'channelCode'">
+              {{ (record as OrderPaymentDTO).channelCode || '现金（线下）' }}
+            </template>
             <template v-if="column.key === 'amount'">
               {{ formatMoney(record.amount) }}
             </template>
