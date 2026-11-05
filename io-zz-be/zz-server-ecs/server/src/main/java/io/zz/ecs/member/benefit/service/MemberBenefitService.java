@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import io.zz.ecs.member.benefit.entity.MemberBenefit;
 import io.zz.ecs.member.benefit.entity.MemberBenefitRule;
+import io.zz.ecs.member.benefit.processor.ShipProcessor;
+import io.zz.ecs.member.benefit.processor.UseProcessor;
 import io.zz.ecs.member.core.service.MemberLogService;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.req.IPageReq;
@@ -15,6 +17,7 @@ import io.zz.support.dao.support.wrapper.Operator;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -34,6 +37,56 @@ public interface MemberBenefitService {
     List<Map<String, Object>> stat(StatReq statReq);
 
     UpsertDTO upsert(UpsertReq upsertReq);
+
+    /**
+     * 权益发放入口：加载启用的规则 -> 按规则类型分发 {@link ShipProcessor} -> 生成会员权益实例。
+     * 相同来源单号的重复发放直接返回已有权益，不重复发放。
+     */
+    ShipProcessor.ShipResult ship(ShipReq req);
+
+    /**
+     * 权益核销入口：行锁加载权益 -> 校验状态 / 有效期 / 剩余次数 -> 分发 {@link UseProcessor} 扣减次数。
+     * 当前没有核销流水表，跨请求幂等由调用方按业务单号保证。
+     */
+    UseProcessor.UseResult use(UseReq req);
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class ShipReq {
+        /** 接收权益的会员ID */
+        Long memberId;
+        /** 权益规则ID */
+        Long ruleId;
+        /** 发放来源（为空按手动发放） */
+        MemberBenefit.Source source;
+        /** 来源单号（如活动号、等级变更单号，用于发放幂等与追溯） */
+        String sourceNo;
+        /** 发放时间（为空取当前时间） */
+        LocalDateTime grantTime;
+        String summary;
+        String remark;
+        /** 操作人（为空按系统发放） */
+        WebOperator operator;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class UseReq {
+        /** 权益实例ID（与 code 二选一，ID 优先） */
+        Long benefitId;
+        /** 权益实例编码 */
+        String code;
+        /** 本次核销次数（为空按 1 次） */
+        Integer count;
+        String summary;
+        String remark;
+        /** 操作人（为空按系统核销） */
+        WebOperator operator;
+    }
 
     @Data
     @Builder

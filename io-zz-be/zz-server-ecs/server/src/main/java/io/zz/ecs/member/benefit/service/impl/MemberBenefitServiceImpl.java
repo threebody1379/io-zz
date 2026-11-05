@@ -12,6 +12,8 @@ import io.zz.ecs.member.benefit.entity.MemberBenefit;
 import io.zz.ecs.member.benefit.entity.MemberBenefitRule;
 import io.zz.ecs.member.benefit.event.inner.MemberBenefitEventCode;
 import io.zz.ecs.member.benefit.event.inner.payload.MemberBenefitUpsertedPayload;
+import io.zz.ecs.member.benefit.processor.ShipProcessor;
+import io.zz.ecs.member.benefit.processor.UseProcessor;
 import io.zz.ecs.member.benefit.service.BeanConverter;
 import io.zz.ecs.member.benefit.service.MemberBenefitService;
 import io.zz.ecs.member.core.entity.MemberLog;
@@ -20,6 +22,7 @@ import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.utils.UUIDBuilder;
+import io.zz.support.common.web.WebOperator;
 import io.zz.support.dao.support.converter.PageConverter;
 import io.zz.support.dao.support.mysql.MybatisPlusHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
@@ -27,11 +30,14 @@ import io.zz.support.event.producer.EventProducer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.BooleanUtils;
+import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
+import org.springframework.util.StringUtils;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -56,6 +62,8 @@ public class MemberBenefitServiceImpl extends ServiceImpl<MemberBenefitMapper, M
     private final BeanConverter beanConverter;
     private final MemberBenefitRuleMapper memberBenefitRuleMapper;
     private final MemberLogService memberLogService;
+    /** 延迟查找处理器：处理器会回调本 Service 的 upsert，构造器直接注入会形成循环依赖 */
+    private final ApplicationContext applicationContext;
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
@@ -149,6 +157,109 @@ public class MemberBenefitServiceImpl extends ServiceImpl<MemberBenefitMapper, M
         return UpsertDTO.builder()
                 .benefit(upserted)
                 .build();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Throwable.class)
+    public ShipProcessor.ShipResult ship(ShipReq req) {
+        Zssert.checkNonNull(req, "发放请求不能为空");
+        Zssert.checkNonNull(req.getMemberId(), "会员ID不能为空");
+        Zssert.checkNonNull(req.getRuleId(), "权益规则ID不能为空");
+        MemberBenefit.Source source = Optional.ofNullable(req.getSource()).orElse(MemberBenefit.Source.MANUAL);
+        WebOperator operator = Optional.ofNullable(req.getOperator()).orElse(WebOperator.SYS);
+
+        // 发放依据必须是启用的规则（与 upsert 新增分支保持一致）
+        MemberBenefitRule rule = memberBenefitRuleMapper.selectById(req.getRuleId());
+        Zssert.checkNonNull(rule, ResultCode.ENTITY_NOT_FOUND, "权益规则不存在");
+        Zssert.check(rule.getStatus() == EnableEnum.ENABLE,
+                ResultCode.INVALID_PARAMS, "权益规则已禁用，不能发放");
+        Zssert.checkNonNull(rule.getType(), ResultCode.INVALID_PARAMS, "权益规则类型不能为空");
+
+        // 幂等：同一会员 + 规则 + 来源单号视为同一次发放，直接返回已有权益
+        if (StringUtils.hasText(req.getSourceNo())) {
+            MemberBenefitDTO exist = list(ListReq.builder()
+                            .memberId(req.getMemberId())
+                            .ruleId(req.getRuleId())
+                            .sourceNo(req.getSourceNo())
+                            .limitSize(1)
+                            .build())
+                    .stream().findFirst().orElse(null);
+            if (exist != null) {
+                return ShipProcessor.ShipResult.success(exist);
+            }
+        }
+
+        // 运行时查找处理器：默认实现兜底，后续特定类型的实现按 order 优先
+        ShipProcessor processor = applicationContext.getBeansOfType(ShipProcessor.class).values().stream()
+                .filter(e -> e.supports(rule.getType()))
+                .min(Comparator.comparingInt(ShipProcessor::order))
+                .orElse(null);
+        Zssert.checkNonNull(processor, ResultCode.INVALID_PARAMS,
+                "权益类型[" + rule.getType().getDesc() + "]暂无发放处理器");
+
+        ShipProcessor.ShipContext context = ShipProcessor.ShipContext.builder()
+                .memberId(req.getMemberId())
+                .rule(rule)
+                .source(source)
+                .sourceNo(req.getSourceNo())
+                .grantTime(req.getGrantTime())
+                .summary(req.getSummary())
+                .remark(req.getRemark())
+                .operator(operator)
+                .build();
+        context.check();
+        return processor.ship(context);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Throwable.class)
+    public UseProcessor.UseResult use(UseReq req) {
+        Zssert.checkNonNull(req, "核销请求不能为空");
+        Zssert.check(req.getBenefitId() != null || StringUtils.hasText(req.getCode()),
+                ResultCode.INVALID_PARAMS, "权益ID或编码不能为空");
+        int count = Optional.ofNullable(req.getCount()).orElse(1);
+        Zssert.isTrue(count > 0, "核销次数必须大于0");
+        WebOperator operator = Optional.ofNullable(req.getOperator()).orElse(WebOperator.SYS);
+
+        // 行锁加载权益：并发核销串行执行，防止超出 totalCount
+        MemberBenefit benefit = lambdaQuery()
+                .eq(req.getBenefitId() != null, MemberBenefit::getId, req.getBenefitId())
+                .eq(req.getBenefitId() == null, MemberBenefit::getCode, req.getCode())
+                .last("limit 1 for update")
+                .list()
+                .stream().findFirst().orElse(null);
+        Zssert.checkNonNull(benefit, ResultCode.ENTITY_NOT_FOUND, "会员权益不存在");
+
+        LocalDateTime now = LocalDateTime.now();
+        Zssert.check(benefit.getStatus() == MemberBenefit.Status.AVAILABLE,
+                ResultCode.INVALID_PARAMS, "权益状态不可用，不能核销");
+        Zssert.check(benefit.getEffectiveTime() == null || !now.isBefore(benefit.getEffectiveTime()),
+                ResultCode.INVALID_PARAMS, "权益尚未生效");
+        Zssert.check(benefit.getExpireTime() == null || !now.isAfter(benefit.getExpireTime()),
+                ResultCode.INVALID_PARAMS, "权益已过期");
+        int total = Optional.ofNullable(benefit.getTotalCount()).orElse(0);
+        int used = Optional.ofNullable(benefit.getUsedCount()).orElse(0);
+        // totalCount = 0 表示不限次数
+        Zssert.check(total <= 0 || used + count <= total,
+                ResultCode.INVALID_PARAMS, "权益可使用次数不足");
+
+        // 运行时查找处理器：默认实现兜底，后续特定类型的实现按 order 优先
+        UseProcessor processor = applicationContext.getBeansOfType(UseProcessor.class).values().stream()
+                .filter(e -> e.supports(benefit))
+                .min(Comparator.comparingInt(UseProcessor::order))
+                .orElse(null);
+        Zssert.checkNonNull(processor, ResultCode.INVALID_PARAMS,
+                "权益类型[" + benefit.getType() + "]暂无核销处理器");
+
+        UseProcessor.UseContext context = UseProcessor.UseContext.builder()
+                .benefit(benefit)
+                .count(count)
+                .summary(req.getSummary())
+                .remark(req.getRemark())
+                .operator(operator)
+                .build();
+        context.check();
+        return processor.use(context);
     }
 
     @Override
