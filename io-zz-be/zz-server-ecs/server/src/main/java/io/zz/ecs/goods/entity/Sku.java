@@ -73,9 +73,9 @@ public class Sku extends UpsertTenantEntity {
     private EnableEnum status;
 
     /**
-     * 商品类型：PHYSICAL 实物 / VIRTUAL 虚拟。
+     * 商品类型：PHYSICAL 实物 / BENEFIT 权益商品（虚拟交付）。
      * 不设 builder 默认值：null 在 upsert 中表示「编辑时不修改」，新增由 SkuServiceImpl 兜底 PHYSICAL，
-     * 避免编辑请求未带 type 时把已有虚拟商品重置为实物。
+     * 避免编辑请求未带 type 时把已有权益商品重置为实物。
      */
     private ProductType type;
 
@@ -89,6 +89,16 @@ public class Sku extends UpsertTenantEntity {
      */
     @TableField(value = "delivery_methods", typeHandler = Jackson3TypeHandler.class)
     private List<DeliveryType> deliveryMethods;
+
+    /**
+     * 交付物编码：type=BENEFIT 时为 member_benefit_rule.code（如 BRXXXXXXXX），其它类型恒为空串。
+     * <p>
+     * 后续券 / 会员卡等虚拟交付物复用本字段，由 {@link ProductType} 区分编码所属域，
+     * 不再为每类交付物单独加外键列；统一存业务编码而非自增 ID，避免跨表 ID 冲突。
+     * 一个 SKU 只绑一个交付物；下单数量 quantity=N 时按 N 份独立发放（当前为 N 条独立权益，履约阶段实现）。
+     * 交付物被禁用后的引用保护本期不做，履约发放时告警即可。
+     */
+    private String deliverCode;
 
     /** 是否显式声明了可用履约方式（声明后严格按此集合校验，不再回退类型缺省） */
     public boolean hasDeliveryMethods() {
@@ -123,15 +133,17 @@ public class Sku extends UpsertTenantEntity {
     private String orgName;
 
     /**
-     * 商品类型：实物 / 虚拟。
+     * 商品类型：实物 / 权益商品（虚拟交付）。
      * <p>
      * 是 {@code goods_sku.type} 与 {@code order_item.item_type}（下单时快照）共同的取值来源；
      * MyBatis 按枚举 name 持久化。
+     * 后续券 / 会员卡等虚拟交付物继续在此扩展枚举值，编码统一放 {@link #deliverCode}，
+     * 不再为每类交付物单独加外键列。
      */
     @Getter
     public enum ProductType {
         PHYSICAL("实物商品", EnumSet.of(DeliveryType.EXPRESS, DeliveryType.PICKUP, DeliveryType.VERIFY)),
-        VIRTUAL("虚拟商品", EnumSet.of(DeliveryType.VIRTUAL)),
+        BENEFIT("权益商品", EnumSet.of(DeliveryType.VIRTUAL)),
         ;
 
         private final String desc;
@@ -147,7 +159,17 @@ public class Sku extends UpsertTenantEntity {
             this.availableDeliveryTypes = Collections.unmodifiableSet(availableDeliveryTypes);
         }
 
-        /** 该类型优先级最高的缺省履约方式（虚拟商品即 VIRTUAL） */
+        /**
+         * 是否虚拟交付商品（不发实物）：当前仅 BENEFIT；后续 COUPON / MEMBER_CARD 等在此一并扩展。
+         * <p>
+         * 下单推导、换货、履约兜底统一用本方法判断，禁止散落 {@code == BENEFIT} 硬编码，
+         * 否则新增的虚拟交付类型会被当成实物（要求收货地址、推导成 PICKUP/EXPRESS）。
+         */
+        public boolean isVirtual() {
+            return this == BENEFIT;
+        }
+
+        /** 该类型优先级最高的缺省履约方式（权益商品即 VIRTUAL） */
         public DeliveryType defaultDeliveryType() {
             return availableDeliveryTypes.iterator().next();
         }
@@ -157,7 +179,7 @@ public class Sku extends UpsertTenantEntity {
      * 履约方式：决定某一行 / 某一个 SKU 怎么交付。
      * <p>
      * 作为商品域的权威枚举：SKU 通过 {@code deliveryMethods} 声明其支持的履约方式，
-     * 订单行据此校验与选取；{@code VIRTUAL} 只用于虚拟商品行。
+     * 订单行据此校验与选取；{@code VIRTUAL} 只用于权益商品等虚拟交付行。
      * 原定义于 {@code Order} 内部，因「可用履约方式」本质是 SKU 的能力而迁移至此。
      */
     @Getter

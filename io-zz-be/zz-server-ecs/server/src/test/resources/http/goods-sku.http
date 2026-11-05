@@ -56,18 +56,30 @@ Authorization: Raw {}
   ]
 }
 
-### 新增虚拟商品（type=VIRTUAL 时履约恒 VIRTUAL，deliveryMethods 留空即可）
+### 新增权益商品（type=BENEFIT 必须指定交付编码 deliverCode，当前为 member_benefit_rule.code；不校验规则是否禁用，履约发放时告警）
 POST {{host}}/goods/sku/upsert
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
 
 {
-  "name": "会员月卡",
+  "name": "VIP 85 折权益卡",
   "spuId": 1,
-  "price": 29.90,
-  "type": "VIRTUAL",
+  "price": 99.00,
+  "type": "BENEFIT",
+  "deliverCode": "BRXXXXXXXX",
   "deliveryMethods": []
+}
+
+### 更新（BENEFIT 改成 PHYSICAL：后端强制清空 deliverCode，前端不必传该字段）
+POST {{host}}/goods/sku/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 3,
+  "type": "PHYSICAL"
 }
 
 ### 更新（deliveryMethods 传空数组表示清空声明、恢复按商品类型缺省；不传则不修改）
@@ -104,7 +116,7 @@ Authorization: Raw {}
   }
 }
 
-### 下拉选项（statuses 状态 / types 商品类型 / deliveryTypes 履约方式）
+### 下拉选项（statuses 状态 / types 商品类型 / deliveryTypes 履约方式；权益规则由页面实时查 /member/benefit/rule/list）
 POST {{host}}/goods/sku/web-options
 Accept: application/json
 Content-Type: application/json

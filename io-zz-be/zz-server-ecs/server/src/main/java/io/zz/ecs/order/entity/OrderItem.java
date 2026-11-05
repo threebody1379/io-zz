@@ -91,13 +91,22 @@ public class OrderItem extends UpsertEntity {
     /** 备注 */
     private String remark;
 
-    /** 明细商品类型（下单时快照 SKU 类型）：PHYSICAL 实物 / VIRTUAL 虚拟 */
+    /** 明细商品类型（下单时快照 SKU 类型）：PHYSICAL 实物 / BENEFIT 权益商品 */
     private Sku.ProductType itemType;
+
+    /**
+     * 交付物编码（下单时快照 goods_sku.deliver_code；空串表示非虚拟交付商品）。
+     * <p>
+     * 履约发放以本列为准，不实时回查 SKU，避免下单后 SKU 改绑导致历史订单发错交付物；
+     * 编码所属域由 itemType 区分（BENEFIT → member_benefit_rule.code，后续券 / 会员卡同理）。
+     * 购买数量 quantity=N 时按 N 份独立发放（当前为 N 条独立权益，履约阶段实现）。
+     */
+    private String deliverCode;
 
     /**
      * 本行履约方式，见 {@link Sku.DeliveryType}（行级权威口径，创建后不可变）。
      * <p>
-     * 建单时由商品类型与买家选择推导：虚拟商品恒 {@code VIRTUAL}，实物行可取 EXPRESS / PICKUP / VERIFY；
+     * 建单时由商品类型与买家选择推导：权益商品恒 {@code VIRTUAL}，实物行可取 EXPRESS / PICKUP / VERIFY；
      * 同一订单允许各行不同。收货地址、运费与履约动作都按本字段判断，主表同名字段只作展示。
      */
     private Sku.DeliveryType deliveryType;

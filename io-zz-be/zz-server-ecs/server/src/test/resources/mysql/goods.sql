@@ -142,8 +142,9 @@ CREATE TABLE `goods_sku`
     `status`        varchar(16)   not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
     `org_id`        bigint        null comment '所属组织ID',
     `org_name`      varchar(64)   null comment '所属组织名称',
-    `type`          varchar(16)   not null default 'PHYSICAL' comment '商品类型：PHYSICAL 实物 / VIRTUAL 虚拟',
-    `delivery_methods` json          null comment '支持的履约方式（JSON 数组，存 DeliveryType 编码：EXPRESS 快递/PICKUP 自提/VERIFY 核销/VIRTUAL 虚拟；空表示按商品类型缺省）',
+    `type`          varchar(16)   not null default 'PHYSICAL' comment '商品类型：PHYSICAL 实物 / BENEFIT 权益商品（后续 COUPON 券 / MEMBER_CARD 会员卡在此扩展）',
+    `delivery_methods` json          null comment '支持的履约方式（JSON 数组，存 DeliveryType 编码：EXPRESS 快递/PICKUP 自提/VERIFY 核销/VIRTUAL 虚拟发货；空表示按商品类型缺省）',
+    `deliver_code` varchar(64)   not null default '' comment '交付物编码：BENEFIT 时为 member_benefit_rule.code，其它类型恒为空串；后续券/会员卡复用本字段，由 type 区分编码域；quantity=N 发 N 份独立交付物',
 
     `tenant_id`   bigint        not null default 0 comment '租户',
     `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
@@ -158,8 +159,26 @@ CREATE TABLE `goods_sku`
     KEY `idx_goods_sku_spu_id` (`spu_id`),
     KEY `idx_goods_sku_category_id` (`category_id`),
     KEY `idx_goods_sku_brand_id` (`brand_id`),
-    KEY `idx_goods_sku_status` (`status`)
+    KEY `idx_goods_sku_status` (`status`),
+    KEY `idx_goods_sku_deliver_code` (`deliver_code`)
 ) COMMENT ='商品SKU（按销售属性组合出的具体可售变体，销售属性值存于 goods_attr_ref）';
+
+-- 存量库升级（全新环境无需执行）：
+-- 0) 前置：ProductType.VIRTUAL 枚举已删除，type='VIRTUAL' 的存量行会反序列化失败，必须先确认并人工归类：
+--    select count(*) from `goods_sku` where `type` = 'VIRTUAL';
+-- 1) 上一版已加过 benefit_rule_id（存 member_benefit_rule.id）时，改列类型并按 code 回填：
+-- alter table `goods_sku`
+--     change column `benefit_rule_id` `deliver_code` varchar(64) not null default '' comment '交付物编码';
+-- update `goods_sku` s join `member_benefit_rule` r on r.id = cast(s.deliver_code as unsigned)
+--     set s.deliver_code = r.code where s.type = 'BENEFIT';
+-- update `goods_sku` set `deliver_code` = '' where `type` <> 'BENEFIT';
+-- alter table `goods_sku` drop key `idx_goods_sku_benefit_rule_id`, add key `idx_goods_sku_deliver_code` (`deliver_code`);
+-- 2) 全新环境 / 从未加过旧列时：
+-- alter table `goods_sku`
+--     add column `deliver_code` varchar(64) not null default '' comment '交付物编码' after `delivery_methods`,
+--     add key `idx_goods_sku_deliver_code` (`deliver_code`);
+-- alter table `goods_sku`
+--     modify column `type` varchar(16) not null default 'PHYSICAL' comment '商品类型：PHYSICAL 实物 / BENEFIT 权益商品（后续 COUPON 券 / MEMBER_CARD 会员卡在此扩展）';
 
 -- 商品属性关联值（通用）：属性定义（goods_attr）实际挂到 CATEGORY / SPU / SKU 上的取值。
 -- ref_type 标识挂载对象类型，ref_id 为对象主键（如 spu_id / sku_id）；attr_id 关联属性定义，

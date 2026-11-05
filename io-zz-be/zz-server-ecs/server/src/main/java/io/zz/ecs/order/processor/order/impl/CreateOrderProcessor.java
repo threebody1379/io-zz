@@ -166,6 +166,8 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
                             .quantity(e.getValue())
                             .remark(remarks.get(e.getKey()))
                             .itemType(sku.getType() != null ? sku.getType() : Sku.ProductType.PHYSICAL)
+                            // 交付物编码随商品一起快照，履约发放以此为准，不实时回查 SKU
+                            .deliverCode(Optional.ofNullable(sku.getDeliverCode()).orElse(""))
                             .build();
                 })
                 .collect(Collectors.toList());
@@ -182,12 +184,12 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
                 .orElse(null);
 
         // 实物行履约方式：由 SKU 声明的可用履约方式（deliveryMethods）校验 / 选取，取代原「按商品类型硬推导」；
-        // 虚拟商品恒 VIRTUAL；实物行未指定时按「有地址→EXPRESS，否则 PICKUP」再按 SKU 优先级推导
+        // 权益商品恒 VIRTUAL；实物行未指定时按「有地址→EXPRESS，否则 PICKUP」再按 SKU 优先级推导
         Sku.DeliveryType addressDefault = address != null
                 ? Sku.DeliveryType.EXPRESS : Sku.DeliveryType.PICKUP;
         items.forEach(item -> {
-            if (item.getItemType() == Sku.ProductType.VIRTUAL) {
-                item.setDeliveryType(Sku.ProductType.VIRTUAL.defaultDeliveryType());
+            if (item.getItemType() != null && item.getItemType().isVirtual()) {
+                item.setDeliveryType(item.getItemType().defaultDeliveryType());
                 return;
             }
             Sku sku = skus.get(item.getSkuId());

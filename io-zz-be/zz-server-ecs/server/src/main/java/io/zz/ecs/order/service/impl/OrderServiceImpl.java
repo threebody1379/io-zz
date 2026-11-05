@@ -254,6 +254,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
                             .orderNo(order.getOrderNo())
                             .skuId(Optional.ofNullable(e.getSkuId()).orElse(0L))
                             .spuId(Optional.ofNullable(e.getSpuId()).orElse(0L))
+                            .deliverCode(Optional.ofNullable(e.getDeliverCode()).orElse(""))
                             .refundAmount(Optional.ofNullable(e.getRefundAmount()).orElse(BigDecimal.ZERO))
                             // 建单即待履约：行状态只由 FULFILL 动作推进，后续更新不接受前端传入
                             .fulfillStatus(OrderItem.FulfillStatus.PENDING)
@@ -440,13 +441,13 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     }
 
     /**
-     * 行履约方式兜底：虚拟商品恒 VIRTUAL；实物行缺省 PICKUP。
+     * 行履约方式兜底：权益商品恒 VIRTUAL；实物行缺省 PICKUP。
      * <p>
      * 主表 {@code deliveryType} 已移除（行级 {@link OrderItem#deliveryType} 为唯一权威），
      * 新增 / 追加明细时行履约方式应在下单流程按 SKU 可用方式确定，此处仅兜底避免空值。
      */
     private Sku.DeliveryType deriveDeliveryType(OrderItem item) {
-        if (item.getItemType() == Sku.ProductType.VIRTUAL) {
+        if (item.getItemType() != null && item.getItemType().isVirtual()) {
             return Sku.DeliveryType.VIRTUAL;
         }
         return Sku.DeliveryType.PICKUP;

@@ -3,6 +3,7 @@ package io.zz.ecs.member.core.service;
 import io.zz.ecs.member.core.entity.Member;
 import io.zz.ecs.member.core.entity.MemberAddress;
 import io.zz.ecs.member.core.entity.MemberInvoiceTitle;
+import io.zz.ecs.member.core.entity.MemberLog;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Builder;
 import org.mapstruct.Mapper;
@@ -30,4 +31,7 @@ public interface BeanConverter {
 
     @BeanMapping(builder = @Builder(disableBuilder = true))
     MemberInvoiceTitleService.MemberInvoiceTitleDTO fromMemberInvoiceTitle(MemberInvoiceTitle invoiceTitle);
+
+    @BeanMapping(builder = @Builder(disableBuilder = true))
+    MemberLogService.MemberLogDTO fromMemberLog(MemberLog log);
 }

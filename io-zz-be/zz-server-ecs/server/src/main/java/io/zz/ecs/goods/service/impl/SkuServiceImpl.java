@@ -16,6 +16,8 @@ import io.zz.ecs.goods.service.AttachmentService;
 import io.zz.ecs.goods.service.AttrRefService;
 import io.zz.ecs.goods.service.BeanConverter;
 import io.zz.ecs.goods.service.SkuService;
+import io.zz.ecs.member.benefit.dao.MemberBenefitRuleMapper;
+import io.zz.ecs.member.benefit.entity.MemberBenefitRule;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
@@ -49,6 +51,8 @@ public class SkuServiceImpl extends ServiceImpl<SkuMapper, Sku> implements SkuSe
     private final SpuMapper spuMapper;
     private final AttrRefService attrRefService;
     private final AttachmentService attachmentService;
+    /** 权益商品绑定的规则要做引用完整性校验（只校验存在，不做禁用状态保护，留到履约发放时告警） */
+    private final MemberBenefitRuleMapper memberBenefitRuleMapper;
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
@@ -83,6 +87,26 @@ public class SkuServiceImpl extends ServiceImpl<SkuMapper, Sku> implements SkuSe
         if (sku.getId() == null) {
             sku.setType(finalType);
         }
+
+        // 虚拟交付商品（当前仅 BENEFIT）必须指定一个存在的交付编码；实物商品一律清空。
+        // 编辑未带 deliverCode 时沿用库中值，避免只改其它字段就被误判为未绑定；
+        // 用 finalType 而非 sku.getType()，保证编辑未带 type 时按库中类型判断。
+        String deliverCode = sku.getDeliverCode() != null
+                ? sku.getDeliverCode()
+                : (exist != null ? exist.getDeliverCode() : null);
+        if (finalType.isVirtual()) {
+            Zssert.checkStringNotEmpty(deliverCode, "权益商品必须指定交付编码");
+            // 当前虚拟交付类型只有 BENEFIT，编码域为 member_benefit_rule.code；后续券 / 会员卡按 type 分流校验。
+            // 只校验编码存在，不校验 ENABLE：交付物被禁用后的引用保护本期不做，履约发放时告警即可
+            Zssert.checkNonNull(memberBenefitRuleMapper.selectOne(Wrappers.<MemberBenefitRule>lambdaQuery()
+                            .eq(MemberBenefitRule::getCode, deliverCode)
+                            .last("limit 1")),
+                    ResultCode.INVALID_PARAMS, "交付编码[{}]对应的权益规则不存在", deliverCode);
+        } else {
+            deliverCode = "";
+        }
+        // updateById 忽略 null：由类型统一决定最终值，BENEFIT → PHYSICAL 时显式清空
+        sku.setDeliverCode(deliverCode);
 
         // 履约方式声明必须落在商品类型允许的范围内（白名单由 Sku.ProductType 定义）；
         // 空集合表示不声明、按类型缺省；null 表示编辑时不修改

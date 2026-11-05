@@ -1,0 +1,147 @@
+### 下拉选项（sources / statuses / types）
+POST {{host}}/member/benefit/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 分页
+POST {{host}}/member/benefit/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "needRule": true
+}
+
+### 列表（按会员查其全部权益，并装配权益规则）
+POST {{host}}/member/benefit/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "memberId": 1,
+  "needRule": true
+}
+
+### 列表（装配该权益的变更日志，member_log 中 refType=BENEFIT 的记录）
+POST {{host}}/member/benefit/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "memberId": 1,
+  "needLogs": true
+}
+
+### 列表（同时装配权益规则与变更日志）
+POST {{host}}/member/benefit/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "memberId": 1,
+  "needRule": true,
+  "needLogs": true
+}
+
+### 详情（含该权益的变更时间线）
+POST {{host}}/member/benefit/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needRule": true,
+  "needLogs": true
+}
+
+### 新增-按规则手动发放权益（名称/类型/配置/编码/有效期由后端按规则固化）
+POST {{host}}/member/benefit/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "memberId": 1,
+  "ruleId": 1,
+  "source": "MANUAL",
+  "sourceNo": "GRANT-2026-0001",
+  "summary": "VIP 开通发放 85 折权益"
+}
+
+### 新增-活动赠送（自定义发放时间与次数上限）
+POST {{host}}/member/benefit/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "memberId": 1,
+  "ruleId": 2,
+  "source": "ACTIVITY",
+  "sourceNo": "ACT-618",
+  "totalCount": 3,
+  "effectiveTime": "2026-06-18 00:00:00",
+  "expireTime": "2026-07-18 00:00:00",
+  "remark": "618 活动赠送包邮权益"
+}
+
+### 更新（核销一次，累加已使用次数）
+POST {{host}}/member/benefit/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "usedCount": 1
+}
+
+### 更新（冻结权益）
+POST {{host}}/member/benefit/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "status": "FROZEN"
+}
+
+### 更新（显式清空失效时间，改为长期有效）
+POST {{host}}/member/benefit/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "updateNullFields": ["expireTime"]
+}
+
+### 统计（按会员 + 状态分组统计权益数量）
+POST {{host}}/member/benefit/stat
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "id", "distinct": true}
+    ],
+    "groupByFields": ["memberId", "status"],
+    "limit": 200
+  }
+}

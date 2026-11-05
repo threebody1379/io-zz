@@ -53,10 +53,10 @@ public class ExchangeOrderProcessor extends AbstractOrderProcessor {
         OrderService.OrderDTO origin = context.requireOrder();
         Param param = context.params(Param.class);
 
-        // 异款换货的新行沿用原订单的实体交付方式；虚拟商品恒 VIRTUAL。
+        // 异款换货的新行沿用原订单的实体交付方式；权益商品（虚拟交付）恒 VIRTUAL。
         // 主表 deliveryType 已移除，改为从原订单明细取首个实物行的履约方式，缺省 PICKUP
         Sku.DeliveryType physicalDefault = Optional.ofNullable(origin.getItems()).orElse(List.of()).stream()
-                .filter(i -> i.getItemType() != Sku.ProductType.VIRTUAL)
+                .filter(i -> i.getItemType() == null || !i.getItemType().isVirtual())
                 .map(OrderItem::getDeliveryType)
                 .filter(e -> e != null)
                 .findFirst()
@@ -128,6 +128,7 @@ public class ExchangeOrderProcessor extends AbstractOrderProcessor {
                         .price(e.getPrice())
                         .quantity(e.getQuantity())
                         .itemType(e.getItemType())
+                        .deliverCode(e.getDeliverCode())
                         .deliveryType(e.getDeliveryType())
                         .build())
                 .collect(Collectors.toList());
@@ -135,7 +136,7 @@ public class ExchangeOrderProcessor extends AbstractOrderProcessor {
 
     /**
      * 异款换货：按 skuId 合并数量，一次 IN 回查可用 SKU 取当前快照（名称 / 编码 / 图片 / 单价）。
-     * 新行履约方式按商品类型推导：虚拟商品 VIRTUAL，实物沿用原订单的实体交付方式。
+     * 新行履约方式按商品类型推导：权益商品 VIRTUAL，实物沿用原订单的实体交付方式。
      */
     private List<OrderItem> snapshotBySku(List<Param.Item> reqItems, Sku.DeliveryType physicalDefault) {
         Map<Long, Integer> quantities = new LinkedHashMap<>();
@@ -173,7 +174,8 @@ public class ExchangeOrderProcessor extends AbstractOrderProcessor {
                             .quantity(e.getValue())
                             .remark(remarks.get(e.getKey()))
                             .itemType(itemType)
-                            .deliveryType(itemType == Sku.ProductType.VIRTUAL
+                            .deliverCode(Optional.ofNullable(sku.getDeliverCode()).orElse(""))
+                            .deliveryType(itemType.isVirtual()
                                     ? Sku.DeliveryType.VIRTUAL : physicalDefault)
                             .build();
                 })

@@ -54,6 +54,8 @@ public class SkuController {
                         .name(e.getDesc())
                         .build())
                 .toList();
+        // 只下发静态字典：可选的权益规则由页面直接查 /member/benefit/rule/list，
+        // 不放进 web-options，避免前端缓存字典后新增/变更规则不刷新。
         return Map.of("statuses", statuses, "types", types, "deliveryTypes", deliveryTypes);
     }
 
@@ -98,8 +100,10 @@ public class SkuController {
         BigDecimal marketPrice;
         Integer priority;
         EnableEnum status;
-        /** 商品类型：PHYSICAL 实物 / VIRTUAL 虚拟（null 表示编辑时不修改） */
+        /** 商品类型：PHYSICAL 实物 / BENEFIT 权益商品（null 表示编辑时不修改） */
         Sku.ProductType type;
+        /** 交付物编码；仅 BENEFIT 等虚拟交付类型必填，其它类型由后端强制清空 */
+        String deliverCode;
         /** 支持的履约方式；空数组表示不声明（按商品类型缺省），null 表示编辑时不修改 */
         List<Sku.DeliveryType> deliveryMethods;
         /** 销售属性取值（SKU 维度，存于 goods_attr_ref） */
@@ -119,8 +123,9 @@ public class SkuController {
                             .marketPrice(marketPrice)
                             .priority(priority)
                             .status(status)
-                            // 显式设置 type：null 交由 updateById 忽略，避免把已有虚拟商品重置为实物
+                            // 显式设置 type：null 交由 updateById 忽略，避免把已有权益商品重置为实物
                             .type(type)
+                            .deliverCode(deliverCode)
                             .deliveryMethods(deliveryMethods)
                             .build())
                     .attrs(attrs)

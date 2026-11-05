@@ -100,8 +100,9 @@ CREATE TABLE `order_item`
     `start_date`      date          null comment '使用开始日期（入住日/出行日/有效期起）',
     `end_date`        date          null comment '使用结束日期（离店日/返程日/有效期止）',
     `remark`          varchar(512)  not null default '' comment '备注',
-    `item_type`       varchar(16)   not null default 'PHYSICAL' comment '明细商品类型（下单时快照）：PHYSICAL 实物 / VIRTUAL 虚拟',
-    `delivery_type`   varchar(16)   not null default 'PICKUP' comment '本行履约方式（行级权威，建单后不可变）：EXPRESS-快递发货 / PICKUP-门店自提 / VERIFY-到店核销 / VIRTUAL-虚拟发货（虚拟商品恒为此值）',
+    `item_type`       varchar(16)   not null default 'PHYSICAL' comment '明细商品类型（下单时快照）：PHYSICAL 实物 / BENEFIT 权益商品（后续券/会员卡在此扩展）',
+    `deliver_code`    varchar(64)   not null default '' comment '交付物编码（下单时快照 goods_sku.deliver_code；空串表示非虚拟交付商品；编码域由 item_type 区分；quantity=N 发 N 份独立交付物）',
+    `delivery_type`   varchar(16)   not null default 'PICKUP' comment '本行履约方式（行级权威，建单后不可变）：EXPRESS-快递发货 / PICKUP-门店自提 / VERIFY-到店核销 / VIRTUAL-虚拟发货（权益商品恒为此值）',
     `fulfill_status`  varchar(16)   not null default 'PENDING' comment '行履约状态（各行独立流转）：PENDING 待履约 / FULFILLING 履约中 / COMPLETED 已履约',
 
     `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
@@ -116,8 +117,27 @@ CREATE TABLE `order_item`
     KEY `idx_order_item_order_no` (`order_no`),
     KEY `idx_order_item_sku_id` (`sku_id`),
     KEY `idx_order_item_spu_id` (`spu_id`),
-    KEY `idx_order_item_fulfill_status` (`fulfill_status`)
+    KEY `idx_order_item_fulfill_status` (`fulfill_status`),
+    KEY `idx_order_item_deliver_code` (`deliver_code`)
 ) COMMENT ='订单明细';
+
+-- 存量库升级（全新环境无需执行）：订单行改为交付编码快照，履约发放以快照为准，不实时回查 SKU。
+-- 0) 前置：ProductType.VIRTUAL 枚举已删除，item_type='VIRTUAL' 的历史行会反序列化失败，必须先确认并人工归类：
+--    select count(*) from `order_item` where `item_type` = 'VIRTUAL';
+-- 1) 上一版已加过 benefit_rule_id（存 member_benefit_rule.id）时，改列类型并按 code 回填：
+-- alter table `order_item`
+--     change column `benefit_rule_id` `deliver_code` varchar(64) not null default '' comment '交付物编码快照';
+-- update `order_item` oi join `member_benefit_rule` r on r.id = cast(oi.deliver_code as unsigned)
+--     set oi.deliver_code = r.code where oi.item_type = 'BENEFIT';
+-- update `order_item` set `deliver_code` = '' where `item_type` <> 'BENEFIT';
+-- alter table `order_item` drop key `idx_order_item_benefit_rule_id`, add key `idx_order_item_deliver_code` (`deliver_code`);
+-- 2) 全新环境 / 从未加过旧列时：
+-- alter table `order_item`
+--     add column `deliver_code` varchar(64) not null default '' comment '交付物编码快照' after `item_type`,
+--     add key `idx_order_item_deliver_code` (`deliver_code`);
+-- alter table `order_item`
+--     modify column `item_type` varchar(16) not null default 'PHYSICAL' comment '明细商品类型（下单时快照）：PHYSICAL 实物 / BENEFIT 权益商品（后续券/会员卡在此扩展）',
+--     modify column `delivery_type` varchar(16) not null default 'PICKUP' comment '本行履约方式（行级权威，建单后不可变）：EXPRESS-快递发货 / PICKUP-门店自提 / VERIFY-到店核销 / VIRTUAL-虚拟发货（权益商品恒为此值）';
 
 -- 订单支付：只记成功的收款（定金+尾款、组合支付会拆多条），pay_no 对齐支付中心 pay_order.pay_no；
 -- 未支付 / 支付中 / 失败 / 关闭等过程态留在支付中心 pay_order / pay_request_log，本表不重复留痕

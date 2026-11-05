@@ -1,0 +1,81 @@
+### 说明：会员领域通用日志只追加不修改，没有 upsert / 删除接口。
+### 调用 /member/benefit/upsert 发放或变更权益后，会自动写入 refType=BENEFIT 的日志。
+
+### 下拉选项（refTypes 归属对象类型 / actions 操作类型）
+POST {{host}}/member/log/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 分页（按会员查其全部领域日志）
+POST {{host}}/member/log/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "memberId": 1
+}
+
+### 列表（按归属对象查：某一条会员权益的完整生命周期）
+POST {{host}}/member/log/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "refType": "BENEFIT",
+  "refId": 1,
+  "limitSize": 200
+}
+
+### 列表（按业务编码 / 动作 / 时间范围查）
+POST {{host}}/member/log/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "refType": "BENEFIT",
+  "refNo": "MBXXXXXXXXXX",
+  "action": "STATUS_CHANGE",
+  "logTimeStart": "2026-01-01 00:00:00",
+  "logTimeEnd": "2026-12-31 23:59:59"
+}
+
+### 列表（不传 refType，跨类型查全部领域日志）
+POST {{host}}/member/log/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "memberId": 1,
+  "limitSize": 200
+}
+
+### 列表（按事件ID查：可用于确认重复投递是否被幂等拦住）
+POST {{host}}/member/log/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "eventId": "替换成实际事件ID"
+}
+
+### 详情
+POST {{host}}/member/log/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}

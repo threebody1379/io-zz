@@ -207,3 +207,112 @@ CREATE TABLE `member_invoice_title`
     KEY `idx_member_invoice_title_member` (`member_id`, `id`),
     KEY `idx_member_invoice_title_status` (`status`)
 ) COMMENT ='会员发票抬头';
+
+-- 会员权益规则：定义「发什么权益 / 怎么发 / 能用几次 / 有效多久」；规则参数随 type 而异，全部放在 config JSON 中
+CREATE TABLE `member_benefit_rule`
+(
+    `id`          bigint unsigned primary key auto_increment,
+    `code`        VARCHAR(64)  NOT NULL DEFAULT '' COMMENT '规则编码（唯一，后端生成，创建后不可变）',
+    `name`        VARCHAR(128) NOT NULL DEFAULT '' COMMENT '规则名称',
+    `type`        VARCHAR(32)  NOT NULL DEFAULT '' COMMENT '权益类型：DISCOUNT-会员折扣 / FREE_SHIPPING-免运费 / POINT_MULTIPLIER-积分倍率 / BIRTHDAY_GIFT-生日礼遇',
+    `grant_type`  VARCHAR(16)  NOT NULL DEFAULT 'MANUAL' COMMENT '发放方式：MANUAL-手动发放 / AUTO-系统自动发放',
+    `description` VARCHAR(512) NOT NULL DEFAULT '' COMMENT '规则说明',
+    `config`      json          null comment '规则配置（按 type 不同结构，如 {"discountRate":0.85,"minAmount":100}）',
+    `valid_days`  int           NOT NULL DEFAULT 0 COMMENT '发放后有效天数（0 表示长期有效）',
+    `use_limit`   int           NOT NULL DEFAULT 0 COMMENT '单个权益可使用次数上限（0 表示不限次数）',
+    `status`      VARCHAR(16)  NOT NULL DEFAULT 'ENABLE' COMMENT '状态：ENABLE / DISABLE',
+    `org_id`      bigint        null comment '所属组织ID',
+    `org_name`    varchar(64)   null comment '所属组织名称',
+
+    `tenant_id`   bigint        not null default 0 comment '租户',
+    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
+    `ext`         json          null comment '额外信息, 使用json便于查询',
+    `creator_id`  bigint        not null comment '创建者id',
+    `creator`     varchar(64)   not null comment '创建者',
+    `create_time` datetime(3)   not null default current_timestamp(3),
+    `modifier_id` bigint        null comment '更新者id',
+    `modifier`    varchar(64)   null comment '更新者',
+    `modify_time` datetime(3)   not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `uk_member_benefit_rule_code` (`code`),
+    KEY `idx_member_benefit_rule_type` (`type`),
+    KEY `idx_member_benefit_rule_grant_type` (`grant_type`),
+    KEY `idx_member_benefit_rule_status` (`status`)
+) COMMENT ='会员权益规则（定义：发什么权益 / 怎么发 / 能用几次 / 有效多久）';
+
+-- 会员权益：按规则发放给会员的权益实例；发放时固化规则快照，规则后续变更不追溯影响已发放权益
+CREATE TABLE `member_benefit`
+(
+    `id`             bigint unsigned primary key auto_increment,
+    `member_id`      bigint unsigned NOT NULL DEFAULT 0 COMMENT '会员ID（member.id）',
+    `rule_id`        bigint unsigned NOT NULL DEFAULT 0 COMMENT '权益规则ID（member_benefit_rule.id）',
+    `code`           VARCHAR(64)  NOT NULL DEFAULT '' COMMENT '权益实例编码（唯一，后端生成，创建后不可变）',
+    `name`           VARCHAR(128) NOT NULL DEFAULT '' COMMENT '权益名称快照（发放时取自规则）',
+    `type`           VARCHAR(32)  NOT NULL DEFAULT '' COMMENT '权益类型快照（member_benefit_rule.type）',
+    `config`         json          null comment '权益配置快照（发放时取自规则，规则后续变更不追溯）',
+    `source`         VARCHAR(16)  NOT NULL DEFAULT '' COMMENT '发放来源：MANUAL-手动 / AUTO-系统自动 / ACTIVITY-活动赠送 / COMPENSATE-补偿发放',
+    `source_no`      VARCHAR(128) NOT NULL DEFAULT '' COMMENT '来源单号（活动号/等级变更单号，便于发放幂等与追溯）',
+    `status`         VARCHAR(16)  NOT NULL DEFAULT 'AVAILABLE' COMMENT '权益状态：AVAILABLE-可用 / FROZEN-已冻结 / EXHAUSTED-次数用尽 / EXPIRED-已过期 / CANCELED-已作废',
+    `total_count`    int           NOT NULL DEFAULT 0 COMMENT '可使用总次数（0 表示不限次数）',
+    `used_count`     int           NOT NULL DEFAULT 0 COMMENT '已使用次数',
+    `effective_time` datetime(3)   null comment '生效时间',
+    `expire_time`    datetime(3)   null comment '失效时间（null 表示长期有效）',
+    `grant_time`     datetime(3)   not null comment '发放时间',
+    `summary`        VARCHAR(256) NOT NULL DEFAULT '' COMMENT '摘要',
+    `remark`         VARCHAR(512) NOT NULL DEFAULT '' COMMENT '备注',
+    `org_id`      bigint        null comment '所属组织ID',
+    `org_name`    varchar(64)   null comment '所属组织名称',
+
+    `tenant_id`   bigint        not null default 0 comment '租户',
+    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
+    `ext`         json          null comment '额外信息, 使用json便于查询',
+    `creator_id`  bigint        not null comment '创建者id',
+    `creator`     varchar(64)   not null comment '创建者',
+    `create_time` datetime(3)   not null default current_timestamp(3),
+    `modifier_id` bigint        null comment '更新者id',
+    `modifier`    varchar(64)   null comment '更新者',
+    `modify_time` datetime(3)   not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `uk_member_benefit_code` (`code`),
+    KEY `idx_member_benefit_member` (`member_id`, `id`),
+    KEY `idx_member_benefit_rule` (`rule_id`),
+    KEY `idx_member_benefit_status` (`status`),
+    KEY `idx_member_benefit_expire` (`expire_time`),
+    KEY `idx_member_benefit_source` (`source`, `source_no`)
+) COMMENT ='会员权益（按规则发放给会员的权益实例，规则快照固化）';
+
+-- 会员领域通用操作日志：append-only，ref_type + ref_id 归属到领域内任意业务对象，目前接入会员权益（member_benefit）。
+-- 按 zz-persistence.mdc 的 append-only 规范：继承 InsertEntity，无 tenant_id（可见性由已隔离的父表间接决定），
+-- 不建 modifier* 列、代码也不写 setModifier；与 member.sql 中历史流水表保留 modifier 列的写法不同，属已登记的规范例外。
+CREATE TABLE `member_log`
+(
+    `id`          bigint unsigned primary key auto_increment,
+    `ref_type`    varchar(24)   not null default '' comment '归属对象类型：BENEFIT-会员权益（后续 MEMBER/ACCOUNT/BENEFIT_RULE/COUPON 等在此扩展）',
+    `ref_id`      bigint unsigned not null default 0 comment '归属对象ID（如 member_benefit.id）',
+    `ref_no`      varchar(64)   not null default '' comment '归属对象业务编码（冗余，如 member_benefit.code，便于按编码追溯）',
+    `event_id`    varchar(64)   null comment '来源事件ID（事件驱动写入时填，用于 MQ 重复投递幂等；非事件来源为 null，NULL 不参与唯一约束）',
+    `member_id`   bigint unsigned not null default 0 comment '关联会员ID（冗余，便于按会员检索其全部领域日志；非会员维度日志填 0）',
+    `action`      varchar(24)   not null default '' comment '操作类型：CREATE-创建/发放 / UPDATE-变更 / STATUS_CHANGE-状态变更 / DELETE-删除',
+    `from_status` varchar(24)   null comment '变更前状态（各归属对象自身状态枚举名；非状态类操作为空）',
+    `to_status`   varchar(24)   null comment '变更后状态（各归属对象自身状态枚举名；非状态类操作为空）',
+    `content`     varchar(512)  not null default '' comment '日志摘要',
+    `log_time`    datetime(3)   not null comment '日志时间',
+
+    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
+    `ext`         json          null comment '额外信息, 使用json便于查询',
+    `creator_id`  bigint        not null comment '创建者id（操作人id）',
+    `creator`     varchar(64)   not null comment '创建者（操作人）',
+    `create_time` datetime(3)   not null default current_timestamp(3),
+    UNIQUE KEY `uk_member_log_event_id` (`event_id`),
+    KEY `idx_member_log_ref` (`ref_type`, `ref_id`, `id`),
+    KEY `idx_member_log_member` (`member_id`, `id`),
+    KEY `idx_member_log_no` (`ref_no`),
+    KEY `idx_member_log_action` (`action`, `id`),
+    KEY `idx_member_log_time` (`log_time`)
+) COMMENT ='会员领域通用操作日志（append-only，按 ref_type + ref_id 归属）';
+
+-- 存量库升级（全新环境无需执行）：
+-- 1) member_benefit_rule / member_benefit / member_log 三张表都是新增，
+--    直接把上面三段 CREATE TABLE 改成 CREATE TABLE IF NOT EXISTS 后执行即可，无需回填数据。
+-- 2) 若已按上一版建过 member_log（无 event_id 列），需补列与唯一键：
+-- alter table `member_log`
+--     add column `event_id` varchar(64) null comment '来源事件ID（事件驱动写入时填，用于 MQ 重复投递幂等；NULL 不参与唯一约束）' after `ref_no`,
+--     add unique key `uk_member_log_event_id` (`event_id`);
