@@ -11,24 +11,14 @@ import io.zz.ecs.tms.provider.impl.mock.MockLogisticsProvider;
 import io.zz.ecs.tms.provider.impl.sf.SfLogisticsProvider;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
-import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.json.JsonUtil;
 import io.zz.support.dao.entity.UpsertTenantEntity;
-import io.zz.support.dao.support.mysql.MybatisPlusConverterUtils;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
-
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 /**
  * 物流供应商（承运商）档案：需要租户隔离，表为 {@code tms_supplier}。
@@ -85,15 +75,6 @@ public class LogisticsSupplier extends UpsertTenantEntity {
     }
 
     /**
-     * 属性名 → 列名（仅允许本实体字段，避免任意列名拼接入 SQL）。
-     */
-    public static String columnOf(String property) {
-        String column = MybatisPlusConverterUtils.getFieldMapping(LogisticsSupplier.class).get(property);
-        Zssert.checkNonNull(column, "不支持置空的字段[" + property + "]");
-        return column;
-    }
-
-    /**
      * 承运商类型：新增渠道时补枚举项 + 参数类 + 适配器实现类，无需改表结构与路由代码。
      */
     @Getter
@@ -108,30 +89,5 @@ public class LogisticsSupplier extends UpsertTenantEntity {
         private final Class<? extends ILogisticsProviderConfig> configClass;
         /** 该类型对应的适配器实现类（Spring Bean，按 class 从容器获取） */
         private final Class<? extends LogisticsProvider> providerClass;
-
-        /**
-         * 配置字段元数据（反射配置类生成），供前端按类型动态渲染接入参数表单。
-         */
-        public List<Map<String, Object>> getConfigFields() {
-            List<Map<String, Object>> fields = new ArrayList<>();
-            Class<?> clazz = configClass;
-            while (clazz != null && clazz != Object.class) {
-                for (Field field : clazz.getDeclaredFields()) {
-                    if (field.isSynthetic() || Modifier.isStatic(field.getModifiers())) {
-                        continue;
-                    }
-                    Map<String, Object> meta = new LinkedHashMap<>();
-                    meta.put("name", field.getName());
-                    meta.put("type", field.getType().getSimpleName());
-                    if (field.getType().isEnum()) {
-                        meta.put("values", Arrays.stream(field.getType().getEnumConstants())
-                                .map(Object::toString).toList());
-                    }
-                    fields.add(meta);
-                }
-                clazz = clazz.getSuperclass();
-            }
-            return fields;
-        }
     }
 }

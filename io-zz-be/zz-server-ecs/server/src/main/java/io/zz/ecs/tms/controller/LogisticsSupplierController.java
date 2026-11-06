@@ -6,6 +6,7 @@ import io.zz.ecs.tms.service.LogisticsSupplierService;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
+import io.zz.support.common.utils.ConfigFieldUtils;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.WebOption;
 import lombok.Data;
@@ -44,7 +45,7 @@ public class LogisticsSupplierController {
                         .ext(Map.of(
                                 "configClass", e.getConfigClass().getSimpleName(),
                                 "providerClass", e.getProviderClass().getSimpleName(),
-                                "fields", e.getConfigFields()))
+                                "fields", ConfigFieldUtils.getConfigFields(e.getConfigClass())))
                         .build())
                 .toList();
         // 已接入适配器的类型，前端据此区分「可对接承运商」与「仅手工维护」

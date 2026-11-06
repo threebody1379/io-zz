@@ -22,11 +22,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
-import java.lang.reflect.Field;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -119,28 +114,6 @@ public class PayChannel extends UpsertTenantEntity {
         private final String desc;
         /** 该类型对应的参数类，用于 config JSON 的反序列化与校验 */
         private final Class<? extends IPayChannelConfig> configClass;
-
-        /**
-         * 参数字段元数据（反射参数类生成），供前端按类型动态渲染参数表单。
-         */
-        public List<Map<String, Object>> getConfigFields() {
-            List<Map<String, Object>> fields = new ArrayList<>();
-            Class<?> clazz = configClass;
-            while (clazz != null && clazz != Object.class) {
-                for (Field field : clazz.getDeclaredFields()) {
-                    Map<String, Object> meta = new LinkedHashMap<>();
-                    meta.put("name", field.getName());
-                    meta.put("type", field.getType().getSimpleName());
-                    if (field.getType().isEnum()) {
-                        meta.put("values", Arrays.stream(field.getType().getEnumConstants())
-                                .map(Object::toString).toList());
-                    }
-                    fields.add(meta);
-                }
-                clazz = clazz.getSuperclass();
-            }
-            return fields;
-        }
     }
 
     /**

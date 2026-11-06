@@ -91,7 +91,7 @@ BeanConverter.java.tpl  EventCode.java.tpl  EventHandler.java.tpl  EventPayload.
 - `agent` 主表只保留通用字段（`code`/`name`/`type`/`description`/`avatar`/`config`/`saver_type`/`status`/`context`/`tenant_id`/`feature`/`ext`）。**模型相关参数不放主表列**，而是按形态（type）写入各自的 `*Config`，最终落库到 `agent.config` JSON 列。
 - 需要本地大模型的形态（ReAct / LLM_ROUTING / Supervisor）继承 `AgentModelConfig`，统一承载：`systemPrompt`、`providerCode`、`modelCode`、`temperature`、`topP`；A2A 只透传 `systemPrompt`（不放 provider/model 字段）；SEQUENTIAL / FLOW / PARALLEL / LOOP 不承载任何模型字段。
 - 新增"需要本地模型"的形态时，配置类应继承 `AgentModelConfig`，**不要**往 `agent` 表加列。
-- 前端按 `web-options` 接口返回的 `types[].ext.fields` 动态渲染 config 表单；字段元数据由 `AgentDsl.Type.getConfigFields()` 反射生成，会向上遍历父类收集 `AgentModelConfig` 的继承字段。
+- 前端按 `web-options` 接口返回的 `types[].ext.fields` 动态渲染 config 表单；字段元数据由 `ConfigFieldUtils.getConfigFields(type.getConfigClass())` 反射生成，会向上遍历父类收集 `AgentModelConfig` 的继承字段。
 - 涉及 `agent` 表结构变更时，遵循 §2 铁律 #12：打印 `ALTER TABLE` 迁移 DDL 保留存量数据。
 - 技能 / 工具都只通过 `agent` 间接关联：`agent_skill`（`AgentSkill`）、`agent_tool`（`AgentTool`）；`Skill` 本身只携带 `context` 与若干内置工具（`read_skill` / shell / `run_python_code`），与 tool 无直接绑定关系。
 
@@ -102,17 +102,8 @@ BeanConverter.java.tpl  EventCode.java.tpl  EventHandler.java.tpl  EventPayload.
 `updateById` 默认忽略 null 字段，前端要把字段「更新为空」时必须显式声明，**禁止用 `0` / `-1` 等哨兵值表达「清空」**。
 
 - Controller 的 `XxxUpsert` 请求体增加 `List<String> updateNullFields`，并在 `toReq()` 中透传到 `Service.UpsertReq`。
-- 属性名必须是实体字段的 **Java 属性名**（如 `leaderId`），由实体上的静态方法 `Xxx.columnOf(property)` 转列名；非法字段抛 `INVALID_PARAMS`，不允许把属性名直接拼进 SQL。
-- 实体提供统一的转换方法（`MybatisPlusConverterUtils.getFieldMapping` 自带 property→column 白名单）：
-
-```java
-public static String columnOf(String property) {
-    String column = MybatisPlusConverterUtils.getFieldMapping(Xxx.class).get(property);
-    Zssert.checkNonNull(column, "不支持置空的字段[" + property + "]");
-    return column;
-}
-```
-
+- 属性名必须是实体字段的 **Java 属性名**（如 `leaderId`），统一用 `EntityColumnUtils.columnOf(Xxx.class, property)` 转列名；非法字段抛 `INVALID_PARAMS`，不允许把属性名直接拼进 SQL。
+- 转换工具在 `dao-support-lib`（`io.zz.support.dao.support.mysql.EntityColumnUtils`），内部基于 `MybatisPlusConverterUtils.getFieldMapping` 的 property→column 白名单；实体上不要再定义 `columnOf`。配置类字段元数据同理统一走 `common-support-lib` 的 `ConfigFieldUtils.getConfigFields(configClass)`。
 - `updateById` 之后单独执行一次 null 更新，并把结果并入 `isChanged`：
 
 ```java
@@ -120,7 +111,7 @@ isChanged = nonNullContent && updateById(entity);
 // 显式置空：updateById 忽略 null 字段，按前端指定的属性名转列名后单独 update
 if (!CollectionUtils.isEmpty(req.getUpdateNullFields())) {
     UpdateWrapper<Xxx> nullUpdater = Wrappers.<Xxx>update().eq("id", entity.getId());
-    req.getUpdateNullFields().forEach(field -> nullUpdater.set(Xxx.columnOf(field), null));
+    req.getUpdateNullFields().forEach(field -> nullUpdater.set(EntityColumnUtils.columnOf(Xxx.class, field), null));
     isChanged = update(nullUpdater) || isChanged;
 }
 ```

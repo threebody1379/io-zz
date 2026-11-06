@@ -24,6 +24,7 @@ import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.utils.UUIDBuilder;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.dao.support.converter.PageConverter;
+import io.zz.support.dao.support.mysql.EntityColumnUtils;
 import io.zz.support.dao.support.mysql.MybatisPlusHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import io.zz.support.event.producer.EventProducer;
@@ -136,7 +137,7 @@ public class MemberBenefitServiceImpl extends ServiceImpl<MemberBenefitMapper, M
             if (!CollectionUtils.isEmpty(req.getUpdateNullFields())) {
                 UpdateWrapper<MemberBenefit> nullUpdater = Wrappers.<MemberBenefit>update()
                         .eq("id", benefit.getId());
-                req.getUpdateNullFields().forEach(field -> nullUpdater.set(MemberBenefit.columnOf(field), null));
+                req.getUpdateNullFields().forEach(field -> nullUpdater.set(EntityColumnUtils.columnOf(MemberBenefit.class, field), null));
                 isChanged = update(nullUpdater) || isChanged;
             }
         }

@@ -11,18 +11,10 @@ import io.zz.ecs.member.benefit.entity.config.FreeShippingRuleConfig;
 import io.zz.ecs.member.benefit.entity.config.IBenefitRuleConfig;
 import io.zz.ecs.member.benefit.entity.config.PointMultiplierRuleConfig;
 import io.zz.support.common.enums.EnableEnum;
-import io.zz.support.common.exception.Zssert;
 import io.zz.support.dao.entity.UpsertTenantEntity;
-import io.zz.support.dao.support.mysql.MybatisPlusConverterUtils;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -77,15 +69,6 @@ public class MemberBenefitRule extends UpsertTenantEntity {
     /** 所属组织名称 */
     private String orgName;
 
-    /**
-     * 属性名 → 列名（仅允许本实体字段，避免任意列名拼接入 SQL）。
-     */
-    public static String columnOf(String property) {
-        String column = MybatisPlusConverterUtils.getFieldMapping(MemberBenefitRule.class).get(property);
-        Zssert.checkNonNull(column, "不支持置空的字段[" + property + "]");
-        return column;
-    }
-
     /** 权益发放方式。 */
     @Getter
     @AllArgsConstructor
@@ -108,30 +91,5 @@ public class MemberBenefitRule extends UpsertTenantEntity {
         private final String desc;
         /** 该类型对应的配置类，用于 config JSON 的反序列化与校验 */
         private final Class<? extends IBenefitRuleConfig> configClass;
-
-        /**
-         * 配置字段元数据（反射配置类生成），供前端按类型动态渲染配置表单。
-         */
-        public List<Map<String, Object>> getConfigFields() {
-            List<Map<String, Object>> fields = new ArrayList<>();
-            Class<?> clazz = configClass;
-            while (clazz != null && clazz != Object.class) {
-                for (Field field : clazz.getDeclaredFields()) {
-                    if (field.isSynthetic() || Modifier.isStatic(field.getModifiers())) {
-                        continue;
-                    }
-                    Map<String, Object> meta = new LinkedHashMap<>();
-                    meta.put("name", field.getName());
-                    meta.put("type", field.getType().getSimpleName());
-                    if (field.getType().isEnum()) {
-                        meta.put("values", Arrays.stream(field.getType().getEnumConstants())
-                                .map(Object::toString).toList());
-                    }
-                    fields.add(meta);
-                }
-                clazz = clazz.getSuperclass();
-            }
-            return fields;
-        }
     }
 }

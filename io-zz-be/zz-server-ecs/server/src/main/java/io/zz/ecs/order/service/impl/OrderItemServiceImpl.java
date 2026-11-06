@@ -12,6 +12,7 @@ import io.zz.ecs.order.service.OrderItemService;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.dao.support.converter.PageConverter;
+import io.zz.support.dao.support.mysql.EntityColumnUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -89,10 +90,10 @@ public class OrderItemServiceImpl extends ServiceImpl<OrderItemMapper, OrderItem
         UpdateWrapper<OrderItem> updater = Wrappers.<OrderItem>update()
                 .eq("id", item.getId());
         if (!CollectionUtils.isEmpty(req.getExpectFulfillStatuses())) {
-            updater.in(OrderItem.columnOf("fulfillStatus"), req.getExpectFulfillStatuses());
+            updater.in(EntityColumnUtils.columnOf(OrderItem.class, "fulfillStatus"), req.getExpectFulfillStatuses());
         }
         if (!CollectionUtils.isEmpty(req.getExpectNullFields())) {
-            req.getExpectNullFields().forEach(e -> updater.isNull(OrderItem.columnOf(e)));
+            req.getExpectNullFields().forEach(e -> updater.isNull(EntityColumnUtils.columnOf(OrderItem.class, e)));
         }
         boolean changed = baseMapper.update(patch, updater) > 0;
 
@@ -100,7 +101,7 @@ public class OrderItemServiceImpl extends ServiceImpl<OrderItemMapper, OrderItem
         if (!CollectionUtils.isEmpty(req.getUpdateNullFields())) {
             UpdateWrapper<OrderItem> nullUpdater = Wrappers.<OrderItem>update()
                     .eq("id", item.getId());
-            req.getUpdateNullFields().forEach(e -> nullUpdater.set(OrderItem.columnOf(e), null));
+            req.getUpdateNullFields().forEach(e -> nullUpdater.set(EntityColumnUtils.columnOf(OrderItem.class, e), null));
             changed = update(nullUpdater) || changed;
         }
 

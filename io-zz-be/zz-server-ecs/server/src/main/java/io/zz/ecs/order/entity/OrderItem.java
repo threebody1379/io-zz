@@ -6,9 +6,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
 import io.zz.ecs.goods.entity.Sku;
-import io.zz.support.common.exception.Zssert;
 import io.zz.support.dao.entity.UpsertEntity;
-import io.zz.support.dao.support.mysql.MybatisPlusConverterUtils;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -165,16 +163,6 @@ public class OrderItem extends UpsertEntity {
     /** 履约单号数组是否包含指定单据号（用于外部消息与行的归属校验，防止串单） */
     public static boolean containsFulfillNo(List<String> value, String one) {
         return one != null && fulfillNos(value).contains(one);
-    }
-
-    /**
-     * 属性名 → 列名（仅允许本实体字段，避免任意列名拼接入 SQL）。
-     * 用于 {@code OrderItemService.UpsertReq} 的显式置空与 IS NULL 条件。
-     */
-    public static String columnOf(String property) {
-        String column = MybatisPlusConverterUtils.getFieldMapping(OrderItem.class).get(property);
-        Zssert.checkNonNull(column, "不支持置空的字段[" + property + "]");
-        return column;
     }
 
     /**

@@ -6,6 +6,7 @@ import io.zz.ecs.member.benefit.service.MemberBenefitRuleService;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
+import io.zz.support.common.utils.ConfigFieldUtils;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.WebOption;
 import lombok.Data;
@@ -39,7 +40,7 @@ public class MemberBenefitRuleController {
                         .name(e.getDesc())
                         .ext(Map.of(
                                 "configClass", e.getConfigClass().getSimpleName(),
-                                "fields", e.getConfigFields()))
+                                "fields", ConfigFieldUtils.getConfigFields(e.getConfigClass())))
                         .build())
                 .toList();
         List<WebOption> grantTypes = Arrays.stream(MemberBenefitRule.GrantType.values())

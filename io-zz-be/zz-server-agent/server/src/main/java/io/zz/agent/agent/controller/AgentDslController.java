@@ -9,6 +9,7 @@ import io.zz.agent.agent.service.AgentDslService;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
+import io.zz.support.common.utils.ConfigFieldUtils;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.WebOption;
 import lombok.Data;
@@ -41,7 +42,7 @@ public class AgentDslController {
                                 .ext(Map.of(
                                         "configClass", e.getConfigClass().getSimpleName(),
                                         "composite", e.isComposite(),
-                                        "fields", e.getConfigFields()))
+                                        "fields", ConfigFieldUtils.getConfigFields(e.getConfigClass())))
                                 .build())
                         .collect(Collectors.toList()),
                 "saverTypes", Arrays.stream(AgentDsl.SaverType.values())

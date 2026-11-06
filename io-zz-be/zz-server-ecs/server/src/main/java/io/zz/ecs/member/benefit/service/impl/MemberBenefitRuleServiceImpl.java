@@ -19,6 +19,7 @@ import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.json.JsonUtil;
 import io.zz.support.common.utils.UUIDBuilder;
 import io.zz.support.dao.support.converter.PageConverter;
+import io.zz.support.dao.support.mysql.EntityColumnUtils;
 import io.zz.support.dao.support.mysql.MybatisPlusHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import lombok.RequiredArgsConstructor;
@@ -103,7 +104,7 @@ public class MemberBenefitRuleServiceImpl extends ServiceImpl<MemberBenefitRuleM
             if (!CollectionUtils.isEmpty(req.getUpdateNullFields())) {
                 UpdateWrapper<MemberBenefitRule> nullUpdater = Wrappers.<MemberBenefitRule>update()
                         .eq("id", rule.getId());
-                req.getUpdateNullFields().forEach(field -> nullUpdater.set(MemberBenefitRule.columnOf(field), null));
+                req.getUpdateNullFields().forEach(field -> nullUpdater.set(EntityColumnUtils.columnOf(MemberBenefitRule.class, field), null));
                 update(nullUpdater);
             }
         }

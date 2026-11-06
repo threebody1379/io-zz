@@ -10,6 +10,7 @@ import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.utils.TreeUtils;
 import io.zz.support.dao.support.converter.PageConverter;
+import io.zz.support.dao.support.mysql.EntityColumnUtils;
 import io.zz.support.dao.support.mysql.MybatisPlusHelper;
 import io.zz.support.event.producer.EventProducer;
 import io.zz.uc.org.dao.OrgMapper;
@@ -86,7 +87,7 @@ public class OrgServiceImpl extends ServiceImpl<OrgMapper, Org> implements OrgSe
             // 显式置空：updateById 忽略 null 字段，按前端指定的属性名转列名后单独 update
             if (!CollectionUtils.isEmpty(req.getUpdateNullFields())) {
                 UpdateWrapper<Org> nullUpdater = Wrappers.<Org>update().eq("id", org.getId());
-                req.getUpdateNullFields().forEach(field -> nullUpdater.set(Org.columnOf(field), null));
+                req.getUpdateNullFields().forEach(field -> nullUpdater.set(EntityColumnUtils.columnOf(Org.class, field), null));
                 isChanged = update(nullUpdater) || isChanged;
             }
         }

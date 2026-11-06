@@ -19,6 +19,7 @@ import io.zz.ecs.tms.service.ExpressOrderService;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.dao.support.converter.PageConverter;
+import io.zz.support.dao.support.mysql.EntityColumnUtils;
 import io.zz.support.dao.support.mysql.MybatisPlusHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import io.zz.support.event.producer.EventProducer;
@@ -112,7 +113,7 @@ public class ExpressOrderServiceImpl extends ServiceImpl<ExpressOrderMapper, Exp
                 UpdateWrapper<ExpressOrder> nullUpdater = Wrappers.<ExpressOrder>update()
                         .eq("id", expressOrder.getId());
                 req.getUpdateNullFields().forEach(field ->
-                        nullUpdater.set(ExpressOrder.columnOf(field), null));
+                        nullUpdater.set(EntityColumnUtils.columnOf(ExpressOrder.class, field), null));
                 isChanged = update(nullUpdater) || isChanged;
             }
         }

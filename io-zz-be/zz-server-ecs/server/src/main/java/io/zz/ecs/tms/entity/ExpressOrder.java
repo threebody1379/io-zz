@@ -3,10 +3,8 @@ package io.zz.ecs.tms.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import io.zz.support.common.exception.Zssert;
 import io.zz.support.dao.entity.UpsertTenantEntity;
 import io.zz.support.dao.mybatisplus.plugins.encrypt.EncryptField;
-import io.zz.support.dao.support.mysql.MybatisPlusConverterUtils;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -98,15 +96,6 @@ public class ExpressOrder extends UpsertTenantEntity {
 
     /** 所属组织名称 */
     private String orgName;
-
-    /**
-     * 属性名 → 列名（仅允许本实体字段，避免任意列名拼接入 SQL）。
-     */
-    public static String columnOf(String property) {
-        String column = MybatisPlusConverterUtils.getFieldMapping(ExpressOrder.class).get(property);
-        Zssert.checkNonNull(column, "不支持置空的字段[" + property + "]");
-        return column;
-    }
 
     /**
      * 物流状态：待发货 → 运输中 → 已送达 → 已签收，任意阶段可置异常或取消。

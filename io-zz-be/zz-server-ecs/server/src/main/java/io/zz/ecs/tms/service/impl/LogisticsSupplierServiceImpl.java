@@ -17,6 +17,7 @@ import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.json.JsonUtil;
 import io.zz.support.dao.support.converter.PageConverter;
+import io.zz.support.dao.support.mysql.EntityColumnUtils;
 import io.zz.support.dao.support.mysql.MybatisPlusHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import lombok.RequiredArgsConstructor;
@@ -113,7 +114,7 @@ public class LogisticsSupplierServiceImpl extends ServiceImpl<LogisticsSupplierM
                 UpdateWrapper<LogisticsSupplier> nullUpdater = Wrappers.<LogisticsSupplier>update()
                         .eq("id", supplier.getId());
                 req.getUpdateNullFields().forEach(field ->
-                        nullUpdater.set(LogisticsSupplier.columnOf(field), null));
+                        nullUpdater.set(EntityColumnUtils.columnOf(LogisticsSupplier.class, field), null));
                 update(nullUpdater);
             }
         }

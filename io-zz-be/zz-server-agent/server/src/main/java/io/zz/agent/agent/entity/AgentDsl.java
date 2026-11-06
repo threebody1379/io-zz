@@ -30,8 +30,7 @@ import io.zz.support.dao.support.utils.BitMask;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
-import java.lang.reflect.Field;
-import java.util.*;
+import java.util.Map;
 
 /**
  * 智能体配置主表：描述"用哪个模型、以什么形态、挂哪些技能与工具"。
@@ -125,25 +124,6 @@ public class AgentDsl extends UpsertTenantEntity {
          * false 表示叶子形态（ReAct / A2A 远程），自身直接产出结果、无下层子智能体。
          */
         private final boolean composite;
-
-       public List<Map<String, Object>> getConfigFields() {
-            List<Map<String, Object>> fields = new ArrayList<>();
-            Class<?> clazz = configClass;
-            while (clazz != null && clazz != Object.class) {
-                for (Field field : clazz.getDeclaredFields()) {
-                    Map<String, Object> meta = new LinkedHashMap<>();
-                    meta.put("name", field.getName());
-                    meta.put("type", field.getType().getSimpleName());
-                    if (field.getType().isEnum()) {
-                        meta.put("values", Arrays.stream(field.getType().getEnumConstants())
-                                .map(Object::toString).toList());
-                    }
-                    fields.add(meta);
-                }
-                clazz = clazz.getSuperclass();
-            }
-            return fields;
-        }
     }
 
     /**
