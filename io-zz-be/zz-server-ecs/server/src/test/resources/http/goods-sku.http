@@ -63,7 +63,7 @@ Content-Type: application/json
 Authorization: Raw {}
 
 {
-  "name": "VIP 85 折权益卡",
+  "name": "线下服务次数权益卡",
   "spuId": 1,
   "price": 99.00,
   "type": "BENEFIT",

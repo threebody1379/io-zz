@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
  * <p>
  * 用 payload 的 newValue / oldValue 判断「订单是否处于可履约阶段」；明细一律不用事件里的快照，
  * 由 {@link FulfillExecutor#execute(Long)} 按 orderId 重新查库取最新行，再按行的
- * {@code deliveryType} 分发到履约路径（快递 / 权益 / 空履约）。
+ * {@code deliveryType} 分发到履约路径（快递 / 权益凭证）。
  * <p>
  * 幂等：executor 只处理「待履约且 fulfillNo 未回填」的行，重复投递与履约回写再次触发的事件都只是空跑。
  * 消费失败向上抛出由 MQ 重试；handler 别名固定格式 "onEvent@OrderFulfillHandler"。

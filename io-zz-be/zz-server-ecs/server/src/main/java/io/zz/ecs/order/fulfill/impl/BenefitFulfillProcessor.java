@@ -1,6 +1,8 @@
 package io.zz.ecs.order.fulfill.impl;
 
+import io.zz.ecs.goods.entity.Sku;
 import io.zz.ecs.member.benefit.entity.MemberBenefit;
+import io.zz.ecs.member.benefit.entity.MemberBenefitRule;
 import io.zz.ecs.member.benefit.processor.ShipProcessor;
 import io.zz.ecs.member.benefit.service.MemberBenefitRuleService;
 import io.zz.ecs.member.benefit.service.MemberBenefitService;
@@ -8,6 +10,7 @@ import io.zz.ecs.order.entity.OrderItem;
 import io.zz.ecs.order.fulfill.FulfillProcessor;
 import io.zz.ecs.order.service.OrderItemService;
 import io.zz.ecs.order.service.OrderService;
+import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
@@ -21,16 +24,21 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * 权益履约路径：发起侧按批次发权益，回调侧解析权益发放消息并判断本行是否全部到账。
+ * 权益凭证履约路径：虚拟权益、门店自提 / 到店核销统一发放可核销权益凭证。
  * <p>
  * 发起：一批明细共用同一 {@code deliverCode}（权益规则）与 {@code bizNo}（订单号），
- * 规则只解析一次；每个明细仍按自身数量发 N 份独立权益，逐行回填各自的权益编码数组。
+ * 规则只解析一次；每个明细按自身数量发 N 份独立权益，逐行回填各自的权益编码数组。
  * {@code sourceNo} 为 {@code ORDER_ITEM:<bizNo>:<orderItemNo>:<index>}，既是发放幂等键，
- * 也是权益消息反查本行的依据；前缀、生成与判定规则都封装在本实现
- * （{@link #benefitSourceNo(String, String, int)}、{@link #isOrderFulfillSource(String)}）。
+ * 也是权益消息反查本行的依据。
  * <p>
- * 回调：按 {@code sourceNo} 定位明细，只有本行份数全部到账才返回「推进到已履约」的结果，
- * 交由 {@code FulfillCallbackExecutor} 统一 CAS 更新与刷新订单。
+ * 规则来源：虚拟商品（{@code VIRTUAL}）用 SKU 快照的 {@code deliver_code} 查权益规则；
+ * 自提 / 核销行（{@code PICKUP / VERIFY}）没有 SKU 权益规则，按
+ * {@link MemberBenefitRule.Type#OFFLINE_SERVICE} 取一条启用的线下服务次数规则。
+ * 核销码即 {@code member_benefit.code}，到店核销走权益域的核销入口，不回写订单。
+ * <p>
+ * 发放完成即履约完成：{@link FulfillResult#getTargetStatus()} 返回 {@code COMPLETED}，
+ * 由 {@code FulfillExecutor} 在回填单号的同一事务内 CAS 推进并聚合订单主状态。
+ * 下方 {@link #callback} 保留用于兼容在途的权益发放消息，重复到达时由状态机幂等跳过。
  */
 @Slf4j
 @Component
@@ -63,17 +71,7 @@ public class BenefitFulfillProcessor implements FulfillProcessor {
     public List<FulfillResult> fulfill(FulfillContext context) {
         OrderService.OrderDTO order = context.getOrder();
         String bizNo = context.getBizNo();
-        String ruleCode = context.deliverCode();
-        Zssert.checkStringNotEmpty(ruleCode, ResultCode.INVALID_PARAMS,
-                "权益履约批次[{}]未维护权益规则编码", bizNo);
-        MemberBenefitRuleService.MemberBenefitRuleDTO rule = memberBenefitRuleService.list(
-                        MemberBenefitRuleService.ListReq.builder()
-                                .code(ruleCode)
-                                .limitSize(1)
-                                .build())
-                .stream().findFirst()
-                .orElseThrow(() -> ResultCode.ENTITY_NOT_FOUND.toException(
-                        "权益规则[{}]不存在", ruleCode));
+        MemberBenefitRule rule = resolveRule(context);
         Zssert.check(order.getMemberId() != null && order.getMemberId() > 0,
                 ResultCode.INVALID_PARAMS, "订单[{}]未绑定会员，无法发放权益", bizNo);
 
@@ -100,12 +98,46 @@ public class BenefitFulfillProcessor implements FulfillProcessor {
             results.add(FulfillResult.builder()
                     .orderItemId(item.getId())
                     .fulfillNos(codes)
+                    // 交付物已发放完成，行履约到此为止；后续到店核销属于权益自身生命周期
+                    .targetStatus(OrderItem.FulfillStatus.COMPLETED)
                     .build());
         }
         return results;
     }
 
-    /** 权益发放回调：解析来源单号、定位明细、校验归属与全部份数到账后，返回待推进到已履约的结果 */
+    /**
+     * 解析本批次使用的权益规则：虚拟商品按 SKU 快照的权益规则编码；
+     * 自提 / 核销行没有该编码，按线下服务次数类型取一条启用规则（由 member.sql 初始化默认规则）。
+     */
+    private MemberBenefitRule resolveRule(FulfillContext context) {
+        String ruleCode = context.deliverCode();
+        if (StringUtils.isNotBlank(ruleCode)) {
+            return memberBenefitRuleService.list(MemberBenefitRuleService.ListReq.builder()
+                            .code(ruleCode)
+                            .status(EnableEnum.ENABLE)
+                            .limitSize(1)
+                            .build())
+                    .stream().findFirst()
+                    .orElseThrow(() -> ResultCode.ENTITY_NOT_FOUND.toException(
+                            "权益规则[{}]不存在或已禁用", ruleCode));
+        }
+        boolean voucherBatch = context.getItems().stream().allMatch(e ->
+                e.getDeliveryType() == Sku.DeliveryType.PICKUP
+                        || e.getDeliveryType() == Sku.DeliveryType.VERIFY);
+        Zssert.check(voucherBatch, ResultCode.INVALID_PARAMS,
+                "权益履约批次[{}]未维护权益规则编码", context.getBizNo());
+        return memberBenefitRuleService.list(MemberBenefitRuleService.ListReq.builder()
+                        .type(MemberBenefitRule.Type.OFFLINE_SERVICE)
+                        .status(EnableEnum.ENABLE)
+                        .orderByAsc(List.of(MemberBenefitRule::getId))
+                        .limitSize(1)
+                        .build())
+                .stream().findFirst()
+                .orElseThrow(() -> ResultCode.ENTITY_NOT_FOUND.toException(
+                        "未配置启用的线下服务次数权益规则[{}]", MemberBenefitRule.Type.OFFLINE_SERVICE.name()));
+    }
+
+    /** 权益发放回调：兼容在途消息，解析来源单号、定位明细、校验归属与全部份数到账后返回待推进结果 */
     @Override
     public List<FulfillCallbackResult> callback(FulfillCallbackContext context) {
         String sourceNo = context.getSourceNo();

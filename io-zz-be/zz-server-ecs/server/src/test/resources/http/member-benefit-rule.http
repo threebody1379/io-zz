@@ -39,76 +39,25 @@ Authorization: Raw {}
   "id": 1
 }
 
-### 新增-会员折扣（全场 85 折，满 100 元可用，单笔最多优惠 50 元，发放后 90 天有效，可用 10 次）
+### 新增-线下服务次数（当前唯一权益类型；发放后 30 天有效，每份可核销 1 次）
+### config 字段由 /web-options 的 types[].ext.fields 反射生成：serviceName / storeId / remark
 POST {{host}}/member/benefit/rule/upsert
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
 
 {
-  "name": "VIP 会员 85 折",
-  "type": "DISCOUNT",
-  "grantType": "MANUAL",
-  "description": "订单金额满 100 元可用，单笔最多优惠 50 元",
-  "validDays": 90,
-  "useLimit": 10,
-  "status": "ENABLE",
-  "config": {
-    "discountRate": 0.85,
-    "minAmount": 100.00,
-    "maxDiscountAmount": 50.00
-  }
-}
-
-### 新增-免运费（满 99 元包邮，单笔最多减免 20 元运费）
-POST {{host}}/member/benefit/rule/upsert
-Accept: application/json
-Content-Type: application/json
-Authorization: Raw {}
-
-{
-  "name": "会员包邮",
-  "type": "FREE_SHIPPING",
+  "name": "到店服务次数",
+  "type": "OFFLINE_SERVICE",
   "grantType": "AUTO",
-  "description": "满 99 元包邮",
-  "config": {
-    "minAmount": 99.00,
-    "maxShippingFee": 20.00
-  }
-}
-
-### 新增-积分倍率（双倍积分）
-POST {{host}}/member/benefit/rule/upsert
-Accept: application/json
-Content-Type: application/json
-Authorization: Raw {}
-
-{
-  "name": "会员双倍积分",
-  "type": "POINT_MULTIPLIER",
-  "description": "消费积分按 2 倍计算",
-  "config": {
-    "multiplier": 2,
-    "maxPointsPerTrans": 500
-  }
-}
-
-### 新增-生日礼遇（生日当月赠 200 积分，提前 7 天发放）
-POST {{host}}/member/benefit/rule/upsert
-Accept: application/json
-Content-Type: application/json
-Authorization: Raw {}
-
-{
-  "name": "生日礼遇",
-  "type": "BIRTHDAY_GIFT",
-  "grantType": "AUTO",
-  "description": "生日当月赠送 200 积分",
+  "description": "门店自提 / 到店核销订单履约发放的线下服务次数权益",
   "validDays": 30,
   "useLimit": 1,
+  "status": "ENABLE",
   "config": {
-    "giftPoints": 200,
-    "advanceDays": 7
+    "serviceName": "到店服务",
+    "storeId": 1,
+    "remark": "凭权益编码核销"
   }
 }
 
@@ -121,8 +70,9 @@ Authorization: Raw {}
 {
   "id": 1,
   "config": {
-    "discountRate": 0.80,
-    "minAmount": 200.00
+    "serviceName": "洗车服务",
+    "storeId": 2,
+    "remark": "改到 2 号门店"
   }
 }
 

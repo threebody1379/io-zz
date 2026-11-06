@@ -6,8 +6,9 @@
 --   order.paid_amount 由 order_payment 汇总回写；order.refund_amount 由退款累计回写
 -- 履约口径：order_item.delivery_type 是行级权威（同一订单允许混合履约，不拆单），
 --   order.delivery_type 只是由明细聚合出的展示值，不参与地址 / 运费 / 履约判断。
---   order_item.fulfill_no 是本次履约产生的单据号 JSON 数组（权益编码 / 物流单号），由履约事件回填；
---   行履约状态由权益 / 快递单消息回写，订单主状态再由所有行聚合刷新。
+--   order_item.fulfill_no 是本次履约产生的单据号 JSON 数组（权益凭证编码 / 物流单号），由履约发起侧回填；
+--   线下服务次数权益行发放完成即置 COMPLETED，快递行由物流签收消息回写，
+--   订单主状态再由所有行聚合刷新。
 -- 商户 / 门店口径：merchant_id 是归属 / 结算主体，store_id 是履约门店；
 --   线下支付渠道门店号按 store_id 回查 merchant_store.code，支付单只存门店ID，编码与名称均不冗余。
 -- 表名 order 为 MySQL 保留字，SQL 中一律加反引号（实体 @TableName 同样带反引号）。
@@ -107,7 +108,7 @@ CREATE TABLE `order_item`
     `deliver_code`    varchar(64)   not null default '' comment '交付编码：编码域由 delivery_type 决定；VIRTUAL→member_benefit_rule.code(下单快照 goods_sku.deliver_code)，EXPRESS→物流供应商类型 name(对齐 tms_supplier.type，如 SF/MOCK)，PICKUP/VERIFY→空串',
     `delivery_type`   varchar(16)   not null default 'PICKUP' comment '本行履约方式（行级权威，建单后不可变）：EXPRESS-快递发货 / PICKUP-门店自提 / VERIFY-到店核销 / VIRTUAL-虚拟发货（权益商品恒为此值）',
     `fulfill_status`  varchar(16)   not null default 'PENDING' comment '行履约状态（各行独立流转）：PENDING 待履约 / FULFILLING 履约中 / COMPLETED 已履约',
-    `fulfill_no`      json          null comment '履约单号 JSON 数组（履约事件回填，非空后不再改写）：VIRTUAL→N 个 member_benefit.code（N=quantity）/ EXPRESS→[tms_express_order.express_order_no] / PICKUP|VERIFY→null 未回填；供外部单据消息反查本行',
+    `fulfill_no`      json          null comment '履约单号 JSON 数组（履约发起侧回填，非空后不再改写）：VIRTUAL→N 个 member_benefit.code（N=quantity）/ EXPRESS→[tms_express_order.express_order_no] / PICKUP|VERIFY→N 个线下服务次数权益 member_benefit.code；供外部单据消息反查本行',
 
     `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
     `ext`         json          null comment '额外信息, 使用json便于查询',

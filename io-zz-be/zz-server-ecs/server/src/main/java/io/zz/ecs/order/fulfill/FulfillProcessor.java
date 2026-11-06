@@ -30,14 +30,14 @@ import java.util.Set;
  * <p>
  * 统一约定：
  * <ul>
- *     <li>处理器只做「按本路径建外部单据 / 发放权益」并逐行返回要回填的履约单号，
- *         不写 {@code order_item.fulfill_no}、不推进履约状态、不刷新订单主状态；</li>
- *     <li>单号回填与幂等由 {@code FulfillExecutor#execute} 统一 CAS 写入，
- *         某行没有结果表示本行不产生外部单据（空履约）；</li>
+ *     <li>处理器只做「按本路径建外部单据 / 发放权益凭证」并逐行返回要回填的履约单号与目标行状态，
+ *         不写 {@code order_item}、不刷新订单主状态；</li>
+ *     <li>单号回填、行状态 CAS 推进与订单主状态刷新由 {@code FulfillExecutor#execute} 统一完成，
+ *         某行没有结果表示本行不产生外部单据；</li>
  *     <li>处理器运行在 {@code FulfillExecutor#execute} 的事务内，不在实现里另开事务；</li>
  *     <li>商品类型与履约方式、明细单号的自洽校验统一放 {@link FulfillContext#check()}，各实现不重复判断；</li>
- *     <li>回调侧由 {@link #callback} 把事件翻译成待推进的行状态，
- *         公共的 CAS 更新与订单主状态刷新由 {@link FulfillCallbackExecutor} 统一完成。</li>
+ *     <li>回调侧由 {@link #callback} 把事件翻译成待推进的行状态，公共的 CAS 更新与订单主状态刷新
+ *         由 {@link FulfillCallbackExecutor} 统一完成；权益类行已在发起侧同步完成，回调仅用于兼容在途消息。</li>
  * </ul>
  */
 public interface FulfillProcessor {
@@ -45,7 +45,7 @@ public interface FulfillProcessor {
     /** 本实现承担的履约路径，注册中心据此建路由 */
     FulfillPath path();
 
-    /** 发起一批履约，按明细返回各自要回填的履约单号 */
+    /** 发起一批履约，按明细返回各自要回填的履约单号与发放后应推进到的行状态 */
     List<FulfillResult> fulfill(FulfillContext context);
 
     /**
@@ -67,6 +67,12 @@ public interface FulfillProcessor {
         private Long orderItemId;
         /** 该行要回填的履约单号数组（JSON 数组）；空表示不回填 */
         private List<String> fulfillNos;
+        /**
+         * 发放完成后本行应推进到的履约状态。
+         * 权益凭证类交付在发放完成即视为履约完成，由执行器在同一事务内 CAS 推进；
+         * null 表示只回填单号、行状态由后续外部消息回写（快递等待物流签收）。
+         */
+        private OrderItem.FulfillStatus targetStatus;
     }
 
     /** 一次履约的批次上下文 */
@@ -153,21 +159,22 @@ public interface FulfillProcessor {
     /**
      * 履约路径：订单行 {@link Sku.DeliveryType} 到「怎么把货交出去」的唯一映射。
      * <p>
-     * 履约方式是对买家展示的交付选项（4 个），路径是实际执行的实现（3 条）；
-     * 自提与核销当前都不产生外部单据，合并为 {@link #EMPTY} 空履约路径。
+     * 履约方式是对买家展示的交付选项（4 个），路径是实际执行的实现（2 条）：
+     * 虚拟权益、门店自提与到店核销都通过发放「线下服务次数权益」交付，合并为 {@link #BENEFIT}；
+     * 到店核销发生在权益域，不改变订单行履约状态。
      * 新增履约方式时只需在此挂载路径并实现对应处理器，
      * {@link FulfillProcessorRegistry} 会在启动期校验「每种履约方式都有处理器」。
-     * <p>
-     * 后续履约回传按路径拆分时复用本枚举，不另起一套口径。
      */
     @Getter
     enum FulfillPath {
         /** 实物快递：建 tms_express_order，回填单元素数组 [express_order_no] */
         EXPRESS("快递履约", Sku.DeliveryType.EXPRESS),
-        /** 虚拟发货：按权益规则发放 N 份 member_benefit，回填 N 个权益编码 */
-        BENEFIT("权益履约", Sku.DeliveryType.VIRTUAL),
-        /** 门店自提 / 到店核销：无外部单据、不回填单号，待核销 / 自提消息接入后推进 */
-        EMPTY("空履约", Sku.DeliveryType.PICKUP, Sku.DeliveryType.VERIFY),
+        /**
+         * 线下服务次数权益：虚拟商品按 SKU 规则、自提 / 核销行按线下服务次数规则发放 N 份权益，
+         * 回填 N 个 member_benefit.code；发放完成即把行置为已完成。
+         */
+        BENEFIT("权益履约", Sku.DeliveryType.VIRTUAL,
+                Sku.DeliveryType.PICKUP, Sku.DeliveryType.VERIFY),
         ;
 
         private final String desc;

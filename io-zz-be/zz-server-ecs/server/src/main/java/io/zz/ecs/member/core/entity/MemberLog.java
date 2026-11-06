@@ -40,7 +40,10 @@ public class MemberLog extends InsertEntity {
     /** 归属对象业务编码（冗余，如 member_benefit.code，便于按编码追溯） */
     private String refNo;
 
-    /** 来源事件ID（事件驱动写入时填，用于 MQ 重复投递幂等；非事件来源为 null） */
+    /**
+     * 幂等键：事件驱动写入时填 MQ eventId；业务动作写入时填业务单号前缀（如核销 {@code USE:<bizNo>}）。
+     * 唯一键保证重复投递 / 重复提交只落一条日志；非幂等来源为 null，NULL 不参与唯一约束。
+     */
     private String eventId;
 
     /** 关联会员ID（冗余，便于按会员检索其全部领域日志；非会员维度日志填 0） */
@@ -82,6 +85,7 @@ public class MemberLog extends InsertEntity {
         CREATE("创建/发放"),
         UPDATE("变更"),
         STATUS_CHANGE("状态变更"),
+        USE("核销/使用"),
         DELETE("删除"),
         ;
         private final String desc;

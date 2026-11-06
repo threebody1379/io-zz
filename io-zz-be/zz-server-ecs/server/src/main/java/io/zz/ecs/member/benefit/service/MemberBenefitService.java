@@ -45,8 +45,10 @@ public interface MemberBenefitService {
     ShipProcessor.ShipResult ship(ShipReq req);
 
     /**
-     * 权益核销入口：行锁加载权益 -> 校验状态 / 有效期 / 剩余次数 -> 分发 {@link UseProcessor} 扣减次数。
-     * 当前没有核销流水表，跨请求幂等由调用方按业务单号保证。
+     * 权益核销入口：按 {@code bizNo} 幂等 -> 行锁加载权益 -> 校验状态 / 有效期 / 剩余次数
+     * -> 分发 {@link UseProcessor} 扣减次数 -> 写 {@code member_log}（action=USE，eventId 承载 bizNo 幂等）。
+     * 核销凭证码即 {@code member_benefit.code}；重复提交同一 {@code bizNo} 直接返回首次结果，
+     * 不会重复扣减次数。核销不改变订单履约状态（权益交付在发放时即已完成）。
      */
     UseProcessor.UseResult use(UseReq req);
 
@@ -76,15 +78,19 @@ public interface MemberBenefitService {
     @NoArgsConstructor
     @AllArgsConstructor
     class UseReq {
+        /** 核销业务单号（必填、唯一，调用方生成的幂等键，如门店核销流水号） */
+        String bizNo;
         /** 权益实例ID（与 code 二选一，ID 优先） */
         Long benefitId;
-        /** 权益实例编码 */
+        /** 权益实例编码（核销凭证码） */
         String code;
         /** 本次核销次数（为空按 1 次） */
         Integer count;
+        /** 核销门店ID */
+        Long storeId;
         String summary;
         String remark;
-        /** 操作人（为空按系统核销） */
+        /** 操作人（由 Controller 注入，不允许请求体传入） */
         WebOperator operator;
     }
 

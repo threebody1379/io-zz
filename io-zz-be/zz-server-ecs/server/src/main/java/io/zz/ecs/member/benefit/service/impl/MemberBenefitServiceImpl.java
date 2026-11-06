@@ -216,11 +216,28 @@ public class MemberBenefitServiceImpl extends ServiceImpl<MemberBenefitMapper, M
     @Transactional(rollbackFor = Throwable.class)
     public UseProcessor.UseResult use(UseReq req) {
         Zssert.checkNonNull(req, "核销请求不能为空");
+        Zssert.checkStringNotEmpty(req.getBizNo(), ResultCode.INVALID_PARAMS, "核销业务单号不能为空");
         Zssert.check(req.getBenefitId() != null || StringUtils.hasText(req.getCode()),
-                ResultCode.INVALID_PARAMS, "权益ID或编码不能为空");
+                ResultCode.INVALID_PARAMS, "权益ID或核销凭证码不能为空");
         int count = Optional.ofNullable(req.getCount()).orElse(1);
         Zssert.isTrue(count > 0, "核销次数必须大于0");
         WebOperator operator = Optional.ofNullable(req.getOperator()).orElse(WebOperator.SYS);
+        String operatorName = Optional.ofNullable(operator.getOperatorName()).orElse("系统");
+        Long operatorId = Optional.ofNullable(operator.getOperatorId()).orElse(0L);
+
+        // 幂等：核销业务单号落成 member_log.event_id（USE:<bizNo> 前缀，与 MQ eventId 区分）。
+        // 复用全域日志的 event_id 唯一键，既留痕又防重复，不另建核销流水表。
+        String useEventId = "USE:" + req.getBizNo();
+        MemberLog usedLog = memberLogService.list(MemberLogService.ListReq.builder()
+                        .eventId(useEventId)
+                        .limitSize(1)
+                        .build())
+                .stream().findFirst().orElse(null);
+        if (usedLog != null) {
+            MemberBenefitDTO benefit = list(ListReq.builder().id(usedLog.getRefId()).limitSize(1).build())
+                    .stream().findFirst().orElse(null);
+            return UseProcessor.UseResult.success(benefit, "核销业务单号已处理，幂等返回");
+        }
 
         // 行锁加载权益：并发核销串行执行，防止超出 totalCount
         MemberBenefit benefit = lambdaQuery()
@@ -260,7 +277,39 @@ public class MemberBenefitServiceImpl extends ServiceImpl<MemberBenefitMapper, M
                 .operator(operator)
                 .build();
         context.check();
-        return processor.use(context);
+        UseProcessor.UseResult result = processor.use(context);
+        Zssert.check(result != null && Boolean.TRUE.equals(result.getSuccess())
+                        && result.getBenefit() != null,
+                ResultCode.INVALID_PARAMS, "权益核销失败：{}",
+                result == null ? "无核销结果" : result.getMsg());
+
+        // 核销留痕与幂等同事务：复用 member_log 的 event_id 唯一键（USE:<bizNo>），不另建流水表。
+        // 门店 / 次数 / usedCount 前后值 / 操作人写进 content，字段级变更日志仍由事件 handler 自动补写。
+        int usedAfter = Optional.ofNullable(result.getBenefit().getUsedCount()).orElse(used + count);
+        String content = "核销 " + count + " 次，业务单号 " + req.getBizNo()
+                + "，门店 " + Optional.ofNullable(req.getStoreId()).orElse(0L)
+                + "，已使用次数 " + used + "→" + usedAfter
+                + "，操作人 " + operatorName + "(" + operatorId + ")"
+                + Optional.ofNullable(req.getSummary()).filter(StringUtils::hasText)
+                .map(e -> "，摘要：" + e).orElse("")
+                + Optional.ofNullable(req.getRemark()).filter(StringUtils::hasText)
+                .map(e -> "，备注：" + e).orElse("");
+        MemberLogService.MemberLogDTO log = memberLogService.record(MemberLogService.RecordReq.builder()
+                .refType(MemberLog.RefType.BENEFIT)
+                .refId(benefit.getId())
+                .refNo(benefit.getCode())
+                .memberId(benefit.getMemberId())
+                .action(MemberLog.Action.USE)
+                .fromStatus(benefit.getStatus() == null ? null : benefit.getStatus().name())
+                .toStatus(result.getBenefit().getStatus() == null ? null : result.getBenefit().getStatus().name())
+                .content(content.length() > 512 ? content.substring(0, 512) : content)
+                .logTime(now)
+                .eventId(useEventId)
+                .operator(operator)
+                .build());
+        // record 对已存在的 eventId 返回 null；并发下唯一键冲突也会抛异常回滚，两者都不会重复扣次数
+        Zssert.checkNonNull(log, ResultCode.INVALID_PARAMS, "核销业务单号重复提交，请刷新后重试");
+        return result;
     }
 
     @Override

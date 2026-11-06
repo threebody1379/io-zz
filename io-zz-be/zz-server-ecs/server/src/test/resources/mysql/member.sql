@@ -214,10 +214,10 @@ CREATE TABLE `member_benefit_rule`
     `id`          bigint unsigned primary key auto_increment,
     `code`        VARCHAR(64)  NOT NULL DEFAULT '' COMMENT '规则编码（唯一，后端生成，创建后不可变）',
     `name`        VARCHAR(128) NOT NULL DEFAULT '' COMMENT '规则名称',
-    `type`        VARCHAR(32)  NOT NULL DEFAULT '' COMMENT '权益类型：DISCOUNT-会员折扣 / FREE_SHIPPING-免运费 / POINT_MULTIPLIER-积分倍率 / BIRTHDAY_GIFT-生日礼遇',
+    `type`        VARCHAR(32)  NOT NULL DEFAULT '' COMMENT '权益类型：当前仅 OFFLINE_SERVICE-线下服务次数（按次数核销的到店服务/自提交付；其它类型后续按需扩展）',
     `grant_type`  VARCHAR(16)  NOT NULL DEFAULT 'MANUAL' COMMENT '发放方式：MANUAL-手动发放 / AUTO-系统自动发放',
     `description` VARCHAR(512) NOT NULL DEFAULT '' COMMENT '规则说明',
-    `config`      json          null comment '规则配置（按 type 不同结构，如 {"discountRate":0.85,"minAmount":100}）',
+    `config`      json          null comment '规则配置（按 type 不同结构，如 {"serviceName":"到店服务","storeId":1}）',
     `valid_days`  int           NOT NULL DEFAULT 0 COMMENT '发放后有效天数（0 表示长期有效）',
     `use_limit`   int           NOT NULL DEFAULT 0 COMMENT '单个权益可使用次数上限（0 表示不限次数）',
     `status`      VARCHAR(16)  NOT NULL DEFAULT 'ENABLE' COMMENT '状态：ENABLE / DISABLE',
@@ -288,7 +288,7 @@ CREATE TABLE `member_log`
     `ref_type`    varchar(24)   not null default '' comment '归属对象类型：BENEFIT-会员权益（后续 MEMBER/ACCOUNT/BENEFIT_RULE/COUPON 等在此扩展）',
     `ref_id`      bigint unsigned not null default 0 comment '归属对象ID（如 member_benefit.id）',
     `ref_no`      varchar(64)   not null default '' comment '归属对象业务编码（冗余，如 member_benefit.code，便于按编码追溯）',
-    `event_id`    varchar(64)   null comment '来源事件ID（事件驱动写入时填，用于 MQ 重复投递幂等；非事件来源为 null，NULL 不参与唯一约束）',
+    `event_id`    varchar(64)   null comment '幂等键：事件驱动写 MQ eventId / 业务动作用前缀业务单号（核销为 USE:<bizNo>）；非幂等来源为 null，NULL 不参与唯一约束',
     `member_id`   bigint unsigned not null default 0 comment '关联会员ID（冗余，便于按会员检索其全部领域日志；非会员维度日志填 0）',
     `action`      varchar(24)   not null default '' comment '操作类型：CREATE-创建/发放 / UPDATE-变更 / STATUS_CHANGE-状态变更 / DELETE-删除',
     `from_status` varchar(24)   null comment '变更前状态（各归属对象自身状态枚举名；非状态类操作为空）',
@@ -309,10 +309,30 @@ CREATE TABLE `member_log`
     KEY `idx_member_log_time` (`log_time`)
 ) COMMENT ='会员领域通用操作日志（append-only，按 ref_type + ref_id 归属）';
 
+-- 初始化：订单自提 / 到店核销履约所需的默认「线下服务次数」规则（幂等，可重复执行）。
+-- 每份权益默认可核销 1 次、发放后 30 天有效；运营可新增同类型规则，履约按 id 取第一条启用规则。
+-- 核销留痕与幂等复用 member_log：action=USE、event_id='USE:<bizNo>'，不另建核销流水表。
+INSERT INTO `member_benefit_rule`
+    (`code`, `name`, `type`, `grant_type`, `description`, `config`, `valid_days`, `use_limit`, `status`, `creator_id`, `creator`)
+SELECT 'BRSERVICE0', '到店服务次数', 'OFFLINE_SERVICE', 'AUTO',
+       '门店自提 / 到店核销订单履约发放的线下服务次数权益', '{"serviceName":"到店服务"}', 30, 1, 'ENABLE', 0, '系统'
+WHERE NOT EXISTS (SELECT 1 FROM `member_benefit_rule` WHERE `code` = 'BRSERVICE0');
+
 -- 存量库升级（全新环境无需执行）：
 -- 1) member_benefit_rule / member_benefit / member_log 三张表都是新增，
---    直接把上面三段 CREATE TABLE 改成 CREATE TABLE IF NOT EXISTS 后执行即可，无需回填数据。
--- 2) 若已按上一版建过 member_log（无 event_id 列），需补列与唯一键：
+--    把上面的 CREATE TABLE 改成 CREATE TABLE IF NOT EXISTS 后执行即可，无需回填数据。
+-- 2) 存量库必须执行上面那条 INSERT ... WHERE NOT EXISTS 初始化默认规则（BRSERVICE0），
+--    否则自提 / 核销订单履约会因找不到 OFFLINE_SERVICE 规则而失败。
+-- 3) 权益类型已精简为 OFFLINE_SERVICE 一种：type 为 varchar，旧枚举名无法再反序列化，
+--    旧类型规则数据需先归档，再按业务选择「改类型」或「删除」（二选一，执行前确认影响）：
+-- update `member_benefit_rule` set `type`='OFFLINE_SERVICE', `config`='{"serviceName":"到店服务"}'
+--   where `type` in ('DISCOUNT','FREE_SHIPPING','POINT_MULTIPLIER','BIRTHDAY_GIFT','VERIFY_VOUCHER');
+-- delete from `member_benefit_rule`
+--   where `type` in ('DISCOUNT','FREE_SHIPPING','POINT_MULTIPLIER','BIRTHDAY_GIFT','VERIFY_VOUCHER');
+--    若已按上一版插入过 BRVERIFY0，执行：delete from `member_benefit_rule` where `code`='BRVERIFY0';
+--    member_benefit.type 是发放时的字符串快照，旧权益实例仍可正常核销，无需处理。
+-- 4) 核销留痕与幂等复用 member_log 的 event_id 唯一键（USE:<bizNo> 前缀），无新增表、无列变更。
+-- 5) 若已按上一版建过 member_log（无 event_id 列），需补列与唯一键：
 -- alter table `member_log`
---     add column `event_id` varchar(64) null comment '来源事件ID（事件驱动写入时填，用于 MQ 重复投递幂等；NULL 不参与唯一约束）' after `ref_no`,
+--     add column `event_id` varchar(64) null comment '来源事件ID / 业务幂等键（事件驱动写入时填，核销写 USE:<bizNo>；NULL 不参与唯一约束）' after `ref_no`,
 --     add unique key `uk_member_log_event_id` (`event_id`);

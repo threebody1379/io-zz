@@ -76,9 +76,15 @@ public interface UseProcessor {
         private final String msg;
 
         public static UseResult success(MemberBenefitService.MemberBenefitDTO benefit) {
+            return success(benefit, null);
+        }
+
+        /** 带说明的成功结果：核销幂等命中时用它返回「已处理」提示 */
+        public static UseResult success(MemberBenefitService.MemberBenefitDTO benefit, String msg) {
             return UseResult.builder()
                     .success(true)
                     .benefit(benefit)
+                    .msg(msg)
                     .build();
         }
 

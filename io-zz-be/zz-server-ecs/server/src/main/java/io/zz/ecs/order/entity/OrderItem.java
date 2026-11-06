@@ -147,7 +147,7 @@ public class OrderItem extends UpsertEntity {
      *         数组长度即 N；</li>
      *     <li>{@code EXPRESS} → 单元素数组，存 tms_express_order.express_order_no
      *         （承运商运单号留在物流单上）；</li>
-     *     <li>{@code PICKUP} / {@code VERIFY} → 保持 null（无外部单据，待核销 / 自提消息接入后推进）。</li>
+     *     <li>{@code PICKUP} / {@code VERIFY} → 发放的线下服务次数权益编码（member_benefit.code，核销走权益域）。</li>
      * </ul>
      * 与 {@link #deliverCode} 的区别：后者是「按什么规则 / 承运商履约」的下单快照，
      * 本字段是「履约后产生的单据号」，供外部单据消息反查本行并推进 {@link #fulfillStatus}。
@@ -170,7 +170,7 @@ public class OrderItem extends UpsertEntity {
      * <p>
      * 主流程：{@code PENDING → FULFILLING → COMPLETED}；虚拟商品发放即完成，
      * 可直接 {@code PENDING → COMPLETED}（故 COMPLETED 的 prev 含 PENDING）。
-     * 实物「已发货 / 发放中」停留 FULFILLING，确认收货 / 核销后置 COMPLETED。
+     * 线下服务次数权益行发放完成即 COMPLETED；快递行「已发货 / 发放中」停留 FULFILLING，签收后置 COMPLETED。
      * <p>
      * 与 {@link Order.Status} 同构：每个状态携带可到达本状态的来源集合 {@link #getPrev()}，
      * 状态变更按该集合做 CAS，禁止任意跳转；lambda 承载集合，取值时才构建。

@@ -77,7 +77,7 @@ Authorization: Raw {}
   "ruleId": 1,
   "source": "MANUAL",
   "sourceNo": "GRANT-2026-0001",
-  "summary": "VIP 开通发放 85 折权益"
+  "summary": "开通线下服务次数权益"
 }
 
 ### 新增-活动赠送（自定义发放时间与次数上限）
@@ -94,18 +94,34 @@ Authorization: Raw {}
   "totalCount": 3,
   "effectiveTime": "2026-06-18 00:00:00",
   "expireTime": "2026-07-18 00:00:00",
-  "remark": "618 活动赠送包邮权益"
+  "remark": "活动赠送线下服务次数权益"
 }
 
-### 更新（核销一次，累加已使用次数）
-POST {{host}}/member/benefit/upsert
+### 核销权益凭证（code 即权益实例编码 / 核销码；bizNo 为调用方生成的幂等单号，必填）
+### 核销会累加 usedCount 并写 member_log（action=USE）；同一 bizNo 幂等，不回写订单履约状态
+POST {{host}}/member/benefit/use
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
 
 {
-  "id": 1,
-  "usedCount": 1
+  "code": "MB0000000001",
+  "bizNo": "VERIFY-2026-0001",
+  "storeId": 1,
+  "count": 1,
+  "remark": "门店到店核销"
+}
+
+### 重复提交同一 bizNo：幂等返回首次核销结果，不重复扣次数
+POST {{host}}/member/benefit/use
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "MB0000000001",
+  "bizNo": "VERIFY-2026-0001",
+  "count": 1
 }
 
 ### 更新（冻结权益）

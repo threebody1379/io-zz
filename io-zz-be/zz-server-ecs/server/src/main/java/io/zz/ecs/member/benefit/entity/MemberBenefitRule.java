@@ -5,11 +5,8 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
-import io.zz.ecs.member.benefit.entity.config.BirthdayGiftRuleConfig;
-import io.zz.ecs.member.benefit.entity.config.DiscountRuleConfig;
-import io.zz.ecs.member.benefit.entity.config.FreeShippingRuleConfig;
 import io.zz.ecs.member.benefit.entity.config.IBenefitRuleConfig;
-import io.zz.ecs.member.benefit.entity.config.PointMultiplierRuleConfig;
+import io.zz.ecs.member.benefit.entity.config.OfflineServiceRuleConfig;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.dao.entity.UpsertTenantEntity;
 import lombok.*;
@@ -79,14 +76,14 @@ public class MemberBenefitRule extends UpsertTenantEntity {
         private final String desc;
     }
 
-    /** 权益类型。 */
+    /**
+     * 权益类型：当前只保留「线下服务次数」一种，按次数核销的到店服务 / 自提交付。
+     * 折扣 / 免运费 / 积分倍率 / 生日礼遇等类型后续按需再加，避免规则模型过早铺开。
+     */
     @Getter
     @AllArgsConstructor
     public enum Type {
-        DISCOUNT("会员折扣", DiscountRuleConfig.class),
-        FREE_SHIPPING("免运费", FreeShippingRuleConfig.class),
-        POINT_MULTIPLIER("积分倍率", PointMultiplierRuleConfig.class),
-        BIRTHDAY_GIFT("生日礼遇", BirthdayGiftRuleConfig.class),
+        OFFLINE_SERVICE("线下服务次数", OfflineServiceRuleConfig.class),
         ;
         private final String desc;
         /** 该类型对应的配置类，用于 config JSON 的反序列化与校验 */

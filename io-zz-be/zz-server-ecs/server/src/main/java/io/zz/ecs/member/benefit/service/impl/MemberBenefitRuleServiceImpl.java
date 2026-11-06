@@ -7,10 +7,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import io.zz.ecs.member.benefit.dao.MemberBenefitRuleMapper;
 import io.zz.ecs.member.benefit.entity.MemberBenefitRule;
-import io.zz.ecs.member.benefit.entity.config.BirthdayGiftRuleConfig;
-import io.zz.ecs.member.benefit.entity.config.DiscountRuleConfig;
-import io.zz.ecs.member.benefit.entity.config.FreeShippingRuleConfig;
-import io.zz.ecs.member.benefit.entity.config.PointMultiplierRuleConfig;
+import io.zz.ecs.member.benefit.entity.config.OfflineServiceRuleConfig;
 import io.zz.ecs.member.benefit.service.BeanConverter;
 import io.zz.ecs.member.benefit.service.MemberBenefitRuleService;
 import io.zz.support.common.enums.EnableEnum;
@@ -28,7 +25,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -152,37 +148,12 @@ public class MemberBenefitRuleServiceImpl extends ServiceImpl<MemberBenefitRuleM
      */
     private void checkConfig(MemberBenefitRule.Type type, Map<String, Object> config) {
         switch (type) {
-            case DISCOUNT -> {
-                DiscountRuleConfig c = convertConfig(config, DiscountRuleConfig.class);
-                Zssert.checkNonNull(c.getDiscountRate(), "折扣率不能为空");
-                Zssert.isTrue(c.getDiscountRate().signum() > 0
-                                && c.getDiscountRate().compareTo(BigDecimal.ONE) <= 0,
-                        "折扣率必须在 (0,1] 区间");
-                Zssert.isTrue(c.getMinAmount() == null || c.getMinAmount().signum() >= 0,
-                        "订单门槛金额不能小于0");
-                Zssert.isTrue(c.getMaxDiscountAmount() == null || c.getMaxDiscountAmount().signum() > 0,
-                        "单笔最多优惠金额必须大于0");
-            }
-            case FREE_SHIPPING -> {
-                FreeShippingRuleConfig c = convertConfig(config, FreeShippingRuleConfig.class);
-                Zssert.isTrue(c.getMinAmount() == null || c.getMinAmount().signum() >= 0,
-                        "包邮门槛金额不能小于0");
-                Zssert.isTrue(c.getMaxShippingFee() == null || c.getMaxShippingFee().signum() > 0,
-                        "单笔最多减免运费必须大于0");
-            }
-            case POINT_MULTIPLIER -> {
-                PointMultiplierRuleConfig c = convertConfig(config, PointMultiplierRuleConfig.class);
-                Zssert.checkNonNull(c.getMultiplier(), "积分倍率不能为空");
-                Zssert.isTrue(c.getMultiplier().compareTo(BigDecimal.ONE) >= 0, "积分倍率不能小于1");
-                Zssert.isTrue(c.getMaxPointsPerTrans() == null || c.getMaxPointsPerTrans() >= 0,
-                        "单笔最多额外积分不能小于0");
-            }
-            case BIRTHDAY_GIFT -> {
-                BirthdayGiftRuleConfig c = convertConfig(config, BirthdayGiftRuleConfig.class);
-                Zssert.checkNonNull(c.getGiftPoints(), "赠送积分不能为空");
-                Zssert.isTrue(c.getGiftPoints() > 0, "赠送积分必须大于0");
-                Zssert.isTrue(c.getAdvanceDays() == null || c.getAdvanceDays() >= 0,
-                        "提前发放天数不能小于0");
+            case OFFLINE_SERVICE -> {
+                OfflineServiceRuleConfig c = convertConfig(config, OfflineServiceRuleConfig.class);
+                Zssert.isTrue(c.getServiceName() != null && !c.getServiceName().isBlank(),
+                        "线下服务名称不能为空");
+                Zssert.isTrue(c.getStoreId() == null || c.getStoreId() > 0,
+                        "可核销门店ID必须大于0");
             }
         }
     }

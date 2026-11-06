@@ -3,6 +3,7 @@ package io.zz.ecs.member.benefit.controller;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import io.zz.ecs.member.benefit.entity.MemberBenefit;
 import io.zz.ecs.member.benefit.entity.MemberBenefitRule;
+import io.zz.ecs.member.benefit.processor.UseProcessor;
 import io.zz.ecs.member.benefit.service.MemberBenefitService;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
@@ -22,7 +23,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 会员权益管理端接口：按权益规则把权益发放给会员，并维护权益状态与使用次数。
+ * 会员权益管理端接口：按权益规则把权益发放给会员，维护权益状态与使用次数，并提供凭证核销入口。
  * 名称 / 类型 / 配置 / 编码均由后端在发放时按规则固化，前端不传。
  */
 @RestController
@@ -74,6 +75,16 @@ public class MemberBenefitController {
     @PostMapping("/upsert")
     public MemberBenefitService.UpsertDTO upsert(@RequestBody @Validated UpsertReq req, WebOperator operator) {
         return memberBenefitService.upsert(req.toReq(operator));
+    }
+
+    /**
+     * 核销权益凭证：{@code code} 即权益实例编码（核销码），{@code bizNo} 为调用方生成的幂等单号。
+     * 操作人由登录上下文注入，不接受请求体传入；核销不回写订单履约状态。
+     */
+    @PostMapping("/use")
+    public UseProcessor.UseResult use(@RequestBody MemberBenefitService.UseReq req, WebOperator operator) {
+        req.setOperator(operator);
+        return memberBenefitService.use(req);
     }
 
     @PostMapping("/stat")

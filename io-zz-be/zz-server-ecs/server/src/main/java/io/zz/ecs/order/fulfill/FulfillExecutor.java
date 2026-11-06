@@ -22,11 +22,16 @@ import java.util.stream.Collectors;
 
 /**
  * 订单履约执行器：履约发起链路的统一入口，订单变更事件 handler 直接调本类；
- * 回传链路由同包的 {@link FulfillCallbackExecutor} 承接，两者覆盖履约的完整闭环。
+ * 回传链路由同包的 {@link FulfillCallbackExecutor} 承接，覆盖快递单据的后续状态回写。
  * <p>
  * 执行流程：按 orderId 回查订单与待履约行 → 订单状态准入 → 按「履约路径 + 交付编码」分批
  * → 每批用订单号作为 {@code bizNo} 调 {@link FulfillProcessorRegistry} 分发
  * → 把逐行返回的履约单号 CAS 回填 {@code order_item.fulfill_no}。
+ * <p>
+ * 权益凭证类交付（虚拟权益 / 自提 / 到店核销）在发放完成的同一事务内即把行状态 CAS 推进到
+ * {@link OrderItem.FulfillStatus#COMPLETED}，再统一聚合刷新订单主状态：交付物是权益凭证，
+ * 到店核销属于权益自身生命周期，不回写订单；这样行完成不依赖 MQ 消息，事件丢失也不会卡单。
+ * 快递行只回填运单号，状态继续由物流消息回写。
  * <p>
  * 分批口径：同一路径、同一 {@code deliverCode}（同一权益规则 / 同一承运商）的多行合并为一批，
  * 例如两个实物商品共用一个包裹发货时只建一张快递单，两行回填同一个快递单号；
@@ -36,7 +41,8 @@ import java.util.stream.Collectors;
  * 事件可能来自建单、支付回写或履约状态推进，只有回查的行才能用来建外部单据。
  * 重复投递靠行上的 {@code fulfillNo}（JSON 数组，未回填时为 NULL）幂等跳过。
  * <p>
- * 本类是事务边界：各路径处理器与本类的单号回填在同一事务内完成，处理器不再另开事务。
+ * 本类是事务边界：各路径处理器、单号回填、行状态推进与订单主状态刷新都在同一事务内完成，
+ * 处理器不再另开事务。
  */
 @Slf4j
 @Component
@@ -96,30 +102,48 @@ public class FulfillExecutor {
                         .order(order)
                         .items(new ArrayList<>(group))
                         .build());
-        Map<Long, List<String>> byItemId = CollectionUtils.isEmpty(results) ? Map.of()
+        Map<Long, FulfillProcessor.FulfillResult> byItemId = CollectionUtils.isEmpty(results) ? Map.of()
                 : results.stream()
                 .filter(e -> e.getOrderItemId() != null && !CollectionUtils.isEmpty(e.getFulfillNos()))
                 .collect(Collectors.toMap(FulfillProcessor.FulfillResult::getOrderItemId,
-                        FulfillProcessor.FulfillResult::getFulfillNos, (a, b) -> a));
+                        e -> e, (a, b) -> a));
+        boolean advanced = false;
         for (OrderItemService.OrderItemDTO item : group) {
-            List<String> fulfillNo = byItemId.get(item.getId());
-            if (CollectionUtils.isEmpty(fulfillNo)) {
-                // 空履约（自提 / 核销）没有外部单据，当前链路不推进，待核销 / 自提消息接入
+            FulfillProcessor.FulfillResult result = byItemId.get(item.getId());
+            if (result == null) {
                 continue;
             }
+            OrderItem.FulfillStatus target = result.getTargetStatus();
             OrderItemService.UpsertDTO res = orderItemService.upsert(OrderItemService.UpsertReq.builder()
-                    .item(OrderItem.builder().id(item.getId()).fulfillNo(fulfillNo).build())
-                    .expectFulfillStatuses(Set.of(OrderItem.FulfillStatus.PENDING))
+                    .item(OrderItem.builder()
+                            .id(item.getId())
+                            .fulfillNo(result.getFulfillNos())
+                            .fulfillStatus(target)
+                            .build())
+                    // 发放即完成的路径允许 PENDING / FULFILLING 起跳；快递路径仍只允许 PENDING 回填单号
+                    .expectFulfillStatuses(target == null
+                            ? Set.of(OrderItem.FulfillStatus.PENDING) : target.getPrev())
                     .expectNullFields(List.of("fulfillNo"))
-                    .scene("订单履约单号回填")
+                    .scene(target == null ? "订单履约单号回填" : "权益发放完成")
                     .operator(WebOperator.SYS)
                     .build());
             if (!res.isChanged()) {
                 log.info("履约单号已被并发回填，跳过: itemId={}", item.getId());
                 continue;
             }
-            log.info("订单明细履约已发起: bizNo={}, itemId={}, deliveryType={}, fulfillNo={}",
-                    bizNo, item.getId(), item.getDeliveryType(), fulfillNo);
+            if (target != null) {
+                advanced = true;
+            }
+            log.info("订单明细履约已发起: bizNo={}, itemId={}, deliveryType={}, fulfillNo={}, target={}",
+                    bizNo, item.getId(), item.getDeliveryType(), result.getFulfillNos(), target);
+        }
+        // 本批次确有行推进到已完成，统一按所有行聚合一次订单主状态（写 finish_time 由 refresh 负责）
+        if (advanced) {
+            orderService.refreshFulfillStatus(OrderService.RefreshFulfillStatusReq.builder()
+                    .orderId(order.getId())
+                    .scene("权益发放完成")
+                    .operator(WebOperator.SYS)
+                    .build());
         }
     }
 
