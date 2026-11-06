@@ -69,7 +69,6 @@ export type OrderAction =
   | 'CANCEL'
   | 'CREATE'
   | 'EXCHANGE'
-  | 'FULFILL'
   | 'PAY'
   | 'QUERY'
   | 'REFUND';
@@ -104,6 +103,8 @@ export interface OrderItemDTO extends BaseDTO {
   deliveryType?: OrderDeliveryType;
   /** 本行履约状态（各行独立，同一订单可处于不同阶段） */
   fulfillStatus?: OrderItemFulfillStatus;
+  /** 履约单号 JSON 数组：VIRTUAL→N 个权益编码 / EXPRESS→[物流单号] / 自提核销为空 */
+  fulfillNo?: string[];
   /** 商品名称（快照） */
   productName?: string;
   /** SKU 编码（快照） */
@@ -338,7 +339,7 @@ export interface OrderProcessParams {
   id?: number;
   /** 订单号（与 id 二选一，建单无需传） */
   orderNo?: string;
-  /** 其余动作参数（memberId / merchantId / storeId / receiverAddressId / items（含行级 deliveryType）/ buyerRemark / reason / channelCode / refundAmount / clientIp / itemIds / status 等）平铺在 body 顶层 */
+  /** 其余动作参数（memberId / merchantId / storeId / receiverAddressId / items（含行级 deliveryType）/ buyerRemark / reason / channelCode / refundAmount / clientIp 等）平铺在 body 顶层 */
   [key: string]: unknown;
 }
 
@@ -522,31 +523,8 @@ export async function getOrderDetailApi(id: number) {
   return requestClient.post<OrderDTO>('/ecs/order/detail', { id });
 }
 
-/** 订单动作（下单 / 发起支付 / 取消 / 发起退款 / 换货 / 明细履约等） */
+/** 订单动作（下单 / 发起支付 / 取消 / 发起退款 / 换货） */
 export async function processOrderApi(params: OrderProcessParams) {
-  return requestClient.post<OrderProcessResult>('/ecs/order/process', params);
-}
-
-/**
- * 明细履约请求（action=FULFILL）：可按行分批提交，同一订单各行允许处于不同履约阶段。
- * 订单主状态由后端按所有行聚合回写，前端不传。
- */
-export interface OrderFulfillParams extends OrderProcessParams {
-  action: 'FULFILL';
-  /** 订单ID（与 orderNo 二选一） */
-  id?: number;
-  /** 订单号（与 id 二选一） */
-  orderNo?: string;
-  /** 本次履约的明细ID（必须都属于该订单） */
-  itemIds: number[];
-  /** 目标状态：FULFILLING 发货/发放中，COMPLETED 确认收货/核销/虚拟到账 */
-  status: 'COMPLETED' | 'FULFILLING';
-  /** 备注 */
-  remark?: string;
-}
-
-/** 明细履约（按行推进履约状态，支持虚拟先履约、实物后履约） */
-export async function fulfillOrderApi(params: OrderFulfillParams) {
   return requestClient.post<OrderProcessResult>('/ecs/order/process', params);
 }
 

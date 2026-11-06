@@ -6,6 +6,8 @@
 --   order.paid_amount 由 order_payment 汇总回写；order.refund_amount 由退款累计回写
 -- 履约口径：order_item.delivery_type 是行级权威（同一订单允许混合履约，不拆单），
 --   order.delivery_type 只是由明细聚合出的展示值，不参与地址 / 运费 / 履约判断。
+--   order_item.fulfill_no 是本次履约产生的单据号 JSON 数组（权益编码 / 物流单号），由履约事件回填；
+--   行履约状态由权益 / 快递单消息回写，订单主状态再由所有行聚合刷新。
 -- 商户 / 门店口径：merchant_id 是归属 / 结算主体，store_id 是履约门店；
 --   线下支付渠道门店号按 store_id 回查 merchant_store.code，支付单只存门店ID，编码与名称均不冗余。
 -- 表名 order 为 MySQL 保留字，SQL 中一律加反引号（实体 @TableName 同样带反引号）。
@@ -84,6 +86,7 @@ CREATE TABLE `order_item`
     `id`              bigint unsigned primary key auto_increment,
     `order_id`        bigint unsigned not null default 0 comment '所属订单ID（order.id）',
     `order_no`        varchar(64)   not null default '' comment '所属订单号（冗余）',
+    `order_item_no`   varchar(64)   not null default '' comment '订单明细单号（唯一，后端生成，创建后不可变；履约关联锚点）',
     `sku_id`          bigint unsigned not null default 0 comment '商品SKU ID（goods_sku.id，外部平台商品未同步时为 0）',
     `spu_id`          bigint unsigned not null default 0 comment '商品SPU ID（goods_spu.id）',
     `product_name`    varchar(255)  not null default '' comment '商品名称（下单时快照，对齐 goods_sku.name）',
@@ -104,6 +107,7 @@ CREATE TABLE `order_item`
     `deliver_code`    varchar(64)   not null default '' comment '交付编码：编码域由 delivery_type 决定；VIRTUAL→member_benefit_rule.code(下单快照 goods_sku.deliver_code)，EXPRESS→物流供应商类型 name(对齐 tms_supplier.type，如 SF/MOCK)，PICKUP/VERIFY→空串',
     `delivery_type`   varchar(16)   not null default 'PICKUP' comment '本行履约方式（行级权威，建单后不可变）：EXPRESS-快递发货 / PICKUP-门店自提 / VERIFY-到店核销 / VIRTUAL-虚拟发货（权益商品恒为此值）',
     `fulfill_status`  varchar(16)   not null default 'PENDING' comment '行履约状态（各行独立流转）：PENDING 待履约 / FULFILLING 履约中 / COMPLETED 已履约',
+    `fulfill_no`      json          null comment '履约单号 JSON 数组（履约事件回填，非空后不再改写）：VIRTUAL→N 个 member_benefit.code（N=quantity）/ EXPRESS→[tms_express_order.express_order_no] / PICKUP|VERIFY→null 未回填；供外部单据消息反查本行',
 
     `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
     `ext`         json          null comment '额外信息, 使用json便于查询',
@@ -113,6 +117,7 @@ CREATE TABLE `order_item`
     `modifier_id` bigint        null comment '更新者id',
     `modifier`    varchar(64)   null comment '更新者',
     `modify_time` datetime(3)   not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `uk_order_item_no` (`order_item_no`),
     KEY `idx_order_item_order_id` (`order_id`),
     KEY `idx_order_item_order_no` (`order_no`),
     KEY `idx_order_item_sku_id` (`sku_id`),
@@ -141,6 +146,31 @@ CREATE TABLE `order_item`
 -- 3) 快递发货行(EXPRESS)的 deliver_code 改为记录物流供应商类型 name（对齐 tms_supplier.type）：
 --    仅数据含义与列注释变化，字段类型 / 长度 / 索引均不变，无需 DDL；存量 EXPRESS 行按实际承运商补值：
 -- update `order_item` set `deliver_code` = 'SF' where `delivery_type` = 'EXPRESS' and `deliver_code` = '';
+-- 4) 订单行新增履约单号（JSON 数组；存量行保持 NULL，由后续履约事件回填；不建索引，消息按 order_id 加载明细后在内存匹配）。
+--    从未加过该列的环境：
+-- alter table `order_item`
+--     add column `fulfill_no` json null comment '履约单号 JSON 数组：VIRTUAL→N 个 member_benefit.code / EXPRESS→[express_order_no] / PICKUP|VERIFY→null；履约事件回填' after `fulfill_status`;
+--    已按上一版加过 `fulfill_no varchar(512)`（英文逗号分隔）的环境：逗号串不是合法 JSON，直接 MODIFY 会失败。
+--    4a) 无历史值需保留（推荐）：先备份，再删列重建，历史行靠重跑履约 / 人工补录：
+-- alter table `order_item` drop column `fulfill_no`;
+-- alter table `order_item`
+--     add column `fulfill_no` json null comment '履约单号 JSON 数组：VIRTUAL→N 个 member_benefit.code / EXPRESS→[express_order_no] / PICKUP|VERIFY→null' after `fulfill_status`;
+--    4b) 需把历史逗号串转成 JSON 数组，先改写数据再改列类型：
+-- update `order_item`
+--     set `fulfill_no` = concat('["', replace(`fulfill_no`, ',', '","'), '"]')
+--     where `fulfill_no` is not null and `fulfill_no` <> '';
+-- update `order_item` set `fulfill_no` = null where `fulfill_no` = '';
+-- alter table `order_item`
+--     modify column `fulfill_no` json null comment '履约单号 JSON 数组：VIRTUAL→N 个 member_benefit.code / EXPRESS→[express_order_no] / PICKUP|VERIFY→null';
+-- 5) 订单明细新增业务单号 order_item_no（履约关系锚点，存量行需回填）。
+--    注意：不能「加列 + 加唯一键」一步做完，加列后存量行全是 default ''，直接建唯一键会冲突；
+--    必须按「加列 → 回填 → 加唯一键」三步执行。
+-- alter table `order_item`
+--     add column `order_item_no` varchar(64) not null default '' comment '订单明细单号（唯一，后端生成，创建后不可变；履约关联锚点）' after `order_no`;
+-- update `order_item` set `order_item_no` = concat('OI', `id`) where `order_item_no` = '';
+-- alter table `order_item`
+--     add unique key `uk_order_item_no` (`order_item_no`);
+--    回填后建议核对：select count(*) from `order_item` where `order_item_no` = '';
 
 -- 订单支付：只记成功的收款（定金+尾款、组合支付会拆多条），pay_no 对齐支付中心 pay_order.pay_no；
 -- 未支付 / 支付中 / 失败 / 关闭等过程态留在支付中心 pay_order / pay_request_log，本表不重复留痕

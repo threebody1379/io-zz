@@ -1,10 +1,14 @@
 package io.zz.ecs.order.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
 import io.zz.ecs.goods.entity.Sku;
+import io.zz.support.common.exception.Zssert;
 import io.zz.support.dao.entity.UpsertEntity;
+import io.zz.support.dao.support.mysql.MybatisPlusConverterUtils;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -15,6 +19,7 @@ import lombok.experimental.SuperBuilder;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -34,6 +39,10 @@ import java.util.function.Supplier;
 @EqualsAndHashCode(callSuper = true)
 @TableName(value = "order_item", autoResultMap = true)
 public class OrderItem extends UpsertEntity {
+
+    /** 订单明细单号前缀：与 MyBatis-Plus 雪花ID拼接成单号 */
+    public static final String ORDER_ITEM_NO_PREFIX = "OI";
+
     @TableId(type = IdType.AUTO)
     private Long id;
 
@@ -42,6 +51,14 @@ public class OrderItem extends UpsertEntity {
 
     /** 所属订单号（冗余，便于按单号直接查明细） */
     private String orderNo;
+
+    /**
+     * 订单明细单号（唯一，后端生成，创建后不可变）。
+     * <p>
+     * 履约关系的业务锚点：权益发放的 {@code sourceNo}、快递单 {@code ext} 都带本单号，
+     * 外部单据消息回来后按本单号反查本行，不再依赖自增 ID 或 {@code fulfill_no} JSON 数组匹配。
+     */
+    private String orderItemNo;
 
     /** 商品SKU ID（goods_sku.id；0 表示下单时商品未同步） */
     private Long skuId;
@@ -120,9 +137,45 @@ public class OrderItem extends UpsertEntity {
      * 本行履约状态：同一订单的各行独立流转，允许「虚拟商品先履约、实物后履约」等部分履约场景。
      * <p>
      * 订单主表履约态（{@link Order.Status#FULFILLING} / {@link Order.Status#SHIPPED} /
-     * {@link Order.Status#COMPLETED}）由所有行聚合得出，只由 FULFILL 动作写入，不在别处直接改。
+     * {@link Order.Status#COMPLETED}）由所有行聚合得出，统一由状态聚合刷新入口写入，不在别处直接改。
      */
     private FulfillStatus fulfillStatus;
+
+    /**
+     * 履约单号（JSON 数组）：本次履约实际产生的外部单据号，由履约事件回填，非空后不再改写。
+     * null 表示尚未发起履约；数组元素编码域由本行 {@link #deliveryType} 决定：
+     * <ul>
+     *     <li>{@code VIRTUAL} → member_benefit.code，{@code quantity=N} 时发放 N 份独立权益，
+     *         数组长度即 N；</li>
+     *     <li>{@code EXPRESS} → 单元素数组，存 tms_express_order.express_order_no
+     *         （承运商运单号留在物流单上）；</li>
+     *     <li>{@code PICKUP} / {@code VERIFY} → 保持 null（无外部单据，待核销 / 自提消息接入后推进）。</li>
+     * </ul>
+     * 与 {@link #deliverCode} 的区别：后者是「按什么规则 / 承运商履约」的下单快照，
+     * 本字段是「履约后产生的单据号」，供外部单据消息反查本行并推进 {@link #fulfillStatus}。
+     */
+    @TableField(value = "fulfill_no", typeHandler = Jackson3TypeHandler.class)
+    private List<String> fulfillNo;
+
+    /** 归一履约单号列表（null 视为未回填，等价于空列表） */
+    public static List<String> fulfillNos(List<String> value) {
+        return value == null ? List.of() : value;
+    }
+
+    /** 履约单号数组是否包含指定单据号（用于外部消息与行的归属校验，防止串单） */
+    public static boolean containsFulfillNo(List<String> value, String one) {
+        return one != null && fulfillNos(value).contains(one);
+    }
+
+    /**
+     * 属性名 → 列名（仅允许本实体字段，避免任意列名拼接入 SQL）。
+     * 用于 {@code OrderItemService.UpsertReq} 的显式置空与 IS NULL 条件。
+     */
+    public static String columnOf(String property) {
+        String column = MybatisPlusConverterUtils.getFieldMapping(OrderItem.class).get(property);
+        Zssert.checkNonNull(column, "不支持置空的字段[" + property + "]");
+        return column;
+    }
 
     /**
      * 行履约状态。

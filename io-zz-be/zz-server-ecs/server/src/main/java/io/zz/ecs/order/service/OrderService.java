@@ -60,24 +60,20 @@ public interface OrderService {
     OrderProcessor.ProcessResult process(ProcessReq processReq);
 
     /**
-     * 行履约：把指定明细批量推进到目标履约状态，再由「所有行」聚合回写订单主表履约态。
+     * 由所有行履约状态聚合订单主状态并复用 {@code upsert} 落库 / 发事件。
      * <p>
-     * 行状态只在这里写（{@code upsert} 会忽略明细传入的 fulfillStatus），避免多处写入导致
-     * 行状态与订单状态分叉；每次推进都按 {@link OrderItem.FulfillStatus#getPrev()} 做 CAS。
+     * 事件驱动的履约回调（{@code FulfillCallbackExecutor}）在行状态回写后统一走本入口，
+     * 保证「行变更 → 订单状态」口径不分叉；当前订单状态由本方法内部回查，无需调用方传快照。
      */
-    OrderDTO fulfill(FulfillReq fulfillReq);
+    OrderDTO refreshFulfillStatus(RefreshFulfillStatusReq req);
 
     @Data
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
-    class FulfillReq {
+    class RefreshFulfillStatusReq {
         Long orderId;
-        /** 本次履约的明细ID（必须都属于该订单） */
-        Set<Long> itemIds;
-        /** 目标状态：只允许 FULFILLING / COMPLETED */
-        OrderItem.FulfillStatus target;
-        String remark;
+        String scene;
         WebOperator operator;
     }
 

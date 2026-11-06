@@ -14,10 +14,9 @@ import type {
 
 import { computed, ref, watch } from 'vue';
 
-import { Button, message, Space, Spin, Table, Tag } from 'ant-design-vue';
+import { message, Spin, Table, Tag } from 'ant-design-vue';
 
 import {
-  fulfillOrderApi,
   getOrderDetailApi,
   getOrderWebOptions,
   ORDER_ITEM_FULFILL_STATUS_OPTIONS,
@@ -30,12 +29,8 @@ const props = defineProps<{
   id?: number;
 }>();
 
-const emit = defineEmits<{ changed: [] }>();
-
 const detailData = ref<null | OrderDTO>(null);
 const loading = ref(false);
-/** 正在提交履约的明细ID（同一时刻只允许一行在途） */
-const fulfillingId = ref<null | number>(null);
 
 /** 字典选项 */
 const statusOptions = ref<WebOption[]>([]);
@@ -69,17 +64,6 @@ const deliveryTypeText = computed(() => {
   return type ? (DELIVERY_TYPE_TEXT[type] ?? type) : '-';
 });
 
-/** 行履约动作文案：按行级履约方式，而非商品类型 */
-function fulfillActionText(item: OrderItemDTO) {
-  if (item.deliveryType === 'VIRTUAL') {
-    return '发放';
-  }
-  if (item.deliveryType === 'VERIFY') {
-    return '核销';
-  }
-  return '发货';
-}
-
 /** 明细商品类型展示 */
 const ITEM_TYPE_TEXT: Record<string, string> = {
   PHYSICAL: '实物',
@@ -98,13 +82,13 @@ const itemColumns: TableColumnsType = [
   { dataIndex: 'amount', key: 'amount', title: '小计', width: 100 },
   { dataIndex: 'payAmount', key: 'payAmount', title: '实付', width: 100 },
   { dataIndex: 'refundAmount', key: 'refundAmount', title: '已退', width: 100 },
+  { dataIndex: 'fulfillNo', key: 'fulfillNo', title: '履约单号', width: 200 },
   {
     dataIndex: 'fulfillStatus',
     key: 'fulfillStatus',
     title: '履约状态',
     width: 100,
   },
-  { dataIndex: 'operation', key: 'operation', title: '操作', width: 140, fixed: 'right' },
 ];
 
 /** 收款记录列（组合支付：同一订单多行，按支付方式区分现金 / 扫码渠道） */
@@ -208,32 +192,6 @@ function itemFulfillStatusColor(status?: OrderItemFulfillStatus) {
     default: {
       return 'default';
     }
-  }
-}
-
-/** 是否允许履约：仅已支付 / 履约中的订单，终态订单不可操作 */
-function canFulfill() {
-  return ['FULFILLING', 'PAID', 'SHIPPED'].includes(detailData.value?.status ?? '');
-}
-
-/** 逐行履约：只提交本行，订单主状态由后端按所有行聚合回写 */
-async function handleFulfill(item: OrderItemDTO, status: 'COMPLETED' | 'FULFILLING') {
-  if (!props.id || !item.id || fulfillingId.value !== null) {
-    return;
-  }
-  fulfillingId.value = item.id;
-  try {
-    await fulfillOrderApi({
-      action: 'FULFILL',
-      id: props.id,
-      itemIds: [item.id],
-      status,
-    });
-    message.success('履约状态已更新');
-    detailData.value = await getOrderDetailApi(props.id);
-    emit('changed');
-  } finally {
-    fulfillingId.value = null;
   }
 }
 
@@ -494,7 +452,7 @@ watch(
           :columns="itemColumns"
           :data-source="detailData.items ?? []"
           :pagination="false"
-          :scroll="{ x: 1400 }"
+          :scroll="{ x: 1600 }"
           row-key="id"
           size="small"
         >
@@ -521,6 +479,9 @@ watch(
             <template v-if="column.key === 'refundAmount'">
               {{ formatMoney(record.refundAmount) }}
             </template>
+            <template v-if="column.key === 'fulfillNo'">
+              <span class="break-all text-xs">{{ (record as OrderItemDTO).fulfillNo?.join(', ') || '-' }}</span>
+            </template>
             <template v-if="column.key === 'fulfillStatus'">
               <Tag :color="itemFulfillStatusColor((record as OrderItemDTO).fulfillStatus)">
                 {{
@@ -530,31 +491,6 @@ watch(
                   )
                 }}
               </Tag>
-            </template>
-            <template v-if="column.key === 'operation'">
-              <Space v-if="canFulfill()" :size="0">
-                <Button
-                  v-if="
-                    !(record as OrderItemDTO).fulfillStatus ||
-                    (record as OrderItemDTO).fulfillStatus === 'PENDING'
-                  "
-                  :loading="fulfillingId === (record as OrderItemDTO).id"
-                  size="small"
-                  type="link"
-                  @click="handleFulfill(record as OrderItemDTO, 'FULFILLING')"
-                >
-                  {{ fulfillActionText(record as OrderItemDTO) }}
-                </Button>
-                <Button
-                  v-if="(record as OrderItemDTO).fulfillStatus !== 'COMPLETED'"
-                  :loading="fulfillingId === (record as OrderItemDTO).id"
-                  size="small"
-                  type="link"
-                  @click="handleFulfill(record as OrderItemDTO, 'COMPLETED')"
-                >
-                  完成
-                </Button>
-              </Space>
             </template>
           </template>
         </Table>

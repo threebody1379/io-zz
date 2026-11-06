@@ -46,8 +46,7 @@ public class OrderController {
      * <p>
      * 请求体即动作参数，例如
      * {@code {"action":"CREATE","memberId":1,"merchantId":1,"storeId":1,"receiverAddressId":1,"items":[{"skuId":1,"quantity":2}]}}、
-     * {@code {"action":"PAY","orderNo":"OD...","channelCode":"mock-native","clientIp":"1.2.3.4"}}、
-     * {@code {"action":"FULFILL","id":1,"itemIds":[3],"status":"COMPLETED"}}（按明细分批履约）。
+     * {@code {"action":"PAY","orderNo":"OD...","channelCode":"mock-native","clientIp":"1.2.3.4"}}。
      * 各处理器只解析自己需要的字段，未识别字段忽略。
      * <p>
      * 整个分发过程持有分布式锁：优先按订单（{@code id} → {@code orderNo}）加锁，

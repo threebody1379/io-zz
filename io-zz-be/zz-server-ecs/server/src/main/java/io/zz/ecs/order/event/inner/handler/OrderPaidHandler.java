@@ -16,8 +16,8 @@ import org.springframework.stereotype.Component;
  * 支付成功回写订单：订阅支付中心的 {@code PAY_ORDER_PAID}（状态首次推进到 SUCCESS 时广播），
  * 只处理 {@code bizType=ORDER} 的支付单。
  * <p>
- * 这里不能订阅 {@code PAY_ORDER_UPSERTED}：事件消费者按事件码注册，同一事件码只保留一个 handler，
- * 与支付中心自己的日志 handler 会互相覆盖。
+ * 这里订阅语义事件 {@code PAY_ORDER_PAID} 而不是 {@code PAY_ORDER_UPSERTED}：
+ * 下游只需「支付成功」这一事实，不必解析支付单的全量字段变更。
  * <p>
  * 幂等：MQ 可能重复投递，回写侧按 {@code order_payment.pay_no} 唯一约束兜底；
  * 消费失败向上抛出，由 MQ 重试。handler 别名固定格式 "onEvent@OrderPaidHandler"。

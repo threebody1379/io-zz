@@ -264,12 +264,16 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
                     .map(e -> e.toBuilder()
                             .orderId(order.getId())
                             .orderNo(order.getOrderNo())
+                            // 明细业务单号由后端统一生成，忽略请求传值（换货复制原行时也会重新生成，避免唯一键冲突）
+                            .orderItemNo(OrderItem.ORDER_ITEM_NO_PREFIX + IdWorker.getIdStr())
                             .skuId(Optional.ofNullable(e.getSkuId()).orElse(0L))
                             .spuId(Optional.ofNullable(e.getSpuId()).orElse(0L))
                             .deliverCode(Optional.ofNullable(e.getDeliverCode()).orElse(""))
                             .refundAmount(Optional.ofNullable(e.getRefundAmount()).orElse(BigDecimal.ZERO))
-                            // 建单即待履约：行状态只由 FULFILL 动作推进，后续更新不接受前端传入
+                            // 建单即待履约：行状态只由履约消息推进，后续更新不接受前端传入
                             .fulfillStatus(OrderItem.FulfillStatus.PENDING)
+                            // 履约单号只由履约事件回填，建单时强制为 null（JSON 列未回填）
+                            .fulfillNo(null)
                             .creator(req.getOperator().getOperatorName())
                             .creatorId(req.getOperator().getOperatorId())
                             .modifier(req.getOperator().getOperatorName())
@@ -285,10 +289,14 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
                     .map(e -> {
                         Zssert.check(e.getOrderId() == null, ResultCode.INVALID_PARAMS, "订单明细所属订单不能修改");
                         return e.toBuilder()
-                                // 行履约状态不接受 upsert 直改，统一走 FULFILL 动作（CAS + 聚合回写主表）
+                                // 明细业务单号创建后不可变，忽略请求传值
+                                .orderItemNo(null)
+                                // 行履约状态不接受 upsert 直改，统一由履约链路按状态机 CAS 推进
                                 .fulfillStatus(null)
                                 // 行履约方式建单后不可变，忽略请求传值
                                 .deliveryType(null)
+                                // 履约单号只由履约事件回填，忽略请求传值
+                                .fulfillNo(null)
                                 .modifier(req.getOperator().getOperatorName())
                                 .modifierId(req.getOperator().getOperatorId())
                                 .build();
@@ -342,6 +350,8 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
                 .needMerchant(true)
                 .build())
                 .stream().findFirst().orElseThrow(ResultCode.INVALID_PARAMS::toException);
+        // 订单变更统一只发 ORDER_UPSERTED；履约 handler 用 payload 的 newValue/oldValue 判断触发条件，
+        // 再按 orderId 回查最新明细分流履约，不再另发「待履约」语义事件。
         if (isChanged) {
             eventProducer.send(OrderEventCode.ORDER_UPSERTED, OrderUpsertedPayload.builder()
                     .newValue(upserted)
@@ -378,66 +388,25 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     }
 
     /**
-     * 行履约：校验 → CAS 批量更新行 → 由所有行聚合回写订单主表履约态 → 复用 upsert 发事件。
-     * <p>
-     * 聚合口径：全部 COMPLETED ⇒ 订单 COMPLETED；全部行都已发起履约但未全部完成 ⇒ SHIPPED；
-     * 仍有行待履约 ⇒ FULFILLING（「虚拟先履约、实物后履约」即落在这里）。
+     * 由所有行履约状态聚合订单主状态并复用 upsert 落库 / 发事件。
+     * 外部单据消息回写后统一走本入口，保证口径不分叉。
      */
     @Override
     @Transactional(rollbackFor = Throwable.class)
-    public OrderDTO fulfill(FulfillReq req) {
-        Zssert.checkNonNull(req, "履约请求不能为空");
+    public OrderDTO refreshFulfillStatus(RefreshFulfillStatusReq req) {
+        Zssert.checkNonNull(req, "履约状态刷新请求不能为空");
+        Zssert.checkNonNull(req.getOrderId(), "订单ID不能为空");
         Zssert.checkNonNull(req.getOperator(), "操作人不能为空");
-        Zssert.checkNotEmpty(req.getItemIds(), "履约明细不能为空");
-        OrderItem.FulfillStatus target = req.getTarget();
-        Zssert.checkNonNull(target, "目标履约状态不能为空");
-        Zssert.check(target != OrderItem.FulfillStatus.PENDING,
-                ResultCode.INVALID_PARAMS, "不能把明细回退为待履约");
-
-        OrderDTO exist = list(ListReq.builder()
-                        .id(req.getOrderId())
-                        .needItems(true)
-                        .limitSize(1)
-                        .build())
+        // 当前主状态由本方法回查，避免调用方传过期快照导致 deliveryTime / CAS 判错
+        OrderDTO order = list(ListReq.builder().id(req.getOrderId()).limitSize(1).build())
                 .stream().findFirst()
                 .orElseThrow(() -> ResultCode.ENTITY_NOT_FOUND.toException("订单不存在"));
-
-        Order.Status fromStatus = exist.getStatus();
-        Zssert.check(fromStatus == Order.Status.PAID || fromStatus == Order.Status.FULFILLING
-                        || fromStatus == Order.Status.SHIPPED,
-                ResultCode.INVALID_PARAMS, "订单[{}]当前状态[{}]不能履约",
-                exist.getOrderNo(), fromStatus == null ? "空" : fromStatus.getDesc());
-
-        Map<Long, OrderItem> itemMap = Optional.ofNullable(exist.getItems()).orElse(List.of()).stream()
-                .collect(Collectors.toMap(OrderItem::getId, e -> e, (a, b) -> a));
-        req.getItemIds().forEach(itemId -> {
-            OrderItem item = itemMap.get(itemId);
-            Zssert.checkNonNull(item, ResultCode.INVALID_PARAMS,
-                    "订单明细[{}]不存在或不属于订单[{}]", itemId, exist.getOrderNo());
-            Zssert.check(target.getPrev().contains(item.getFulfillStatus()),
-                    ResultCode.INVALID_PARAMS, "明细[{}]当前履约状态[{}]不能推进到[{}]",
-                    itemId, item.getFulfillStatus() == null ? "空" : item.getFulfillStatus().getDesc(),
-                    target.getDesc());
-        });
-
-        // CAS 条件更新：WHERE 限定仍在前置状态，避免并发重复推进；只 SET 履约状态与操作人
-        OrderItem patch = OrderItem.builder()
-                .fulfillStatus(target)
-                .modifier(req.getOperator().getOperatorName())
-                .modifierId(req.getOperator().getOperatorId())
-                .build();
-        int rows = orderItemMapper.update(patch, Wrappers.<OrderItem>lambdaUpdate()
-                .in(OrderItem::getId, req.getItemIds())
-                .in(OrderItem::getFulfillStatus, target.getPrev()));
-        Zssert.check(rows == req.getItemIds().size(),
-                ResultCode.INVALID_PARAMS, "部分明细履约状态已变更，请刷新后重试");
-
+        Order.Status fromStatus = order.getStatus();
         List<OrderItem> all = orderItemMapper.selectList(Wrappers.<OrderItem>lambdaQuery()
-                .eq(OrderItem::getOrderId, exist.getId())
+                .eq(OrderItem::getOrderId, req.getOrderId())
                 .last("limit 10000"));
         Order.Status toStatus = aggregateFulfill(all, fromStatus);
-
-        Order update = Order.builder().id(exist.getId()).status(toStatus).build();
+        Order update = Order.builder().id(req.getOrderId()).status(toStatus).build();
         if (fromStatus == Order.Status.PAID && toStatus != Order.Status.PAID) {
             update.setDeliveryTime(LocalDateTime.now());
         }
@@ -446,8 +415,8 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         }
         return upsert(UpsertReq.builder()
                 .order(update)
-                .scene(Optional.ofNullable(req.getRemark()).filter(StringUtils::isNotBlank)
-                        .orElse("订单明细履约"))
+                .scene(Optional.ofNullable(req.getScene()).filter(StringUtils::isNotBlank)
+                        .orElse("行履约状态聚合刷新"))
                 .operator(req.getOperator())
                 .build()).getOrder();
     }

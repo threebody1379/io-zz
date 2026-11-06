@@ -137,35 +137,6 @@ Authorization: Raw {}
   "refundAmount": 64.00
 }
 
-### 明细履约（action=FULFILL：按行推进履约状态，同一订单各行可处于不同阶段）
-### 虚拟商品发放即完成，可直接 PENDING → COMPLETED；实物行仍待履约时订单保持 FULFILLING
-### 日志动作按本次行的 deliveryType 判定：VIRTUAL / VERIFY 走核销，其余走确认收货
-POST {{host}}/order/process
-Accept: application/json
-Content-Type: application/json
-Authorization: Raw {}
-
-{
-  "action": "FULFILL",
-  "id": 1,
-  "itemIds": [3],
-  "status": "COMPLETED",
-  "remark": "虚拟卡密已发放"
-}
-
-### 明细履约（实物发货：PENDING → FULFILLING；全部行都发起履约后订单自动 SHIPPED，全部完成后 COMPLETED）
-POST {{host}}/order/process
-Accept: application/json
-Content-Type: application/json
-Authorization: Raw {}
-
-{
-  "action": "FULFILL",
-  "id": 1,
-  "itemIds": [4],
-  "status": "FULFILLING"
-}
-
 ### 更新订单（单号 / 商户 / 会员 / 类型不可变；items 传 null 表示不动明细）
 POST {{host}}/order/upsert
 Accept: application/json

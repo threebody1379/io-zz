@@ -220,7 +220,7 @@ public class Order extends UpsertTenantEntity {
      * 虚拟 / 酒店 / 旅游类没有发货环节，用 FULFILLING 表达履约中（入住 / 出行 / 核销）。
      * <p>
      * 履约态（FULFILLING / SHIPPED / COMPLETED）由各行 {@link OrderItem.FulfillStatus} 聚合得出，
-     * 只由 FULFILL 动作写入：同一订单允许部分行先完成履约。
+     * 由外部单据消息回写行状态后聚合刷新：同一订单允许部分行先完成履约。
      * <p>
      * 部分支付不是「已支付」：款项未齐不能发货 / 履约，但已收款可退，
      * 金额口径看 {@code paidAmount} / {@code payAmount}，支付维度看 {@link PayStatus#PARTIAL}。

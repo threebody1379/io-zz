@@ -527,7 +527,7 @@ onMounted(async () => {
       title="订单详情"
       width="880px"
     >
-      <OrderDetail :key="detailKey" :id="detailId" @changed="loadData" />
+      <OrderDetail :key="detailKey" :id="detailId" />
       <template #footer>
         <Button @click="detailOpen = false">关闭</Button>
       </template>

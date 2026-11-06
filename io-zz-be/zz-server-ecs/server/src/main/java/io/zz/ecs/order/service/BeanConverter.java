@@ -2,6 +2,7 @@ package io.zz.ecs.order.service;
 
 import io.zz.ecs.order.entity.Order;
 import io.zz.ecs.order.entity.OrderAfterSale;
+import io.zz.ecs.order.entity.OrderItem;
 import io.zz.ecs.order.service.OrderAfterSaleService;
 import io.zz.ecs.order.service.OrderService;
 import org.mapstruct.BeanMapping;
@@ -26,4 +27,7 @@ public interface BeanConverter {
 
     @BeanMapping(builder = @Builder(disableBuilder = true))
     OrderAfterSaleService.AfterSaleDTO fromAfterSale(OrderAfterSale afterSale);
+
+    @BeanMapping(builder = @Builder(disableBuilder = true))
+    OrderItemService.OrderItemDTO fromOrderItem(OrderItem item);
 }

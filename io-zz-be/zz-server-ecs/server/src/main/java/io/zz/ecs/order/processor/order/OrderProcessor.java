@@ -3,7 +3,6 @@ package io.zz.ecs.order.processor.order;
 import io.zz.ecs.order.processor.order.impl.CancelOrderProcessor;
 import io.zz.ecs.order.processor.order.impl.CreateOrderProcessor;
 import io.zz.ecs.order.processor.order.impl.ExchangeOrderProcessor;
-import io.zz.ecs.order.processor.order.impl.FulfillOrderProcessor;
 import io.zz.ecs.order.processor.order.impl.OrderPrepayProcessor;
 import io.zz.ecs.order.processor.order.impl.QueryOrderProcessor;
 import io.zz.ecs.order.processor.order.impl.RefundOrderProcessor;
@@ -90,8 +89,6 @@ public interface OrderProcessor {
         REFUND("发起退款", RefundOrderProcessor.class, true),
         /** 换货：由原订单生成一张换货单（新订单），换货后续流转另行处理 */
         EXCHANGE("换货", ExchangeOrderProcessor.class, true),
-        /** 明细履约：按 itemIds 批量推进各行履约状态（支持同单部分履约），并聚合回写订单状态 */
-        FULFILL("明细履约", FulfillOrderProcessor.class, true),
         ;
 
         private final String desc;
