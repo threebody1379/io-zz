@@ -1,0 +1,242 @@
+### 物流供应商-分页
+POST {{host}}/tms/supplier/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 物流供应商-列表（按类型 / 状态过滤）
+POST {{host}}/tms/supplier/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "type": "SF",
+  "status": "ENABLE"
+}
+
+### 物流供应商-详情
+POST {{host}}/tms/supplier/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 物流供应商-新增（code 留空由系统生成）
+POST {{host}}/tms/supplier/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "type": "SF",
+  "priority": 1,
+  "ext": {
+    "partnerId": "替换为顾客编码",
+    "checkWord": "替换为校验码",
+    "monthlyCard": "替换为月结卡号",
+    "endpoint": "https://sfapi-sbox.sf-express.com/std/service",
+    "expressTypeId": 1,
+    "payMethod": 1,
+    "phoneLast4": "0001"
+  }
+}
+
+### 物流供应商-新增 MOCK（本地联调，需 tms.mock-provider.enabled=true）
+POST {{host}}/tms/supplier/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "type": "MOCK",
+  "description": "本地模拟承运商",
+  "ext": {
+    "trackingNoPrefix": "MOCK",
+    "stepSeconds": 60,
+    "terminalStatus": "SIGNED"
+  }
+}
+
+### 物流供应商-更新（updateNullFields 显式置空）
+POST {{host}}/tms/supplier/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "priority": 2,
+  "status": "DISABLE",
+  "updateNullFields": ["description"]
+}
+
+### 物流供应商-统计（按状态分组统计数量）
+POST {{host}}/tms/supplier/stat
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "id", "distinct": true}
+    ],
+    "groupByFields": ["status"],
+    "limit": 200
+  }
+}
+
+### 物流供应商-下拉选项（statuses / types 带 configClass、providerClass、fields / 已接入的 providerTypes）
+POST {{host}}/tms/supplier/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{}
+
+### 物流单-分页（带回查供应商档案）
+POST {{host}}/tms/express-order/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "needSupplier": true
+}
+
+### 物流单-列表（按供应商 / 状态 / 发货时间区间过滤）
+POST {{host}}/tms/express-order/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "supplierId": 1,
+  "statuses": ["IN_TRANSIT", "DELIVERED"],
+  "shipTimeFrom": "2026-01-01T00:00:00",
+  "shipTimeTo": "2026-12-31T23:59:59"
+}
+
+### 物流单-详情
+POST {{host}}/tms/express-order/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 物流单-发货下单取号（仅失败补偿 / 手工补发；正常由建单事件经 ExpressOrderHandler 自动触发）
+POST {{host}}/tms/express-order/dispatch
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "expressOrderId": 1
+}
+
+### 物流单-状态查询（向承运商查询实时状态，只读；回填由 job tms-express-order-status-sync 定时触发）
+### MOCK 下按 stepSeconds 逐次返回 IN_TRANSIT → DELIVERED → SIGNED，配合 job 可验证回填闭环
+POST {{host}}/tms/express-order/status
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "expressOrderId": 1,
+  "trackingNo": "SF1234567890"
+}
+
+### 物流单-新增 MOCK（不传 trackingNo，建单事件自动触发 dispatch 模拟发货取号）
+POST {{host}}/tms/express-order/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "supplierId": 2,
+  "orderId": 1,
+  "orderNo": "OD1234567890",
+  "senderName": "自营仓",
+  "senderPhone": "02100000000",
+  "senderAddress": "上海市浦东新区XX路1号",
+  "receiverName": "李四",
+  "receiverPhone": "13800000001",
+  "receiverAddress": "北京市朝阳区XX路2号",
+  "quantity": 1,
+  "weight": 1.500
+}
+
+### 物流单-新增（expressOrderNo 由后端生成；传 trackingNo 视为已取号，不触发自动发货）
+POST {{host}}/tms/express-order/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "supplierId": 1,
+  "trackingNo": "SF1234567890",
+  "orderId": 1,
+  "orderNo": "OD1234567890",
+  "senderName": "自营仓",
+  "senderAddress": "上海市浦东新区XX路1号",
+  "receiverName": "李四",
+  "receiverPhone": "13800000001",
+  "receiverAddress": "北京市朝阳区XX路2号",
+  "quantity": 1,
+  "weight": 1.500,
+  "freightAmount": 12.00,
+  "shipTime": "2026-11-05T10:00:00"
+}
+
+### 物流单-更新（状态流转 / 回写签收时间）
+POST {{host}}/tms/express-order/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "status": "SIGNED",
+  "deliveryTime": "2026-11-06T09:30:00"
+}
+
+### 物流单-统计（按状态分组统计运费与数量）
+POST {{host}}/tms/express-order/stat
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "id", "distinct": true},
+      {"statType": "SUM", "field": "freightAmount", "alias": "totalFreight"}
+    ],
+    "groupByFields": ["status"],
+    "limit": 200
+  }
+}
+
+### 物流单-下拉选项
+POST {{host}}/tms/express-order/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{}

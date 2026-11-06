@@ -101,7 +101,7 @@ CREATE TABLE `order_item`
     `end_date`        date          null comment '使用结束日期（离店日/返程日/有效期止）',
     `remark`          varchar(512)  not null default '' comment '备注',
     `item_type`       varchar(16)   not null default 'PHYSICAL' comment '明细商品类型（下单时快照）：PHYSICAL 实物 / BENEFIT 权益商品（后续券/会员卡在此扩展）',
-    `deliver_code`    varchar(64)   not null default '' comment '交付物编码（下单时快照 goods_sku.deliver_code；空串表示非虚拟交付商品；编码域由 item_type 区分；quantity=N 发 N 份独立交付物）',
+    `deliver_code`    varchar(64)   not null default '' comment '交付编码：编码域由 delivery_type 决定；VIRTUAL→member_benefit_rule.code(下单快照 goods_sku.deliver_code)，EXPRESS→物流供应商类型 name(对齐 tms_supplier.type，如 SF/MOCK)，PICKUP/VERIFY→空串',
     `delivery_type`   varchar(16)   not null default 'PICKUP' comment '本行履约方式（行级权威，建单后不可变）：EXPRESS-快递发货 / PICKUP-门店自提 / VERIFY-到店核销 / VIRTUAL-虚拟发货（权益商品恒为此值）',
     `fulfill_status`  varchar(16)   not null default 'PENDING' comment '行履约状态（各行独立流转）：PENDING 待履约 / FULFILLING 履约中 / COMPLETED 已履约',
 
@@ -138,6 +138,9 @@ CREATE TABLE `order_item`
 -- alter table `order_item`
 --     modify column `item_type` varchar(16) not null default 'PHYSICAL' comment '明细商品类型（下单时快照）：PHYSICAL 实物 / BENEFIT 权益商品（后续券/会员卡在此扩展）',
 --     modify column `delivery_type` varchar(16) not null default 'PICKUP' comment '本行履约方式（行级权威，建单后不可变）：EXPRESS-快递发货 / PICKUP-门店自提 / VERIFY-到店核销 / VIRTUAL-虚拟发货（权益商品恒为此值）';
+-- 3) 快递发货行(EXPRESS)的 deliver_code 改为记录物流供应商类型 name（对齐 tms_supplier.type）：
+--    仅数据含义与列注释变化，字段类型 / 长度 / 索引均不变，无需 DDL；存量 EXPRESS 行按实际承运商补值：
+-- update `order_item` set `deliver_code` = 'SF' where `delivery_type` = 'EXPRESS' and `deliver_code` = '';
 
 -- 订单支付：只记成功的收款（定金+尾款、组合支付会拆多条），pay_no 对齐支付中心 pay_order.pay_no；
 -- 未支付 / 支付中 / 失败 / 关闭等过程态留在支付中心 pay_order / pay_request_log，本表不重复留痕

@@ -95,11 +95,15 @@ public class OrderItem extends UpsertEntity {
     private Sku.ProductType itemType;
 
     /**
-     * 交付物编码（下单时快照 goods_sku.deliver_code；空串表示非虚拟交付商品）。
-     * <p>
-     * 履约发放以本列为准，不实时回查 SKU，避免下单后 SKU 改绑导致历史订单发错交付物；
-     * 编码所属域由 itemType 区分（BENEFIT → member_benefit_rule.code，后续券 / 会员卡同理）。
-     * 购买数量 quantity=N 时按 N 份独立发放（当前为 N 条独立权益，履约阶段实现）。
+     * 交付编码：编码域由本行 {@link #deliveryType} 决定，建单时写入，履约阶段不回查 SKU 改绑。
+     * <ul>
+     *     <li>{@code VIRTUAL} → member_benefit_rule.code（下单时快照 goods_sku.deliver_code，
+     *         quantity=N 时按 N 份独立发放）；</li>
+     *     <li>{@code EXPRESS} → 物流供应商类型 name（{@code LogisticsSupplier.Type}，如 SF / MOCK），
+     *         对齐 {@code tms_supplier.type}，履约建快递单时据此选供应商档案；</li>
+     *     <li>{@code PICKUP} / {@code VERIFY} → 空串。</li>
+     * </ul>
+     * 与 {@code order_payment.channel_type} 同一范式：统一存业务编码而非自增 ID，避免跨表 ID 冲突。
      */
     private String deliverCode;
 
@@ -107,7 +111,8 @@ public class OrderItem extends UpsertEntity {
      * 本行履约方式，见 {@link Sku.DeliveryType}（行级权威口径，创建后不可变）。
      * <p>
      * 建单时由商品类型与买家选择推导：权益商品恒 {@code VIRTUAL}，实物行可取 EXPRESS / PICKUP / VERIFY；
-     * 同一订单允许各行不同。收货地址、运费与履约动作都按本字段判断，主表同名字段只作展示。
+     * 同一订单允许各行不同。收货地址、运费、履约动作与 {@link #deliverCode} 的编码域都按本字段判断，
+     * 主表同名字段只作展示。
      */
     private Sku.DeliveryType deliveryType;
 

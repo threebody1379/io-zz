@@ -23,6 +23,7 @@ import io.zz.ecs.order.event.inner.payload.OrderUpsertedPayload;
 import io.zz.ecs.order.processor.order.OrderProcessor;
 import io.zz.ecs.order.service.BeanConverter;
 import io.zz.ecs.order.service.OrderService;
+import io.zz.ecs.tms.entity.LogisticsSupplier;
 import io.zz.support.common.enums.Currency;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
@@ -129,13 +130,24 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
                 BigDecimal itemDiscount = Optional.ofNullable(e.getDiscountAmount()).orElse(BigDecimal.ZERO);
                 Zssert.check(itemDiscount.compareTo(amount) <= 0, ResultCode.INVALID_PARAMS,
                         "商品[{}]的行优惠不能大于小计金额", e.getProductName());
+                // 新建行按履约方式归一交付编码；更新行保持库中快照，避免误清已有快递行的承运商
+                Sku.DeliveryType rowType = Objects.requireNonNullElseGet(e.getDeliveryType(),
+                        () -> deriveDeliveryType(e));
+                String deliverCode = e.getDeliverCode();
+                if (e.getId() == null) {
+                    if (rowType == Sku.DeliveryType.EXPRESS) {
+                        deliverCode = normalizeExpressDeliverCode(deliverCode);
+                    } else if (rowType == Sku.DeliveryType.PICKUP || rowType == Sku.DeliveryType.VERIFY) {
+                        deliverCode = "";
+                    }
+                }
                 return e.toBuilder()
                         .amount(amount)
                         .discountAmount(itemDiscount)
                         .payAmount(amount.subtract(itemDiscount))
+                        .deliverCode(deliverCode)
                         // 建单 / 追加明细时兜底，避免行履约方式为空
-                        .deliveryType(Objects.requireNonNullElseGet(e.getDeliveryType(),
-                                () -> deriveDeliveryType(e)))
+                        .deliveryType(rowType)
                         .build();
             }).collect(Collectors.toList()));
         }
@@ -451,6 +463,19 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
             return Sku.DeliveryType.VIRTUAL;
         }
         return Sku.DeliveryType.PICKUP;
+    }
+
+    /**
+     * 快递行交付编码归一：存 {@code tms_supplier.type} 的枚举 name（SF / MOCK），缺省 SF。
+     * 非法值在建单 / 追加明细时拒绝，避免履约建快递单时按类型找不到供应商档案。
+     */
+    private String normalizeExpressDeliverCode(String code) {
+        String value = StringUtils.isBlank(code) ? LogisticsSupplier.Type.SF.name() : code;
+        try {
+            return LogisticsSupplier.Type.valueOf(value).name();
+        } catch (IllegalArgumentException e) {
+            throw ResultCode.INVALID_PARAMS.toException("快递发货行的承运商类型[{}]不支持", value);
+        }
     }
 
     /**
