@@ -255,7 +255,7 @@ CREATE TABLE `order_log`
     `ref_id`      bigint unsigned not null default 0 comment '归属单据ID（order.id / order_after_sale.id）',
     `order_id`    bigint unsigned not null default 0 comment '关联订单ID（order.id；售后单日志也一并冗余，便于按订单检索）',
     `order_no`    varchar(64)   not null default '' comment '关联订单号（冗余，便于按单号追溯）',
-    `action`      varchar(24)   not null comment '操作类型：CREATE/PAY/CANCEL/CLOSE/SHIP/CONFIRM/COMPLETE/REFUND/VERIFY/UPDATE/REMARK/APPROVE/REJECT/RETURN_SHIP/RETURN_RECEIVE/EXCHANGE_SEND/AFTER_SALE_CLOSE/AFTER_SALE_COMPLETE',
+    `action`      varchar(24)   not null comment '操作类型：CREATE/PAY/CANCEL/CLOSE/SHIP/CONFIRM/COMPLETE/REFUND/VERIFY/UPDATE/REMARK/AFTER_SALE_APPLY/APPROVE/REJECT/RETURN_SHIP/RETURN_RECEIVE/EXCHANGE_SEND/AFTER_SALE_CLOSE/AFTER_SALE_COMPLETE',
     `from_status` varchar(24)   null comment '变更前订单状态（非状态类操作、售后单日志为空）',
     `to_status`   varchar(24)   null comment '变更后订单状态（非状态类操作、售后单日志为空）',
     `content`     varchar(512)  not null default '' comment '日志摘要',
@@ -284,7 +284,7 @@ CREATE TABLE `order_log`
 
 -- 存量库升级（仅同步 action 列注释，无列 / 索引 / 约束变更，全新环境无需执行）：
 -- alter table `order_log` modify column `action` varchar(24) not null
---   comment '操作类型：CREATE/PAY/CANCEL/CLOSE/SHIP/CONFIRM/COMPLETE/REFUND/VERIFY/UPDATE/REMARK/APPROVE/REJECT/RETURN_SHIP/RETURN_RECEIVE/EXCHANGE_SEND/AFTER_SALE_CLOSE/AFTER_SALE_COMPLETE';
+--   comment '操作类型：CREATE/PAY/CANCEL/CLOSE/SHIP/CONFIRM/COMPLETE/REFUND/VERIFY/UPDATE/REMARK/AFTER_SALE_APPLY/APPROVE/REJECT/RETURN_SHIP/RETURN_RECEIVE/EXCHANGE_SEND/AFTER_SALE_CLOSE/AFTER_SALE_COMPLETE';
 
 -- 售后单：覆盖取消订单 / 仅退款 / 退货退款 / 换货四类逆向交易，独立于订单生命周期
 CREATE TABLE `order_after_sale`

@@ -43,12 +43,12 @@ import OrderDetail from './detail.vue';
 
 /** 查询表单 */
 const queryForm = reactive<{
-  orderNo?: string;
+  itemType?: string;
   memberId?: number;
   merchantId?: number;
-  itemType?: string;
-  status?: OrderStatus;
+  orderNo?: string;
   payStatus?: OrderPayStatus;
+  status?: OrderStatus;
 }>({
   orderNo: undefined,
   memberId: undefined,
@@ -87,7 +87,7 @@ const columns: TableColumnsType = [
   { dataIndex: 'status', key: 'status', title: '状态', width: 100 },
   { dataIndex: 'payStatus', key: 'payStatus', title: '支付状态', width: 110 },
   { dataIndex: 'orderTime', key: 'orderTime', title: '下单时间', width: 180 },
-  { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 360 },
+  { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 460 },
 ];
 
 /** 字典 code → 文本 */
@@ -116,6 +116,10 @@ function orderStatusColor(status?: OrderStatus) {
     case 'COMPLETED': {
       return 'success';
     }
+    case 'FULFILLING':
+    case 'SHIPPED': {
+      return 'blue';
+    }
     case 'PAID':
     case 'REFUNDING': {
       return 'processing';
@@ -125,10 +129,6 @@ function orderStatusColor(status?: OrderStatus) {
     }
     case 'REFUNDED': {
       return 'purple';
-    }
-    case 'SHIPPED':
-    case 'FULFILLING': {
-      return 'blue';
     }
     default: {
       return 'default';
@@ -155,13 +155,11 @@ function payStatusColor(status?: OrderPayStatus) {
   }
 }
 
-/** 终态订单不再接受维护类动作 */
-const FINAL_STATUS: OrderStatus[] = [
-  'CANCELLED',
-  'CLOSED',
-  'COMPLETED',
-  'REFUNDED',
-];
+/**
+ * 逆向售后禁止的交易终态。
+ * COMPLETED 只是履约终态、不是资金终态，后端允许已完成订单发起退货 / 换货 / 仅退款。
+ */
+const REVERSE_FINAL_STATUS: OrderStatus[] = ['CANCELLED', 'CLOSED', 'REFUNDED'];
 /** 已收款状态（可退款 / 可换货） */
 const PAID_STATUS: OrderStatus[] = [
   'FULFILLING',
@@ -172,24 +170,29 @@ const PAID_STATUS: OrderStatus[] = [
   'COMPLETED',
 ];
 
-function isFinal(status?: OrderStatus) {
-  return status ? FINAL_STATUS.includes(status) : true;
+function reverseBlocked(status?: OrderStatus) {
+  return status ? REVERSE_FINAL_STATUS.includes(status) : true;
 }
 
 function canCancel(status?: OrderStatus) {
   return status === 'PENDING' || status === 'PARTIAL_PAID';
 }
 
+/** 有可退金额即可申请仅退款 / 退货退款 */
 function canRefund(row: OrderDTO) {
   const status = row.status;
-  if (!status || isFinal(status) || !PAID_STATUS.includes(status)) {
+  if (!status || reverseBlocked(status) || !PAID_STATUS.includes(status)) {
     return false;
   }
   return Number(row.paidAmount ?? 0) - Number(row.refundAmount ?? 0) > 0;
 }
 
 function canExchange(row: OrderDTO) {
-  return !!row.status && PAID_STATUS.includes(row.status) && !isFinal(row.status);
+  return (
+    !!row.status &&
+    PAID_STATUS.includes(row.status) &&
+    !reverseBlocked(row.status)
+  );
 }
 
 /** 待支付 / 部分支付状态下可主动查单（同步支付中心状态） */
@@ -251,7 +254,17 @@ function openDetail(row: OrderDTO) {
   detailOpen.value = true;
 }
 
-// ---------------- 订单动作（查单 / 取消 / 支付 / 退款 / 换货） ----------------
+// ---------------- 订单动作（查单 / 取消 / 逆向售后申请） ----------------
+
+/** 售后原因类型（对应后端 OrderAfterSale.ReasonType） */
+const REASON_TYPE_OPTIONS = [
+  { label: '不想要了', value: 'NOT_WANT' },
+  { label: '质量问题', value: 'QUALITY' },
+  { label: '错发 / 破损', value: 'WRONG_DAMAGED' },
+  { label: '尺码不符', value: 'SIZE' },
+  { label: '物流问题', value: 'LOGISTICS' },
+  { label: '其它', value: 'OTHER' },
+];
 
 /** 收款弹窗（现金 / 扫码组合收款，独立组件承载） */
 const collectOpen = ref(false);
@@ -262,7 +275,7 @@ function openCollect(row: OrderDTO) {
   collectOpen.value = true;
 }
 
-type ActionType = 'CANCEL' | 'EXCHANGE' | 'QUERY' | 'REFUND';
+type ActionType = 'CANCEL' | 'EXCHANGE' | 'QUERY' | 'REFUND' | 'RETURN';
 
 const actionOpen = ref(false);
 const actionType = ref<ActionType>('CANCEL');
@@ -270,6 +283,7 @@ const actionRow = ref<OrderDTO>();
 const actionLoading = ref(false);
 const actionForm = reactive<{
   reason?: string;
+  reasonType?: string;
   refundAmount?: number;
 }>({});
 
@@ -277,8 +291,9 @@ const actionTitle = computed(() => {
   const titles: Record<ActionType, string> = {
     CANCEL: '取消订单',
     QUERY: '主动查单',
-    REFUND: '发起退款',
-    EXCHANGE: '换货建单',
+    REFUND: '申请仅退款',
+    RETURN: '申请退货退款',
+    EXCHANGE: '申请换货',
   };
   return titles[actionType.value];
 });
@@ -299,6 +314,7 @@ function openAction(type: ActionType, row: OrderDTO) {
   actionRow.value = row;
   actionType.value = type;
   actionForm.reason = undefined;
+  actionForm.reasonType = 'NOT_WANT';
   actionForm.refundAmount = refundableAmount.value;
   actionOpen.value = true;
 }
@@ -311,13 +327,16 @@ async function submitAction() {
   const params: Record<string, unknown> = {};
   if (actionType.value === 'CANCEL') {
     params.reason = actionForm.reason;
-  } else if (actionType.value === 'REFUND') {
+  } else if (actionType.value === 'REFUND' || actionType.value === 'RETURN') {
     if (!actionForm.refundAmount || actionForm.refundAmount <= 0) {
       message.warning('退款金额必须大于 0');
       return;
     }
     params.refundAmount = actionForm.refundAmount;
     params.reason = actionForm.reason;
+  }
+  if (actionType.value !== 'QUERY') {
+    params.reasonType = actionForm.reasonType;
   }
 
   actionLoading.value = true;
@@ -327,12 +346,17 @@ async function submitAction() {
       ...(row.id ? { id: row.id } : {}),
       ...params,
     });
-    if (actionType.value === 'EXCHANGE') {
-      message.success(`换货单已生成：${result.order?.orderNo ?? '-'}`);
-    } else if (actionType.value === 'QUERY') {
+    if (actionType.value === 'QUERY') {
       message.success('查单成功，已同步支付状态');
     } else {
-      message.success('操作成功');
+      const afterSaleNo = String(result.data?.afterSaleNo ?? '-');
+      const exchange =
+        actionType.value === 'EXCHANGE'
+          ? `，换货单 ${String(result.data?.exchangeOrderNo ?? '-')}`
+          : '';
+      message.success(
+        `售后单已生成：${afterSaleNo}${exchange}；请到「售后单」页完成审核与实际退款`,
+      );
     }
     actionOpen.value = false;
     loadData();
@@ -505,7 +529,15 @@ onMounted(async () => {
                 type="link"
                 @click="openAction('REFUND', record as OrderDTO)"
               >
-                退款
+                仅退款
+              </Button>
+              <Button
+                v-if="canRefund(record as OrderDTO)"
+                size="small"
+                type="link"
+                @click="openAction('RETURN', record as OrderDTO)"
+              >
+                退货
               </Button>
               <Button
                 v-if="canExchange(record as OrderDTO)"
@@ -561,12 +593,12 @@ onMounted(async () => {
           <Alert
             type="info"
             show-icon
-            message="取消将生成一条「取消订单」售后单；已付定金会按收款记录发起退款，订单终态为已取消。"
+            message="取消将生成一条「取消订单」售后单（待审核），订单即时置为已取消；已付定金的退款由售后单审核后发起。"
           />
         </template>
 
-        <template v-else-if="actionType === 'REFUND'">
-          <Form.Item label="退款金额" required>
+        <template v-else-if="actionType === 'REFUND' || actionType === 'RETURN'">
+          <Form.Item label="申请退款金额" required>
             <InputNumber
               v-model:value="actionForm.refundAmount"
               :min="0.01"
@@ -576,22 +608,43 @@ onMounted(async () => {
               placeholder="请输入退款金额"
             />
           </Form.Item>
-          <Form.Item label="退款原因">
-            <Input
-              v-model:value="actionForm.reason"
-              placeholder="选填，默认记为「用户申请退款」"
+          <Form.Item label="原因类型">
+            <Select
+              v-model:value="actionForm.reasonType"
+              :options="REASON_TYPE_OPTIONS"
             />
+          </Form.Item>
+          <Form.Item label="申请原因">
+            <Input v-model:value="actionForm.reason" placeholder="选填" />
           </Form.Item>
           <div class="text-xs text-muted-foreground">
             可退金额：{{ formatMoney(refundableAmount) }} 元（实收 - 已退）
           </div>
-        </template>
-
-        <template v-else-if="actionType === 'EXCHANGE'">
           <Alert
             type="info"
             show-icon
-            message="将按原订单商品生成一张换货单（同款换货）；完整换货流转请走售后单：审核通过生成免支付换货单，确认收到退货后换货发货。"
+            :message="
+              actionType === 'RETURN'
+                ? '将生成「退货退款」售后单，订单置为退款中；审核、要求寄回、确认收货与实际退款请到「售后单」页完成。'
+                : '将生成「仅退款」售后单，订单置为退款中；审核与实际退款请到「售后单」页完成，本操作不会直接出款。'
+            "
+          />
+        </template>
+
+        <template v-else-if="actionType === 'EXCHANGE'">
+          <Form.Item label="原因类型">
+            <Select
+              v-model:value="actionForm.reasonType"
+              :options="REASON_TYPE_OPTIONS"
+            />
+          </Form.Item>
+          <Form.Item label="申请原因">
+            <Input v-model:value="actionForm.reason" placeholder="选填" />
+          </Form.Item>
+          <Alert
+            type="info"
+            show-icon
+            message="将生成「换货」售后单，并同时生成一张 0 元免支付换货单；审核、要求寄回、确认收货与换货发货请到「售后单」页完成。"
           />
         </template>
 

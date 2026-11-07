@@ -13,6 +13,7 @@ import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -27,9 +28,9 @@ import java.util.Optional;
  * <p>
  * 换货不改变金额，交付物是一张「免支付换货单」：
  * <ul>
- *     <li>审核通过时（{@link #approvePatch}）按售后明细的 {@code exchangeSkuId / exchangeQuantity}
- *         （为空则同款同数量）生成 0 元换货单，单号随审核写入 {@code exchange_order_no}，
- *         此时换货单仍是待支付、不触发履约；</li>
+ *     <li>0 元换货单由订单动作 {@code EXCHANGE} 在申请换货时生成，单号随建单写入
+ *         {@code exchange_order_no}；审核阶段（{@link #approvePatch}）仅对未带单号的历史
+ *         / 手工申请补建，此时换货单仍是待支付、不触发履约；</li>
  *     <li>确认收到退货后由 {@link ExchangeSendAfterSaleProcessor} 调用
  *         {@link #activateExchangeOrder} 把 0 元换货单确认为已支付，
  *         由既有 {@code ORDER_UPSERTED → FulfillExecutor} 链路自动发出新货，售后单随即完成。</li>
@@ -48,11 +49,16 @@ public class ExchangeAfterSaleFlow implements AfterSaleTypeFlow {
         return OrderAfterSale.Type.EXCHANGE;
     }
 
-    /** 审核写入时追加换货单号，与审核状态在同一次 upsert 中落库。 */
+    /**
+     * 换货单由订单动作 {@code EXCHANGE} 在建售后单时预生成并写入 {@code exchangeOrderNo}。
+     * 这里只对历史 / 手工 APPLY（未带换货单号）的售后单补建，避免重复生成新订单。
+     */
     @Override
     public OrderAfterSale approvePatch(ProcessContext context, AfterSaleDTO afterSale) {
         OrderAfterSale patch = AfterSaleTypeFlow.super.approvePatch(context, afterSale);
-        patch.setExchangeOrderNo(createExchangeOrder(context, afterSale));
+        if (StringUtils.isBlank(afterSale.getExchangeOrderNo())) {
+            patch.setExchangeOrderNo(createExchangeOrder(context, afterSale));
+        }
         return patch;
     }
 
@@ -81,7 +87,7 @@ public class ExchangeAfterSaleFlow implements AfterSaleTypeFlow {
         }).toList();
 
         OrderProcessor.ProcessResult result = orderService.process(OrderService.ProcessReq.builder()
-                .action(OrderProcessor.Action.EXCHANGE)
+                .action(OrderProcessor.Action.EXCHANGE_CREATE)
                 .id(afterSale.getOrderId())
                 .params(Map.of(
                         "items", exchangeItems,

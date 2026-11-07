@@ -25,10 +25,12 @@ import {
   Button,
   Card,
   Checkbox,
+  Col,
   Form,
   Input,
   InputNumber,
   message,
+  Row,
   Select,
   Space,
   Spin,
@@ -637,55 +639,76 @@ loadOptions();
         <Spin :spinning="saving">
           <Form
             ref="formRef"
-            class="max-w-[560px]"
-            :label-col="{ span: 6 }"
+            class="max-w-[640px]"
+            :label-col="{ span: 4 }"
             :model="form"
             :rules="editRules"
-            :wrapper-col="{ span: 18 }"
+            :wrapper-col="{ span: 20 }"
           >
             <Form.Item label="会员" name="memberId">
-              <MemberSelect v-model:value="form.memberId" />
+              <div class="max-w-[340px]">
+                <MemberSelect v-model:value="form.memberId" />
+              </div>
             </Form.Item>
-            <Form.Item label="商户" name="merchantId">
-              <Select
-                v-model:value="form.merchantId"
-                :options="merchantOptions"
-                allow-clear
-                :filter-option="true"
-                placeholder="选择归属商户"
-                show-search
-              />
-            </Form.Item>
-            <Form.Item label="门店" name="storeId">
-              <Select
-                v-model:value="form.storeId"
-                :options="storeOptions"
-                :disabled="!form.merchantId"
-                allow-clear
-                :filter-option="true"
-                placeholder="选择履约门店（先选商户）"
-                show-search
-              />
-            </Form.Item>
+            <Row :gutter="16">
+              <Col :span="12">
+                <Form.Item
+                  :label-col="{ span: 8 }"
+                  :wrapper-col="{ span: 16 }"
+                  label="商户"
+                  name="merchantId"
+                >
+                  <Select
+                    v-model:value="form.merchantId"
+                    :options="merchantOptions"
+                    allow-clear
+                    :filter-option="true"
+                    placeholder="选择商户"
+                    show-search
+                  />
+                </Form.Item>
+              </Col>
+              <Col :span="12">
+                <Form.Item
+                  :label-col="{ span: 8 }"
+                  :wrapper-col="{ span: 16 }"
+                  label="门店"
+                  name="storeId"
+                >
+                  <Select
+                    v-model:value="form.storeId"
+                    :options="storeOptions"
+                    :disabled="!form.merchantId"
+                    allow-clear
+                    :filter-option="true"
+                    placeholder="选择门店（先选商户）"
+                    show-search
+                  />
+                </Form.Item>
+              </Col>
+            </Row>
             <Form.Item
               v-if="needLogistics"
-              :label="requireAddress ? '收货地址（必填）' : '收货地址（选填）'"
+              :required="requireAddress"
+              label="收货地址"
             >
               <Select
                 v-model:value="form.receiverAddressId"
                 :options="addressOptions"
                 :disabled="!form.memberId"
                 allow-clear
+                class="max-w-[340px]"
                 placeholder="选择该会员的收货地址"
                 show-search
               />
-              <div class="mt-1 text-xs text-muted-foreground">
+              <div class="mt-1 max-w-[340px] text-xs text-muted-foreground">
                 选择地址后新加入的商品默认快递发货；已有商品可在购物车中逐行调整履约方式。快递发货必须选择收货地址。
               </div>
             </Form.Item>
             <Form.Item label="买家留言">
               <Input
                 v-model:value="form.buyerRemark"
+                class="max-w-[340px]"
                 placeholder="选填，买家下单备注"
               />
             </Form.Item>

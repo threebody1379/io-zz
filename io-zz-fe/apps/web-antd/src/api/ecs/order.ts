@@ -64,14 +64,20 @@ export type OrderCurrency = 'CNY';
 /** 订单特性（对应后端 Order.Feature） */
 export type OrderFeature = 'ABNORMAL' | 'RECONCILED';
 
-/** 订单动作（对应后端 OrderProcessor.Action） */
+/**
+ * 订单动作（对应后端 OrderProcessor.Action）。
+ * 逆向动作 CANCEL / REFUND / RETURN / EXCHANGE 只负责创建售后单 + 修改订单本身，
+ * 售后单的审核、实际退款、换货发货走 processAfterSaleApi。
+ * EXCHANGE_CREATE 是后端内部动作，不暴露给前端。
+ */
 export type OrderAction =
   | 'CANCEL'
   | 'CREATE'
   | 'EXCHANGE'
   | 'PAY'
   | 'QUERY'
-  | 'REFUND';
+  | 'REFUND'
+  | 'RETURN';
 
 /** 支付方式（对应后端 OrderPayment.PayMethod，组合支付时按方式拆多条收款记录） */
 export type OrderPaymentMethod =
@@ -339,7 +345,7 @@ export interface OrderProcessParams {
   id?: number;
   /** 订单号（与 id 二选一，建单无需传） */
   orderNo?: string;
-  /** 其余动作参数（memberId / merchantId / storeId / receiverAddressId / items（含行级 deliveryType）/ buyerRemark / reason / channelCode / refundAmount / clientIp 等）平铺在 body 顶层 */
+  /** 其余动作参数（reasonType / reason / refundAmount / exchangeSkuId / items / channelCode 等）平铺在 body 顶层 */
   [key: string]: unknown;
 }
 
@@ -525,7 +531,7 @@ export async function getOrderDetailApi(id: number) {
   return requestClient.post<OrderDTO>('/ecs/order/detail', { id });
 }
 
-/** 订单动作（下单 / 发起支付 / 取消 / 发起退款 / 换货） */
+/** 订单动作（下单 / 发起支付 / 取消 / 逆向售后申请） */
 export async function processOrderApi(params: OrderProcessParams) {
   return requestClient.post<OrderProcessResult>('/ecs/order/process', params);
 }

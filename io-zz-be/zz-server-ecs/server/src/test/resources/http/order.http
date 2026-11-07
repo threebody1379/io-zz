@@ -101,7 +101,8 @@ Authorization: Raw {}
   "amount": 30.00
 }
 
-### 取消订单（action=CANCEL：仅待支付 / 部分支付可取消，同时关闭未支付的支付单并写 order_log）
+### 取消订单（action=CANCEL：仅待支付 / 部分支付可取消；关闭未支付支付单、生成 CANCEL 售后单(APPLYING)、订单置 CANCELLED）
+### 售后单的审核 / 实际退款统一走 /order/after-sale/process，本动作不再自动推进
 POST {{host}}/order/process
 Accept: application/json
 Content-Type: application/json
@@ -110,7 +111,8 @@ Authorization: Raw {}
 {
   "action": "CANCEL",
   "orderNo": "OD1810000000000000001",
-  "reason": "不想要了"
+  "reason": "不想要了",
+  "reasonType": "NOT_WANT"
 }
 
 ### 主动查单（action=QUERY：把订单关联支付单状态与支付中心对齐并补回写，解决回调丢失 / 事件延迟）
@@ -124,7 +126,8 @@ Authorization: Raw {}
   "orderNo": "OD1810000000000000001"
 }
 
-### 发起退款（action=REFUND：对订单已收款向支付中心发起退款，订单置 REFUNDING；refundAmount 不传默认退全单剩余可退额度）
+### 申请仅退款（action=REFUND：生成 REFUND 售后单 + 订单置 REFUNDING；不直接出款，审核 / 实际退款在售后单动作层）
+### refundAmount 不传默认整单剩余可退额度；返回的 data.afterSaleNo / afterSaleId 用于后续售后动作
 POST {{host}}/order/process
 Accept: application/json
 Content-Type: application/json
@@ -133,22 +136,37 @@ Authorization: Raw {}
 {
   "action": "REFUND",
   "orderNo": "OD1810000000000000001",
-  "reason": "用户申请退款",
+  "reason": "用户申请仅退款",
+  "reasonType": "NOT_WANT",
   "refundAmount": 64.00
 }
 
-### 更新订单（单号 / 商户 / 会员 / 类型不可变；items 传 null 表示不动明细）
-POST {{host}}/order/upsert
+### 申请退货退款（action=RETURN：生成 RETURN_REFUND 售后单 + 订单置 REFUNDING；寄回 / 实际退款在售后单动作层）
+POST {{host}}/order/process
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
 
 {
-  "id": 1,
-  "status": "PAID",
-  "payStatus": "PAID",
-  "payTime": "2026-11-03T10:20:00",
-  "sellerRemark": "已电话确认"
+  "action": "RETURN",
+  "orderNo": "OD1810000000000000001",
+  "reason": "质量问题",
+  "reasonType": "QUALITY",
+  "refundAmount": 64.00
+}
+
+### 申请换货（action=EXCHANGE：生成 EXCHANGE 售后单 + 0 元免支付换货单；审核 / 寄回 / 换货发货在售后单动作层）
+### 不传 exchangeSkuId 为同款同数量换货；返回的 data.exchangeOrderNo 即新生成的换货单号
+POST {{host}}/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "EXCHANGE",
+  "orderNo": "OD1810000000000000001",
+  "reason": "尺码不符",
+  "reasonType": "SIZE"
 }
 
 ### 订单分页（按下单时间倒序，含门店名称回填）

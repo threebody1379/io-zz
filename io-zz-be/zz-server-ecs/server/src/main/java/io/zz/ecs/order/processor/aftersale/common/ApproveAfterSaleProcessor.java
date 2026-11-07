@@ -12,7 +12,8 @@ import org.springframework.stereotype.Component;
  * 审核通过（通用动作）：APPLYING → APPROVED，回写审核人 / 审核时间 / 备注。
  * <p>
  * 类型差异不在本类里分支，统一交给 {@link AfterSaleTypeFlows} 找到的流程：
- * 取消流程负责未付款自动完成，换货流程负责生成免支付换货单并追加 {@code exchangeOrderNo}。
+ * 取消流程负责未付款自动完成；换货流程只对未带 {@code exchangeOrderNo} 的历史 / 手工申请补建免支付换货单
+ * （订单动作 {@code EXCHANGE} 已在申请时预生成）。
  */
 @Component
 @RequiredArgsConstructor

@@ -1,11 +1,13 @@
 package io.zz.ecs.order.processor.order;
 
 import io.zz.ecs.order.processor.order.impl.CancelOrderProcessor;
+import io.zz.ecs.order.processor.order.impl.CreateExchangeOrderProcessor;
 import io.zz.ecs.order.processor.order.impl.CreateOrderProcessor;
 import io.zz.ecs.order.processor.order.impl.ExchangeOrderProcessor;
 import io.zz.ecs.order.processor.order.impl.OrderPrepayProcessor;
 import io.zz.ecs.order.processor.order.impl.QueryOrderProcessor;
 import io.zz.ecs.order.processor.order.impl.RefundOrderProcessor;
+import io.zz.ecs.order.processor.order.impl.ReturnOrderProcessor;
 import io.zz.ecs.order.service.OrderService;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.json.JsonUtil;
@@ -24,7 +26,11 @@ import java.util.Optional;
  * 订单动作处理器：每个 Action 一个 @Component，由 {@link OrderService#process} 按 Action 分发。
  * <p>
  * 与支付中心 {@code io.zz.ecs.pay.processor.PayOrderProcessor} 同一套范式，只承载「外部主动发起」的动作
- * （下单 / 发起支付，后续的取消 / 关单 / 发货 / 退款回写按同一模式扩展）。
+ * （下单 / 发起支付 / 逆向申请）。
+ * <p>
+ * 逆向动作（取消 / 仅退款 / 退货退款 / 换货）的职责边界：本层只创建对应类型的售后单（APPLYING）
+ * 并修改订单本身（状态 / 换货单 / 订单日志）；售后单的审核、寄回、实际退款、换货发货与撤销
+ * 全部由 {@code OrderAfterSaleProcessor} 推进，订单动作不再代劳，也不直接调用支付中心退款。
  * <p>
  * 统一约定：
  * <ul>
@@ -81,14 +87,18 @@ public interface OrderProcessor {
         CREATE("下单", CreateOrderProcessor.class, false),
         /** 发起支付：按订单待付金额（或本次金额）建支付单并向渠道下单（现金渠道即收款） */
         PAY("发起支付", OrderPrepayProcessor.class, true),
-        /** 取消订单：仅未付齐的订单可取消，同时关闭未支付的支付单 */
+        /** 取消订单：仅未付齐的订单可取消，生成 CANCEL 售后单并置订单 CANCELLED */
         CANCEL("取消订单", CancelOrderProcessor.class, true),
         /** 主动查单：同步支付中心状态并补回写，解决回调丢失 / 事件延迟 */
         QUERY("主动查单", QueryOrderProcessor.class, true),
-        /** 发起退款：对订单已收款发起支付侧退款，订单置 REFUNDING，退款成功由事件回写 */
-        REFUND("发起退款", RefundOrderProcessor.class, true),
-        /** 换货：由原订单生成换货单（新订单）；售后换货传 free=true 生成 0 元免支付单，流转由售后动作层推进 */
-        EXCHANGE("换货", ExchangeOrderProcessor.class, true),
+        /** 仅退款申请：生成 REFUND 售后单并置订单 REFUNDING，实际出款由售后动作层 REFUND 完成 */
+        REFUND("申请仅退款", RefundOrderProcessor.class, true),
+        /** 退货退款申请：生成 RETURN_REFUND 售后单并置订单 REFUNDING，寄回 / 退款由售后动作层推进 */
+        RETURN("申请退货退款", ReturnOrderProcessor.class, true),
+        /** 换货申请：生成 EXCHANGE 售后单 + 0 元免支付换货单，审核 / 发货由售后动作层推进 */
+        EXCHANGE("申请换货", ExchangeOrderProcessor.class, true),
+        /** 内部动作：只生成换货单（新订单），供换货申请与售后审核复用，不创建售后单 */
+        EXCHANGE_CREATE("生成换货单", CreateExchangeOrderProcessor.class, true),
         ;
 
         private final String desc;

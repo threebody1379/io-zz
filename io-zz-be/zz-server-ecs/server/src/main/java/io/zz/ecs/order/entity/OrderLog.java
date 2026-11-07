@@ -94,6 +94,7 @@ public class OrderLog extends UpsertEntity {
         UPDATE("信息变更"),
         REMARK("备注"),
         // —— 售后单动作 ——
+        AFTER_SALE_APPLY("申请售后"),
         APPROVE("售后审核通过"),
         REJECT("售后审核拒绝"),
         RETURN_SHIP("买家寄回"),

@@ -89,8 +89,9 @@ Authorization: Raw {}
   ]
 }
 
-### 审核通过（APPLYING → APPROVED；换货同时生成免支付换货单并回写 exchangeOrderNo）
+### 审核通过（APPLYING → APPROVED；订单动作 / 手工申请建出的售后单都从这里开始推进）
 ### 取消订单未付款时自动完成，已付款停在 APPROVED 等 REFUND；仅退款 / 退货退款停在 APPROVED
+### 换货单由订单动作 EXCHANGE 预生成并回写 exchangeOrderNo，仅历史 / 手工申请在此补建
 POST {{host}}/order/after-sale/process
 Accept: application/json
 Content-Type: application/json
