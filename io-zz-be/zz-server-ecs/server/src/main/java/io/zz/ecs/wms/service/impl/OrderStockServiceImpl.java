@@ -8,6 +8,7 @@ import io.zz.ecs.wms.entity.StockRecord.StockBizType;
 import io.zz.ecs.wms.processor.InventoryProcessor;
 import io.zz.ecs.wms.service.InventoryService;
 import io.zz.ecs.wms.service.OrderStockService;
+import io.zz.ecs.wms.service.StockRecordService;
 import io.zz.ecs.wms.service.WarehouseService;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
@@ -36,6 +37,7 @@ public class OrderStockServiceImpl implements OrderStockService {
 
     private final WarehouseService warehouseService;
     private final InventoryService inventoryService;
+    private final StockRecordService stockRecordService;
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
@@ -90,14 +92,42 @@ public class OrderStockServiceImpl implements OrderStockService {
                 continue;
             }
             ensureInventory(wh, item);
+            // 是否已发货：有 ORDER_SHIP 流水才算真正出库，否则本次退款为「未发货仅退订」
+            // （注意：事件 oldValue 是 REFUNDING 而非 SHIPPED，故以流水历史判定，不可依赖状态迁移）
+            boolean shipped = stockRecordService.existsByBiz(wh.getId(), item.getSkuId(),
+                    StockBizType.ORDER_SHIP, order.getOrderNo());
+            InventoryProcessor.Action action = shipped ? InventoryProcessor.Action.RETURN_IN : InventoryProcessor.Action.ORDER_RELEASE;
+            StockBizType bizType = shipped ? StockBizType.RETURN_IN : StockBizType.ORDER_RELEASE;
             inventoryService.process(InventoryService.ProcessReq.builder()
                     .warehouseId(wh.getId())
                     .skuId(item.getSkuId())
-                    .action(InventoryProcessor.Action.RETURN_IN)
-                    .bizType(StockBizType.RETURN_IN)
+                    .action(action)
+                    .bizType(bizType)
                     .bizNo(order.getOrderNo())
                     .qty(BigDecimal.valueOf(item.getQuantity()))
-                    .summary("退款退货入库")
+                    .summary(shipped ? "退款退货入库" : "退款释放占用")
+                    .operator(WebOperator.SYS)
+                    .build());
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Throwable.class)
+    public void handleOrderReleased(OrderDTO order) {
+        WarehouseService.WarehouseDTO wh = resolveDefaultWarehouse(order.getOrgId());
+        for (OrderItem item : order.getItems()) {
+            if (!isPhysical(item)) {
+                continue;
+            }
+            // 释放仅对"已占用且未发货"的库存有意义：不预建台账（占用失败时自然无锁定可释放）
+            inventoryService.process(InventoryService.ProcessReq.builder()
+                    .warehouseId(wh.getId())
+                    .skuId(item.getSkuId())
+                    .action(InventoryProcessor.Action.ORDER_RELEASE)
+                    .bizType(StockBizType.ORDER_RELEASE)
+                    .bizNo(order.getOrderNo())
+                    .qty(BigDecimal.valueOf(item.getQuantity()))
+                    .summary("取消/关闭释放占用")
                     .operator(WebOperator.SYS)
                     .build());
         }

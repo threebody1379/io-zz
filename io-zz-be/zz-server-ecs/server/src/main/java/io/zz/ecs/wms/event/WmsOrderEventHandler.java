@@ -38,13 +38,20 @@ public class WmsOrderEventHandler {
         if (newValue == null) {
             return;
         }
+        Order.Status ns = newValue.getStatus();
+        Order.Status os = oldValue == null ? null : oldValue.getStatus();
         try {
-            if (newValue.getStatus() == Order.Status.PAID && (oldValue == null || oldValue.getStatus() != Order.Status.PAID)) {
+            if (ns == Order.Status.PAID && os != Order.Status.PAID) {
                 orderStockService.handleOrderPaid(newValue);
-            } else if (newValue.getStatus() == Order.Status.SHIPPED && (oldValue == null || oldValue.getStatus() != Order.Status.SHIPPED)) {
+            } else if (ns == Order.Status.SHIPPED && os != Order.Status.SHIPPED) {
                 orderStockService.handleOrderShipped(newValue);
-            } else if (newValue.getStatus() == Order.Status.REFUNDED && (oldValue == null || oldValue.getStatus() != Order.Status.REFUNDED)) {
+            } else if (ns == Order.Status.REFUNDED && os != Order.Status.REFUNDED) {
+                // 退款：退货入库 or 释放占用 由 OrderStockService 按是否已有发货流水决定
                 orderStockService.handleOrderRefunded(newValue);
+            } else if ((ns == Order.Status.CANCELLED || ns == Order.Status.CLOSED)
+                    && (os == Order.Status.PAID || os == Order.Status.FULFILLING)) {
+                // 防御：异常流程在已支付态被取消/关闭时，释放占用（状态机正常不会走到，避免库存锁死）
+                orderStockService.handleOrderReleased(newValue);
             }
         } catch (Exception e) {
             // 库存联动失败不应阻断订单事件链路；记录日志以便补偿
