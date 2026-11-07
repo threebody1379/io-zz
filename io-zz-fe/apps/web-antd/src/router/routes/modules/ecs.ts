@@ -202,6 +202,24 @@ const ecsRoutes: RouteRecordRaw[] = [
     name: 'EcsWmsStockRecord',
     path: '/ecs/wms/stock-record',
   },
+  {
+    component: () => import('#/views/ecs/tms/supplier/index.vue'),
+    meta: {
+      icon: 'lucide:truck',
+      title: '承运商管理',
+    },
+    name: 'EcsTmsSupplier',
+    path: '/ecs/tms/supplier',
+  },
+  {
+    component: () => import('#/views/ecs/tms/express-order/index.vue'),
+    meta: {
+      icon: 'lucide:package-search',
+      title: '物流单管理',
+    },
+    name: 'EcsTmsExpressOrder',
+    path: '/ecs/tms/express-order',
+  },
 ];
 
 export default ecsRoutes;

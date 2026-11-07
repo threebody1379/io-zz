@@ -21,6 +21,8 @@ export * from './pay-channel';
 export * from './pay-order';
 export * from './pay-refund';
 export * from './store';
+export * from './tms-express-order';
+export * from './tms-supplier';
 export * from './wms-inventory';
 export * from './wms-stock-record';
 export * from './wms-warehouse';
