@@ -8,6 +8,7 @@ import io.zz.ecs.merchant.entity.Merchant;
 import io.zz.ecs.merchant.entity.MerchantStore;
 import io.zz.ecs.merchant.service.MerchantService;
 import io.zz.ecs.merchant.service.MerchantStoreService;
+import io.zz.ecs.cart.service.CartItemService;
 import io.zz.ecs.tms.entity.LogisticsSupplier;
 import io.zz.ecs.order.entity.Order;
 import io.zz.ecs.order.entity.OrderItem;
@@ -22,9 +23,11 @@ import io.zz.support.common.exception.Zssert;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import org.springframework.util.CollectionUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -88,21 +91,47 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
     private final MerchantService merchantService;
     private final MerchantStoreService merchantStoreService;
     private final MemberAddressService memberAddressService;
+    private final CartItemService cartItemService;
 
     public CreateOrderProcessor(OrderService orderService, OrderLogService orderLogService,
                                 SkuService skuService, MerchantService merchantService,
-                                MerchantStoreService merchantStoreService, MemberAddressService memberAddressService) {
+                                MerchantStoreService merchantStoreService, MemberAddressService memberAddressService,
+                                CartItemService cartItemService) {
         super(orderService, orderLogService);
         this.skuService = skuService;
         this.merchantService = merchantService;
         this.merchantStoreService = merchantStoreService;
         this.memberAddressService = memberAddressService;
+        this.cartItemService = cartItemService;
     }
 
     @Override
     public ProcessResult process(ProcessContext context) {
         context.check();
         Param param = context.params(Param.class);
+
+        // 购物车下单：从购物车解析商品（仅已勾选项），下单成功后清空对应项；传 cartItemIds 时忽略 items
+        List<Long> checkedOutCartItemIds = null;
+        if (!CollectionUtils.isEmpty(param.getCartItemIds())) {
+            List<CartItemService.CartItemDTO> cartItems = cartItemService.list(CartItemService.ListReq.builder()
+                            .ids(new HashSet<>(param.getCartItemIds()))
+                            .memberId(param.getMemberId())
+                            .storeId(param.getStoreId())
+                            .selected(true)
+                            .limitSize(param.getCartItemIds().size())
+                            .build());
+            Zssert.check(cartItems.size() == param.getCartItemIds().size(),
+                    ResultCode.INVALID_PARAMS, "购物车项不存在、未勾选或不属于当前会员/门店");
+            param.setItems(cartItems.stream().map(ci -> {
+                Param.Item it = new Param.Item();
+                it.setSkuId(ci.getSkuId());
+                it.setQuantity(ci.getQuantity());
+                it.setDeliveryType(ci.getDeliveryType());
+                it.setRemark(ci.getRemark());
+                return it;
+            }).collect(Collectors.toList()));
+            checkedOutCartItemIds = param.getCartItemIds();
+        }
 
         Zssert.checkNonNull(param.getMemberId(), "会员不能为空");
         Zssert.checkNonNull(param.getMerchantId(), "商户不能为空");
@@ -266,6 +295,15 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
                 param.getMemberId(), param.getMerchantId(), param.getStoreId(),
                 Optional.ofNullable(created).map(Order::getOrderNo).orElse(null),
                 Optional.ofNullable(created).map(Order::getPayAmount).orElse(null));
+
+        // 购物车下单：清空已结算的购物车项（与下单同事务，下单失败整体回滚）
+        if (checkedOutCartItemIds != null) {
+            cartItemService.clear(CartItemService.ClearReq.builder()
+                    .memberId(param.getMemberId())
+                    .ids(checkedOutCartItemIds)
+                    .operator(context.getOperator())
+                    .build());
+        }
         return ProcessResult.success(created);
     }
 
@@ -295,6 +333,8 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
         private String buyerRemark;
         /** 下单商品（只传 skuId + quantity，同一 SKU 多行自动合并） */
         private List<Item> items;
+        /** 购物车项ID集合：传此字段时从购物车解析商品（下单成功后清空对应项），忽略 items */
+        private List<Long> cartItemIds;
 
         @Data
         public static class Item {
