@@ -29,6 +29,7 @@ import org.springframework.util.CollectionUtils;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -148,6 +149,27 @@ public class LogisticsSupplierServiceImpl extends ServiceImpl<LogisticsSupplierM
     @Override
     public Set<LogisticsSupplier.Type> supportedProviderTypes() {
         return logisticsProviderRegistry.supportedTypes();
+    }
+
+    @Override
+    public List<LogisticsSupplier.Type> enabledTypes() {
+        Set<LogisticsSupplier.Type> supported = logisticsProviderRegistry.supportedTypes();
+        // list 默认按 priority、id 升序；只认启用且适配器已装配的档案，租户隔离由查询插件负责
+        return list(ListReq.builder()
+                        .status(EnableEnum.ENABLE)
+                        .limitSize(200)
+                        .build())
+                .stream()
+                .map(LogisticsSupplier::getType)
+                .filter(Objects::nonNull)
+                .filter(supported::contains)
+                .distinct()
+                .toList();
+    }
+
+    @Override
+    public LogisticsSupplier.Type defaultType() {
+        return enabledTypes().stream().findFirst().orElse(LogisticsSupplier.Type.SF);
     }
 
     @Override

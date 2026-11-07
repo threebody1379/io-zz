@@ -72,8 +72,10 @@ public class ExpressFulfillProcessor implements FulfillProcessor {
         String deliverCode = context.deliverCode();
         LogisticsSupplier.Type type;
         try {
-            type = LogisticsSupplier.Type.valueOf(StringUtils.isBlank(deliverCode)
-                    ? LogisticsSupplier.Type.SF.name() : deliverCode);
+            // 存量 / 手工单可能没有交付编码：按启用且已装配的档案解析，而不是硬编码 SF
+            type = StringUtils.isBlank(deliverCode)
+                    ? logisticsSupplierService.defaultType()
+                    : LogisticsSupplier.Type.valueOf(deliverCode);
         } catch (IllegalArgumentException e) {
             throw ResultCode.INVALID_PARAMS.toException("快递履约批次[{}]承运商类型[{}]不支持",
                     bizNo, deliverCode);

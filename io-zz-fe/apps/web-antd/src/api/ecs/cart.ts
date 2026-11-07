@@ -2,7 +2,9 @@
 // 对接 ecs-server /ecs/cart/**
 // 约定：POST + JSON body；购物车按「会员 + 门店」隔离，是下单的唯一来源，
 // 下单时由 order /process action=CREATE 传 cartItemIds，后端解析并清空已结算项。
+import type { WebOption } from '../common';
 import type { OrderDeliveryType, OrderItemType } from './order';
+import type { TmsSupplierType } from './tms-supplier';
 
 import { requestClient } from '#/api/request';
 
@@ -33,6 +35,8 @@ export interface CartItemDTO {
   quantity?: number;
   /** 行级履约方式覆盖（空表示下单时按 SKU 能力与收货地址推导） */
   deliveryType?: OrderDeliveryType;
+  /** 行级承运商覆盖（空表示下单时按启用且已装配的供应商档案解析；仅快递行生效） */
+  supplierType?: TmsSupplierType;
   remark?: string;
   /** 特性位掩码 */
   feature?: number;
@@ -66,6 +70,8 @@ export interface CartUpsertParams {
   skuId?: number;
   quantity?: number;
   deliveryType?: OrderDeliveryType;
+  /** 行级承运商（仅快递行生效；不传表示按启用档案解析） */
+  supplierType?: TmsSupplierType;
   remark?: string;
 }
 
@@ -117,6 +123,9 @@ export interface CartSettleItemDTO {
   quantity?: number;
   amount?: number;
   deliveryType?: OrderDeliveryType;
+  /** 行级承运商 / 交付编码（与下单快照同口径） */
+  supplierType?: TmsSupplierType;
+  deliverCode?: string;
   remark?: string;
 }
 
@@ -163,4 +172,15 @@ export async function clearCartApi(params: CartClearParams) {
 /** 预结算（与下单同口径的应付金额预览） */
 export async function settleCartApi(params: CartSettleParams) {
   return requestClient.post<CartSettleDTO>('/ecs/cart/settle', params);
+}
+
+/**
+ * 购物车字典：supplierTypes 只含当前租户下启用且适配器已装配的承运商，
+ * 供下单页 / 购物车逐行选择，避免选出必然无法履约的类型。
+ */
+export async function getCartSupplierTypeOptionsApi() {
+  return requestClient.post<{ supplierTypes: WebOption[] }>(
+    '/ecs/cart/web-options',
+    {},
+  );
 }

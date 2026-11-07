@@ -9,7 +9,7 @@ Authorization: Raw {}
 
 ### 下单（action=CREATE：只传 skuId + quantity + 收货地址ID，商品 / 地址快照与金额全部由后端计算）
 ### 履约方式可在 items[].deliveryType 逐行指定，不传则按整单 deliveryType / 收货地址兜底；虚拟商品恒 VIRTUAL
-### 快递行可用 items[].supplierType 指定物流供应商类型（SF / MOCK，缺省 SF），写入 order_item.deliver_code
+### 快递行可用 items[].supplierType 指定物流供应商类型（SF / MOCK）；不指定时后端按「启用且适配器已装配」的 tms_supplier 档案解析（priority/id 升序），写入 order_item.deliver_code
 POST {{host}}/order/process
 Accept: application/json
 Content-Type: application/json

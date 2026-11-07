@@ -12,6 +12,7 @@ import type {
   MerchantStoreDTO,
   OrderCreateParams,
   OrderDeliveryType,
+  TmsSupplierType,
   WebOption,
 } from '#/api';
 
@@ -42,8 +43,10 @@ import {
   createOrderApi,
   getAvailableDeliveryTypesByType,
   getCartItemListApi,
+  getCartSupplierTypeOptionsApi,
   getGoodsSkuListApi,
   getGoodsSpuListApi,
+  getLogisticsSupplierListApi,
   getMemberAddressListApi,
   getMerchantListApi,
   getMerchantStoreListApi,
@@ -53,6 +56,7 @@ import {
   removeCartItemsApi,
   selectCartItemsApi,
   settleCartApi,
+  TMS_SUPPLIER_TYPE_OPTIONS,
   upsertCartItemApi,
 } from '#/api';
 
@@ -117,11 +121,13 @@ const pick = reactive<{
   remark?: string;
   skuId?: number;
   spuId?: number;
+  supplierType?: TmsSupplierType;
 }>({
   spuId: undefined,
   skuId: undefined,
   quantity: 1,
   deliveryType: undefined,
+  supplierType: undefined,
   remark: '',
 });
 
@@ -138,6 +144,11 @@ const deliveryTypeOptions = ref<WebOption[]>(ORDER_DELIVERY_TYPE_OPTIONS);
 
 /** 商品类型字典（含 ext.availableDeliveryTypes，映射由后端 Sku.ProductType 下发） */
 const itemTypeOptions = ref<WebOption[]>([]);
+
+/** 可用承运商（/ecs/cart/web-options，只含启用且已装配的档案） */
+const supplierTypeOptions = ref<
+  { label: string; value: TmsSupplierType }[]
+>([]);
 
 /** 购物车（按会员 + 门店从后端加载，勾选状态以服务端特性位为准） */
 const cartItems = ref<CartItemDTO[]>([]);
@@ -365,10 +376,49 @@ watch(
   },
 );
 
-/** SKU 选中：回填缺省履约方式 */
+/** SKU 选中：回填缺省履约方式与承运商 */
 function onSkuChange(value?: number) {
   pick.skuId = value;
   pick.deliveryType = defaultDeliveryType(value ? skuMap.get(value) : undefined);
+  pick.supplierType =
+    pick.deliveryType === 'EXPRESS'
+      ? supplierTypeOptions.value[0]?.value
+      : undefined;
+}
+
+/**
+ * 可用承运商：优先取 /cart/web-options 的 supplierTypes（后端重启后下发，含「已装配适配器」过滤）；
+ * 后端尚未重启时该字段缺失，退化为直接查启用档案，保证下拉立即可用。
+ */
+async function loadSupplierTypeOptions() {
+  const options = await getCartSupplierTypeOptionsApi().catch(() => null);
+  let types: { code: string; name?: string }[] = options?.supplierTypes ?? [];
+  if (types.length === 0) {
+    const suppliers = await getLogisticsSupplierListApi({
+      status: 'ENABLE',
+      limitSize: 200,
+    }).catch(() => []);
+    const codes = [
+      ...new Set(
+        suppliers
+          .map((e) => e.type)
+          .filter((t): t is TmsSupplierType => t === 'SF' || t === 'MOCK'),
+      ),
+    ];
+    types = codes.map(
+      (code) =>
+        TMS_SUPPLIER_TYPE_OPTIONS.find((e) => e.code === code) ?? {
+          code,
+          name: code,
+        },
+    );
+  }
+  supplierTypeOptions.value = types
+    .filter((e) => e.code === 'SF' || e.code === 'MOCK')
+    .map((e) => ({
+      label: e.name ?? e.code,
+      value: e.code as TmsSupplierType,
+    }));
 }
 
 /** 商品类型 / 履约方式字典（字典接口失败时由 API 层回退内置字典） */
@@ -386,6 +436,7 @@ async function loadOptions() {
     loadMerchantOptions(),
     loadDeliveryTypeOptions(),
     loadSpuOptions(),
+    loadSupplierTypeOptions(),
   ]);
 }
 
@@ -476,12 +527,17 @@ async function addToCart() {
       skuId: pick.skuId,
       quantity: pick.quantity,
       deliveryType: pick.deliveryType,
+      supplierType:
+        pick.deliveryType === 'EXPRESS'
+          ? (pick.supplierType ?? supplierTypeOptions.value[0]?.value)
+          : undefined,
       remark: pick.remark ? pick.remark.trim() : undefined,
     });
     message.success('已加入购物车');
     pick.skuId = undefined;
     pick.quantity = 1;
     pick.deliveryType = undefined;
+    pick.supplierType = undefined;
     pick.remark = '';
     await loadCart();
   } finally {
@@ -500,8 +556,15 @@ async function onSelectChange(row: CartItemDTO, selected: boolean) {
   }
 }
 
-/** 改数量 / 改履约方式：带 id 更新购物车该行 */
-async function updateCartRow(row: CartItemDTO, patch: { deliveryType?: OrderDeliveryType; quantity?: number; }) {
+/** 改数量 / 改履约方式 / 改承运商：带 id 更新购物车该行 */
+async function updateCartRow(
+  row: CartItemDTO,
+  patch: {
+    deliveryType?: OrderDeliveryType;
+    quantity?: number;
+    supplierType?: TmsSupplierType;
+  },
+) {
   if (!row.id || !form.memberId || !form.storeId) return;
   try {
     await upsertCartItemApi({
@@ -528,6 +591,13 @@ function onCartDeliveryTypeChange(row: CartItemDTO, value: OrderDeliveryType) {
   updateCartRow(row, { deliveryType: value });
 }
 
+function onCartSupplierTypeChange(
+  row: CartItemDTO,
+  value: TmsSupplierType,
+) {
+  updateCartRow(row, { supplierType: value });
+}
+
 async function removeCartRow(row: CartItemDTO) {
   if (!row.id || !form.memberId) return;
   try {
@@ -552,7 +622,7 @@ function formatMoney(value?: number) {
   return Number(value ?? 0).toFixed(2);
 }
 
-/** 购物车列（勾选 + 商品 + 数量 + 行级履约方式 + 小计） */
+/** 购物车列（勾选 + 商品 + 数量 + 行级履约方式 + 承运商 + 小计） */
 const cartColumns: TableColumnsType = [
   { dataIndex: 'selected', key: 'selected', title: '结算', width: 70 },
   { dataIndex: 'skuId', key: 'skuId', title: '商品', width: 260 },
@@ -562,6 +632,12 @@ const cartColumns: TableColumnsType = [
     dataIndex: 'deliveryType',
     key: 'deliveryType',
     title: '履约方式',
+    width: 160,
+  },
+  {
+    dataIndex: 'supplierType',
+    key: 'supplierType',
+    title: '承运商',
     width: 160,
   },
   { dataIndex: 'amount', key: 'amount', title: '小计', width: 110 },
@@ -581,6 +657,7 @@ function resetForm() {
   pick.skuId = undefined;
   pick.quantity = 1;
   pick.deliveryType = undefined;
+  pick.supplierType = undefined;
   pick.remark = '';
   cartItems.value = [];
   settleResult.value = null;
@@ -765,6 +842,16 @@ loadOptions();
               style="width: 100%"
             />
           </div>
+          <div class="w-[160px]">
+            <div class="mb-1 text-xs text-muted-foreground">承运商</div>
+            <Select
+              v-model:value="pick.supplierType"
+              :disabled="pick.deliveryType !== 'EXPRESS'"
+              :options="supplierTypeOptions"
+              placeholder="选择承运商"
+              style="width: 100%"
+            />
+          </div>
           <div class="min-w-[160px] flex-1">
             <div class="mb-1 text-xs text-muted-foreground">行备注</div>
             <Input v-model:value="pick.remark" placeholder="选填" />
@@ -796,7 +883,7 @@ loadOptions();
             :columns="cartColumns"
             :data-source="cartItems"
             :pagination="false"
-            :scroll="{ x: 960 }"
+            :scroll="{ x: 1120 }"
             row-key="id"
             size="small"
           >
@@ -851,6 +938,26 @@ loadOptions();
                       onCartDeliveryTypeChange(
                         record as CartItemDTO,
                         val as OrderDeliveryType,
+                      )
+                  "
+                />
+              </template>
+              <template v-if="column.key === 'supplierType'">
+                <Select
+                  :value="
+                    (record as CartItemDTO).supplierType ??
+                    supplierTypeOptions[0]?.value
+                  "
+                  :disabled="isVirtualCartRow(record as CartItemDTO)"
+                  :options="supplierTypeOptions"
+                  placeholder="按默认档案"
+                  size="small"
+                  style="width: 100%"
+                  @change="
+                    (val: unknown) =>
+                      onCartSupplierTypeChange(
+                        record as CartItemDTO,
+                        val as TmsSupplierType,
                       )
                   "
                 />

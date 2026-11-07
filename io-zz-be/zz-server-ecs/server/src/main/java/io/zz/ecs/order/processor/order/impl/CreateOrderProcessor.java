@@ -53,7 +53,8 @@ import java.util.stream.Collectors;
  * 订单不再提供整单履约方式，实物行未指定时按「有收货地址→EXPRESS，否则 PICKUP」再按 SKU 优先级推导。
  * 同一订单允许混合履约但不拆单，仍是一笔应付。
  * 交付编码口径：{@code deliver_code} 的编码域由行履约方式决定 —— VIRTUAL 为权益规则编码（SKU 快照），
- * EXPRESS 为物流供应商类型 name（对齐 {@code tms_supplier.type}，下单可按行指定，缺省 SF），其余为空串。
+ * EXPRESS 为物流供应商类型 name（对齐 {@code tms_supplier.type}，下单可按行指定；未指定时留空，
+ * 由 {@link OrderService#upsert} 按「启用且适配器已装配」的供应商档案解析），其余为空串。
  */
 @Slf4j
 @Component("orderCreateOrderProcessor")
@@ -127,6 +128,7 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
                 it.setSkuId(ci.getSkuId());
                 it.setQuantity(ci.getQuantity());
                 it.setDeliveryType(ci.getDeliveryType());
+                it.setSupplierType(ci.getSupplierType());
                 it.setRemark(ci.getRemark());
                 return it;
             }).collect(Collectors.toList()));
@@ -234,8 +236,9 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
             // 快递行的 deliver_code 记录承运商类型 name，履约建单时据此查 tms_supplier.type；
             // 自提 / 核销行无交付编码；虚拟行在上面的分支保留 SKU 的权益规则编码快照
             if (rowType == Sku.DeliveryType.EXPRESS) {
+                // 未指定承运商时留空，由 OrderService.upsert 统一解析默认档案，避免硬编码 SF 指向停用档案
                 item.setDeliverCode(Optional.ofNullable(supplierTypes.get(item.getSkuId()))
-                        .orElse(LogisticsSupplier.Type.SF).name());
+                        .map(LogisticsSupplier.Type::name).orElse(null));
             } else {
                 item.setDeliverCode("");
             }
@@ -344,7 +347,7 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
             private Integer quantity;
             /** 本行履约方式（可选；虚拟商品恒 VIRTUAL，实物行不允许 VIRTUAL） */
             private Sku.DeliveryType deliveryType;
-            /** 快递行指定的物流供应商类型（可选，缺省 SF；仅 deliveryType=EXPRESS 时生效） */
+            /** 快递行指定的物流供应商类型（可选；未指定时按启用且已装配的供应商档案解析；仅 deliveryType=EXPRESS 时生效） */
             private LogisticsSupplier.Type supplierType;
             /** 行备注 */
             private String remark;

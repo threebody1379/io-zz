@@ -14,7 +14,7 @@ import io.zz.ecs.goods.entity.Sku;
 import io.zz.ecs.goods.service.SkuService;
 import io.zz.ecs.member.core.entity.MemberAddress;
 import io.zz.ecs.member.core.service.MemberAddressService;
-import io.zz.ecs.tms.entity.LogisticsSupplier;
+import io.zz.ecs.tms.service.LogisticsSupplierService;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
@@ -57,6 +57,8 @@ public class CartItemServiceImpl extends ServiceImpl<CartItemMapper, CartItem> i
     private final BeanConverter beanConverter;
     private final SkuService skuService;
     private final MemberAddressService memberAddressService;
+    /** 预结算快递行按启用且适配器已装配的供应商档案解析默认承运商 */
+    private final LogisticsSupplierService logisticsSupplierService;
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
@@ -153,6 +155,12 @@ public class CartItemServiceImpl extends ServiceImpl<CartItemMapper, CartItem> i
         } else {
             q.isNull(CartItem::getDeliveryType);
         }
+        // 承运商不同的同款商品不合并，保证行级承运商在购物车里可见、可改
+        if (item.getSupplierType() != null) {
+            q.eq(CartItem::getSupplierType, item.getSupplierType());
+        } else {
+            q.isNull(CartItem::getSupplierType);
+        }
         return baseMapper.selectOne(q);
     }
 
@@ -239,9 +247,14 @@ public class CartItemServiceImpl extends ServiceImpl<CartItemMapper, CartItem> i
             Zssert.checkNonNull(sku, ResultCode.INVALID_PARAMS, "商品[{}]不存在或已下架", ci.getSkuId());
             Zssert.checkNonNull(sku.getPrice(), ResultCode.INVALID_PARAMS, "商品[{}]未设置售价", sku.getName());
             Sku.DeliveryType rowType = resolveDeliveryType(sku, ci.getDeliveryType(), addressDefault);
+            // 预结算与下单同口径：优先购物车行指定的承运商，未指定时按启用档案解析
+            var rowSupplier = rowType == Sku.DeliveryType.EXPRESS
+                    ? (ci.getSupplierType() != null ? ci.getSupplierType()
+                    : logisticsSupplierService.defaultType())
+                    : null;
             String deliverCode;
-            if (rowType == Sku.DeliveryType.EXPRESS) {
-                deliverCode = LogisticsSupplier.Type.SF.name();
+            if (rowSupplier != null) {
+                deliverCode = rowSupplier.name();
             } else if (rowType == Sku.DeliveryType.VIRTUAL) {
                 deliverCode = Optional.ofNullable(sku.getDeliverCode()).orElse("");
             } else {
@@ -260,6 +273,7 @@ public class CartItemServiceImpl extends ServiceImpl<CartItemMapper, CartItem> i
                     .quantity(ci.getQuantity())
                     .amount(amount)
                     .deliveryType(rowType)
+                    .supplierType(rowSupplier)
                     .deliverCode(deliverCode)
                     .remark(ci.getRemark())
                     .build();

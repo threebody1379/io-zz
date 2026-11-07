@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import io.zz.ecs.cart.entity.CartItem;
 import io.zz.ecs.goods.entity.Sku;
+import io.zz.ecs.tms.entity.LogisticsSupplier;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.req.IPageReq;
 import io.zz.support.dao.support.mysql.QueryWrapperHelper;
@@ -226,6 +227,8 @@ public interface CartItemService {
         Integer quantity;
         BigDecimal amount;
         Sku.DeliveryType deliveryType;
+        /** 行级承运商覆盖（空表示按启用档案解析） */
+        LogisticsSupplier.Type supplierType;
         String deliverCode;
         String remark;
     }

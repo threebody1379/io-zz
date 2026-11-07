@@ -24,6 +24,7 @@ import io.zz.ecs.order.processor.order.OrderProcessor;
 import io.zz.ecs.order.service.BeanConverter;
 import io.zz.ecs.order.service.OrderService;
 import io.zz.ecs.tms.entity.LogisticsSupplier;
+import io.zz.ecs.tms.service.LogisticsSupplierService;
 import io.zz.support.common.enums.Currency;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
@@ -71,6 +72,8 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     private final OrderPaymentMapper orderPaymentMapper;
     private final MerchantMapper merchantMapper;
     private final MerchantStoreMapper merchantStoreMapper;
+    /** 快递行未指定承运商时，按启用且适配器已装配的供应商档案解析默认类型 */
+    private final LogisticsSupplierService logisticsSupplierService;
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
@@ -435,11 +438,14 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     }
 
     /**
-     * 快递行交付编码归一：存 {@code tms_supplier.type} 的枚举 name（SF / MOCK），缺省 SF。
+     * 快递行交付编码归一：存 {@code tms_supplier.type} 的枚举 name（SF / MOCK）；
+     * 未指定时取当前租户下启用且适配器已装配的承运商（见 {@link LogisticsSupplierService#defaultType()}），
+     * 不再硬编码 SF，避免停用 / 未装配的档案让支付后的快递订单卡在履约。
      * 非法值在建单 / 追加明细时拒绝，避免履约建快递单时按类型找不到供应商档案。
      */
     private String normalizeExpressDeliverCode(String code) {
-        String value = StringUtils.isBlank(code) ? LogisticsSupplier.Type.SF.name() : code;
+        String value = StringUtils.isBlank(code)
+                ? logisticsSupplierService.defaultType().name() : code;
         try {
             return LogisticsSupplier.Type.valueOf(value).name();
         } catch (IllegalArgumentException e) {

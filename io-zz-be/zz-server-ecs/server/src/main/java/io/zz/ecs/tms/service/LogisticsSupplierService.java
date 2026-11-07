@@ -45,6 +45,21 @@ public interface LogisticsSupplierService {
      */
     Set<LogisticsSupplier.Type> supportedProviderTypes();
 
+    /**
+     * 当前租户下可用于自动履约的承运商类型（按 priority、id 升序去重）：
+     * 仅保留启用且适配器已装配的档案，供下单页下拉选项与默认承运商解析共用。
+     */
+    List<LogisticsSupplier.Type> enabledTypes();
+
+    /**
+     * 下单 / 预结算未指定承运商时的默认类型：取 {@link #enabledTypes()} 首项，
+     * 无可用档案时回落 SF，由履约侧给出明确报错。
+     * <p>
+     * 避免把缺省承运商硬编码为 SF：本地 / 联调环境通常只启用 MOCK，硬编码会让所有快递订单
+     * 在支付后履约建单时因「未配置启用的物流供应商」卡住。
+     */
+    LogisticsSupplier.Type defaultType();
+
     @Data
     @Builder
     @NoArgsConstructor

@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import io.zz.ecs.cart.entity.CartItem;
 import io.zz.ecs.cart.service.CartItemService;
 import io.zz.ecs.goods.entity.Sku;
+import io.zz.ecs.tms.entity.LogisticsSupplier;
+import io.zz.ecs.tms.service.LogisticsSupplierService;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
@@ -32,6 +34,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class CartItemController {
     private final CartItemService cartItemService;
+    private final LogisticsSupplierService logisticsSupplierService;
 
     @PostMapping("/web-options")
     public Map<String, Object> webOptions() {
@@ -41,7 +44,12 @@ public class CartItemController {
         List<WebOption> deliveryTypes = Arrays.stream(Sku.DeliveryType.values())
                 .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build())
                 .toList();
-        return Map.of("features", features, "deliveryTypes", deliveryTypes);
+        // 只下发当前租户下启用且适配器已装配的承运商，避免页面选出必然无法履约的类型
+        List<WebOption> supplierTypes = logisticsSupplierService.enabledTypes().stream()
+                .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build())
+                .toList();
+        return Map.of("features", features, "deliveryTypes", deliveryTypes,
+                "supplierTypes", supplierTypes);
     }
 
     @PostMapping("/page")
@@ -91,7 +99,7 @@ public class CartItemController {
         return cartItemService.stat(req);
     }
 
-    /** 加购 / 改购：无 id 按（会员,门店,商品,履约方式）去重累加，有 id 更新该行 */
+    /** 加购 / 改购：无 id 按（会员,门店,商品,履约方式,承运商）去重累加，有 id 更新该行 */
     @Data
     static class UpsertReq {
         Long id;
@@ -100,6 +108,8 @@ public class CartItemController {
         Long skuId;
         Integer quantity;
         Sku.DeliveryType deliveryType;
+        /** 行级承运商覆盖（可选，仅快递行生效；不传时由下单侧按启用档案解析） */
+        LogisticsSupplier.Type supplierType;
         String remark;
 
         public CartItemService.UpsertReq toReq(WebOperator operator) {
@@ -111,6 +121,7 @@ public class CartItemController {
                             .skuId(skuId)
                             .quantity(quantity)
                             .deliveryType(deliveryType)
+                            .supplierType(supplierType)
                             .remark(remark)
                             .build())
                     .scene("更新购物车")
