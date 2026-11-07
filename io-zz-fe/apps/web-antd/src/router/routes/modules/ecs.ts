@@ -175,6 +175,33 @@ const ecsRoutes: RouteRecordRaw[] = [
     name: 'EcsPayChannel',
     path: '/ecs/pay/channel',
   },
+  {
+    component: () => import('#/views/ecs/wms/warehouse/index.vue'),
+    meta: {
+      icon: 'lucide:warehouse',
+      title: '仓库管理',
+    },
+    name: 'EcsWmsWarehouse',
+    path: '/ecs/wms/warehouse',
+  },
+  {
+    component: () => import('#/views/ecs/wms/inventory/index.vue'),
+    meta: {
+      icon: 'lucide:boxes',
+      title: '商品库存',
+    },
+    name: 'EcsWmsInventory',
+    path: '/ecs/wms/inventory',
+  },
+  {
+    component: () => import('#/views/ecs/wms/stock-record/index.vue'),
+    meta: {
+      icon: 'lucide:arrow-left-right',
+      title: '出入库流水',
+    },
+    name: 'EcsWmsStockRecord',
+    path: '/ecs/wms/stock-record',
+  },
 ];
 
 export default ecsRoutes;
