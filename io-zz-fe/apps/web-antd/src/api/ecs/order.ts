@@ -368,8 +368,10 @@ export interface OrderCreateParams extends OrderProcessParams {
   receiverAddressId?: number;
   /** 买家留言 */
   buyerRemark?: string;
-  /** 下单商品（含行级履约方式；同一 SKU 多行后端合并数量，履约方式取首行） */
-  items: OrderCreateItemParams[];
+  /** 下单商品（含行级履约方式；同一 SKU 多行后端合并数量，履约方式取首行；与 cartItemIds 二选一） */
+  items?: OrderCreateItemParams[];
+  /** 购物车项ID集合：传此字段时后端从已勾选购物车项解析商品（下单成功后清空对应项），忽略 items */
+  cartItemIds?: number[];
 }
 
 /** 订单动作返回（对应后端 OrderProcessor.ProcessResult） */

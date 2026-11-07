@@ -31,7 +31,7 @@ public class CartItem extends UpsertTenantEntity {
     /** 会员ID（member.id） */
     private Long memberId;
 
-    /** 门店ID（merchant_store.id，同时作为租户隔离 tenant_id） */
+    /** 门店ID（merchant_store.id；租户隔离由 tenant_id 独立承担，不能用门店ID覆写） */
     private Long storeId;
 
     /** 商品SKU ID（goods_sku.id） */

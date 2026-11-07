@@ -28,6 +28,22 @@ import type { RouteRecordRaw } from 'vue-router';
  * - 退款单：简单列表 + 详情（含原支付订单信息），path=/ecs/pay/refund → views/ecs/pay/refund/index.vue
  * - 支付渠道：简单列表 + 按渠道类型动态参数表单，path=/ecs/pay/channel → views/ecs/pay/channel/index.vue
  */
+/**
+ * 收银台支付页：下单成功后按 name 跳转的隐藏页面。
+ * 生产环境 accessMode=backend，后端菜单不会下发该路由，需由 router/guard.ts 始终注册，
+ * 与 Profile / agent 隐藏页的处理保持一致。
+ */
+export const ecsOrderPayRoute: RouteRecordRaw = {
+  component: () => import('#/views/ecs/order/pay/index.vue'),
+  meta: {
+    hideInMenu: true,
+    icon: 'lucide:credit-card',
+    title: '订单支付',
+  },
+  name: 'EcsOrderPay',
+  path: '/ecs/order/pay',
+};
+
 const ecsRoutes: RouteRecordRaw[] = [
   {
     component: () => import('#/views/ecs/member/point-rule/index.vue'),
@@ -131,6 +147,7 @@ const ecsRoutes: RouteRecordRaw[] = [
     name: 'EcsOrderCreate',
     path: '/ecs/order/create',
   },
+  ecsOrderPayRoute,
   {
     component: () => import('#/views/ecs/order/after-sale/index.vue'),
     meta: {

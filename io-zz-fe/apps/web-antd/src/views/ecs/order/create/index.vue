@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import type { RuleObject } from 'ant-design-vue/es/form';
 import type { TableColumnsType } from 'ant-design-vue';
+import type { RuleObject } from 'ant-design-vue/es/form';
 
 import type {
+  CartItemDTO,
+  CartSettleDTO,
   GoodsSkuDTO,
+  GoodsSpuDTO,
   MemberAddressDTO,
   MerchantDTO,
   MerchantStoreDTO,
@@ -13,12 +16,15 @@ import type {
 } from '#/api';
 
 import { computed, reactive, ref, watch } from 'vue';
-
 import { useRouter } from 'vue-router';
 
+import { Page } from '@vben/common-ui';
+
 import {
+  Alert,
   Button,
   Card,
+  Checkbox,
   Form,
   Input,
   InputNumber,
@@ -29,34 +35,41 @@ import {
   Table,
 } from 'ant-design-vue';
 
-import { Page } from '@vben/common-ui';
-
 import {
+  clearCartApi,
   createOrderApi,
   getAvailableDeliveryTypesByType,
+  getCartItemListApi,
   getGoodsSkuListApi,
+  getGoodsSpuListApi,
   getMemberAddressListApi,
   getMerchantListApi,
   getMerchantStoreListApi,
   getOrderDeliveryTypeOptions,
   getOrderItemTypeOptions,
   ORDER_DELIVERY_TYPE_OPTIONS,
+  removeCartItemsApi,
+  selectCartItemsApi,
+  settleCartApi,
+  upsertCartItemApi,
 } from '#/api';
 
 import MemberSelect from '../../member/components/member-select.vue';
 
 const router = useRouter();
 
-/** 保存中状态 */
+/** 提交中 / 购物车加载中 / 加购中 */
 const saving = ref(false);
+const cartLoading = ref(false);
+const adding = ref(false);
 
 /** 主表单（金额不传，商品快照与金额由后端回查计算；商户 + 门店共同确定订单归属） */
 const form = reactive<{
+  buyerRemark?: string;
   memberId?: number;
   merchantId?: number;
-  storeId?: number;
   receiverAddressId?: number;
-  buyerRemark?: string;
+  storeId?: number;
 }>({
   memberId: undefined,
   merchantId: undefined,
@@ -92,25 +105,26 @@ const editRules: Record<string, RuleObject | RuleObject[]> = {
   ],
 };
 
-/** 可编辑明细：带内部 _key 避免 skuId 为空时 row-key 冲突 */
-type CreateItem = {
-  _key: number;
-  skuId?: number;
-  name?: string;
-  price?: number;
-  image?: string;
-  quantity: number;
-  /** 本行履约方式（行级权威，随下单提交） */
+/**
+ * 选货区：先按 SPU 过滤，再选择该 SPU 下的 SKU，最后加入购物车。
+ * 行级履约方式随加购一起落购物车，后端下单时按此值生成订单明细。
+ */
+const pick = reactive<{
   deliveryType?: OrderDeliveryType;
-  /** 是否手动选择过：手动选择后不再随收货地址重算缺省值 */
-  deliveryTypeTouched?: boolean;
+  quantity: number;
   remark?: string;
-};
-
-const items = ref<CreateItem[]>([]);
-let itemSeq = 0;
+  skuId?: number;
+  spuId?: number;
+}>({
+  spuId: undefined,
+  skuId: undefined,
+  quantity: 1,
+  deliveryType: undefined,
+  remark: '',
+});
 
 /** 商品 / 商户 / 门店 / 地址下拉选项 */
+const spuOptions = ref<{ label: string; value: number }[]>([]);
 const skuOptions = ref<{ label: string; value: number }[]>([]);
 const skuMap = new Map<number, GoodsSkuDTO>();
 const merchantOptions = ref<{ label: string; value: number }[]>([]);
@@ -123,20 +137,50 @@ const deliveryTypeOptions = ref<WebOption[]>(ORDER_DELIVERY_TYPE_OPTIONS);
 /** 商品类型字典（含 ext.availableDeliveryTypes，映射由后端 Sku.ProductType 下发） */
 const itemTypeOptions = ref<WebOption[]>([]);
 
-/** 前端预估金额（只读提示，最终以订单明细为准） */
-const estimateAmount = computed(() =>
-  items.value.reduce(
-    (sum, e) => sum + Number(e.price ?? 0) * Number(e.quantity ?? 0),
-    0,
-  ),
-);
+/** 购物车（按会员 + 门店从后端加载，勾选状态以服务端特性位为准） */
+const cartItems = ref<CartItemDTO[]>([]);
+const settleResult = ref<CartSettleDTO | null>(null);
 
 /**
- * 每行可选的履约方式：SKU 显式声明 deliveryMethods 优先，未声明则按商品类型的可用集合；
+ * 是否已勾选：优先用 DTO 的 selected（isSelected() 序列化），
+ * 未下发时按特性位兜底（CartItem.Feature.SELECTED = 1 << 0，与后端口径一致）。
+ */
+function isCartSelected(row: CartItemDTO) {
+  if (typeof row.selected === 'boolean') return row.selected;
+  return (Number(row.feature ?? 0) & 1) === 1;
+}
+
+/** 已勾选的购物车项：下单时作为 cartItemIds 提交 */
+const selectedCartIds = computed(() =>
+  cartItems.value
+    .filter((e) => isCartSelected(e) && e.id != null)
+    .map((e) => e.id as number),
+);
+
+/** 当前选中的 SKU（用于展示名称与售价） */
+const pickSku = computed(() =>
+  pick.skuId ? skuMap.get(pick.skuId) : undefined,
+);
+
+/** 预估应付：优先用 /cart/settle 的预结算结果，失败时按 SKU 售价本地估算 */
+const estimateAmount = computed(() => {
+  const backend = settleResult.value?.payAmount;
+  if (typeof backend === 'number') return backend;
+  return cartItems.value
+    .filter((e) => isCartSelected(e))
+    .reduce(
+      (sum, e) =>
+        sum +
+        Number(e.skuSummary?.price ?? 0) * Number(e.quantity ?? 0),
+      0,
+    );
+});
+
+/**
+ * SKU 可用履约方式：显式声明 deliveryMethods 优先，未声明则按商品类型的可用集合；
  * 商品类型集合同时作为声明的白名单（与后端 Sku.ProductType / SkuServiceImpl 同口径）。
  */
-function availableDeliveryTypes(row: CreateItem): OrderDeliveryType[] {
-  const sku = row.skuId ? skuMap.get(row.skuId) : undefined;
+function availableDeliveryTypesOf(sku?: GoodsSkuDTO): OrderDeliveryType[] {
   if (!sku) return [];
   const allowed = getAvailableDeliveryTypesByType(
     sku.type,
@@ -147,25 +191,32 @@ function availableDeliveryTypes(row: CreateItem): OrderDeliveryType[] {
   return [...new Set(declared)].filter((code) => allowSet.has(code));
 }
 
-/** 履约方式下拉选项（文案取字典，字典缺项时回退编码） */
-function deliveryOptionsOf(row: CreateItem) {
-  return availableDeliveryTypes(row).map((code) => ({
+/** 购物车行可用履约方式（SKU 概要由 /cart/list needSku 回填） */
+function cartDeliveryTypes(row: CartItemDTO): OrderDeliveryType[] {
+  const summary = row.skuSummary;
+  if (!summary) return [];
+  const allowed = getAvailableDeliveryTypesByType(
+    summary.itemType,
+    itemTypeOptions.value,
+  );
+  const declared = summary.deliveryMethods?.length
+    ? summary.deliveryMethods
+    : allowed;
+  const allowSet = new Set(allowed);
+  return [...new Set(declared)].filter((code) => allowSet.has(code));
+}
+
+/** 下拉选项（文案取字典，字典缺项时回退编码） */
+function deliveryOptions(codes: OrderDeliveryType[]) {
+  return codes.map((code) => ({
     label: deliveryTypeOptions.value.find((e) => e.code === code)?.name ?? code,
     value: code,
   }));
 }
 
-/** 虚拟商品行恒虚拟发货，下拉锁定 */
-function isVirtualRow(row: CreateItem) {
-  return row.skuId ? skuMap.get(row.skuId)?.type === 'VIRTUAL' : false;
-}
-
-/**
- * 缺省履约方式：与后端一致，优先「有收货地址→EXPRESS，否则 PICKUP」；
- * 不在可用集合内时取集合内最优先项（集合按 DeliveryType 优先级排序）。
- */
-function defaultDeliveryType(row: CreateItem): OrderDeliveryType | undefined {
-  const available = availableDeliveryTypes(row);
+/** 缺省履约方式：与后端一致，优先「有收货地址→EXPRESS，否则 PICKUP」 */
+function defaultDeliveryType(sku?: GoodsSkuDTO): OrderDeliveryType | undefined {
+  const available = availableDeliveryTypesOf(sku);
   if (available.length === 0) return undefined;
   const addressDefault: OrderDeliveryType = form.receiverAddressId
     ? 'EXPRESS'
@@ -173,57 +224,27 @@ function defaultDeliveryType(row: CreateItem): OrderDeliveryType | undefined {
   return available.includes(addressDefault) ? addressDefault : available[0];
 }
 
-/**
- * 是否存在支持快递发货的实物行：有则展示收货地址字段。
- * 只看 SKU 能力而非当前选中值，避免默认自提时无法先选择收货地址。
- */
+/** 虚拟商品行恒虚拟发货，下拉锁定 */
+function isVirtualCartRow(row: CartItemDTO) {
+  return row.skuSummary?.itemType === 'VIRTUAL';
+}
+
+/** 是否存在支持快递发货的已勾选实物行：有则展示收货地址字段 */
 const needLogistics = computed(() =>
-  items.value.some((e) => availableDeliveryTypes(e).includes('EXPRESS')),
+  cartItems.value.some(
+    (e) => isCartSelected(e) && cartDeliveryTypes(e).includes('EXPRESS'),
+  ),
 );
 
 /** 是否存在快递发货行：只要有，整单必须带收货地址（后端同样校验） */
 const requireAddress = computed(() =>
-  items.value.some((e) => e.deliveryType === 'EXPRESS'),
+  cartItems.value.some((e) => isCartSelected(e) && e.deliveryType === 'EXPRESS'),
 );
 
 /** 商品无需物流时清空已选地址，避免提交无效收货地址 */
 watch(needLogistics, (need) => {
   if (!need) form.receiverAddressId = undefined;
 });
-
-/**
- * 收货地址变化：仅重算未手动选择过的行，与后端缺省推导保持一致。
- * 选地址即默认快递发货，清空则默认门店自提；用户显式选择的行不受影响。
- */
-watch(
-  () => form.receiverAddressId,
-  () => {
-    items.value.forEach((row) => {
-      if (row.deliveryTypeTouched) return;
-      row.deliveryType = defaultDeliveryType(row);
-    });
-  },
-);
-
-function resetForm() {
-  form.memberId = undefined;
-  form.merchantId = undefined;
-  form.storeId = undefined;
-  form.receiverAddressId = undefined;
-  form.buyerRemark = '';
-  items.value = [];
-  addressOptions.value = [];
-  storeOptions.value = [];
-}
-
-function addItem() {
-  itemSeq += 1;
-  items.value.push({ _key: itemSeq, quantity: 1 });
-}
-
-function removeItem(index: number) {
-  items.value.splice(index, 1);
-}
 
 /** 商户下拉（默认加载启用商户） */
 async function loadMerchantOptions() {
@@ -258,13 +279,35 @@ async function loadStoreOptions(merchantId?: number) {
   }
 }
 
-/** 商品 SKU 搜索（按名称模糊，仅启用） */
-async function loadSkuOptions(keyword?: string) {
+/** SPU 下拉（按名称模糊，仅启用；后端模糊字段为 nameLike） */
+async function loadSpuOptions(keyword?: string) {
   try {
-    const list = await getGoodsSkuListApi({
-      name: keyword ? keyword.trim() : undefined,
+    const list = await getGoodsSpuListApi({
+      nameLike: keyword ? keyword.trim() : undefined,
       status: 'ENABLE',
       limitSize: 50,
+    });
+    spuOptions.value = list.map((e: GoodsSpuDTO) => ({
+      label: `${e.name}${e.code ? `（${e.code}）` : ''}`,
+      value: e.id as number,
+    }));
+  } catch {
+    spuOptions.value = [];
+  }
+}
+
+/** SKU 下拉：按所选 SPU 精确过滤（后端 ListReq.spuId 已支持），仅启用在售商品 */
+async function loadSkuOptions(spuId?: number) {
+  skuOptions.value = [];
+  skuMap.clear();
+  pick.skuId = undefined;
+  pick.deliveryType = undefined;
+  if (!spuId) return;
+  try {
+    const list = await getGoodsSkuListApi({
+      spuId,
+      status: 'ENABLE',
+      limitSize: 200,
     });
     skuOptions.value = list.map((e: GoodsSkuDTO) => ({
       label: `${e.name}（¥${e.price ?? 0}）`,
@@ -312,21 +355,18 @@ watch(
   },
 );
 
-/** SKU 选中：回填名称 / 单价 / 图片与缺省履约方式（快照由后端最终落库，此处仅用于预估与展示） */
-function onSkuChange(row: CreateItem, value: number) {
-  row.skuId = value;
-  const sku = value ? skuMap.get(value) : undefined;
-  row.name = sku?.name;
-  row.price = sku?.price;
-  row.image = sku?.image;
-  row.deliveryTypeTouched = false;
-  row.deliveryType = defaultDeliveryType(row);
-}
+/** SPU 变更：重新拉取该 SPU 下的 SKU */
+watch(
+  () => pick.spuId,
+  (spuId) => {
+    loadSkuOptions(spuId);
+  },
+);
 
-/** 手动选择履约方式：之后不再随收货地址重算 */
-function onDeliveryTypeChange(row: CreateItem, value: OrderDeliveryType) {
-  row.deliveryType = value;
-  row.deliveryTypeTouched = true;
+/** SKU 选中：回填缺省履约方式 */
+function onSkuChange(value?: number) {
+  pick.skuId = value;
+  pick.deliveryType = defaultDeliveryType(value ? skuMap.get(value) : undefined);
 }
 
 /** 商品类型 / 履约方式字典（字典接口失败时由 API 层回退内置字典） */
@@ -340,13 +380,181 @@ async function loadDeliveryTypeOptions() {
 }
 
 async function loadOptions() {
-  await Promise.all([loadMerchantOptions(), loadDeliveryTypeOptions()]);
+  await Promise.all([
+    loadMerchantOptions(),
+    loadDeliveryTypeOptions(),
+    loadSpuOptions(),
+  ]);
 }
 
-/** 明细列（SKU 可搜索选择 + 数量 + 行级履约方式） */
-const itemColumns: TableColumnsType = [
-  { dataIndex: 'skuId', key: 'skuId', title: '商品', width: 280 },
-  { dataIndex: 'price', key: 'price', title: '单价', width: 110 },
+/** 预结算：与下单同口径的应付金额（只读，失败时降级为本地估算） */
+async function refreshSettle() {
+  if (
+    !form.memberId ||
+    !form.storeId ||
+    selectedCartIds.value.length === 0
+  ) {
+    settleResult.value = null;
+    return;
+  }
+  try {
+    settleResult.value = await settleCartApi({
+      memberId: form.memberId,
+      storeId: form.storeId,
+      cartItemIds: selectedCartIds.value,
+      receiverAddressId: form.receiverAddressId,
+    });
+  } catch {
+    settleResult.value = null;
+  }
+}
+
+/** 加载购物车：会员 + 门店共同确定购物车归属 */
+async function loadCart() {
+  if (!form.memberId || !form.storeId) {
+    cartItems.value = [];
+    settleResult.value = null;
+    return;
+  }
+  cartLoading.value = true;
+  try {
+    cartItems.value = await getCartItemListApi({
+      memberId: form.memberId,
+      storeId: form.storeId,
+      needSku: true,
+      limitSize: 200,
+    });
+  } catch {
+    cartItems.value = [];
+  } finally {
+    cartLoading.value = false;
+  }
+  await refreshSettle();
+}
+
+watch([() => form.memberId, () => form.storeId], () => {
+  loadCart();
+});
+
+/** 收货地址影响行履约方式推导与预结算口径 */
+watch(
+  () => form.receiverAddressId,
+  () => {
+    refreshSettle();
+  },
+);
+
+/** 加入购物车（后端按会员 + 门店 + SKU + 履约方式去重累加数量，新增默认勾选） */
+async function addToCart() {
+  if (!form.memberId || !form.storeId) {
+    message.warning('请先选择会员、商户与门店');
+    return;
+  }
+  if (!pick.spuId) {
+    message.warning('请先选择商品 SPU');
+    return;
+  }
+  if (!pick.skuId) {
+    message.warning('请选择该 SPU 下的 SKU');
+    return;
+  }
+  if (!pick.quantity || pick.quantity <= 0) {
+    message.warning('购买数量必须大于 0');
+    return;
+  }
+  if (!pick.deliveryType) {
+    message.warning('请为该商品选择有效的履约方式');
+    return;
+  }
+  adding.value = true;
+  try {
+    await upsertCartItemApi({
+      memberId: form.memberId,
+      storeId: form.storeId,
+      skuId: pick.skuId,
+      quantity: pick.quantity,
+      deliveryType: pick.deliveryType,
+      remark: pick.remark ? pick.remark.trim() : undefined,
+    });
+    message.success('已加入购物车');
+    pick.skuId = undefined;
+    pick.quantity = 1;
+    pick.deliveryType = undefined;
+    pick.remark = '';
+    await loadCart();
+  } finally {
+    adding.value = false;
+  }
+}
+
+/** 勾选 / 取消勾选：结算与下单只处理已勾选项 */
+async function onSelectChange(row: CartItemDTO, selected: boolean) {
+  if (!row.id || !form.memberId) return;
+  try {
+    await selectCartItemsApi({ ids: [row.id], selected, memberId: form.memberId });
+    await loadCart();
+  } catch {
+    // 错误提示由请求层统一弹出
+  }
+}
+
+/** 改数量 / 改履约方式：带 id 更新购物车该行 */
+async function updateCartRow(row: CartItemDTO, patch: { deliveryType?: OrderDeliveryType; quantity?: number; }) {
+  if (!row.id || !form.memberId || !form.storeId) return;
+  try {
+    await upsertCartItemApi({
+      id: row.id,
+      memberId: form.memberId,
+      storeId: form.storeId,
+      ...patch,
+    });
+    await loadCart();
+  } catch {
+    // 错误提示由请求层统一弹出
+  }
+}
+
+function onQuantityChange(row: CartItemDTO, value: null | number) {
+  if (!value || value <= 0) {
+    message.warning('购买数量必须大于 0');
+    return;
+  }
+  updateCartRow(row, { quantity: value });
+}
+
+function onCartDeliveryTypeChange(row: CartItemDTO, value: OrderDeliveryType) {
+  updateCartRow(row, { deliveryType: value });
+}
+
+async function removeCartRow(row: CartItemDTO) {
+  if (!row.id || !form.memberId) return;
+  try {
+    await removeCartItemsApi({ ids: [row.id], memberId: form.memberId });
+    await loadCart();
+  } catch {
+    // 错误提示由请求层统一弹出
+  }
+}
+
+async function clearCart() {
+  if (!form.memberId || !form.storeId) return;
+  try {
+    await clearCartApi({ memberId: form.memberId, storeId: form.storeId });
+    await loadCart();
+  } catch {
+    // 错误提示由请求层统一弹出
+  }
+}
+
+function formatMoney(value?: number) {
+  return Number(value ?? 0).toFixed(2);
+}
+
+/** 购物车列（勾选 + 商品 + 数量 + 行级履约方式 + 小计） */
+const cartColumns: TableColumnsType = [
+  { dataIndex: 'selected', key: 'selected', title: '结算', width: 70 },
+  { dataIndex: 'skuId', key: 'skuId', title: '商品', width: 260 },
+  { dataIndex: 'price', key: 'price', title: '单价', width: 100 },
   { dataIndex: 'quantity', key: 'quantity', title: '数量', width: 120 },
   {
     dataIndex: 'deliveryType',
@@ -354,16 +562,33 @@ const itemColumns: TableColumnsType = [
     title: '履约方式',
     width: 160,
   },
-  { dataIndex: 'remark', key: 'remark', title: '行备注', width: 200 },
+  { dataIndex: 'amount', key: 'amount', title: '小计', width: 110 },
   { dataIndex: 'operation', key: 'operation', title: '操作', width: 80 },
 ];
 
 const formRef = ref();
 
+/** 重置表单（不清空后端购物车，避免误删；购物车请单独点「清空购物车」） */
+function resetForm() {
+  form.memberId = undefined;
+  form.merchantId = undefined;
+  form.storeId = undefined;
+  form.receiverAddressId = undefined;
+  form.buyerRemark = '';
+  pick.spuId = undefined;
+  pick.skuId = undefined;
+  pick.quantity = 1;
+  pick.deliveryType = undefined;
+  pick.remark = '';
+  cartItems.value = [];
+  settleResult.value = null;
+  addressOptions.value = [];
+  storeOptions.value = [];
+}
+
 /**
- * 提交下单：整包提交给 /ecs/order/process action=CREATE，
- * 商品快照与金额全部由后端回查计算，前端不传金额字段；
- * 成功后跳转订单列表查看新单。
+ * 提交下单：以购物车已勾选项（cartItemIds）为唯一来源交给 /ecs/order/process action=CREATE，
+ * 后端解析商品、生成订单并清空已结算项；成功后直接跳支付页，支付成功再回到本页继续开单。
  */
 async function handleSubmit() {
   try {
@@ -371,21 +596,8 @@ async function handleSubmit() {
   } catch {
     return;
   }
-  if (items.value.length === 0) {
-    message.warning('请至少添加一件商品');
-    return;
-  }
-  if (items.value.some((e) => !e.skuId || !e.quantity || e.quantity <= 0)) {
-    message.warning('请完善商品（SKU 与数量必须大于 0）');
-    return;
-  }
-  if (
-    items.value.some(
-      (e) =>
-        !e.deliveryType || !availableDeliveryTypes(e).includes(e.deliveryType),
-    )
-  ) {
-    message.warning('请为每件商品选择有效的履约方式');
+  if (selectedCartIds.value.length === 0) {
+    message.warning('请勾选要结算的购物车商品');
     return;
   }
   if (requireAddress.value && !form.receiverAddressId) {
@@ -402,16 +614,14 @@ async function handleSubmit() {
       storeId: form.storeId as number,
       receiverAddressId: form.receiverAddressId,
       buyerRemark: form.buyerRemark ? form.buyerRemark.trim() : undefined,
-      items: items.value.map((e) => ({
-        skuId: e.skuId as number,
-        quantity: e.quantity,
-        deliveryType: e.deliveryType,
-        remark: e.remark ? e.remark.trim() : undefined,
-      })),
+      cartItemIds: selectedCartIds.value,
     };
     const result = await createOrderApi(params);
     message.success(`下单成功，订单号：${result.order?.orderNo ?? '-'}`);
-    router.push({ name: 'EcsOrder' });
+    const query: Record<string, number | string> = {};
+    if (result.order?.id) query.id = result.order.id;
+    if (result.order?.orderNo) query.orderNo = result.order.orderNo;
+    await router.push({ path: '/ecs/order/pay', query });
   } finally {
     saving.value = false;
   }
@@ -422,160 +632,248 @@ loadOptions();
 
 <template>
   <Page>
-    <Card title="下单">
-      <Spin :spinning="saving">
-        <Form
-          ref="formRef"
-          :label-col="{ span: 5 }"
-          :model="form"
-          :rules="editRules"
-          :wrapper-col="{ span: 19 }"
-        >
-          <Form.Item label="会员" name="memberId">
-            <MemberSelect v-model:value="form.memberId" />
-          </Form.Item>
-          <Form.Item label="商户" name="merchantId">
-            <Select
-              v-model:value="form.merchantId"
-              :options="merchantOptions"
-              allow-clear
-              :filter-option="true"
-              placeholder="选择归属商户"
-              show-search
-            />
-          </Form.Item>
-          <Form.Item label="门店" name="storeId">
-            <Select
-              v-model:value="form.storeId"
-              :options="storeOptions"
-              :disabled="!form.merchantId"
-              allow-clear
-              :filter-option="true"
-              placeholder="选择履约门店（先选商户）"
-              show-search
-            />
-          </Form.Item>
-          <Form.Item
-            v-if="needLogistics"
-            :label="requireAddress ? '收货地址（必填）' : '收货地址（选填）'"
+    <div class="flex flex-col gap-3">
+      <Card title="收银台 · 下单">
+        <Spin :spinning="saving">
+          <Form
+            ref="formRef"
+            class="max-w-[560px]"
+            :label-col="{ span: 6 }"
+            :model="form"
+            :rules="editRules"
+            :wrapper-col="{ span: 18 }"
           >
-            <Select
-              v-model:value="form.receiverAddressId"
-              :options="addressOptions"
-              :disabled="!form.memberId"
-              allow-clear
-              placeholder="选择该会员的收货地址"
-              show-search
-            />
-            <div class="mt-1 text-xs text-muted-foreground">
-              选择收货地址后，未手动指定履约方式的商品默认按快递发货；可在商品明细中逐行调整（虚拟商品恒虚拟发货，同一订单可混合履约）。快递发货必须选择收货地址。
-            </div>
-          </Form.Item>
-          <Form.Item label="买家留言">
-            <Input
-              v-model:value="form.buyerRemark"
-              placeholder="选填，买家下单备注"
-            />
-          </Form.Item>
-        </Form>
-
-        <div class="mb-2 flex items-center justify-between">
-          <span class="text-sm font-semibold">商品明细</span>
-          <Button size="small" type="primary" @click="addItem">添加商品</Button>
-        </div>
-        <Table
-          :columns="itemColumns"
-          :data-source="items"
-          :pagination="false"
-          :scroll="{ x: 1060 }"
-          row-key="_key"
-          size="small"
-        >
-          <template #bodyCell="{ column, record, index }">
-            <template v-if="column.key === 'skuId'">
+            <Form.Item label="会员" name="memberId">
+              <MemberSelect v-model:value="form.memberId" />
+            </Form.Item>
+            <Form.Item label="商户" name="merchantId">
               <Select
-                :value="(record as CreateItem).skuId"
-                :options="skuOptions"
+                v-model:value="form.merchantId"
+                :options="merchantOptions"
                 allow-clear
-                :filter-option="false"
-                placeholder="搜索商品名称"
+                :filter-option="true"
+                placeholder="选择归属商户"
                 show-search
-                style="width: 100%"
-                @search="loadSkuOptions"
-                @focus="loadSkuOptions()"
-                @change="
-                  (val: unknown) =>
-                    onSkuChange(record as CreateItem, val as number)
-                "
               />
-            </template>
-            <template v-if="column.key === 'price'">
-              {{
-                (record as CreateItem).price != null
-                  ? `¥${(record as CreateItem).price}`
-                  : '-'
-              }}
-            </template>
-            <template v-if="column.key === 'quantity'">
-              <InputNumber
-                v-model:value="(record as CreateItem).quantity"
-                :min="1"
-                size="small"
-                style="width: 100%"
-              />
-            </template>
-            <template v-if="column.key === 'deliveryType'">
+            </Form.Item>
+            <Form.Item label="门店" name="storeId">
               <Select
-                :value="(record as CreateItem).deliveryType"
-                :options="deliveryOptionsOf(record as CreateItem)"
-                :disabled="
-                  !(record as CreateItem).skuId ||
-                  isVirtualRow(record as CreateItem)
-                "
-                placeholder="选择履约方式"
-                size="small"
-                style="width: 100%"
-                @change="
-                  (val: unknown) =>
-                    onDeliveryTypeChange(
-                      record as CreateItem,
-                      val as OrderDeliveryType,
-                    )
-                "
+                v-model:value="form.storeId"
+                :options="storeOptions"
+                :disabled="!form.merchantId"
+                allow-clear
+                :filter-option="true"
+                placeholder="选择履约门店（先选商户）"
+                show-search
               />
-            </template>
-            <template v-if="column.key === 'remark'">
+            </Form.Item>
+            <Form.Item
+              v-if="needLogistics"
+              :label="requireAddress ? '收货地址（必填）' : '收货地址（选填）'"
+            >
+              <Select
+                v-model:value="form.receiverAddressId"
+                :options="addressOptions"
+                :disabled="!form.memberId"
+                allow-clear
+                placeholder="选择该会员的收货地址"
+                show-search
+              />
+              <div class="mt-1 text-xs text-muted-foreground">
+                选择地址后新加入的商品默认快递发货；已有商品可在购物车中逐行调整履约方式。快递发货必须选择收货地址。
+              </div>
+            </Form.Item>
+            <Form.Item label="买家留言">
               <Input
-                v-model:value="(record as CreateItem).remark"
-                placeholder="选填"
-                size="small"
+                v-model:value="form.buyerRemark"
+                placeholder="选填，买家下单备注"
               />
+            </Form.Item>
+          </Form>
+        </Spin>
+      </Card>
+
+      <Card title="选择商品（按 SPU 过滤 SKU）">
+        <div class="flex flex-wrap items-end gap-3">
+          <div class="min-w-[220px] flex-1">
+            <div class="mb-1 text-xs text-muted-foreground">商品 SPU</div>
+            <Select
+              v-model:value="pick.spuId"
+              :options="spuOptions"
+              :filter-option="false"
+              allow-clear
+              placeholder="搜索并选择商品 SPU"
+              show-search
+              style="width: 100%"
+              @focus="loadSpuOptions()"
+              @search="loadSpuOptions"
+            />
+          </div>
+          <div class="min-w-[220px] flex-1">
+            <div class="mb-1 text-xs text-muted-foreground">商品 SKU</div>
+            <Select
+              v-model:value="pick.skuId"
+              :options="skuOptions"
+              :disabled="!pick.spuId"
+              allow-clear
+              placeholder="按所选 SPU 选择 SKU"
+              show-search
+              style="width: 100%"
+              @change="
+                (val: unknown) => onSkuChange(val as number | undefined)
+              "
+            />
+          </div>
+          <div class="w-[110px]">
+            <div class="mb-1 text-xs text-muted-foreground">数量</div>
+            <InputNumber
+              v-model:value="pick.quantity"
+              :min="1"
+              style="width: 100%"
+            />
+          </div>
+          <div class="w-[150px]">
+            <div class="mb-1 text-xs text-muted-foreground">履约方式</div>
+            <Select
+              v-model:value="pick.deliveryType"
+              :disabled="!pick.skuId || pickSku?.type === 'VIRTUAL'"
+              :options="deliveryOptions(availableDeliveryTypesOf(pickSku))"
+              placeholder="选择履约方式"
+              style="width: 100%"
+            />
+          </div>
+          <div class="min-w-[160px] flex-1">
+            <div class="mb-1 text-xs text-muted-foreground">行备注</div>
+            <Input v-model:value="pick.remark" placeholder="选填" />
+          </div>
+          <Button :loading="adding" type="primary" @click="addToCart">
+            加入购物车
+          </Button>
+        </div>
+        <div v-if="pickSku" class="mt-2 text-xs text-muted-foreground">
+          已选：{{ pickSku.name }}（{{ pickSku.code || '-' }}） · 售价 ¥{{
+            formatMoney(pickSku.price)
+          }}
+        </div>
+        <div v-if="!skuOptions.length && pick.spuId" class="mt-2 text-xs text-muted-foreground">
+          该 SPU 下暂无启用中的 SKU，请先在商品中心上架 SKU。
+        </div>
+      </Card>
+
+      <Card title="购物车">
+        <Alert
+          v-if="!form.memberId || !form.storeId"
+          class="mb-3"
+          message="请先选择会员、商户与门店，购物车按「会员 + 门店」隔离展示"
+          show-icon
+          type="info"
+        />
+        <Spin :spinning="cartLoading">
+          <Table
+            :columns="cartColumns"
+            :data-source="cartItems"
+            :pagination="false"
+            :scroll="{ x: 960 }"
+            row-key="id"
+            size="small"
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'selected'">
+                <Checkbox
+                  :checked="isCartSelected(record as CartItemDTO)"
+                  @change="
+                    onSelectChange(
+                      record as CartItemDTO,
+                      !isCartSelected(record as CartItemDTO),
+                    )
+                  "
+                />
+              </template>
+              <template v-if="column.key === 'skuId'">
+                {{ (record as CartItemDTO).skuSummary?.name ?? `SKU #${(record as CartItemDTO).skuId}` }}
+                <span class="text-xs text-muted-foreground">
+                  {{ (record as CartItemDTO).skuSummary?.code ?? '' }}
+                </span>
+              </template>
+              <template v-if="column.key === 'price'">
+                ¥{{ formatMoney((record as CartItemDTO).skuSummary?.price) }}
+              </template>
+              <template v-if="column.key === 'quantity'">
+                <InputNumber
+                  v-model:value="(record as CartItemDTO).quantity"
+                  :min="1"
+                  size="small"
+                  style="width: 100%"
+                  @change="
+                    (val: unknown) =>
+                      onQuantityChange(
+                        record as CartItemDTO,
+                        val as number | null,
+                      )
+                  "
+                />
+              </template>
+              <template v-if="column.key === 'deliveryType'">
+                <Select
+                  :value="(record as CartItemDTO).deliveryType"
+                  :disabled="isVirtualCartRow(record as CartItemDTO)"
+                  :options="
+                    deliveryOptions(cartDeliveryTypes(record as CartItemDTO))
+                  "
+                  placeholder="选择履约方式"
+                  size="small"
+                  style="width: 100%"
+                  @change="
+                    (val: unknown) =>
+                      onCartDeliveryTypeChange(
+                        record as CartItemDTO,
+                        val as OrderDeliveryType,
+                      )
+                  "
+                />
+              </template>
+              <template v-if="column.key === 'amount'">
+                ¥{{
+                  formatMoney(
+                    Number((record as CartItemDTO).skuSummary?.price ?? 0) *
+                      Number((record as CartItemDTO).quantity ?? 0),
+                  )
+                }}
+              </template>
+              <template v-if="column.key === 'operation'">
+                <Button
+                  danger
+                  size="small"
+                  type="link"
+                  @click="removeCartRow(record as CartItemDTO)"
+                >
+                  删除
+                </Button>
+              </template>
             </template>
-            <template v-if="column.key === 'operation'">
-              <Button
-                danger
-                size="small"
-                type="link"
-                @click="removeItem(index as number)"
-              >
-                删除
-              </Button>
-            </template>
-          </template>
-        </Table>
+          </Table>
+        </Spin>
 
         <div class="mt-3 text-right text-sm">
-          预估金额（仅供参考）：<span class="font-semibold text-primary">
-            ¥{{ estimateAmount.toFixed(2) }}
+          已选 {{ selectedCartIds.length }} 项 · 预估应付：<span
+            class="font-semibold text-primary"
+          >
+            ¥{{ formatMoney(estimateAmount) }}
           </span>
         </div>
         <Space class="mt-4 flex w-full justify-end">
+          <Button
+            :disabled="!form.memberId || !form.storeId || !cartItems.length"
+            @click="clearCart"
+          >
+            清空购物车
+          </Button>
           <Button :loading="saving" @click="resetForm">重置</Button>
           <Button :loading="saving" type="primary" @click="handleSubmit">
-            提交下单
+            提交下单并支付
           </Button>
         </Space>
-      </Spin>
-    </Card>
+      </Card>
+    </div>
   </Page>
 </template>

@@ -1,6 +1,7 @@
 // 电商（ECS）业务域（与 /ecs/** 页面一一对应，对接 ecs-server /api/ecs）
 // 页面从 `#/api` 顶层统一取类型与函数。
 export * from './after-sale';
+export * from './cart';
 export * from './goods-attachment';
 export * from './goods-attr';
 export * from './goods-brand';

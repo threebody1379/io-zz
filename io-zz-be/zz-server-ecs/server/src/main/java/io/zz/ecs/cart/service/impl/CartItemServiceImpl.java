@@ -18,6 +18,8 @@ import io.zz.ecs.tms.entity.LogisticsSupplier;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
+import io.zz.support.common.isolation.DataIsolationContext;
+import io.zz.support.common.isolation.TenantDataIsolation;
 import io.zz.support.dao.support.converter.PageConverter;
 import io.zz.support.dao.support.mysql.MybatisPlusHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
@@ -65,6 +67,12 @@ public class CartItemServiceImpl extends ServiceImpl<CartItemMapper, CartItem> i
         Zssert.checkNonNull(item.getMemberId(), "会员不能为空");
         Zssert.checkNonNull(item.getStoreId(), "门店不能为空");
         Zssert.checkNonNull(item.getSkuId(), "商品SKU不能为空");
+        // tenant_id 必须与查询时的租户条件同源：TenantInterceptor 从 DataIsolationContext 取值，
+        // 不能用门店ID（门店与租户并非同一维度），否则插入的行会被租户条件过滤掉，回查失败。
+        Long tenantId = DataIsolationContext.getTenantOpt()
+                .map(TenantDataIsolation::getTenantId)
+                .orElseGet(req.getOperator()::getTenantId);
+        Zssert.checkNonNull(tenantId, "租户不能为空");
         Zssert.check(item.getQuantity() != null && item.getQuantity() > 0,
                 ResultCode.INVALID_PARAMS, "购买数量必须大于 0");
 
@@ -95,7 +103,7 @@ public class CartItemServiceImpl extends ServiceImpl<CartItemMapper, CartItem> i
                 savedId = exist.getId();
             } else {
                 CartItem toInsert = item.toBuilder()
-                        .tenantId(item.getStoreId())
+                        .tenantId(tenantId)
                         .feature(BitMask.enableBits(0L, CartItem.Feature.SELECTED))
                         .creator(req.getOperator().getOperatorName())
                         .creatorId(req.getOperator().getOperatorId())

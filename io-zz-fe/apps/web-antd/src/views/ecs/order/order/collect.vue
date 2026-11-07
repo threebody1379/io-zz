@@ -31,6 +31,8 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
+  /** 订单已付清：支付页据此跳回下单页，列表页可忽略 */
+  finished: [];
   /** 收款动作完成（现金入账 / 生成支付单 / 查单成功），父级据此刷新列表 */
   paid: [];
   'update:open': [boolean];
@@ -196,6 +198,7 @@ async function submit() {
     if (data.payStatus === 'SUCCESS') {
       if (waitPay.value <= 0) {
         message.success('订单已付清');
+        emit('finished');
         close();
       } else {
         message.success(
@@ -237,6 +240,7 @@ async function handleQuery() {
     emit('paid');
     if (waitPay.value <= 0) {
       message.success('订单已付清');
+      emit('finished');
       close();
     } else {
       message.success(`已同步支付结果，剩余待收 ${formatMoney(waitPay.value)} 元`);

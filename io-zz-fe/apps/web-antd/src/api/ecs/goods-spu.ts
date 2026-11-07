@@ -103,6 +103,8 @@ export interface GoodsSpuQuery {
   code?: string;
   /** SPU名称（模糊匹配） */
   name?: string;
+  /** SPU名称模糊匹配（后端 ListReq 的实际字段为 nameLike） */
+  nameLike?: string;
   /** 所属分类ID（精确匹配） */
   categoryId?: number;
   /** 所属品牌ID（精确匹配） */
