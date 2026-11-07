@@ -26,6 +26,21 @@ import { formatDateTime } from '#/utils/time';
 import ExpressOrderDetail from './detail.vue';
 import ExpressOrderUpsert from './upsert.vue';
 
+/** 查询表单 */
+const queryForm = reactive<{
+  expressOrderNo?: string;
+  orderNo?: string;
+  status?: TmsExpressOrderStatus;
+  supplierId?: number;
+  trackingNo?: string;
+}>({
+  expressOrderNo: undefined,
+  orderNo: undefined,
+  status: undefined,
+  supplierId: undefined,
+  trackingNo: undefined,
+});
+
 /** 发货时间范围（[起, 止]，Dayjs 对象） */
 const shipTimeRange = ref<[any, any]>();
 

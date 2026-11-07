@@ -18,7 +18,6 @@ import type {
 import { computed, reactive, ref, watch } from 'vue';
 
 import {
-  Alert,
   Checkbox,
   Divider,
   Empty,
@@ -325,25 +324,6 @@ defineExpose({ saving, submit });
 
 <template>
   <Spin :spinning="loading">
-    <Alert
-      class="mb-4 [&_.ant-alert-message]:text-[13px] [&_.ant-alert-description]:text-xs"
-      message="渠道配置说明"
-      show-icon
-      type="info"
-    >
-      <template #description>
-        <ul class="ml-4 list-disc space-y-1">
-          <li>渠道编码、渠道类型、支付场景创建后不可修改。</li>
-          <li>
-            渠道参数按类型动态生成，保存时后端会按对应参数类校验（密钥格式错误会直接报错）。
-          </li>
-          <li>
-            一条渠道配置对应一个支付场景；绑定终端号的线下场景，建单可只传终端号反查渠道。
-          </li>
-        </ul>
-      </template>
-    </Alert>
-
     <Form
       ref="formRef"
       :label-col="{ span: 6 }"

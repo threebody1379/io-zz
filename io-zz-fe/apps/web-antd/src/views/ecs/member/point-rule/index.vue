@@ -301,7 +301,7 @@ onMounted(() => {
       v-model:open="upsertOpen"
       placement="right"
       :title="upsertId === undefined ? '新增积分规则' : '修改积分规则'"
-      width="480px"
+      width="560px"
     >
       <MemberPointRuleUpsert
         v-if="upsertOpen"

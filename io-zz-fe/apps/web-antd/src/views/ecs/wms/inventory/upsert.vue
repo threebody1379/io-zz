@@ -15,7 +15,6 @@ import { getWmsInventoryDetailApi, upsertWmsInventoryApi } from '#/api/ecs/wms-i
 import { reactive, ref, watch } from 'vue';
 
 import {
-  Alert,
   Form,
   Input,
   InputNumber,
@@ -206,19 +205,6 @@ defineExpose({ saving, submit });
 
 <template>
   <Spin :spinning="loading">
-    <Alert
-      class="mb-4 [&_.ant-alert-message]:text-[13px] [&_.ant-alert-description]:text-xs"
-      message="库存说明"
-      show-icon
-      type="info"
-    >
-      <template #description>
-        <ul class="ml-4 list-disc space-y-1">
-          <li>库存按 (仓库 + SKU) 维度唯一；总数量由系统按「可用 + 锁定」计算，无需填写。</li>
-          <li>可用/锁定数量用于初始建账；后续库存变动请走「出入库流水 - 记录变动」。</li>
-        </ul>
-      </template>
-    </Alert>
     <Form
       ref="editFormRef"
       :label-col="{ span: 5 }"

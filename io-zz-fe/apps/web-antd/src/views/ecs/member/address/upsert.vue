@@ -6,7 +6,6 @@ import type { EnableStatus, MemberAddressDTO, WebOption } from '#/api';
 import { computed, reactive, ref, watch } from 'vue';
 
 import {
-  Alert,
   Checkbox,
   Form,
   Input,
@@ -197,24 +196,6 @@ defineExpose({ saving, submit });
 
 <template>
   <Spin :spinning="loading">
-    <Alert
-      class="mb-4 [&_.ant-alert-message]:text-[13px] [&_.ant-alert-description]:text-xs"
-      message="地址说明"
-      show-icon
-      type="info"
-    >
-      <template #description>
-        <ul class="ml-4 list-disc space-y-1">
-          <li>
-            每个会员可维护多个地址，默认地址唯一（设置默认时自动清掉该会员其它地址的默认位）。
-          </li>
-          <li>收货电话加密存储，列表/详情展示为明文。</li>
-          <li>
-            所在地区通过行政区划组件选择（省/市/区必选，镇/乡/街道选填），各级编码随地址一并保存。
-          </li>
-        </ul>
-      </template>
-    </Alert>
     <Form
       ref="editFormRef"
       :label-col="{ span: 5 }"

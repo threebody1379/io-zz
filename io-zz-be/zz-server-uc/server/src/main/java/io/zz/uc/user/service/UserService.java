@@ -20,6 +20,7 @@ import io.zz.uc.user.entity.User;
 import io.zz.uc.user.entity.UserProfile;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
+import org.apache.commons.lang3.StringUtils;
 
 import java.util.List;
 import java.util.Map;
@@ -51,6 +52,12 @@ public interface UserService {
         Set<Long> ids;
         String username;
         String nickName;
+        /**
+         * 搜索关键字：用户名或昵称模糊匹配（人员选择器等搜索场景），
+         * 在 {@link #toQueryWrapper()} 中展开为两个条件的 OR。
+         */
+        @CriteriaField(ignore = true)
+        String keyNo;
         GenderEnum gender;
         String email;
         String phone;
@@ -87,6 +94,14 @@ public interface UserService {
             QueryWrapper<User> query = QueryWrapperHelper.fromBean(this, User.class);
             if (postIdsContains != null) {
                 MysqlJsonHelper.buildJsonContains(query, "post_ids", "$", Sets.newHashSet(postIdsContains));
+            }
+            // 关键字展开为 (username like %keyNo% or nick_name like %keyNo%)，
+            // 用 and(...) 包裹，避免 OR 破坏其它等值条件
+            if (StringUtils.isNotBlank(keyNo)) {
+                query.lambda().and(wrapper -> wrapper
+                        .like(User::getUsername, keyNo)
+                        .or()
+                        .like(User::getNickName, keyNo));
             }
             return query;
         }

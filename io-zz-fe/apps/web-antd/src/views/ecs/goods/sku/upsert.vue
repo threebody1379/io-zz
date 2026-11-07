@@ -364,24 +364,6 @@ defineExpose({ saving, submit });
 
 <template>
   <Spin :spinning="loading">
-    <Alert
-      class="mb-4 [&_.ant-alert-message]:text-[13px] [&_.ant-alert-description]:text-xs"
-      message="SKU 说明"
-      show-icon
-      type="info"
-    >
-      <template #description>
-        <ul class="ml-4 list-disc space-y-1">
-          <li>SKU 归属一个 SPU，分类 / 品牌自动继承 SPU（只读）。</li>
-          <li>
-            商品类型决定可用履约方式：虚拟商品恒虚拟发货；实物商品可限定支持的方式，留空则默认支持该类型全部方式。
-          </li>
-          <li>
-            销售属性（scope=SKU）在此勾选取值，存于通用属性关联表；编码创建后不可修改。
-          </li>
-        </ul>
-      </template>
-    </Alert>
     <Form
       ref="editFormRef"
       :label-col="{ span: 5 }"

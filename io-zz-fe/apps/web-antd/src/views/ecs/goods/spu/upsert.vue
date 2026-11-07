@@ -13,7 +13,6 @@ import type {
 import { computed, reactive, ref, watch } from 'vue';
 
 import {
-  Alert,
   Form,
   Input,
   InputNumber,
@@ -200,18 +199,6 @@ defineExpose({ saving, submit });
 
 <template>
   <Spin :spinning="loading">
-    <Alert
-      class="mb-4 [&_.ant-alert-message]:text-[13px] [&_.ant-alert-description]:text-xs"
-      message="SPU 说明"
-      show-icon
-      type="info"
-    >
-      <template #description>
-        <ul class="ml-4 list-disc space-y-1">
-          <li>SPU 编码创建后不可修改；分类 / 品牌只需选择，名称由系统按 ID 自动回填。</li>
-        </ul>
-      </template>
-    </Alert>
     <Form
       ref="editFormRef"
       :label-col="{ span: 5 }"

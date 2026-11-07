@@ -57,6 +57,10 @@ public class MemberController {
         return memberService.list(req);
     }
 
+    /**
+     * 详情：请求体带 {@code needUser=true} 时回填关联用户信息（uc 侧用户），
+     * 前端据此展示登录账号，不直接展示 userId。
+     */
     @PostMapping("/detail")
     public MemberService.MemberDTO detail(@RequestBody MemberService.ListReq req) {
         Zssert.checkNonNull(req.getId(), "ID不能为空");

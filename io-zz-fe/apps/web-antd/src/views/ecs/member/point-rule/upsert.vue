@@ -12,7 +12,7 @@ import type {
 
 import { computed, reactive, ref, watch } from 'vue';
 
-import { Alert, Form, Input, InputNumber, message, Select, Spin, Textarea } from 'ant-design-vue';
+import { Form, Input, InputNumber, message, Select, Spin, Textarea } from 'ant-design-vue';
 
 import {
   getMemberPointRuleDetailApi,
@@ -23,6 +23,7 @@ import {
 } from '#/api';
 
 import {
+  POINT_RULE_CONFIG_FIELD_HINTS,
   POINT_RULE_CONFIG_FIELD_LABELS,
   POINT_RULE_REQUIRED_CONFIG_FIELDS,
 } from './config-fields';
@@ -82,6 +83,11 @@ function configFieldLabel(field: MemberPointRuleConfigField) {
     POINT_RULE_CONFIG_FIELD_LABELS[`${editForm.type}.${field.name}`] ??
     `${field.name}（${field.type}）`
   );
+}
+
+/** 配置字段取值提示（输入框下方展示，避免挤占标签宽度） */
+function configFieldHint(field: MemberPointRuleConfigField) {
+  return POINT_RULE_CONFIG_FIELD_HINTS[`${editForm.type}.${field.name}`];
 }
 
 /**
@@ -222,26 +228,13 @@ defineExpose({ saving, submit });
 
 <template>
   <Spin :spinning="loading">
-    <Alert
-      class="mb-4 [&_.ant-alert-message]:text-[13px] [&_.ant-alert-description]:text-xs"
-      message="积分规则说明"
-      show-icon
-      type="info"
-    >
-      <template #description>
-        <ul class="ml-4 list-disc space-y-1">
-          <li>规则参数随类型而异，选择类型后按提示填写配置即可。</li>
-          <li>积分方向由规则类型决定：消费/签到为获得，抵扣为消耗。</li>
-          <li>规则编码由后端自动生成，不可修改。</li>
-        </ul>
-      </template>
-    </Alert>
     <Form
       ref="editFormRef"
-      :label-col="{ span: 6 }"
+      :label-col="{ span: 8 }"
+      label-wrap
       :model="editForm"
       :rules="editRules"
-      :wrapper-col="{ span: 18 }"
+      :wrapper-col="{ span: 16 }"
     >
       <Form.Item label="规则名称" name="name">
         <Input v-model:value="editForm.name" placeholder="请输入规则名称" />
@@ -259,6 +252,7 @@ defineExpose({ saving, submit });
       <Form.Item
         v-for="field in configFields"
         :key="field.name"
+        :extra="configFieldHint(field)"
         :label="configFieldLabel(field)"
         :name="['config', field.name]"
         :rules="configRules[field.name]"

@@ -9,15 +9,17 @@ import type {
   WebOption,
 } from '#/api';
 
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 
 import { Page } from '@vben/common-ui';
 
 import {
   Button,
   Drawer,
+  Dropdown,
   Form,
   Input,
+  Menu,
   Select,
   Space,
   Table,
@@ -27,6 +29,7 @@ import {
 import {
   getMemberPageApi,
   getMemberSourceOptions,
+  getMemberStatApi,
   getMemberStatusOptions,
 } from '#/api';
 import QueryCard from '#/components/list-page/QueryCard.vue';
@@ -63,11 +66,31 @@ const sourceOptions = ref<WebOption[]>([]);
 /** 详情抽屉 */
 const detailOpen = ref(false);
 const detailId = ref<number>();
+/** 详情抽屉打开时定位的 Tab（会员数据下拉入口） */
+const detailTab = ref<'account' | 'address' | 'base' | 'benefit' | 'invoice'>('base');
 
 /** 新增/修改抽屉 */
 const upsertOpen = ref(false);
 const upsertId = ref<number>();
 const upsertRef = ref<InstanceType<typeof MemberUpsert>>();
+
+/** 会员统计（按状态分组计数，仅展示用，接口失败时不展示） */
+const statLoading = ref(false);
+const statRows = ref<{ count: number; status?: EnableStatus }[]>([]);
+
+const statTotal = computed(() =>
+  statRows.value.reduce((sum, item) => sum + item.count, 0),
+);
+/** 统计文案：总量 + 各状态分布，无数据时为空串（表格工具栏不渲染） */
+const statText = computed(() => {
+  if (statLoading.value || statRows.value.length === 0) {
+    return '';
+  }
+  const parts = statRows.value.map(
+    (item) => `${statusText(item.status)} ${item.count}`,
+  );
+  return `共 ${statTotal.value} 位会员 · ${parts.join(' · ')}`;
+});
 
 /** 列表列定义 */
 const columns: TableColumnsType = [
@@ -79,8 +102,17 @@ const columns: TableColumnsType = [
   { dataIndex: 'status', key: 'status', title: '状态', width: 100 },
   { dataIndex: 'creator', key: 'creator', title: '创建人', width: 110 },
   { dataIndex: 'createTime', key: 'createTime', title: '创建时间', width: 180 },
-  { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 140 },
+  { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 200 },
 ];
+
+/** 「会员数据」下拉：直接打开详情对应 Tab（账户/权益/地址/发票） */
+const memberDataTabs = [
+  { key: 'base', label: '基本信息' },
+  { key: 'account', label: '账户' },
+  { key: 'benefit', label: '权益' },
+  { key: 'address', label: '地址' },
+  { key: 'invoice', label: '发票' },
+] as const;
 
 function statusText(status?: EnableStatus) {
   return statusOptions.value.find((item) => item.code === status)?.name ?? status ?? '-';
@@ -91,9 +123,32 @@ function sourceText(source?: MemberSource) {
 }
 
 /** 打开详情抽屉（会员数据以 Tab 形式内嵌在详情中） */
-function openDetail(row: MemberDTO) {
+function openDetail(row: MemberDTO, tab?: typeof detailTab.value) {
   detailId.value = row.id;
+  detailTab.value = tab ?? 'base';
   detailOpen.value = true;
+}
+
+/** 加载会员统计（按状态分组计数，失败静默降级为不展示） */
+async function loadStat() {
+  statLoading.value = true;
+  try {
+    const rows = await getMemberStatApi({
+      stat: {
+        groupByFields: [{ field: 'status' }],
+        items: [{ alias: 'count', statType: 'COUNT', field: 'id', distinct: true }],
+        limit: 200,
+      },
+    });
+    statRows.value = (rows ?? []).map((row) => ({
+      status: row.status,
+      count: Number(row.count ?? row.count_id ?? 0),
+    }));
+  } catch {
+    statRows.value = [];
+  } finally {
+    statLoading.value = false;
+  }
 }
 
 /** 加载列表（只传有值字段） */
@@ -160,10 +215,12 @@ async function handleUpsertSave() {
 function handleUpsertSuccess() {
   upsertOpen.value = false;
   loadData();
+  loadStat();
 }
 
 onMounted(() => {
   loadData();
+  loadStat();
   getMemberStatusOptions().then((options) => {
     statusOptions.value = options;
   });
@@ -218,6 +275,9 @@ onMounted(() => {
       <template #actions>
         <Button type="primary" @click="openCreate">新增会员</Button>
       </template>
+      <template #extra>
+        <span v-if="statText" class="text-sm text-muted-foreground">{{ statText }}</span>
+      </template>
 
       <Table
         :columns="columns"
@@ -255,6 +315,20 @@ onMounted(() => {
             <Space size="small">
               <Button size="small" type="link" @click="openDetail(record as MemberDTO)">详情</Button>
               <Button size="small" type="link" @click="openEdit(record as MemberDTO)">修改</Button>
+              <Dropdown :trigger="['click']">
+                <Button size="small" type="link">会员数据</Button>
+                <template #overlay>
+                  <Menu>
+                    <Menu.Item
+                      v-for="item in memberDataTabs"
+                      :key="item.key"
+                      @click="openDetail(record as MemberDTO, item.key)"
+                    >
+                      {{ item.label }}
+                    </Menu.Item>
+                  </Menu>
+                </template>
+              </Dropdown>
             </Space>
           </template>
         </template>
@@ -262,7 +336,8 @@ onMounted(() => {
     </TableCard>
 
     <Drawer v-model:open="detailOpen" placement="right" title="会员详情" width="900px">
-      <MemberDetail :id="detailId" />
+      <!-- 每次打开重新挂载：按入口重置到目标 Tab，避免沿用上次手动切换的 Tab -->
+      <MemberDetail v-if="detailOpen" :id="detailId" :tab="detailTab" />
       <template #footer>
         <Space>
           <Button @click="detailOpen = false">关闭</Button>

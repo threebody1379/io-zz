@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import type { RuleObject } from 'ant-design-vue/es/form';
 
+import type {
+  MapPoint,
+  MapRegion,
+} from '#/components/map-picker/MapPicker.vue';
 import type { RegionValue } from '#/components/region-picker/RegionPicker.vue';
 
 import type {
@@ -15,7 +19,6 @@ import type {
 import { computed, reactive, ref, watch } from 'vue';
 
 import {
-  Alert,
   Checkbox,
   Form,
   Input,
@@ -33,6 +36,7 @@ import {
   upsertMerchantStoreApi,
 } from '#/api';
 
+import MapPicker from '#/components/map-picker/MapPicker.vue';
 import RegionPicker from '#/components/region-picker/RegionPicker.vue';
 import ImageUploader from '#/components/uploader/ImageUploader.vue';
 
@@ -88,6 +92,29 @@ const editRules: Record<string, RuleObject | RuleObject[]> = {
   merchantId: [{ required: true, message: '请选择归属商户', trigger: 'change' }],
   status: [{ required: true, message: '请选择状态', trigger: 'change' }],
 };
+
+/** 地图选点值：与表单的经纬度 / POI 字段双向同步 */
+const mapPoint = computed<MapPoint>({
+  get: () => ({
+    latitude: editForm.latitude,
+    longitude: editForm.longitude,
+    poiId: editForm.poiId,
+    poiName: editForm.poiName,
+  }),
+  set: (point) => {
+    editForm.longitude = point.longitude;
+    editForm.latitude = point.latitude;
+    editForm.poiId = point.poiId || undefined;
+    editForm.poiName = point.poiName || undefined;
+  },
+});
+
+/** 地图选点的地区上下文：打开弹窗时定位到表单已选的省 / 市 / 区 */
+const mapRegion = computed<MapRegion>(() => ({
+  city: editForm.region.city,
+  district: editForm.region.district,
+  province: editForm.region.province,
+}));
 
 const statusOptions = ref<WebOption[]>([]);
 const featureOptions = ref<WebOption[]>([]);
@@ -268,21 +295,6 @@ defineExpose({ saving, submit });
 
 <template>
   <Spin :spinning="loading">
-    <Alert
-      class="mb-4 [&_.ant-alert-message]:text-[13px] [&_.ant-alert-description]:text-xs"
-      message="门店说明"
-      show-icon
-      type="info"
-    >
-      <template #description>
-        <ul class="ml-4 list-disc space-y-1">
-          <li>一个商户可拥有多个门店，归属商户与门店编码创建后均不可修改。</li>
-          <li>门店编码即线下支付渠道门店号（微信 store_info.id / 支付宝 store_id），请谨慎填写。</li>
-          <li>门头图、门店环境图作为门店附件挂在本页；营业执照等证照挂在商户主体。</li>
-        </ul>
-      </template>
-    </Alert>
-
     <Form
       ref="editFormRef"
       :label-col="{ span: 6 }"
@@ -342,19 +354,7 @@ defineExpose({ saving, submit });
         <Input v-model:value="editForm.detail" placeholder="请输入门牌号 / 街道" />
       </Form.Item>
       <Form.Item label="经度 / 纬度">
-        <div class="flex items-center gap-2">
-          <InputNumber
-            v-model:value="editForm.longitude"
-            class="w-full"
-            placeholder="经度"
-          />
-          <span class="text-muted-foreground">/</span>
-          <InputNumber
-            v-model:value="editForm.latitude"
-            class="w-full"
-            placeholder="纬度"
-          />
-        </div>
+        <MapPicker v-model="mapPoint" :region="mapRegion" />
       </Form.Item>
       <Form.Item label="POI 名称" name="poiName">
         <Input v-model:value="editForm.poiName" placeholder="地图选点地点名（选填）" />

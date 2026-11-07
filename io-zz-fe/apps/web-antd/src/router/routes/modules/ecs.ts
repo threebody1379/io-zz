@@ -7,8 +7,9 @@ import type { RouteRecordRaw } from 'vue-router';
  *
  * 会员菜单约定（与后端资源树对应，会员域只暴露以下节点）：
  * - 会员积分规则：C 类型菜单，path=/ecs/member/account/point/rule → views/ecs/member/point-rule/index.vue
+ * - 会员权益规则：C 类型菜单，path=/ecs/member/benefit-rule → views/ecs/member/benefit-rule/index.vue
  * - 会员主表：父级菜单，path=/ecs/member → views/ecs/member/core/index.vue（列表页）
- * 会员数据（账户/积分/地址/发票）不再单独建菜单与路由，统一在会员详情抽屉内以 Tab 展示，
+ * 会员数据（账户/积分/权益/地址/发票）不再单独建菜单与路由，统一在会员详情抽屉内以 Tab 展示，
  * 由列表页「会员数据」下拉直接打开详情对应 Tab（避免子页面路由 404）。
  *
  * 商品中心（gc）菜单约定（对接 ecs-server /ecs/goods/**）：
@@ -36,6 +37,15 @@ const ecsRoutes: RouteRecordRaw[] = [
     },
     name: 'EcsMemberPointRule',
     path: '/ecs/member/account/point/rule',
+  },
+  {
+    component: () => import('#/views/ecs/member/benefit-rule/index.vue'),
+    meta: {
+      icon: 'lucide:gift',
+      title: '会员权益规则',
+    },
+    name: 'EcsMemberBenefitRule',
+    path: '/ecs/member/benefit-rule',
   },
   {
     meta: {

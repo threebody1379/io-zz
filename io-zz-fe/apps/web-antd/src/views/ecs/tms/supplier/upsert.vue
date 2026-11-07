@@ -16,7 +16,6 @@ import type {
 import { computed, reactive, ref, watch } from 'vue';
 
 import {
-  Alert,
   Divider,
   Empty,
   Form,
@@ -261,25 +260,6 @@ defineExpose({ saving, submit });
 
 <template>
   <Spin :spinning="loading">
-    <Alert
-      class="mb-4 [&_.ant-alert-message]:text-[13px] [&_.ant-alert-description]:text-xs"
-      message="承运商配置说明"
-      show-icon
-      type="info"
-    >
-      <template #description>
-        <ul class="ml-4 list-disc space-y-1">
-          <li>承运商编码、类型创建后不可修改。</li>
-          <li>
-            接入参数按类型动态生成，保存时后端会按对应参数类校验（如顺丰顾客编码/校验码必填）。
-          </li>
-          <li>
-            模拟承运商（MOCK）不产生真实运单，仅本地联调使用；已接入适配器的类型才能自动发货与状态同步。
-          </li>
-        </ul>
-      </template>
-    </Alert>
-
     <Form
       ref="formRef"
       :label-col="{ span: 6 }"

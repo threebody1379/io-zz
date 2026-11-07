@@ -7,6 +7,7 @@ import io.zz.ecs.member.core.entity.MemberLog;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Builder;
 import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 
 /**
  * 会员核心域统一的对象转换器（会员 / 收货地址 / 发票抬头共用）。
@@ -23,7 +24,11 @@ public interface BeanConverter {
      * 部分字段 getter 大小写推断与 builder 方法不匹配，导致字段被静默跳过、转换后为 null。
      * 改用无参构造 + setter 后可正常映射。
      */
+    /**
+     * user 为 uc 侧数据，实体转换时无来源，由 Service 在 needUser 场景单独回填。
+     */
     @BeanMapping(builder = @Builder(disableBuilder = true))
+    @Mapping(target = "user", ignore = true)
     MemberService.MemberDTO fromMember(Member member);
 
     @BeanMapping(builder = @Builder(disableBuilder = true))

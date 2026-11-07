@@ -10,7 +10,7 @@ import type {
 
 import { computed, reactive, ref, watch } from 'vue';
 
-import { Alert, Checkbox, Form, Input, message, Select, Spin } from 'ant-design-vue';
+import { Checkbox, Form, Input, message, Select, Spin } from 'ant-design-vue';
 
 import {
   getMemberInvoiceTitleDetailApi,
@@ -176,19 +176,6 @@ defineExpose({ saving, submit });
 
 <template>
   <Spin :spinning="loading">
-    <Alert
-      class="mb-4 [&_.ant-alert-message]:text-[13px] [&_.ant-alert-description]:text-xs"
-      message="发票抬头说明"
-      show-icon
-      type="info"
-    >
-      <template #description>
-        <ul class="ml-4 list-disc space-y-1">
-          <li>每个会员可维护多个抬头，默认抬头唯一（设置默认时自动清掉该会员其它抬头的默认位）。</li>
-          <li>个人抬头填名称即可；单位抬头必须填写纳税人识别号。</li>
-        </ul>
-      </template>
-    </Alert>
     <Form
       ref="editFormRef"
       :label-col="{ span: 5 }"

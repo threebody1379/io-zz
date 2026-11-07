@@ -5,7 +5,7 @@ import type { MemberAccountAction, MemberAccountDTO, WebOption } from '#/api';
 
 import { computed, reactive, ref, watch } from 'vue';
 
-import { Alert, Form, Input, InputNumber, message, Select, Spin, Textarea } from 'ant-design-vue';
+import { Form, Input, InputNumber, message, Select, Spin, Textarea } from 'ant-design-vue';
 
 import {
   getMemberAccountActionOptions,
@@ -122,22 +122,6 @@ defineExpose({ saving, submit });
 
 <template>
   <Spin :spinning="saving">
-    <Alert
-      class="mb-4 [&_.ant-alert-message]:text-[13px] [&_.ant-alert-description]:text-xs"
-      message="交易说明"
-      show-icon
-      type="info"
-    >
-      <template #description>
-        <ul class="ml-4 list-disc space-y-1">
-          <li>增加：总金额与可用金额增加；扣减：总金额与可用金额扣减。</li>
-          <li>冻结：可用金额转冻结金额；取消冻结：冻结金额转可用金额。</li>
-          <li>金额恒为正数；冻结/扣减需账户有足够的可用或冻结金额。</li>
-          <li>单位随账户类型：余额为元（2 位小数）、积分为个（整数）。</li>
-          <li>业务类型 + 业务单号用于幂等校验：同一账户同一业务单只会入账一次。</li>
-        </ul>
-      </template>
-    </Alert>
     <Form
       ref="editFormRef"
       :label-col="{ span: 5 }"

@@ -29,6 +29,8 @@ import org.springframework.util.CollectionUtils;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -160,9 +162,37 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
     }
 
     /**
-     * 会员无关联子表，无需组装
+     * 按需回填关联用户信息：needUser=true 时用 userId 集合调 uc 批量查询，避免逐条远程调用。
+     * <p>
+     * uc 查询失败只降级为不回填（user 为 null），不影响会员主体数据返回。
      */
     private void assemble(List<MemberDTO> records, ListReq req) {
-        // no-op
+        if (!BooleanUtils.isTrue(req.getNeedUser()) || CollectionUtils.isEmpty(records)) {
+            return;
+        }
+        Set<Long> userIds = records.stream()
+                .map(MemberDTO::getUserId)
+                .filter(id -> id != null && id > 0)
+                .collect(Collectors.toSet());
+        if (userIds.isEmpty()) {
+            return;
+        }
+
+        Map<Long, UserApi.UserVO> userMap;
+        try {
+            List<UserApi.UserVO> users = userApi.list(UserApi.ListByIdsReq.builder().ids(userIds).build());
+            userMap = CollectionUtils.isEmpty(users) ? Map.of() : users.stream()
+                    .filter(user -> user != null && user.getId() != null)
+                    .collect(Collectors.toMap(UserApi.UserVO::getId, Function.identity(), (a, b) -> a));
+        } catch (Exception e) {
+            log.warn("回填关联用户信息失败，userIds={}", userIds, e);
+            return;
+        }
+
+        records.forEach(record -> {
+            if (record.getUserId() != null && record.getUserId() > 0) {
+                record.setUser(userMap.get(record.getUserId()));
+            }
+        });
     }
 }

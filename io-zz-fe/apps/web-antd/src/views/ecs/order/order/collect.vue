@@ -344,20 +344,6 @@ watch(
         确认后立即记为收款成功，无需扫码；未付齐可继续选择扫码渠道收剩余金额。
       </template>
     </Alert>
-    <Alert
-      v-else-if="channelCode"
-      class="mt-3"
-      message="扫码收款说明"
-      show-icon
-      type="info"
-    >
-      <template #description>
-        <ul class="ml-4 list-disc space-y-1">
-          <li>生成支付单后展示二维码，顾客扫码支付成功后可点击「查询支付结果」同步。</li>
-          <li>本次金额只收部分时，订单保持「部分支付」，剩余金额可继续用现金或其它渠道收取。</li>
-        </ul>
-      </template>
-    </Alert>
 
     <div v-if="payResult" class="mt-3 rounded-md border border-border p-3">
       <div class="mb-1 flex flex-wrap items-center gap-2 text-sm">

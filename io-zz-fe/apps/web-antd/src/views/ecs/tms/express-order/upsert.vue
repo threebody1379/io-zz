@@ -12,6 +12,7 @@ import type {
 import { reactive, ref, watch } from 'vue';
 
 import {
+  Divider,
   Form,
   Input,
   InputNumber,

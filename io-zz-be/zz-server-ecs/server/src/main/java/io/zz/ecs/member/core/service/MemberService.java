@@ -10,6 +10,7 @@ import io.zz.support.dao.support.mysql.QueryWrapperHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import io.zz.support.dao.support.wrapper.CriteriaField;
 import io.zz.support.dao.support.wrapper.Operator;
+import io.zz.uc.user.UserApi;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
@@ -60,6 +61,12 @@ public interface MemberService {
         Integer limitSize;
         @CriteriaField(ignore = true)
         List<SFunction<Member, Long>> orderByAsc;
+        /**
+         * 是否回填关联用户信息：为 true 时按 userId 集合调用 uc 批量查询并写入
+         * {@link MemberDTO#getUser()}；仅返回用，不参与数据库条件。
+         */
+        @CriteriaField(ignore = true)
+        Boolean needUser;
 
         public QueryWrapper<Member> toQueryWrapper() {
             return QueryWrapperHelper.fromBean(this, Member.class);
@@ -122,5 +129,10 @@ public interface MemberService {
     @NoArgsConstructor
     @EqualsAndHashCode(callSuper = true)
     class MemberDTO extends Member {
+        /**
+         * 关联的系统登录用户（uc 侧）：仅在 {@link ListReq#getNeedUser()} 为 true 时回填，
+         * 未关联或未开启时为 null；对外的会员数据不直接暴露 userId，统一展示该用户信息。
+         */
+        private UserApi.UserVO user;
     }
 }

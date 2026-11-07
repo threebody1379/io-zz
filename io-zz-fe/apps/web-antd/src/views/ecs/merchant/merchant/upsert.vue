@@ -12,7 +12,6 @@ import type {
 import { reactive, ref, watch } from 'vue';
 
 import {
-  Alert,
   Form,
   Input,
   InputNumber,
@@ -180,21 +179,6 @@ defineExpose({ saving, submit });
 
 <template>
   <Spin :spinning="loading">
-    <Alert
-      class="mb-4 [&_.ant-alert-message]:text-[13px] [&_.ant-alert-description]:text-xs"
-      message="商户说明"
-      show-icon
-      type="info"
-    >
-      <template #description>
-        <ul class="ml-4 list-disc space-y-1">
-          <li>商户是结算 / 资质主体，一个商户可拥有多个门店。</li>
-          <li>商户编码创建后不可修改；门店经营信息与支付门店号在「门店管理」维护。</li>
-          <li>营业执照、经营许可证等证照作为商户级附件挂在本页。</li>
-        </ul>
-      </template>
-    </Alert>
-
     <Form
       ref="editFormRef"
       :label-col="{ span: 6 }"

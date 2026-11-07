@@ -14,13 +14,16 @@ import { formatDateTime } from '#/utils/time';
 
 import MemberAccountTab from './tabs/account-tab.vue';
 import MemberAddressTab from './tabs/address-tab.vue';
+import MemberBenefitTab from './tabs/benefit-tab.vue';
 import MemberInvoiceTab from './tabs/invoice-tab.vue';
 
 /** 会员数据 Tab key */
-type MemberDataTab = 'account' | 'address' | 'base' | 'invoice';
+type MemberDataTab = 'account' | 'address' | 'base' | 'benefit' | 'invoice';
 
 const props = defineProps<{
   id?: number;
+  /** 打开时定位的 Tab（列表页「会员数据」入口直接进入对应 Tab），缺省走基本信息 */
+  tab?: MemberDataTab;
 }>();
 
 const detailData = ref<MemberDTO | null>(null);
@@ -28,7 +31,17 @@ const loading = ref(false);
 const statusOptions = ref<WebOption[]>([]);
 const sourceOptions = ref<WebOption[]>([]);
 
-const activeTab = ref<MemberDataTab>('base');
+const activeTab = ref<MemberDataTab>(props.tab ?? 'base');
+
+// 外部指定 Tab 时同步切换（详情抽屉复用同一实例，仅改 id 也要跟随）
+watch(
+  () => props.tab,
+  (tab) => {
+    if (tab) {
+      activeTab.value = tab;
+    }
+  },
+);
 
 /** 状态 → 文本 */
 function statusText(status?: EnableStatus) {
@@ -48,7 +61,7 @@ watch(
     }
     loading.value = true;
     try {
-      detailData.value = await getMemberDetailApi(id);
+      detailData.value = await getMemberDetailApi(id, true);
     } catch {
       detailData.value = null;
       message.error('详情加载失败');
@@ -102,10 +115,12 @@ getMemberSourceOptions().then((options) => {
               </div>
             </div>
             <div>
-              <div class="text-xs text-muted-foreground">关联用户ID</div>
-              <div class="mt-1 break-all text-sm">
-                {{ detailData.userId && detailData.userId > 0 ? detailData.userId : '-' }}
-              </div>
+              <div class="text-xs text-muted-foreground">登录账号</div>
+              <div class="mt-1 break-all text-sm">{{ detailData.user?.username || '-' }}</div>
+            </div>
+            <div>
+              <div class="text-xs text-muted-foreground">所属组织</div>
+              <div class="mt-1 break-all text-sm">{{ detailData.orgName || '-' }}</div>
             </div>
             <div>
               <div class="text-xs text-muted-foreground">状态</div>
@@ -149,6 +164,11 @@ getMemberSourceOptions().then((options) => {
       <!-- 账户：积分 / 余额账户（含交易，流水与冻结记录见账户详情） -->
       <TabPane key="account" tab="账户">
         <MemberAccountTab v-if="detailData" :member-id="detailData.id" />
+      </TabPane>
+
+      <!-- 权益：会员持有的权益实例（发放 / 状态与次数维护） -->
+      <TabPane key="benefit" tab="权益">
+        <MemberBenefitTab v-if="detailData" :member-id="detailData.id" />
       </TabPane>
 
       <!-- 地址：收货地址 -->

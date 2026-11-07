@@ -6,11 +6,9 @@ import type { EnableStatus, MemberDTO, MemberSource, WebOption } from '#/api';
 import { computed, reactive, ref, watch } from 'vue';
 
 import {
-  Alert,
   DatePicker,
   Form,
   Input,
-  InputNumber,
   message,
   Modal,
   Select,
@@ -26,6 +24,8 @@ import {
   upsertMemberApi,
 } from '#/api';
 import { createMobileRule } from '#/utils/validate';
+
+import UserSelect from '../components/user-select.vue';
 
 const props = defineProps<{
   id?: number;
@@ -53,17 +53,18 @@ const editForm = reactive<{
   source?: MemberSource;
   status?: EnableStatus;
   tags: string[];
+  /** 关联的系统登录用户ID（uc 侧用户，编辑时可选，undefined 表示不关联） */
   userId?: number;
 }>({
   nickname: '',
   phone: '',
   birthday: undefined,
-  userId: undefined,
   tags: [],
   source: undefined,
   createUser: false,
   appId: undefined,
   status: 'ENABLE',
+  userId: undefined,
 });
 
 const editRules: Record<string, RuleObject | RuleObject[]> = {
@@ -95,12 +96,12 @@ function resetForm() {
   editForm.nickname = '';
   editForm.phone = '';
   editForm.birthday = undefined;
-  editForm.userId = undefined;
   editForm.tags = [];
   editForm.source = undefined;
   editForm.createUser = false;
   editForm.appId = undefined;
   editForm.status = 'ENABLE';
+  editForm.userId = undefined;
 }
 
 watch(
@@ -116,10 +117,11 @@ watch(
       editForm.nickname = detail.nickname ?? '';
       editForm.phone = detail.phone ?? '';
       editForm.birthday = detail.birthday;
-      editForm.userId = detail.userId && detail.userId > 0 ? detail.userId : undefined;
       editForm.tags = detail.tags ?? [];
       editForm.source = detail.source;
       editForm.status = detail.status ?? 'ENABLE';
+      // userId 为 0 表示未关联，统一收敛为 undefined 便于选择器清空
+      editForm.userId = detail.userId && detail.userId > 0 ? detail.userId : undefined;
     } catch {
       message.error('详情加载失败');
     } finally {
@@ -175,7 +177,6 @@ async function submit(): Promise<boolean> {
       nickname: editForm.nickname,
       phone: editForm.phone,
       birthday: editForm.birthday,
-      userId: editForm.userId,
       // 标签全量替换：空数组表示清空
       tags: editForm.tags,
       source: editForm.source,
@@ -184,6 +185,8 @@ async function submit(): Promise<boolean> {
       ...(!isEdit.value && editForm.createUser && editForm.appId
         ? { createUser: true, appId: editForm.appId }
         : {}),
+      // 关联用户仅编辑时可改：清空选择回传 0（后端约定 0 表示未关联）
+      ...(isEdit.value ? { userId: editForm.userId ?? 0 } : {}),
       ...(isEdit.value && editForm.id ? { id: editForm.id } : {}),
     });
     message.success(isEdit.value ? '修改成功' : '新增成功');
@@ -208,26 +211,13 @@ defineExpose({ saving, submit });
 
 <template>
   <Spin :spinning="loading">
-    <Alert
-      class="mb-4 [&_.ant-alert-message]:text-[13px] [&_.ant-alert-description]:text-xs"
-      message="会员说明"
-      show-icon
-      type="info"
-    >
-      <template #description>
-        <ul class="ml-4 list-disc space-y-1">
-          <li>手机号加密存储，列表/详情展示为明文。</li>
-          <li>积分与余额已下沉到会员账户，新建会员会自动初始化积分账户与余额账户。</li>
-          <li>新增时可勾选创建系统登录用户，登录名取手机号，初始密码由系统生成。</li>
-        </ul>
-      </template>
-    </Alert>
     <Form
       ref="editFormRef"
-      :label-col="{ span: 5 }"
+      :label-col="{ span: 6 }"
+      label-wrap
       :model="editForm"
       :rules="editRules"
-      :wrapper-col="{ span: 19 }"
+      :wrapper-col="{ span: 18 }"
     >
       <Form.Item label="昵称" name="nickname">
         <Input v-model:value="editForm.nickname" placeholder="请输入昵称" />
@@ -282,9 +272,9 @@ defineExpose({ saving, submit });
           show-search
         />
       </Form.Item>
-      <!-- 勾选自动创建用户时 ID 由后端回写，无需手填 -->
-      <Form.Item v-if="isEdit || !editForm.createUser" label="关联用户ID" name="userId">
-        <InputNumber v-model:value="editForm.userId" :min="0" class="w-full" placeholder="选填" />
+      <!-- 关联的系统登录用户：仅编辑可改（新增走"系统登录用户"开关自动创建） -->
+      <Form.Item v-if="isEdit" label="关联用户" name="userId">
+        <UserSelect v-model:value="editForm.userId" />
       </Form.Item>
       <Form.Item label="状态" name="status">
         <Select

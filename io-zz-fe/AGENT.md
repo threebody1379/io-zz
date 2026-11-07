@@ -276,9 +276,13 @@ agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新
 
 电商域对接 ecs-server。代理前缀 `/api/ecs` → `http://localhost:8095`；鉴权复用 uc 登录令牌。约定与 system/uc 一致：POST + JSON body、upsert 幂等、审计字段由后端登录上下文注入、前端不传。
 
-- 前端封装位置：`apps/web-antd/src/api/ecs/`（member / member-account* / member-address / member-invoice-title / member-point-rule / order / **goods-category** / **goods-brand**）。
-- 页面位置：`apps/web-antd/src/views/ecs/`（member / order / **goods**）。
+- 前端封装位置：`apps/web-antd/src/api/ecs/`（member / member-account* / member-address / member-invoice-title / member-point-rule / member-benefit / order / **goods-category** / **goods-brand**）。
+- 页面位置：`apps/web-antd/src/views/ecs/`（member / order / **goods** → benefit-rule）。
 - 路由（本地开发入口，生产菜单由后端 `/mine/resource` 动态生成）：`apps/web-antd/src/router/routes/modules/ecs.ts`。
+- **会员权益（benefit，对接 `/ecs/member/benefit/**` 与 `/ecs/member/benefit/rule/**`）**：`api/ecs/member-benefit.ts`、`views/ecs/member/benefit-rule/`（列表 + 详情 + 抽屉表单）、`views/ecs/member/core/tabs/benefit-tab.vue`（会员详情「权益」Tab，含发放/修改/详情）：
+  - 权益规则（`/member/benefit/rule/{web-options,page,list,detail,upsert,stat}`）：规则参数全部走 `config` JSON，字段元数据由 `web-options` 的 `types[].ext.fields` 反射下发，前端按类型动态渲染（`serviceName` 文本、`storeId` 门店下拉）；规则 `code` 后端生成、`validDays`/`useLimit` 为 NOT NULL（0 表示长期有效 / 不限次数，不能传 null）。
+  - 权益实例（`/member/benefit/{web-options,page,list,detail,upsert,use,stat}`）：upsert 请求体为扁平结构，**新增即发放**（只传 `memberId + ruleId`，名称/类型/配置由后端按规则快照固化，后续改规则不影响已发放权益），修改仅限状态 / 次数 / 失效时间等可变字段；核销走 `/use`，`bizNo` 为调用方生成的幂等单号（落 `member_log.event_id`，不另建流水表）。
+  - 菜单：会员中心（id 65）下 C 类型菜单「权益规则」，`path=/ecs/member/benefit-rule`、`permission=ecs:member:benefit-rule`（数据在 `uc_resource` + `uc_role_resource`，本地开发库已录入；生产环境需在菜单管理里补录）。
 - **商品中心（gc，对接 `/ecs/goods/**`）**：分类（category）与品牌（brand）同属后端 `io.zz.ecs.goods` 包，前端对应 `api/ecs/goods-category.ts`、`api/ecs/goods-brand.ts` 与 `views/ecs/goods/{category,brand}/`：
   - 商品分类（`/ecs/goods/category/{page,list,tree,detail,upsert,web-options}`）：树形基础数据，`parentId` 指向上级（根节点不传），`idPath` 为祖先 id 链（分号包裹、含自身，如 `;1;5;`，后端维护只读）；页面为树表（`getGoodsCategoryTreeApi` 一次性全量 + 本地名称/状态过滤 + 默认全展开），行内操作平铺「详情 / 新增下级 / 修改」；新增下级的父分类通过 `presetParentId` 预设，**上级分类创建后不可修改**（同后端 `OrgServiceImpl`，编辑态上级下拉 `disabled`，后端 `upsert` 校验不一致直接报错）。
   - 品牌（`/ecs/goods/brand/{page,detail,upsert,web-options}`）：平级基础数据，`code` 唯一且创建后不可变（编辑态禁用），`firstLetter` 留空由后端取名称首字母大写；页面为简单列表（后端分页）。

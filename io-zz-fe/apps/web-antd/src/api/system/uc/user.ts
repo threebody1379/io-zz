@@ -80,8 +80,10 @@ export interface UserPageQuery extends PageParams {
   ids?: number[];
   /** 用户名（精确匹配） */
   username?: string;
-  /** 昵称 */
+  /** 昵称（精确匹配） */
   nickName?: string;
+  /** 搜索关键字：用户名或昵称模糊匹配（人员选择器搜索用） */
+  keyNo?: string;
   /** 性别（GenderEnum） */
   gender?: GenderType;
   /** 邮箱（精确匹配） */

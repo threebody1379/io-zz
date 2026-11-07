@@ -12,7 +12,6 @@ import type {
 import { computed, reactive, ref, watch } from 'vue';
 
 import {
-  Alert,
   Button,
   Form,
   Input,
@@ -209,20 +208,6 @@ defineExpose({ saving, submit });
 
 <template>
   <Spin :spinning="loading">
-    <Alert
-      class="mb-4 [&_.ant-alert-message]:text-[13px] [&_.ant-alert-description]:text-xs"
-      message="属性说明"
-      show-icon
-      type="info"
-    >
-      <template #description>
-        <ul class="ml-4 list-disc space-y-1">
-          <li>录入方式为「单选 / 多选」时必须配置选项；「手工录入」无需选项。</li>
-          <li>适用范围可多选（分类 / SPU / SKU），表示该属性后续可挂载到的对象。</li>
-          <li>属性编码创建后不可修改。</li>
-        </ul>
-      </template>
-    </Alert>
     <Form
       ref="editFormRef"
       :label-col="{ span: 5 }"

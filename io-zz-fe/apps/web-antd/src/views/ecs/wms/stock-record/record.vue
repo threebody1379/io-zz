@@ -15,7 +15,6 @@ import { getWmsWarehouseListApi } from '#/api/ecs/wms-warehouse';
 import { reactive, ref } from 'vue';
 
 import {
-  Alert,
   Form,
   Input,
   InputNumber,
@@ -136,19 +135,6 @@ defineExpose({ saving, submit });
 
 <template>
   <Spin :spinning="saving">
-    <Alert
-      class="mb-4 [&_.ant-alert-message]:text-[13px] [&_.ant-alert-description]:text-xs"
-      message="库存变动说明"
-      show-icon
-      type="info"
-    >
-      <template #description>
-        <ul class="ml-4 list-disc space-y-1">
-          <li>记录一次变动将同步更新对应 (仓库 + SKU) 的库存台账，且写入流水便于追溯。</li>
-          <li>下单占用 / 取消释放 / 发货出库 / 退货入库等均由本动作驱动，请确保业务类型选择正确。</li>
-        </ul>
-      </template>
-    </Alert>
     <Form
       ref="recordFormRef"
       :label-col="{ span: 5 }"
