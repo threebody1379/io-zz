@@ -220,14 +220,17 @@ public class OrderAfterSaleServiceImpl extends ServiceImpl<OrderAfterSaleMapper,
                 .stream().findFirst()
                 .orElseThrow(ResultCode.INVALID_PARAMS::toException);
         if (isChanged) {
-            // 售后单日志归属售后单（AFTER_SALE + 售后单ID），orderId / orderNo 仍填关联订单便于串联
-            recordAfterSaleLog(upserted,
-                    exist == null ? OrderLog.Action.CREATE : OrderLog.Action.UPDATE,
-                    exist == null
+            // 售后单日志归属售后单（AFTER_SALE + 售后单ID），orderId / orderNo 仍填关联订单便于串联；
+            // 动作处理器可指定语义动作（审核 / 寄回 / 换货发货等）与摘要，未指定时退化为新建 / 信息变更
+            OrderLog.Action logAction = Optional.ofNullable(req.getLogAction())
+                    .orElse(exist == null ? OrderLog.Action.CREATE : OrderLog.Action.UPDATE);
+            String logContent = Optional.ofNullable(req.getLogContent())
+                    .filter(StringUtils::isNotBlank)
+                    .orElseGet(() -> exist == null
                             ? "申请售后[" + upserted.getAfterSaleNo() + "]，状态 " + upserted.getStatus()
                             : "售后单[" + upserted.getAfterSaleNo() + "]变更，状态 " + exist.getStatus()
-                            + " → " + upserted.getStatus(),
-                    req.getOperator());
+                            + " → " + upserted.getStatus());
+            recordAfterSaleLog(upserted, logAction, logContent, req.getOperator());
             eventProducer.send(OrderEventCode.ORDER_AFTER_SALE_UPSERTED, OrderAfterSaleUpsertedPayload.builder()
                     .newValue(upserted)
                     .oldValue(Optional.ofNullable(exist).map(beanConverter::fromAfterSale).orElse(null))
@@ -343,18 +346,43 @@ public class OrderAfterSaleServiceImpl extends ServiceImpl<OrderAfterSaleMapper,
         Zssert.check(exist.getStatus() == OrderAfterSale.Status.REFUNDING,
                 ResultCode.INVALID_PARAMS, "售后单[{}]状态[{}]不能回写退款完成",
                 exist.getAfterSaleNo(), exist.getStatus());
+
+        // actualRefundAmount 是支付侧累计成功退款的权威值：只增不减，乱序 / 重复事件不会回退
+        BigDecimal current = Optional.ofNullable(exist.getActualRefundAmount()).orElse(BigDecimal.ZERO);
+        BigDecimal actual = Optional.ofNullable(actualRefundAmount).orElse(BigDecimal.ZERO).max(current);
+        String newRefundNo = Optional.ofNullable(refundNo).filter(StringUtils::isNotBlank)
+                .orElse(exist.getRefundNo());
+        if (actual.compareTo(current) == 0 && Objects.equals(newRefundNo, exist.getRefundNo())) {
+            return;
+        }
         AfterSaleDTO oldValue = beanConverter.fromAfterSale(exist);
-        exist.setStatus(OrderAfterSale.Status.COMPLETED);
-        exist.setActualRefundAmount(Optional.ofNullable(actualRefundAmount).orElse(BigDecimal.ZERO));
-        exist.setRefundNo(refundNo);
-        exist.setFinishTime(LocalDateTime.now());
+
+        // 分次退款（定金 + 尾款）未收齐时保持 REFUNDING，收齐申请金额后才完成
+        BigDecimal requested = Optional.ofNullable(exist.getRefundAmount()).orElse(BigDecimal.ZERO);
+        boolean finished = actual.compareTo(requested) >= 0;
+        exist.setActualRefundAmount(actual);
+        exist.setRefundNo(newRefundNo);
+        if (finished) {
+            exist.setStatus(OrderAfterSale.Status.COMPLETED);
+            exist.setFinishTime(LocalDateTime.now());
+        }
         exist.setModifier(operator.getOperatorName());
         exist.setModifierId(operator.getOperatorId());
-        updateById(exist);
-        recordAfterSaleLog(exist, OrderLog.Action.REFUND,
-                "售后退款完成[" + exist.getAfterSaleNo() + "]，实际退款 "
-                        + exist.getActualRefundAmount().toPlainString() + " 元，退款单 " + refundNo,
-                operator);
+        // DB 级 CAS：状态仍为 REFUNDING 且累计实退只增不减，防止并发 / 乱序事件用较小值覆盖已完成的回写
+        boolean updated = update(exist, Wrappers.<OrderAfterSale>lambdaUpdate()
+                .eq(OrderAfterSale::getId, afterSaleId)
+                .eq(OrderAfterSale::getStatus, OrderAfterSale.Status.REFUNDING)
+                .le(OrderAfterSale::getActualRefundAmount, actual));
+        if (!updated) {
+            return;
+        }
+
+        if (finished) {
+            recordAfterSaleLog(exist, OrderLog.Action.REFUND,
+                    "售后退款完成[" + exist.getAfterSaleNo() + "]，实际退款 "
+                            + actual.toPlainString() + " 元，退款单 " + newRefundNo,
+                    operator);
+        }
         AfterSaleDTO newValue = list(ListReq.builder().id(afterSaleId).needItems(true).build())
                 .stream().findFirst()
                 .orElseThrow(ResultCode.INVALID_PARAMS::toException);

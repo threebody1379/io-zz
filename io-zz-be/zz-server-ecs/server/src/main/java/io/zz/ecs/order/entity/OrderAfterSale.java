@@ -184,7 +184,7 @@ public class OrderAfterSale extends UpsertTenantEntity {
         REFUNDING("退款中", () -> Set.of(APPROVED, RETURNED)),
         EXCHANGING("换货处理中", () -> Set.of(RETURNED)),
         COMPLETED("已完成", () -> Set.of(APPROVED, REFUNDING, EXCHANGING)),
-        CLOSED("已关闭", () -> Set.of(APPLYING, APPROVED, WAITING_RETURN)),
+        CLOSED("已关闭", () -> Set.of(APPLYING, APPROVED, WAITING_RETURN, RETURNED)),
         ;
 
         private final String desc;

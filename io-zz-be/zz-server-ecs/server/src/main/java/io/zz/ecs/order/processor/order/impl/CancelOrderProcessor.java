@@ -8,6 +8,7 @@ import io.zz.ecs.order.entity.OrderAfterSaleItem;
 import io.zz.ecs.order.entity.OrderItem;
 import io.zz.ecs.order.entity.OrderLog;
 import io.zz.ecs.order.entity.OrderPayment;
+import io.zz.ecs.order.processor.aftersale.OrderAfterSaleProcessor;
 import io.zz.ecs.order.processor.order.AbstractOrderProcessor;
 import io.zz.ecs.order.service.OrderAfterSaleService;
 import io.zz.ecs.order.service.OrderLogService;
@@ -41,9 +42,10 @@ import java.util.Set;
  * 关闭是超时未支付的系统收尾，落 {@code close_time}（不在本动作内）。
  * <p>
  * 统一走售后单：取消即生成一条 {@link OrderAfterSale.Type#CANCEL} 的售后单，作为这笔逆向交易的权威台账。
- * 未付款取消直接 APPLYING → APPROVED → COMPLETED（无退款）；
- * 已付定金取消推进到 REFUNDING 并逐笔向支付中心发起退款，退款成功后由售后单回写实际退款金额并完成
- * （见 {@code OrderAfterSaleHandler}）。
+ * 建单后通过售后动作层推进（不再用 upsert 直改状态）：
+ * 未付款取消 APPROVE → 自动 COMPLETED（无退款）；
+ * 已付定金取消 APPROVE → REFUND，由 {@code RefundAfterSaleProcessor} 逐笔向支付中心发起退款，
+ * 退款成功后由 {@code OrderAfterSaleHandler} 回写实际退款金额并完成。
  * <p>
  * 订单终态仍由本动作即时置 {@link Order.Status#CANCELLED}（保证取消接口的即时契约）：退款只是资金动作，
  * 不改变订单终态（不进入 REFUNDING / REFUNDED），订单侧退款事实由售后单承载。
@@ -96,15 +98,21 @@ public class CancelOrderProcessor extends AbstractOrderProcessor {
         boolean paid = fromStatus.hasPaid();
         Long afterSaleId = createCancelAfterSale(order, reason, paid, context.getOperator());
 
+        // 售后状态推进统一交给动作层（APPROVE 自动审核；未付款取消在 APPROVE 内自动完成）
+        afterSaleService.process(OrderAfterSaleService.ProcessReq.builder()
+                .action(OrderAfterSaleProcessor.Action.APPROVE)
+                .id(afterSaleId)
+                .params(Map.of("auditRemark", "取消订单自动审核"))
+                .operator(context.getOperator())
+                .build());
         if (paid) {
-            // 已有收款（定金）：售后单推进到退款中，并逐笔向支付中心发起退款
-            advance(afterSaleId, OrderAfterSale.Status.APPROVED, "取消订单自动审核", context.getOperator());
-            advance(afterSaleId, OrderAfterSale.Status.REFUNDING, "取消订单退款中", context.getOperator());
-            refundPaid(order, reason, context.getOperator());
-        } else {
-            // 未付款：直接审核通过并完成（无退款）
-            advance(afterSaleId, OrderAfterSale.Status.APPROVED, "取消订单自动审核", context.getOperator());
-            advance(afterSaleId, OrderAfterSale.Status.COMPLETED, "取消订单完成", context.getOperator());
+            // 已有收款（定金）：由 REFUND 动作逐笔发起支付中心退款，退款成功事件回写售后单完成
+            afterSaleService.process(OrderAfterSaleService.ProcessReq.builder()
+                    .action(OrderAfterSaleProcessor.Action.REFUND)
+                    .id(afterSaleId)
+                    .params(Map.of("reason", reason))
+                    .operator(context.getOperator())
+                    .build());
         }
 
         // 订单即时置为已取消（退款不改变终态；订单侧退款事实由售后单承载）
@@ -190,17 +198,6 @@ public class CancelOrderProcessor extends AbstractOrderProcessor {
         return created.getAfterSale().getId();
     }
 
-    /**
-     * 推进售后单状态：仅传 id + 目标状态，其余字段由 upsert 按库中旧值保持（状态机 CAS 校验在 upsert 内）。
-     */
-    private void advance(Long afterSaleId, OrderAfterSale.Status toStatus, String scene, WebOperator operator) {
-        afterSaleService.upsert(OrderAfterSaleService.UpsertReq.builder()
-                .afterSale(OrderAfterSale.builder().id(afterSaleId).status(toStatus).build())
-                .scene(scene)
-                .operator(operator)
-                .build());
-    }
-
     private String firstPaidNo(Long orderId) {
         OrderPayment payment = orderPaymentMapper.selectOne(Wrappers.<OrderPayment>lambdaQuery()
                 .eq(OrderPayment::getOrderId, orderId)
@@ -208,38 +205,6 @@ public class CancelOrderProcessor extends AbstractOrderProcessor {
                 .orderByAsc(OrderPayment::getId)
                 .last("limit 1"));
         return payment == null ? null : payment.getPayNo();
-    }
-
-    /**
-     * 已收款项退款：按成功收款记录逐笔向支付中心发起退款（已付定金取消场景，订单终态仍为 CANCELLED）。
-     */
-    private void refundPaid(OrderService.OrderDTO order, String reason, WebOperator operator) {
-        List<OrderPayment> payments = orderPaymentMapper.selectList(Wrappers.<OrderPayment>lambdaQuery()
-                .eq(OrderPayment::getOrderId, order.getId())
-                .eq(OrderPayment::getStatus, OrderPayment.Status.SUCCESS)
-                .orderByAsc(OrderPayment::getId));
-        BigDecimal remaining = Optional.ofNullable(order.getPaidAmount()).orElse(BigDecimal.ZERO);
-        for (OrderPayment payment : payments) {
-            if (remaining.signum() <= 0) {
-                break;
-            }
-            BigDecimal payRefundable = Optional.ofNullable(payment.getAmount()).orElse(BigDecimal.ZERO)
-                    .subtract(Optional.ofNullable(payment.getRefundAmount()).orElse(BigDecimal.ZERO));
-            BigDecimal alloc = remaining.min(payRefundable);
-            if (alloc.signum() <= 0) {
-                continue;
-            }
-            payOrderService.process(PayOrderService.ProcessReq.builder()
-                    .action(PayOrderProcessor.Action.REFUND)
-                    .payNo(payment.getPayNo())
-                    .params(Map.of("refundAmount", alloc, "bizNo", order.getOrderNo(), "reason", reason))
-                    .operator(operator)
-                    .build());
-            remaining = remaining.subtract(alloc);
-        }
-        if (remaining.signum() > 0) {
-            log.warn("订单[{}]取消退款未完全发起，剩余 {}", order.getOrderNo(), remaining);
-        }
     }
 
     /**

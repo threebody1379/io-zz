@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import io.zz.ecs.order.entity.OrderAfterSale;
 import io.zz.ecs.order.entity.OrderAfterSaleItem;
+import io.zz.ecs.order.entity.OrderLog;
 import io.zz.ecs.order.processor.aftersale.OrderAfterSaleProcessor;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.req.IPageReq;
@@ -30,7 +31,7 @@ import java.util.Set;
  * 售后中心：售后单 + 明细的查询与维护。
  * <p>
  * 覆盖取消订单 / 仅退款 / 退货退款 / 换货四类逆向交易；状态流转（审核 / 寄回 / 退款 / 换货发货）
- * 由后续动作处理器按 {@code OrderAfterSale.Status} 的 CAS 约束推进，本服务只负责 CRUD 与该约束校验。
+ * 由动作处理器按 {@code OrderAfterSale.Status} 的 CAS 约束推进，本服务只负责 CRUD、约束校验与退款回写。
  * <p>
  * 请求/返回模型一律定义在 Service 接口内部，Controller 只定义自己的 HTTP 请求体并 toReq() 转换。
  */
@@ -56,9 +57,10 @@ public interface OrderAfterSaleService {
     OrderAfterSaleProcessor.ProcessResult process(ProcessReq processReq);
 
     /**
-     * 退款完成回写：将「退款中」的售后单推进到 COMPLETED，回填实际退款金额与退款单号。
+     * 退款成功回写：{@code actualRefundAmount} 是支付侧「该售后单累计成功退款」的权威值（只增不减）。
      * <p>
-     * 幂等：售后单已是终态（COMPLETED / CLOSED / REJECTED）时直接跳过；仅 REFUNDING 状态可回写。
+     * 分次退款（定金 + 尾款）未收齐时只回写累计实退金额、保持 REFUNDING；收齐申请退款金额后
+     * 才推进到 COMPLETED 并落完成时间。幂等：终态直接跳过，重复事件携带相同金额 / 退款单号时不做变更。
      */
     void completeRefund(Long afterSaleId, BigDecimal actualRefundAmount, String refundNo, WebOperator operator);
 
@@ -133,6 +135,11 @@ public interface OrderAfterSaleService {
 
         Set<OrderAfterSale.Feature> enableFeatures;
         Set<OrderAfterSale.Feature> disableFeatures;
+
+        /** 动作日志类型：不传时按新建 / 变更记为 CREATE / UPDATE，由动作处理器显式指定语义动作 */
+        OrderLog.Action logAction;
+        /** 动作日志摘要：不传时按状态变化自动生成 */
+        String logContent;
 
         String scene;
         WebOperator operator;

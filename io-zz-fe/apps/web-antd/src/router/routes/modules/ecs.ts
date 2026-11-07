@@ -18,6 +18,10 @@ import type { RouteRecordRaw } from 'vue-router';
  * - 商品SPU：简单列表，path=/ecs/goods/spu
  * - 商品SKU：简单列表（可由 SPU 列表「SKU」按钮带 spuId 跳转），path=/ecs/goods/sku → views/ecs/goods/attr/index.vue
  *
+ * 售后中心（order/after-sale）菜单约定（对接 ecs-server /ecs/order/after-sale/**）：
+ * - 售后订单：列表 + 详情 + 申请建单 + 按状态准入的审核 / 寄回 / 退款 / 换货发货 / 撤销售后动作，
+ *   path=/ecs/order/after-sale → views/ecs/order/after-sale/index.vue
+ *
  * 支付中心（pay）菜单约定（对接 ecs-server /ecs/pay/**）：
  * - 支付订单：简单列表 + Tab 详情（订单信息 / 关联退款单，退款行可再开退款详情），path=/ecs/pay/order → views/ecs/pay/order/index.vue
  * - 退款单：简单列表 + 详情（含原支付订单信息），path=/ecs/pay/refund → views/ecs/pay/refund/index.vue
@@ -116,6 +120,15 @@ const ecsRoutes: RouteRecordRaw[] = [
     },
     name: 'EcsOrderCreate',
     path: '/ecs/order/create',
+  },
+  {
+    component: () => import('#/views/ecs/order/after-sale/index.vue'),
+    meta: {
+      icon: 'lucide:rotate-ccw',
+      title: '售后订单',
+    },
+    name: 'EcsAfterSale',
+    path: '/ecs/order/after-sale',
   },
   {
     component: () => import('#/views/ecs/merchant/merchant/index.vue'),

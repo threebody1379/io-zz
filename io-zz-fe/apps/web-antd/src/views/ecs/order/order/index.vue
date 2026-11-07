@@ -591,7 +591,7 @@ onMounted(async () => {
           <Alert
             type="info"
             show-icon
-            message="将按原订单商品生成一张换货单（同款换货），后续换货流转另行处理。"
+            message="将按原订单商品生成一张换货单（同款换货）；完整换货流转请走售后单：审核通过生成免支付换货单，确认收到退货后换货发货。"
           />
         </template>
 

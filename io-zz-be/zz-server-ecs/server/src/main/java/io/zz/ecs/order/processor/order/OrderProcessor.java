@@ -87,7 +87,7 @@ public interface OrderProcessor {
         QUERY("主动查单", QueryOrderProcessor.class, true),
         /** 发起退款：对订单已收款发起支付侧退款，订单置 REFUNDING，退款成功由事件回写 */
         REFUND("发起退款", RefundOrderProcessor.class, true),
-        /** 换货：由原订单生成一张换货单（新订单），换货后续流转另行处理 */
+        /** 换货：由原订单生成换货单（新订单）；售后换货传 free=true 生成 0 元免支付单，流转由售后动作层推进 */
         EXCHANGE("换货", ExchangeOrderProcessor.class, true),
         ;
 

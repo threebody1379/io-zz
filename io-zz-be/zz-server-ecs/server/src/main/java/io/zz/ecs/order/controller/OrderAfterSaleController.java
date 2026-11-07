@@ -51,8 +51,11 @@ public class OrderAfterSaleController {
         List<WebOption> features = Arrays.stream(OrderAfterSale.Feature.values())
                 .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build())
                 .toList();
+        List<WebOption> actions = Arrays.stream(OrderAfterSaleProcessor.Action.values())
+                .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build())
+                .toList();
         return Map.of("types", types, "statuses", statuses,
-                "reasonTypes", reasonTypes, "features", features);
+                "reasonTypes", reasonTypes, "features", features, "actions", actions);
     }
 
     @PostMapping("/page")
@@ -77,9 +80,11 @@ public class OrderAfterSaleController {
      * 统一动作入口：售后单的审核 / 寄回 / 退款 / 换货发货等动作都从这里按 {@code action} 分发
      * （{@link OrderAfterSaleProcessor.Action}）。
      * <p>
-     * 当前先行引入「申请 / 建单」动作（{@code APPLY}，复用既有 upsert 逻辑），其余动作后续逐项扩展；
      * 请求体即动作参数，例如
-     * {@code {"action":"APPLY","orderId":1,"type":"REFUND_ONLY","memberId":1,"items":[{"skuId":1,"applyQuantity":1}]}}。
+     * {@code {"action":"APPLY","orderId":1,"type":"REFUND","memberId":1,"items":[{"orderItemId":1,"skuId":1,"quantity":1,"refundAmount":10}]}}，
+     * 推进状态则用 {@code {"action":"APPROVE","id":1,"auditRemark":"同意"}}。
+     * APPLY 只允许建单，状态一律由 APPROVE / REJECT / WAITING_RETURN / RETURN / RETURNED /
+     * REFUND / EXCHANGE_SEND / CLOSE 等动作按类型与状态准入推进，不接受直改 status。
      * 各处理器只解析自己需要的字段，未识别字段忽略。
      * <p>
      * 整个分发过程持有分布式锁：优先按售后单（{@code id} → {@code afterSaleNo}）加锁，

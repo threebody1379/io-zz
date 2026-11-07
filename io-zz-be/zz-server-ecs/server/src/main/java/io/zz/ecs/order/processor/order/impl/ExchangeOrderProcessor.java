@@ -30,14 +30,16 @@ import java.util.stream.Collectors;
  * 行履约方式同款换货沿用原行、异款换货按新商品类型推导，主表履约方式由 upsert 从行聚合；
  * 商品按请求指定（异款换货，回查 SKU 快照）或沿用原订单明细（同款换货）。
  * <p>
- * 待后续处理（换货业务逻辑）：是否免支付 / 0 元、与售后单 {@code exchangeOrderNo} 的关联、
- * 审核 → 待寄回 → 已寄回 → 换货发货 → 完成的流转，都不在本动作内。
+ * 售后换货（{@code free=true}）生成 0 元免支付单：明细金额置 0、不设支付超时，
+ * 单号由 {@code aftersale.exchange.ExchangeAfterSaleFlow} 回写售后单 {@code exchangeOrderNo}，
+ * 待确认收到退货后由 EXCHANGE_SEND 确认「已支付」并触发履约发出新货。
+ * 审核 → 待寄回 → 已寄回 → 换货发货 → 完成的流转在售后动作层，不在本动作内。
  */
 @Slf4j
 @Component
 public class ExchangeOrderProcessor extends AbstractOrderProcessor {
 
-    /** 待支付超时时间（分钟）：换货单暂按普通待支付订单生成，超时规则与原订单一致 */
+    /** 待支付超时时间（分钟）：普通换货建单沿用原订单规则；免支付换货单不设超时 */
     private static final long PAY_EXPIRE_MINUTES = 30;
 
     private final SkuService skuService;
@@ -66,6 +68,11 @@ public class ExchangeOrderProcessor extends AbstractOrderProcessor {
                 .map(reqItems -> snapshotBySku(reqItems, physicalDefault))
                 .orElseGet(() -> copyFromOrigin(origin));
         Zssert.check(!items.isEmpty(), ResultCode.INVALID_PARAMS, "换货商品不能为空");
+        boolean free = Boolean.TRUE.equals(param.getFree());
+        if (free) {
+            // 售后换货由原订单承担货款：新单 0 元、不走支付，金额由 OrderServiceImpl#upsert 按明细重算
+            items.forEach(e -> e.setPrice(BigDecimal.ZERO));
+        }
 
         LocalDateTime now = LocalDateTime.now();
         Order order = Order.builder()
@@ -82,7 +89,7 @@ public class ExchangeOrderProcessor extends AbstractOrderProcessor {
                 .itemCount(items.size())
                 .totalQuantity(items.stream().mapToInt(OrderItem::getQuantity).sum())
                 .orderTime(now)
-                .expireTime(now.plusMinutes(PAY_EXPIRE_MINUTES))
+                .expireTime(free ? null : now.plusMinutes(PAY_EXPIRE_MINUTES))
                 .build();
         // 收货信息沿用原订单快照（换货默认寄回同一地址）
         order.setReceiverName(origin.getReceiverName());
@@ -189,6 +196,8 @@ public class ExchangeOrderProcessor extends AbstractOrderProcessor {
     public static class Param {
         /** 换货商品（异款换货）；为空则沿用原订单明细（同款换货） */
         private List<Item> items;
+        /** 是否免支付（售后换货）：明细按 0 元生成、不设支付超时，由售后动作确认发货 */
+        private Boolean free;
         /** 买家留言 */
         private String remark;
 
