@@ -23,7 +23,8 @@ import lombok.experimental.SuperBuilder;
 /**
  * 物流供应商（承运商）档案：需要租户隔离，表为 {@code tms_supplier}。
  * <p>
- * 编码唯一且创建后不可变，创建时留空由系统生成；物流单只存 {@code supplier_id}，
+ * 以 {@code id} 为唯一标识、{@code type} 为路由键（同类型可配置多份档案，按 priority / id 取首条）；
+ * 展示与检索统一用 {@code type} + {@code description}。物流单只存 {@code supplier_id}，
  * 类型与接入参数按 ID 回查本档案，不在单据上留快照。
  * 接入凭据放在 {@code ext} JSON 列，结构由 {@link Type#getConfigClass()} 决定。
  */
@@ -36,9 +37,6 @@ import lombok.experimental.SuperBuilder;
 public class LogisticsSupplier extends UpsertTenantEntity {
     @TableId(type = IdType.AUTO)
     private Long id;
-
-    /** 供应商编码（唯一，创建后不可变；创建时留空由系统生成） */
-    private String code;
 
     /** 承运商类型，见 {@link Type}；同时决定接入参数类与适配器实现类 */
     private Type type;

@@ -28,12 +28,10 @@ import LogisticsSupplierUpsert from './upsert.vue';
 
 /** 查询表单 */
 const queryForm = reactive<{
-  code?: string;
   description?: string;
   status?: EnableStatus;
   type?: TmsSupplierType;
 }>({
-  code: undefined,
   description: undefined,
   status: undefined,
   type: undefined,
@@ -63,7 +61,6 @@ const upsertRef = ref<InstanceType<typeof LogisticsSupplierUpsert>>();
 
 /** 列表列定义 */
 const columns: TableColumnsType = [
-  { dataIndex: 'code', key: 'code', title: '承运商编码', width: 160 },
   { dataIndex: 'type', key: 'type', title: '类型', width: 120 },
   { dataIndex: 'description', key: 'description', title: '说明', minWidth: 140 },
   { dataIndex: 'priority', key: 'priority', title: '优先级', width: 80 },
@@ -88,13 +85,12 @@ function statusText(status?: EnableStatus) {
 async function loadData() {
   loading.value = true;
   try {
-    const { code, description, status, type } = queryForm;
+    const { description, status, type } = queryForm;
     const params: Parameters<typeof getLogisticsSupplierPageApi>[0] = {
       page: pager.current,
       pageSize: pager.pageSize,
     };
-    if (code) params.code = code;
-    if (description) params.description = description;
+    if (description) params.descriptionLike = description.trim();
     if (status) params.status = status;
     if (type) params.type = type;
     const pageData = await getLogisticsSupplierPageApi(params);
@@ -111,7 +107,6 @@ function handleSearch() {
 }
 
 function handleReset() {
-  queryForm.code = undefined;
   queryForm.description = undefined;
   queryForm.status = undefined;
   queryForm.type = undefined;
@@ -164,8 +159,8 @@ onMounted(() => {
   });
   getTmsSupplierTypeOptions().then((options) => {
     typeOptions.value = options.map((item) => ({
-      label: item.name,
-      value: item.code,
+      code: item.code,
+      name: item.name,
     }));
   });
 });
@@ -174,15 +169,6 @@ onMounted(() => {
 <template>
   <Page>
     <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
-      <Form.Item label="承运商编码" name="code">
-        <Input
-          v-model:value="queryForm.code"
-          allow-clear
-          class="w-48"
-          placeholder="请输入承运商编码"
-          @press-enter="handleSearch"
-        />
-      </Form.Item>
       <Form.Item label="说明" name="description">
         <Input
           v-model:value="queryForm.description"
@@ -198,7 +184,7 @@ onMounted(() => {
           allow-clear
           class="w-40"
           placeholder="请选择类型"
-          :options="typeOptions"
+          :options="typeOptions.map((item) => ({ label: item.name, value: item.code }))"
         />
       </Form.Item>
       <Form.Item label="状态" name="status">

@@ -89,13 +89,12 @@ public class LogisticsSupplierController {
 
     /**
      * HTTP 层请求体：字段命名对前端友好，toReq() 转成 Service 领域模型。
-     * 编码创建后不可变，编辑时忽略传入值；创建时留空由系统生成。
+     * type 创建后不可修改，编辑时忽略传入值；展示与检索统一用 type + description。
      * ext 存承运商接入凭据（如顺丰 partnerId / checkWord / monthlyCard / endpoint）。
      */
     @Data
     static class UpsertReq {
         Long id;
-        String code;
         LogisticsSupplier.Type type;
         String description;
         Integer priority;
@@ -110,7 +109,6 @@ public class LogisticsSupplierController {
             return LogisticsSupplierService.UpsertReq.builder()
                     .supplier(LogisticsSupplier.builder()
                             .id(id)
-                            .code(code)
                             .type(type)
                             .description(description)
                             .priority(priority)

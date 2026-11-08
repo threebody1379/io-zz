@@ -31,7 +31,7 @@ Authorization: Raw {}
   "id": 1
 }
 
-### 物流供应商-新增（code 留空由系统生成）
+### 物流供应商-新增（type 决定接入参数结构）
 POST {{host}}/tms/supplier/upsert
 Accept: application/json
 Content-Type: application/json

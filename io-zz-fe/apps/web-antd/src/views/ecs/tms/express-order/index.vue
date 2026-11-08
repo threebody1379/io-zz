@@ -18,6 +18,7 @@ import {
   getExpressOrderPageApi,
   getExpressOrderStatusOptions,
   getLogisticsSupplierListApi,
+  tmsSupplierTypeName,
 } from '#/api';
 import QueryCard from '#/components/list-page/QueryCard.vue';
 import TableCard from '#/components/list-page/TableCard.vue';
@@ -95,10 +96,10 @@ function statusText(status?: TmsExpressOrderStatus) {
   return statusOptions.value.find((item) => item.code === status)?.name ?? status ?? '-';
 }
 
-/** 承运商名称（detail 回填的 supplier 或列表里按 id 反查） */
+/** 承运商名称（取 type 字典名称；说明只在档案详情展示） */
 function supplierName(row: ExpressOrderDTO) {
-  if (row.supplier?.code) {
-    return row.supplier.code;
+  if (row.supplier?.type) {
+    return tmsSupplierTypeName(row.supplier.type);
   }
   const sup = supplierOptions.value.find((item) => item.value === row.supplierId);
   return sup?.label ?? row.supplierId ?? '-';
@@ -190,12 +191,16 @@ onMounted(() => {
     statusOptions.value = options;
   });
   getLogisticsSupplierListApi({ limitSize: 200 }).then((list) => {
-    supplierOptions.value = list
-      .filter((item: LogisticsSupplierDTO) => item.id !== undefined)
-      .map((item: LogisticsSupplierDTO) => ({
-        label: item.description || item.code || String(item.id),
-        value: item.id as number,
-      }));
+    const suppliers = list.filter(
+      (item: LogisticsSupplierDTO) => item.id !== undefined,
+    );
+    supplierOptions.value = suppliers.map((item: LogisticsSupplierDTO) => ({
+      label:
+        suppliers.filter((e) => e.type === item.type).length > 1
+          ? `${tmsSupplierTypeName(item.type)} #${item.id}`
+          : tmsSupplierTypeName(item.type),
+      value: item.id as number,
+    }));
   });
 });
 </script>

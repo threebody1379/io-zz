@@ -23,7 +23,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 物流供应商档案的查询与维护。编码唯一且创建后不可变，创建时留空由系统生成。
+ * 物流供应商档案的查询与维护。以 id 为标识、type 为路由键，展示与检索统一用 type + description。
  * <p>
  * 请求/返回模型一律定义在 Service 接口内部，Controller 只定义自己的 HTTP 请求体并 toReq() 转换。
  */
@@ -71,7 +71,9 @@ public interface LogisticsSupplierService {
         @CriteriaField(field = "id", operator = Operator.IN)
         Set<Long> ids;
 
-        String code;
+        // 说明模糊查询：属性名 ≠ 列名，显式映射真实列
+        @CriteriaField(field = "description", operator = Operator.LIKE)
+        String descriptionLike;
         // 承运商类型等值
         LogisticsSupplier.Type type;
         EnableEnum status;

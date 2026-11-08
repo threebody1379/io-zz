@@ -32,6 +32,7 @@ import {
   Input,
   InputNumber,
   message,
+  Modal,
   Radio,
   Row,
   Select,
@@ -289,23 +290,20 @@ function isVirtualCartRow(row: CartItemDTO) {
   return row.skuSummary?.itemType === 'VIRTUAL';
 }
 
-/** 是否存在支持快递发货的已勾选实物行：有则展示收货地址字段 */
-const needLogistics = computed(() =>
-  cartItems.value.some(
-    (e) => isCartSelected(e) && cartDeliveryTypes(e).includes('EXPRESS'),
-  ),
-);
-
-/** 是否存在快递发货行：只要有，整单必须带收货地址（后端同样校验） */
-const requireAddress = computed(() =>
+/**
+ * 只有购物车已勾选行里出现「快递发货」（deliveryType === 'EXPRESS'）时才显示收货地址。
+ * 商品只是「支持」快递不算；自提 / 到店核销 / 虚拟发货 / 空购物车都不显示，
+ * 一旦出现快递发货行就必须填写（后端同样按快递行校验）。
+ */
+const hasExpressDelivery = computed(() =>
   cartItems.value.some(
     (e) => isCartSelected(e) && e.deliveryType === 'EXPRESS',
   ),
 );
 
-/** 商品无需物流时清空已选地址与手动草稿，避免提交无效收货地址 */
-watch(needLogistics, (need) => {
-  if (!need) {
+/** 没有快递发货行时清空已选地址与手动草稿，避免提交无效收货地址 */
+watch(hasExpressDelivery, (hasExpress) => {
+  if (!hasExpress) {
     form.receiverAddressId = undefined;
     resetManualAddress();
     addressMode.value = 'member';
@@ -530,7 +528,8 @@ function validateManualAddress() {
  * 草稿与带入 / 上次建档内容一致时直接复用原 id，避免重复建档。
  */
 async function resolveReceiverAddressId(): Promise<number | undefined> {
-  if (!needLogistics.value) return undefined;
+  // 没有出现快递发货行时不建档、不提交收货地址
+  if (!hasExpressDelivery.value) return undefined;
   if (addressMode.value === 'member') return form.receiverAddressId;
   if (isManualAddressEmpty()) return undefined;
   if (
@@ -768,7 +767,11 @@ async function onSelectChange(row: CartItemDTO, selected: boolean) {
   }
 }
 
-/** 改数量 / 改履约方式 / 改承运商：带 id 更新购物车该行 */
+/**
+ * 改数量 / 改履约方式 / 改承运商：带 id 更新购物车该行。
+ * /cart/upsert 的 skuId、quantity 是新增与更新共用的必填校验，行级改动也要带上该行原值，
+ * 否则只传 id + 变更字段会被后端拒绝（商品SKU不能为空 / 购买数量必须大于 0）。
+ */
 async function updateCartRow(
   row: CartItemDTO,
   patch: {
@@ -777,17 +780,20 @@ async function updateCartRow(
     supplierType?: TmsSupplierType;
   },
 ) {
-  if (!row.id || !form.memberId || !form.storeId) return;
+  if (!row.id || !row.skuId || !form.memberId || !form.storeId) return;
   try {
     await upsertCartItemApi({
       id: row.id,
       memberId: form.memberId,
       storeId: form.storeId,
+      skuId: row.skuId,
+      quantity: row.quantity,
       ...patch,
     });
     await loadCart();
   } catch {
-    // 错误提示由请求层统一弹出
+    // 错误提示由请求层统一弹出；重新拉取以撤销 InputNumber 的本地乐观更新
+    await loadCart();
   }
 }
 
@@ -817,14 +823,26 @@ async function removeCartRow(row: CartItemDTO) {
   }
 }
 
-async function clearCart() {
-  if (!form.memberId || !form.storeId) return;
-  try {
-    await clearCartApi({ memberId: form.memberId, storeId: form.storeId });
-    await loadCart();
-  } catch {
-    // 错误提示由请求层统一弹出
-  }
+/** 清空当前会员 + 门店下的购物车：二次确认后调 /cart/clear，成功后刷新列表与预结算 */
+function clearCart() {
+  const { memberId, storeId } = form;
+  if (!memberId || !storeId || cartItems.value.length === 0) return;
+  Modal.confirm({
+    cancelText: '取消',
+    content: `将清空该会员在当前门店下的 ${cartItems.value.length} 件购物车商品，清空后不可恢复。`,
+    okButtonProps: { danger: true },
+    okText: '确认清空',
+    title: '确认清空购物车',
+    async onOk() {
+      try {
+        await clearCartApi({ memberId, storeId });
+        message.success('购物车已清空');
+        await loadCart();
+      } catch {
+        // 错误提示由请求层统一弹出
+      }
+    },
+  });
 }
 
 function formatMoney(value?: number) {
@@ -890,7 +908,9 @@ async function handleSubmit() {
     message.warning('请勾选要结算的购物车商品');
     return;
   }
+  // 没有出现快递发货行时不校验、不保存、不提交收货地址
   if (
+    hasExpressDelivery.value &&
     addressMode.value === 'manual' &&
     !isManualAddressEmpty() &&
     !validateManualAddress()
@@ -902,8 +922,8 @@ async function handleSubmit() {
   try {
     // 手动录入的地址先建档，再用返回的 member_address.id 下单
     const receiverAddressId = await resolveReceiverAddressId();
-    if (requireAddress.value && !receiverAddressId) {
-      message.warning('存在快递发货的商品，请选择或填写收货地址');
+    if (hasExpressDelivery.value && !receiverAddressId) {
+      message.warning('有商品快递发货，请选择或填写收货地址');
       return;
     }
     const params: OrderCreateParams = {
@@ -987,8 +1007,8 @@ loadOptions();
               </Col>
             </Row>
             <Form.Item
-              v-if="needLogistics"
-              :required="requireAddress"
+              v-if="hasExpressDelivery"
+              :required="hasExpressDelivery"
               label="收货地址"
             >
               <div class="flex flex-col gap-2">
@@ -1093,11 +1113,11 @@ loadOptions();
                     </div>
                   </div>
                   <div class="mt-2 text-xs text-text-tertiary">
-                    手动录入的收货信息会在下单时保存到该会员地址簿，方便下次直接带入；未改动带入的地址不会重复建档。
+                    出现快递发货行时，手动录入的收货信息会在下单时保存到该会员地址簿，方便下次直接带入；未改动带入的地址不会重复建档。
                   </div>
                 </div>
                 <div class="text-xs text-muted-foreground">
-                  选择或填写地址后新加入的商品默认快递发货；已有商品可在购物车中逐行调整履约方式。快递发货必须填写收货地址。
+                  只有购物车中出现「快递发货」的商品时才显示并需要填写收货地址；全部为自提、到店核销或虚拟发货时不显示。选择或填写地址后新加入的商品默认快递发货；已有商品可在购物车中逐行调整履约方式。
                 </div>
               </div>
             </Form.Item>
@@ -1191,6 +1211,17 @@ loadOptions();
       </Card>
 
       <Card title="购物车">
+        <template #extra>
+          <Button
+            danger
+            :disabled="!form.memberId || !form.storeId || !cartItems.length"
+            size="small"
+            type="link"
+            @click="clearCart"
+          >
+            清空购物车
+          </Button>
+        </template>
         <Alert
           v-if="!form.memberId || !form.storeId"
           class="mb-3"

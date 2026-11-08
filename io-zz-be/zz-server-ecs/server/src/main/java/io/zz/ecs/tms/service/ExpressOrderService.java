@@ -80,7 +80,7 @@ public interface ExpressOrderService {
         LocalDateTime shipTimeTo;
 
         // 非数据库字段必须 ignore，否则会被拼进 SQL
-        /** 是否回查物流供应商档案（表里只存 supplier_id，不冗余编码） */
+        /** 是否回查物流供应商档案（表里只存 supplier_id，不冗余档案字段） */
         @CriteriaField(ignore = true)
         Boolean needSupplier;
         @CriteriaField(ignore = true)

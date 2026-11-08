@@ -1,6 +1,6 @@
 -- 运输管理（tms）：物流供应商档案 / 物流单
 -- 全新环境初始化用本脚本；存量环境按文件末尾的迁移说明升级。
--- 物流单只存 supplier_id（tms_supplier.id），不冗余供应商编码与名称；单号由后端生成且创建后不可变。
+-- 物流单只存 supplier_id（tms_supplier.id），不冗余供应商档案字段；单号由后端生成且创建后不可变。
 -- 订单侧只通过 order_id / order_no 关联，不反向改写订单；收货电话加密存储。
 -- tms_supplier.ext 存承运商接入凭据；SF 示例：
 -- {"partnerId":"...","checkWord":"...","monthlyCard":"...","endpoint":"https://sfapi-sbox.sf-express.com/std/service","expressTypeId":1,"payMethod":1,"phoneLast4":"0001"}
@@ -12,9 +12,8 @@
 CREATE TABLE `tms_supplier`
 (
     `id`            bigint unsigned primary key auto_increment,
-    `code`          varchar(64)   not null default '' comment '供应商编码（唯一，创建后不可变；留空由系统生成）',
     `type`          varchar(24)   not null default 'SF' comment '承运商类型：SF-顺丰 / MOCK-本地模拟',
-    `description`   varchar(512)  not null default '' comment '供应商说明',
+    `description`   varchar(512)  not null default '' comment '供应商说明（展示与检索用）',
     `priority`      int           not null default 0 comment '显示顺序（升序）',
     `status`        varchar(16)   not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
     `org_id`        bigint        null comment '所属组织ID',
@@ -29,7 +28,6 @@ CREATE TABLE `tms_supplier`
     `modifier_id` bigint        null comment '更新者id',
     `modifier`    varchar(64)   null comment '更新者',
     `modify_time` datetime(3)   not null default current_timestamp(3) on update current_timestamp(3),
-    UNIQUE KEY `uk_tms_supplier_code` (`code`),
     KEY `idx_tms_supplier_type` (`type`),
     KEY `idx_tms_supplier_status` (`status`)
 ) COMMENT ='物流供应商（承运商）档案';
@@ -79,9 +77,9 @@ CREATE TABLE `tms_express_order`
 
 -- 存量库升级（全新环境无需执行）：
 -- 1) 全新环境直接执行上面两条 CREATE TABLE（重复执行时改为 CREATE TABLE IF NOT EXISTS）。
--- 2) 已有 tms_supplier 但没有 type 列时，补列与索引：
+-- 2) 已有 tms_supplier 但没有 type 列时，补列与索引（列位置不影响功能）：
 -- alter table `tms_supplier`
---     add column `type` varchar(24) not null default 'SF' comment '承运商类型：SF-顺丰 / MOCK-本地模拟' after `code`,
+--     add column `type` varchar(24) not null default 'SF' comment '承运商类型：SF-顺丰 / MOCK-本地模拟' after `id`,
 --     add key `idx_tms_supplier_type` (`type`);
 -- 3) 类型枚举收敛为 SF / MOCK：已有 type 列且存了旧值（ZTO / YTO / ... / OTHER）时，
 --    旧值无法反序列化，必须先回填再改默认值：
@@ -106,3 +104,7 @@ CREATE TABLE `tms_express_order`
 --         comment '物流单号（唯一，后端生成，创建后不可变）';
 -- 原有索引名 idx_tms_shipment_* / uk_tms_shipment_no 会自动跟随列改名，功能不受影响；
 -- 如需与建表脚本命名一致，可自行 DROP KEY + ADD KEY 逐个重建。
+-- 6) 供应商档案去掉 code 列：该字段无业务消费方，展示 / 检索统一用 type + description。
+--    先删唯一索引再删列；删除前如需留档请自行备份：
+-- alter table `tms_supplier` drop key `uk_tms_supplier_code`;
+-- alter table `tms_supplier` drop column `code`;

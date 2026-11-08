@@ -3,7 +3,6 @@ package io.zz.ecs.tms.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import io.zz.ecs.tms.dao.LogisticsSupplierMapper;
@@ -22,7 +21,6 @@ import io.zz.support.dao.support.mysql.MybatisPlusHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
@@ -35,7 +33,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * 物流供应商维护：编码唯一且创建后不可变，创建时留空由系统生成（雪花 ID）。
+ * 物流供应商维护：以 id 为标识、type 为路由键，展示与检索统一用 type + description。
  * <p>
  * 档案变更不发事件：供应商是基础资料，只有物流单变更才对外广播。
  * 入库前按 {@code type.getConfigClass()} 反序列化并校验 ext 接入参数（参考 MemberBenefitRule / PayChannel）。
@@ -56,7 +54,7 @@ public class LogisticsSupplierServiceImpl extends ServiceImpl<LogisticsSupplierM
         Zssert.checkNonNull(supplier, "物流供应商不能为空");
         Zssert.checkNonNull(req.getOperator(), "操作人不能为空");
 
-        // 旧值：用于编码保持不可变
+        // 旧值：用于类型沿用与接入参数校验
         LogisticsSupplierDTO exist = Optional.ofNullable(supplier.getId())
                 .map(e -> list(ListReq.builder().id(e).build()).stream().findFirst().orElse(null))
                 .orElse(null);
@@ -78,13 +76,6 @@ public class LogisticsSupplierServiceImpl extends ServiceImpl<LogisticsSupplierM
         checkConfig(supplier, exist);
 
         if (supplier.getId() == null) {
-            if (StringUtils.isBlank(supplier.getCode())) {
-                supplier.setCode(IdWorker.getIdStr(LogisticsSupplier.class));
-            } else {
-                Zssert.check(count(Wrappers.<LogisticsSupplier>lambdaQuery()
-                                .eq(LogisticsSupplier::getCode, supplier.getCode())) == 0,
-                        ResultCode.INVALID_PARAMS, "物流供应商编码[{}]已存在", supplier.getCode());
-            }
             if (supplier.getPriority() == null) {
                 supplier.setPriority(0);
             }
@@ -101,8 +92,6 @@ public class LogisticsSupplierServiceImpl extends ServiceImpl<LogisticsSupplierM
             }
             save(supplier);
         } else {
-            // 编码创建后不可变
-            supplier.setCode(exist.getCode());
             // XXX: 当 update 中除 id 外其他字段都是 null 时，会出现 sql 异常，需要避免这种情况
             boolean nonNullContent = MybatisPlusHelper.nonNullContent(supplier, "id");
             supplier.setModifier(req.getOperator().getOperatorName());

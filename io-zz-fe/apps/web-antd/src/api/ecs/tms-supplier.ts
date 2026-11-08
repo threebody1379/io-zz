@@ -4,7 +4,8 @@
 // 新增/编辑不传审计字段（creator/modifier 等由后端注入，见 common.ts 审计字段规范）
 //
 // 关键契约：
-// - 一条记录 = 一个承运商（顺丰 / 模拟），编码唯一且创建后不可变；
+// - 一条记录 = 一份承运商配置（type 为路由键，同类型可多份，按 priority / id 取首条）；
+//   展示与检索统一用 type + description，档案本身不设业务编码；
 // - 接入参数统一放 ext JSON，结构由 type 决定；web-options 的 types[].ext.fields
 //   为后端反射参数类（SfConfig / MockConfig）得到的字段元数据（name/type/values），
 //   前端据此动态渲染接入参数表单；
@@ -130,10 +131,20 @@ export const TMS_SUPPLIER_TYPE_OPTIONS: WebOption[] = [
   { code: 'MOCK', name: '模拟承运商（本地联调）' },
 ];
 
+/**
+ * 承运商类型 → 名称（同步，供列表 / 下拉即时展示）
+ * @description 档案不存名称字段，展示一律取类型名称；description 仅作为「说明」在档案详情展示。
+ */
+export function tmsSupplierTypeName(type?: string): string {
+  return (
+    TMS_SUPPLIER_TYPE_OPTIONS.find((item) => item.code === type)?.name ??
+    type ??
+    '-'
+  );
+}
+
 /** 承运商实体 */
 export interface LogisticsSupplierDTO extends BaseDTO {
-  /** 供应商编码（唯一，创建后不可变；创建时留空由系统生成） */
-  code?: string;
   /** 承运商类型 */
   type?: TmsSupplierType;
   /** 供应商说明 */
@@ -154,8 +165,8 @@ export interface LogisticsSupplierDTO extends BaseDTO {
 export interface LogisticsSupplierPageQuery extends PageParams {
   /** 供应商ID（精确匹配） */
   id?: number;
-  /** 供应商编码（精确匹配） */
-  code?: string;
+  /** 供应商说明（模糊匹配） */
+  descriptionLike?: string;
   /** 承运商类型（精确匹配） */
   type?: TmsSupplierType;
   /** 状态（精确匹配） */
@@ -168,8 +179,6 @@ export interface LogisticsSupplierPageQuery extends PageParams {
 
 /** 承运商新增/修改参数 */
 export interface LogisticsSupplierUpsertParams extends BaseUpsertParams {
-  /** 供应商编码（新增可留空由后端生成；编辑时禁用，创建后不可修改） */
-  code?: string;
   /** 承运商类型（新增必填，创建后不可修改） */
   type?: TmsSupplierType;
   /** 供应商说明 */

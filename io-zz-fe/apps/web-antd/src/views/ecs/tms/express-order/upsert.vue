@@ -24,6 +24,7 @@ import {
   getExpressOrderDetailApi,
   getExpressOrderStatusOptions,
   getLogisticsSupplierListApi,
+  tmsSupplierTypeName,
   upsertExpressOrderApi,
 } from '#/api';
 
@@ -110,16 +111,20 @@ watch(
     resetForm();
     loading.value = true;
     try {
-      const [suppliers, statuses] = await Promise.all([
+      const [supplierList, statuses] = await Promise.all([
         getLogisticsSupplierListApi({ limitSize: 200 }),
         getExpressOrderStatusOptions(),
       ]);
-      supplierOptions.value = suppliers
-        .filter((item: LogisticsSupplierDTO) => item.id !== undefined)
-        .map((item: LogisticsSupplierDTO) => ({
-          label: item.description || item.code || String(item.id),
-          value: item.id as number,
-        }));
+      const suppliers = supplierList.filter(
+        (item: LogisticsSupplierDTO) => item.id !== undefined,
+      );
+      supplierOptions.value = suppliers.map((item: LogisticsSupplierDTO) => ({
+        label:
+          suppliers.filter((e) => e.type === item.type).length > 1
+            ? `${tmsSupplierTypeName(item.type)} #${item.id}`
+            : tmsSupplierTypeName(item.type),
+        value: item.id as number,
+      }));
       statusOptions.value = statuses;
       if (!isEdit.value) {
         return;

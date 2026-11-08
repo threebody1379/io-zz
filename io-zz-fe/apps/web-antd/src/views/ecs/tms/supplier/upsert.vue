@@ -28,7 +28,6 @@ import {
 
 import {
   getLogisticsSupplierDetailApi,
-  getTmsSupplierStatusOptions,
   getTmsSupplierTypeOptions,
   getTmsSupplierWebOptions,
   resolveTmsSupplierConfigFields,
@@ -54,8 +53,6 @@ const saving = ref(false);
 const formRef = ref();
 
 interface SupplierForm {
-  /** 承运商编码（创建后不可修改） */
-  code?: string;
   /** 接入参数（key 与后端参数类字段名一致） */
   ext: Record<string, any>;
   /** 供应商说明 */
@@ -71,7 +68,6 @@ interface SupplierForm {
 }
 
 const editForm = reactive<SupplierForm>({
-  code: undefined,
   type: undefined,
   description: undefined,
   priority: 0,
@@ -98,11 +94,8 @@ const configClassName = computed(
       ?.configClass ?? '',
 );
 
-/** 编码 / 类型创建后不可修改，仅新增时校验必填 */
+/** 类型创建后不可修改，仅新增时校验必填 */
 const formRules = computed<Record<string, RuleObject[]>>(() => ({
-  code: isEdit.value
-    ? []
-    : [{ required: true, message: '请输入承运商编码', trigger: 'blur' }],
   type: isEdit.value
     ? []
     : [{ required: true, message: '请选择承运商类型', trigger: 'change' }],
@@ -134,7 +127,6 @@ function resetExt() {
 /** 重置为新增默认值 */
 function resetForm() {
   editForm.id = undefined;
-  editForm.code = undefined;
   editForm.type = undefined;
   editForm.description = undefined;
   editForm.priority = 0;
@@ -165,7 +157,6 @@ async function loadOptions() {
 /** 详情回填 */
 function fillForm(detail: LogisticsSupplierDTO) {
   editForm.id = detail.id;
-  editForm.code = detail.code || undefined;
   editForm.type = detail.type;
   editForm.description = detail.description || undefined;
   editForm.priority = detail.priority ?? 0;
@@ -239,10 +230,9 @@ async function submit(): Promise<boolean> {
       ext: buildExt(),
     };
     if (isEdit.value && editForm.id) {
-      // 编码 / 类型创建后不可修改，更新时不提交
+      // 类型创建后不可修改，更新时不提交
       params.id = editForm.id;
     } else {
-      params.code = editForm.code?.trim();
       params.type = editForm.type;
     }
     await upsertLogisticsSupplierApi(params);
@@ -268,13 +258,6 @@ defineExpose({ saving, submit });
       :wrapper-col="{ span: 18 }"
     >
       <Divider orientation="left">基本信息</Divider>
-      <Form.Item label="承运商编码" name="code">
-        <Input
-          v-model:value="editForm.code"
-          :disabled="isEdit"
-          placeholder="如 SF，创建后不可修改"
-        />
-      </Form.Item>
       <Form.Item label="承运商类型" name="type">
         <Select
           v-model:value="editForm.type"

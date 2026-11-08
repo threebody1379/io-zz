@@ -95,10 +95,6 @@ watch(
         </div>
         <div class="grid grid-cols-2 gap-x-6 gap-y-4">
           <div>
-            <div class="text-xs text-muted-foreground">承运商编码</div>
-            <div class="mt-1 break-all text-sm">{{ detailData.code || '-' }}</div>
-          </div>
-          <div>
             <div class="text-xs text-muted-foreground">类型</div>
             <div class="mt-1 break-all text-sm">{{ typeText }}</div>
           </div>
