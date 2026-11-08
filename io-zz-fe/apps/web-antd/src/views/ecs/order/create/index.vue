@@ -15,6 +15,7 @@ import type {
   TmsSupplierType,
   WebOption,
 } from '#/api';
+import type { RegionValue } from '#/components/region-picker/RegionPicker.vue';
 
 import { computed, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
@@ -31,6 +32,7 @@ import {
   Input,
   InputNumber,
   message,
+  Radio,
   Row,
   Select,
   Space,
@@ -58,7 +60,10 @@ import {
   settleCartApi,
   TMS_SUPPLIER_TYPE_OPTIONS,
   upsertCartItemApi,
+  upsertMemberAddressApi,
 } from '#/api';
+import RegionPicker from '#/components/region-picker/RegionPicker.vue';
+import { createMobileRule } from '#/utils/validate';
 
 import MemberSelect from '../../member/components/member-select.vue';
 
@@ -131,13 +136,56 @@ const pick = reactive<{
   remark: '',
 });
 
-/** 商品 / 商户 / 门店 / 地址下拉选项 */
+/** 商品 / 商户 / 门店下拉选项 */
 const spuOptions = ref<{ label: string; value: number }[]>([]);
 const skuOptions = ref<{ label: string; value: number }[]>([]);
 const skuMap = new Map<number, GoodsSkuDTO>();
 const merchantOptions = ref<{ label: string; value: number }[]>([]);
 const storeOptions = ref<{ label: string; value: number }[]>([]);
-const addressOptions = ref<{ label: string; value: number }[]>([]);
+
+/** 收货地址录入方式：会员地址带入 / 手动录入 */
+type AddressMode = 'manual' | 'member';
+/** 省市区录入方式：级联选择（带区划编码） / 直接手填名称 */
+type RegionMode = 'picker' | 'text';
+
+const ADDRESS_MODE_OPTIONS: { label: string; value: AddressMode }[] = [
+  { label: '会员地址带入', value: 'member' },
+  { label: '手动录入', value: 'manual' },
+];
+
+const addressMode = ref<AddressMode>('member');
+const regionMode = ref<RegionMode>('picker');
+
+/** 会员地址簿（保留完整 DTO，便于「带入」时回填省市区与收货信息） */
+const memberAddresses = ref<MemberAddressDTO[]>([]);
+const addressOptions = computed(() =>
+  memberAddresses.value.map((e) => ({
+    label: `${e.receiverName ?? ''} ${e.receiverPhone ?? ''} ${
+      [e.province, e.city, e.district, e.detail].filter(Boolean).join('') ||
+      '（地址未填写）'
+    }`,
+    value: e.id as number,
+  })),
+);
+
+/** 手动录入的地址草稿（省市区名称 + 编码成对，与 member_address 字段一致） */
+interface ManualAddress {
+  detail: string;
+  receiverName: string;
+  receiverPhone: string;
+  region: RegionValue;
+}
+
+function emptyManualAddress(): ManualAddress {
+  return { receiverName: '', receiverPhone: '', region: {}, detail: '' };
+}
+
+const manualAddress = reactive<ManualAddress>(emptyManualAddress());
+/** 手动区「从会员地址带入」选中的地址 */
+const bringInAddressId = ref<number>();
+/** 带入 / 上次建档对应的地址ID：草稿未改动时直接复用，避免重复建档 */
+const manualSourceId = ref<number>();
+let manualSourceSnapshot = '';
 
 /** 履约方式字典（/ecs/order/web-options，内置字典兜底） */
 const deliveryTypeOptions = ref<WebOption[]>(ORDER_DELIVERY_TYPE_OPTIONS);
@@ -146,9 +194,9 @@ const deliveryTypeOptions = ref<WebOption[]>(ORDER_DELIVERY_TYPE_OPTIONS);
 const itemTypeOptions = ref<WebOption[]>([]);
 
 /** 可用承运商（/ecs/cart/web-options，只含启用且已装配的档案） */
-const supplierTypeOptions = ref<
-  { label: string; value: TmsSupplierType }[]
->([]);
+const supplierTypeOptions = ref<{ label: string; value: TmsSupplierType }[]>(
+  [],
+);
 
 /** 购物车（按会员 + 门店从后端加载，勾选状态以服务端特性位为准） */
 const cartItems = ref<CartItemDTO[]>([]);
@@ -166,7 +214,7 @@ function isCartSelected(row: CartItemDTO) {
 /** 已勾选的购物车项：下单时作为 cartItemIds 提交 */
 const selectedCartIds = computed(() =>
   cartItems.value
-    .filter((e) => isCartSelected(e) && e.id != null)
+    .filter((e) => isCartSelected(e) && e.id !== null && e.id !== undefined)
     .map((e) => e.id as number),
 );
 
@@ -183,8 +231,7 @@ const estimateAmount = computed(() => {
     .filter((e) => isCartSelected(e))
     .reduce(
       (sum, e) =>
-        sum +
-        Number(e.skuSummary?.price ?? 0) * Number(e.quantity ?? 0),
+        sum + Number(e.skuSummary?.price ?? 0) * Number(e.quantity ?? 0),
       0,
     );
 });
@@ -251,12 +298,18 @@ const needLogistics = computed(() =>
 
 /** 是否存在快递发货行：只要有，整单必须带收货地址（后端同样校验） */
 const requireAddress = computed(() =>
-  cartItems.value.some((e) => isCartSelected(e) && e.deliveryType === 'EXPRESS'),
+  cartItems.value.some(
+    (e) => isCartSelected(e) && e.deliveryType === 'EXPRESS',
+  ),
 );
 
-/** 商品无需物流时清空已选地址，避免提交无效收货地址 */
+/** 商品无需物流时清空已选地址与手动草稿，避免提交无效收货地址 */
 watch(needLogistics, (need) => {
-  if (!need) form.receiverAddressId = undefined;
+  if (!need) {
+    form.receiverAddressId = undefined;
+    resetManualAddress();
+    addressMode.value = 'member';
+  }
 });
 
 /** 商户下拉（默认加载启用商户） */
@@ -340,31 +393,188 @@ watch(
   },
 );
 
+/** 加载会员地址簿（下单选择 / 手动录入带入共用） */
+async function loadMemberAddresses(memberId?: number) {
+  memberAddresses.value = [];
+  if (memberId === undefined || memberId === null) return;
+  try {
+    memberAddresses.value = await getMemberAddressListApi({
+      memberId,
+      status: 'ENABLE',
+      limitSize: 100,
+    });
+  } catch {
+    memberAddresses.value = [];
+  }
+}
+
+/** 清空手动录入草稿与带入来源 */
+function resetManualAddress() {
+  Object.assign(manualAddress, emptyManualAddress());
+  bringInAddressId.value = undefined;
+  manualSourceId.value = undefined;
+  manualSourceSnapshot = '';
+  regionMode.value = 'picker';
+}
+
+/** 草稿快照：判断带入 / 上次建档后内容是否被改动 */
+function manualAddressSnapshot() {
+  const r = manualAddress.region;
+  return [
+    manualAddress.receiverName.trim(),
+    manualAddress.receiverPhone.trim(),
+    r.province ?? '',
+    r.provinceCode ?? '',
+    r.city ?? '',
+    r.cityCode ?? '',
+    r.district ?? '',
+    r.districtCode ?? '',
+    r.town ?? '',
+    r.townCode ?? '',
+    manualAddress.detail.trim(),
+  ].join('|');
+}
+
+/** 从会员地址带入：回填收货信息与省市区，可继续修改后下单 */
+function onBringInAddress(id?: number) {
+  bringInAddressId.value = id;
+  const address = memberAddresses.value.find((e) => e.id === id);
+  if (!address) return;
+  manualAddress.receiverName = address.receiverName ?? '';
+  manualAddress.receiverPhone = address.receiverPhone ?? '';
+  manualAddress.region = {
+    province: address.province,
+    provinceCode: address.provinceCode,
+    city: address.city,
+    cityCode: address.cityCode,
+    district: address.district,
+    districtCode: address.districtCode,
+    town: address.town,
+    townCode: address.townCode,
+  };
+  manualAddress.detail = address.detail ?? '';
+  // 历史地址可能没有区划编码，级联无法按编码反查，此时用手填模式展示
+  regionMode.value =
+    address.provinceCode && address.cityCode && address.districtCode
+      ? 'picker'
+      : 'text';
+  manualSourceId.value = id;
+  manualSourceSnapshot = manualAddressSnapshot();
+  form.receiverAddressId = id;
+}
+
+/** 省市区「级联选择 / 手填名称」互切：手填不带编码，先清掉旧编码避免名称与编码错配 */
+function toggleRegionMode() {
+  regionMode.value = regionMode.value === 'picker' ? 'text' : 'picker';
+  if (regionMode.value === 'text') {
+    const { province, city, district } = manualAddress.region;
+    manualAddress.region = { province, city, district };
+  }
+}
+
+/** 手动录入是否完全为空（此时视为不选地址，保持缺省自提口径） */
+function isManualAddressEmpty() {
+  const r = manualAddress.region;
+  return (
+    !manualAddress.receiverName.trim() &&
+    !manualAddress.receiverPhone.trim() &&
+    !manualAddress.detail.trim() &&
+    !r.province &&
+    !r.city &&
+    !r.district
+  );
+}
+
+/** 手动录入校验（组合控件无法交给 Form 统一校验，提交前逐项检查） */
+function validateManualAddress() {
+  const r = manualAddress.region;
+  if (!r.province || !r.city || !r.district) {
+    message.warning(
+      regionMode.value === 'picker'
+        ? '请选择省 / 市 / 区(县)'
+        : '请填写省 / 市 / 区(县)',
+    );
+    return false;
+  }
+  if (!manualAddress.receiverName.trim()) {
+    message.warning('请输入收货人');
+    return false;
+  }
+  const phone = manualAddress.receiverPhone.trim();
+  if (!phone) {
+    message.warning('请输入收货电话');
+    return false;
+  }
+  const pattern = createMobileRule().pattern;
+  let phoneValid = true;
+  if (pattern instanceof RegExp) {
+    phoneValid = pattern.test(phone);
+  } else if (typeof pattern === 'string') {
+    phoneValid = new RegExp(pattern).test(phone);
+  }
+  if (!phoneValid) {
+    message.warning('请输入正确的手机号码');
+    return false;
+  }
+  if (!manualAddress.detail.trim()) {
+    message.warning('请输入详细地址');
+    return false;
+  }
+  return true;
+}
+
+/**
+ * 解析最终提交给 /order/process 的 receiverAddressId。
+ * 后端下单只认 member_address.id（订单地址取该记录快照，不接受地址字段直传），
+ * 因此手动录入的地址先经 /member/address/upsert 建档，再拿返回的 id 下单；
+ * 草稿与带入 / 上次建档内容一致时直接复用原 id，避免重复建档。
+ */
+async function resolveReceiverAddressId(): Promise<number | undefined> {
+  if (!needLogistics.value) return undefined;
+  if (addressMode.value === 'member') return form.receiverAddressId;
+  if (isManualAddressEmpty()) return undefined;
+  if (
+    manualSourceId.value &&
+    manualAddressSnapshot() === manualSourceSnapshot
+  ) {
+    return manualSourceId.value;
+  }
+  const r = manualAddress.region;
+  const { address } = await upsertMemberAddressApi({
+    memberId: form.memberId as number,
+    receiverName: manualAddress.receiverName.trim(),
+    receiverPhone: manualAddress.receiverPhone.trim(),
+    province: r.province,
+    provinceCode: r.provinceCode,
+    city: r.city,
+    cityCode: r.cityCode,
+    district: r.district,
+    districtCode: r.districtCode,
+    town: r.town,
+    townCode: r.townCode,
+    detail: manualAddress.detail.trim(),
+    status: 'ENABLE',
+  });
+  const id = address?.id;
+  if (!id) {
+    message.error('收货地址保存失败，请重试');
+    return undefined;
+  }
+  manualSourceId.value = id;
+  manualSourceSnapshot = manualAddressSnapshot();
+  form.receiverAddressId = id;
+  await loadMemberAddresses(form.memberId);
+  return id;
+}
+
 /** 会员变更：重置地址并重新加载该会员的收货地址 */
 watch(
   () => form.memberId,
-  async (memberId) => {
+  (memberId) => {
     form.receiverAddressId = undefined;
-    addressOptions.value = [];
-    if (memberId === undefined || memberId === null) {
-      return;
-    }
-    try {
-      const list = await getMemberAddressListApi({
-        memberId,
-        status: 'ENABLE',
-        limitSize: 100,
-      });
-      addressOptions.value = list.map((e: MemberAddressDTO) => ({
-        label: `${e.receiverName ?? ''} ${e.receiverPhone ?? ''} ${
-          [e.province, e.city, e.district, e.detail].filter(Boolean).join('') ||
-          '（地址未填写）'
-        }`,
-        value: e.id as number,
-      }));
-    } catch {
-      addressOptions.value = [];
-    }
+    resetManualAddress();
+    addressMode.value = 'member';
+    void loadMemberAddresses(memberId);
   },
 );
 
@@ -379,7 +589,9 @@ watch(
 /** SKU 选中：回填缺省履约方式与承运商 */
 function onSkuChange(value?: number) {
   pick.skuId = value;
-  pick.deliveryType = defaultDeliveryType(value ? skuMap.get(value) : undefined);
+  pick.deliveryType = defaultDeliveryType(
+    value ? skuMap.get(value) : undefined,
+  );
   pick.supplierType =
     pick.deliveryType === 'EXPRESS'
       ? supplierTypeOptions.value[0]?.value
@@ -442,11 +654,7 @@ async function loadOptions() {
 
 /** 预结算：与下单同口径的应付金额（只读，失败时降级为本地估算） */
 async function refreshSettle() {
-  if (
-    !form.memberId ||
-    !form.storeId ||
-    selectedCartIds.value.length === 0
-  ) {
+  if (!form.memberId || !form.storeId || selectedCartIds.value.length === 0) {
     settleResult.value = null;
     return;
   }
@@ -549,7 +757,11 @@ async function addToCart() {
 async function onSelectChange(row: CartItemDTO, selected: boolean) {
   if (!row.id || !form.memberId) return;
   try {
-    await selectCartItemsApi({ ids: [row.id], selected, memberId: form.memberId });
+    await selectCartItemsApi({
+      ids: [row.id],
+      selected,
+      memberId: form.memberId,
+    });
     await loadCart();
   } catch {
     // 错误提示由请求层统一弹出
@@ -591,10 +803,7 @@ function onCartDeliveryTypeChange(row: CartItemDTO, value: OrderDeliveryType) {
   updateCartRow(row, { deliveryType: value });
 }
 
-function onCartSupplierTypeChange(
-  row: CartItemDTO,
-  value: TmsSupplierType,
-) {
+function onCartSupplierTypeChange(row: CartItemDTO, value: TmsSupplierType) {
   updateCartRow(row, { supplierType: value });
 }
 
@@ -661,8 +870,10 @@ function resetForm() {
   pick.remark = '';
   cartItems.value = [];
   settleResult.value = null;
-  addressOptions.value = [];
+  memberAddresses.value = [];
   storeOptions.value = [];
+  resetManualAddress();
+  addressMode.value = 'member';
 }
 
 /**
@@ -679,19 +890,28 @@ async function handleSubmit() {
     message.warning('请勾选要结算的购物车商品');
     return;
   }
-  if (requireAddress.value && !form.receiverAddressId) {
-    message.warning('存在快递发货的商品，请选择收货地址');
+  if (
+    addressMode.value === 'manual' &&
+    !isManualAddressEmpty() &&
+    !validateManualAddress()
+  ) {
     return;
   }
 
   saving.value = true;
   try {
+    // 手动录入的地址先建档，再用返回的 member_address.id 下单
+    const receiverAddressId = await resolveReceiverAddressId();
+    if (requireAddress.value && !receiverAddressId) {
+      message.warning('存在快递发货的商品，请选择或填写收货地址');
+      return;
+    }
     const params: OrderCreateParams = {
       action: 'CREATE',
       memberId: form.memberId as number,
       merchantId: form.merchantId as number,
       storeId: form.storeId as number,
-      receiverAddressId: form.receiverAddressId,
+      receiverAddressId,
       buyerRemark: form.buyerRemark ? form.buyerRemark.trim() : undefined,
       cartItemIds: selectedCartIds.value,
     };
@@ -701,6 +921,8 @@ async function handleSubmit() {
     if (result.order?.id) query.id = result.order.id;
     if (result.order?.orderNo) query.orderNo = result.order.orderNo;
     await router.push({ path: '/ecs/order/pay', query });
+  } catch {
+    // 错误提示由请求层统一弹出
   } finally {
     saving.value = false;
   }
@@ -769,17 +991,114 @@ loadOptions();
               :required="requireAddress"
               label="收货地址"
             >
-              <Select
-                v-model:value="form.receiverAddressId"
-                :options="addressOptions"
-                :disabled="!form.memberId"
-                allow-clear
-                class="max-w-[340px]"
-                placeholder="选择该会员的收货地址"
-                show-search
-              />
-              <div class="mt-1 max-w-[340px] text-xs text-muted-foreground">
-                选择地址后新加入的商品默认快递发货；已有商品可在购物车中逐行调整履约方式。快递发货必须选择收货地址。
+              <div class="flex flex-col gap-2">
+                <Radio.Group
+                  v-model:value="addressMode"
+                  :options="ADDRESS_MODE_OPTIONS"
+                  option-type="button"
+                  size="small"
+                />
+                <Select
+                  v-if="addressMode === 'member'"
+                  v-model:value="form.receiverAddressId"
+                  :options="addressOptions"
+                  :disabled="!form.memberId"
+                  allow-clear
+                  class="max-w-[460px]"
+                  placeholder="选择该会员的收货地址"
+                  show-search
+                />
+                <div v-else class="rounded-md border border-border p-3">
+                  <div class="mb-3 flex items-center gap-2">
+                    <span class="shrink-0 text-xs text-muted-foreground">
+                      从会员地址带入
+                    </span>
+                    <Select
+                      :value="bringInAddressId"
+                      :options="addressOptions"
+                      :disabled="!form.memberId"
+                      allow-clear
+                      class="min-w-0 flex-1"
+                      placeholder="选填，选择地址后回填并可继续修改"
+                      show-search
+                      @change="
+                        (val: unknown) =>
+                          onBringInAddress(val as number | undefined)
+                      "
+                    />
+                  </div>
+                  <div class="grid grid-cols-2 gap-x-3 gap-y-2">
+                    <div>
+                      <div class="mb-1 text-xs text-muted-foreground">
+                        收货人
+                      </div>
+                      <Input
+                        v-model:value="manualAddress.receiverName"
+                        placeholder="请输入收货人"
+                      />
+                    </div>
+                    <div>
+                      <div class="mb-1 text-xs text-muted-foreground">
+                        收货电话
+                      </div>
+                      <Input
+                        v-model:value="manualAddress.receiverPhone"
+                        placeholder="请输入收货电话"
+                      />
+                    </div>
+                    <div class="col-span-2">
+                      <div class="mb-1 flex items-center justify-between">
+                        <span class="text-xs text-muted-foreground">
+                          省 / 市 / 区(县) / 镇(街道)
+                        </span>
+                        <Button
+                          size="small"
+                          type="link"
+                          @click="toggleRegionMode"
+                        >
+                          {{
+                            regionMode === 'picker'
+                              ? '手动填写省市区'
+                              : '级联选择省市区'
+                          }}
+                        </Button>
+                      </div>
+                      <RegionPicker
+                        v-if="regionMode === 'picker'"
+                        v-model="manualAddress.region"
+                      />
+                      <div v-else class="grid grid-cols-3 gap-2">
+                        <Input
+                          v-model:value="manualAddress.region.province"
+                          placeholder="省"
+                        />
+                        <Input
+                          v-model:value="manualAddress.region.city"
+                          placeholder="市"
+                        />
+                        <Input
+                          v-model:value="manualAddress.region.district"
+                          placeholder="区/县"
+                        />
+                      </div>
+                    </div>
+                    <div class="col-span-2">
+                      <div class="mb-1 text-xs text-muted-foreground">
+                        详细地址
+                      </div>
+                      <Input
+                        v-model:value="manualAddress.detail"
+                        placeholder="请输入详细地址（街道、门牌号等）"
+                      />
+                    </div>
+                  </div>
+                  <div class="mt-2 text-xs text-text-tertiary">
+                    手动录入的收货信息会在下单时保存到该会员地址簿，方便下次直接带入；未改动带入的地址不会重复建档。
+                  </div>
+                </div>
+                <div class="text-xs text-muted-foreground">
+                  选择或填写地址后新加入的商品默认快递发货；已有商品可在购物车中逐行调整履约方式。快递发货必须填写收货地址。
+                </div>
               </div>
             </Form.Item>
             <Form.Item label="买家留言">
@@ -819,9 +1138,7 @@ loadOptions();
               placeholder="按所选 SPU 选择 SKU"
               show-search
               style="width: 100%"
-              @change="
-                (val: unknown) => onSkuChange(val as number | undefined)
-              "
+              @change="(val: unknown) => onSkuChange(val as number | undefined)"
             />
           </div>
           <div class="w-[110px]">
@@ -865,7 +1182,10 @@ loadOptions();
             formatMoney(pickSku.price)
           }}
         </div>
-        <div v-if="!skuOptions.length && pick.spuId" class="mt-2 text-xs text-muted-foreground">
+        <div
+          v-if="!skuOptions.length && pick.spuId"
+          class="mt-2 text-xs text-muted-foreground"
+        >
           该 SPU 下暂无启用中的 SKU，请先在商品中心上架 SKU。
         </div>
       </Card>
@@ -900,7 +1220,10 @@ loadOptions();
                 />
               </template>
               <template v-if="column.key === 'skuId'">
-                {{ (record as CartItemDTO).skuSummary?.name ?? `SKU #${(record as CartItemDTO).skuId}` }}
+                {{
+                  (record as CartItemDTO).skuSummary?.name ??
+                  `SKU #${(record as CartItemDTO).skuId}`
+                }}
                 <span class="text-xs text-muted-foreground">
                   {{ (record as CartItemDTO).skuSummary?.code ?? '' }}
                 </span>

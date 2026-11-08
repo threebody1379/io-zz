@@ -43,7 +43,8 @@ import { getRegionListApi, getRegionTreeApi } from '#/api';
  * - 镇/乡/街道（level 4）数据量大，**按区县惰性查询** `/region/list`（parentId = 区县ID），
  *   按 parentId 缓存，仅在展开到区县时才发起，并挂载到对应区县节点下；
  * - 回填（编辑态）支持**按编码反向显示**：由 provinceCode/cityCode/districtCode/townCode
- *   反查节点 id 还原完整级联路径；历史数据无编码时以 placeholder 展示原文本，不阻塞保存。
+ *   反查节点 id 还原完整级联路径；历史数据无编码（或编码失配）时退化为同级按名称匹配，
+ *   仍匹配不到才以 placeholder 展示原文本，不阻塞保存。
  */
 interface Props {
   /** 选择值（v-model），名称 + 编码成对 */
@@ -188,7 +189,7 @@ async function loadTowns(districtId: number): Promise<RegionDTO[]> {
   // 挂载到树的区县节点下：供 Cascader 展示与按编码回填
   const node = findNode(treeOptions.value, districtId);
   if (node) {
-    if (list.length) {
+    if (list.length > 0) {
       if (!node.children?.length) {
         node.children = list.map((item) => toOption(item));
       }
@@ -207,6 +208,8 @@ async function loadTowns(districtId: number): Promise<RegionDTO[]> {
  * 选中区县不关闭菜单，镇加载完成后自动展开第四列。
  */
 async function handleLoadData(selectedOptions?: DefaultOptionType[]) {
+  // 不展示镇级别时，区县即叶子，无需查询 / 挂载第四级
+  if (!props.withTown) return;
   const last = selectedOptions?.[selectedOptions.length - 1] as
     | RegionOption
     | undefined;
@@ -215,7 +218,7 @@ async function handleLoadData(selectedOptions?: DefaultOptionType[]) {
   }
   // 只负责把镇列表挂到区县节点下；无镇时 loadTowns 会把区县标记为叶子
   const list = await loadTowns(last.value);
-  if (!list.length && selectedOptions?.length === 3) {
+  if (list.length === 0 && selectedOptions?.length === 3) {
     // 无镇区县：直接按「选到区县」回填，面板保持展开
     // （不主动 blur：blur 后输入框失焦，再次点击常常打不开面板）
     handleChange(
@@ -225,58 +228,88 @@ async function handleLoadData(selectedOptions?: DefaultOptionType[]) {
   }
 }
 
+/** 区划节点的最小匹配形状（省 / 市 / 区 / 镇通用） */
+interface RegionLike {
+  code?: string;
+  name?: string;
+  parentId?: number;
+}
+
 /**
- * 由外部值回填级联路径（按编码反向显示）
- * @description 逐级按 code 反查节点 id；镇需要先惰性加载再匹配。
- * 历史数据无编码时反查不到，路径置空，由 placeholder 展示原文本。
+ * 按编码反查同级节点；无编码或编码失配时退化为按名称匹配。
+ * 名称匹配限定在同一父级下，避免不同省市的同名区县串位。
+ */
+function findRegion<T extends RegionLike>(
+  list: T[],
+  code?: string,
+  name?: string,
+  parentId?: number,
+): T | undefined {
+  const scoped =
+    parentId === undefined
+      ? list
+      : list.filter((item) => item.parentId === parentId);
+  const byCode = code ? scoped.find((item) => item.code === code) : undefined;
+  return (
+    byCode ?? (name ? scoped.find((item) => item.name === name) : undefined)
+  );
+}
+
+/**
+ * 由外部值回填级联路径（按编码反向显示，无编码时按名称回退）
+ * @description 逐级反查节点 id；镇需要先惰性加载再匹配。
+ * 编码与名称均匹配不到时路径置空，由 placeholder 展示原文本，不阻塞保存。
  */
 async function hydrate(value: RegionValue) {
   if (!baseLoaded.value) {
     return;
   }
-  const province = provinces.value.find(
-    (item) => item.code === value.provinceCode,
+  const province = findRegion(
+    provinces.value,
+    value.provinceCode,
+    value.province,
   );
   if (!province) {
     activePath.value = [];
     return;
   }
-  const city = cities.value.find(
-    (item) => item.parentId === province.id && item.code === value.cityCode,
+  const city = findRegion(
+    cities.value,
+    value.cityCode,
+    value.city,
+    province.id,
   );
   if (!city) {
     activePath.value = [province.id as number];
     return;
   }
-  const district = districts.value.find(
-    (item) => item.parentId === city.id && item.code === value.districtCode,
+  const district = findRegion(
+    districts.value,
+    value.districtCode,
+    value.district,
+    city.id,
   );
   if (!district) {
     activePath.value = [province.id as number, city.id as number];
     return;
   }
-  if (!value.townCode) {
-    // 无镇编码：先判定该区县下是否有镇（无镇时区县会被标记为叶子），
+  const basePath = [
+    province.id as number,
+    city.id as number,
+    district.id as number,
+  ];
+  // 不展示镇级别，或未录入镇信息：以区县为最终选中项
+  if (!props.withTown || (!value.townCode && !value.town)) {
+    // 展示镇级别时，先判定该区县下是否有镇（无镇时区县会被标记为叶子），
     // 否则三级路径指向非叶子节点，回填时无法正常显示
-    await loadTowns(district.id as number);
-    activePath.value = [
-      province.id as number,
-      city.id as number,
-      district.id as number,
-    ];
+    if (props.withTown) await loadTowns(district.id as number);
+    activePath.value = basePath;
     return;
   }
-  // 镇编码存在：先惰性加载该区县下的镇，再按编码匹配还原第四级
+  // 镇编码 / 名称存在：先惰性加载该区县下的镇，再匹配还原第四级
   const list = await loadTowns(district.id as number);
-  const town = list.find((item) => item.code === value.townCode);
-  activePath.value = town
-    ? [
-        province.id as number,
-        city.id as number,
-        district.id as number,
-        town.id as number,
-      ]
-    : [province.id as number, city.id as number, district.id as number];
+  const town = findRegion(list, value.townCode, value.town, district.id);
+  activePath.value = town ? [...basePath, town.id as number] : basePath;
 }
 
 /** 级联选择变化：按路径层级取名称 + 编码发射 */
@@ -310,7 +343,7 @@ function handleChange(
   emit('change', result);
 }
 
-/** 历史数据（无编码）的原文展示，作为 placeholder 提示 */
+/** 编码与名称均无法匹配时，用原文作为 placeholder 提示 */
 const placeholderText = computed(
   () =>
     [

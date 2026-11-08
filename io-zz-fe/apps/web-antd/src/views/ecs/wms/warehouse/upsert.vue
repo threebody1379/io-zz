@@ -7,15 +7,11 @@ import type {
   WmsWarehouseType,
   WmsWarehouseUpsertParams,
 } from '#/api';
+import type { RegionValue } from '#/components/region-picker/RegionPicker.vue';
 
 import { reactive, ref, watch } from 'vue';
 
-import {
-  Form,
-  Input,
-  message,
-  Select,
-} from 'ant-design-vue';
+import { Form, Input, message, Select } from 'ant-design-vue';
 
 import {
   getWmsWarehouseDetailApi,
@@ -23,6 +19,7 @@ import {
   getWmsWarehouseTypeOptions,
   upsertWmsWarehouseApi,
 } from '#/api';
+import RegionPicker from '#/components/region-picker/RegionPicker.vue';
 
 /** 编辑时的仓库 ID，不传或为空表示新增 */
 const props = defineProps<{
@@ -42,24 +39,21 @@ const saving = ref(false);
 
 const editFormRef = ref();
 const editForm = reactive<{
+  address?: string;
   code?: string;
   contactName?: string;
   contactPhone?: string;
-  district?: string;
   id?: number;
   name: string;
-  province?: string;
-  city?: string;
-  address?: string;
+  /** 省市区由公共组件录入（仓库表只落名称，不存区划编码） */
+  region: RegionValue;
   status?: EnableStatus;
   type?: WmsWarehouseType;
 }>({
   name: '',
   code: undefined,
   type: 'SELF',
-  province: undefined,
-  city: undefined,
-  district: undefined,
+  region: {},
   address: undefined,
   contactName: undefined,
   contactPhone: undefined,
@@ -70,6 +64,20 @@ const editRules: Record<string, RuleObject | RuleObject[]> = {
   name: [{ required: true, message: '请输入仓库名称', trigger: 'blur' }],
   status: [{ required: true, message: '请选择状态', trigger: 'change' }],
 };
+
+/**
+ * 省市区为组合控件（RegionPicker），Form 校验无法覆盖，提交前手动校验。
+ * 沿用手填时期的「选填」口径：允许整体不填，填了就必须选到区/县。
+ */
+function validateRegion(): boolean {
+  const { province, city, district } = editForm.region;
+  if (!province && !city && !district) return true;
+  if (!province || !city || !district) {
+    message.error('请选择完整的省 / 市 / 区(县)');
+    return false;
+  }
+  return true;
+}
 
 /** 状态下拉选项 */
 const statusOptions = ref<WebOption[]>([]);
@@ -82,9 +90,7 @@ function resetForm() {
   editForm.name = '';
   editForm.code = undefined;
   editForm.type = 'SELF';
-  editForm.province = undefined;
-  editForm.city = undefined;
-  editForm.district = undefined;
+  editForm.region = {};
   editForm.address = undefined;
   editForm.contactName = undefined;
   editForm.contactPhone = undefined;
@@ -104,9 +110,12 @@ watch(
       editForm.name = detail.name;
       editForm.code = detail.code || undefined;
       editForm.type = detail.type ?? 'SELF';
-      editForm.province = detail.province || undefined;
-      editForm.city = detail.city || undefined;
-      editForm.district = detail.district || undefined;
+      // 仓库表未存区划编码，公共组件按名称回退回填（匹配不到时以 placeholder 展示原文本）
+      editForm.region = {
+        province: detail.province || undefined,
+        city: detail.city || undefined,
+        district: detail.district || undefined,
+      };
       editForm.address = detail.address || undefined;
       editForm.contactName = detail.contactName || undefined;
       editForm.contactPhone = detail.contactPhone || undefined;
@@ -136,6 +145,7 @@ async function submit(): Promise<boolean> {
   } catch {
     return false;
   }
+  if (!validateRegion()) return false;
   saving.value = true;
   try {
     const params: WmsWarehouseUpsertParams = {
@@ -148,12 +158,16 @@ async function submit(): Promise<boolean> {
     } else if (editForm.code) {
       params.code = editForm.code;
     }
-    if (editForm.province !== undefined) params.province = editForm.province;
-    if (editForm.city !== undefined) params.city = editForm.city;
-    if (editForm.district !== undefined) params.district = editForm.district;
+    // 仓库表只存省 / 市 / 区(县) 名称；清空时显式提交空串以覆盖旧值
+    const { province, city, district } = editForm.region;
+    params.province = province ?? '';
+    params.city = city ?? '';
+    params.district = district ?? '';
     if (editForm.address !== undefined) params.address = editForm.address;
-    if (editForm.contactName !== undefined) params.contactName = editForm.contactName;
-    if (editForm.contactPhone !== undefined) params.contactPhone = editForm.contactPhone;
+    if (editForm.contactName !== undefined)
+      params.contactName = editForm.contactName;
+    if (editForm.contactPhone !== undefined)
+      params.contactPhone = editForm.contactPhone;
     await upsertWmsWarehouseApi(params);
     message.success(isEdit.value ? '修改成功' : '新增成功');
     emit('success');
@@ -188,31 +202,40 @@ defineExpose({ saving, submit });
     <Form.Item label="仓库类型" name="type">
       <Select
         v-model:value="editForm.type"
-        :options="typeOptions.map((item) => ({ label: item.name, value: item.code }))"
+        :options="
+          typeOptions.map((item) => ({ label: item.name, value: item.code }))
+        "
       />
     </Form.Item>
-    <Form.Item label="省份" name="province">
-      <Input v-model:value="editForm.province" placeholder="请输入省份" />
-    </Form.Item>
-    <Form.Item label="城市" name="city">
-      <Input v-model:value="editForm.city" placeholder="请输入城市" />
-    </Form.Item>
-    <Form.Item label="区/县" name="district">
-      <Input v-model:value="editForm.district" placeholder="请输入区/县" />
+    <Form.Item label="所在地区">
+      <RegionPicker v-model="editForm.region" :with-town="false" />
+      <div class="mt-1 text-xs text-text-tertiary">
+        选填；仓库仅保存省 / 市 / 区(县)
+        名称，已有手填地址重新选择后可规范为区划数据。
+      </div>
     </Form.Item>
     <Form.Item label="详细地址" name="address">
-      <Input.TextArea v-model:value="editForm.address" :rows="2" placeholder="请输入详细地址" />
+      <Input.TextArea
+        v-model:value="editForm.address"
+        :rows="2"
+        placeholder="请输入详细地址"
+      />
     </Form.Item>
     <Form.Item label="联系人" name="contactName">
       <Input v-model:value="editForm.contactName" placeholder="请输入联系人" />
     </Form.Item>
     <Form.Item label="联系电话" name="contactPhone">
-      <Input v-model:value="editForm.contactPhone" placeholder="请输入联系电话" />
+      <Input
+        v-model:value="editForm.contactPhone"
+        placeholder="请输入联系电话"
+      />
     </Form.Item>
     <Form.Item label="状态" name="status">
       <Select
         v-model:value="editForm.status"
-        :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
+        :options="
+          statusOptions.map((item) => ({ label: item.name, value: item.code }))
+        "
       />
     </Form.Item>
   </Form>
