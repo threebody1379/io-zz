@@ -87,7 +87,7 @@ const columns: TableColumnsType = [
   { dataIndex: 'status', key: 'status', title: '状态', width: 100 },
   { dataIndex: 'payStatus', key: 'payStatus', title: '支付状态', width: 110 },
   { dataIndex: 'orderTime', key: 'orderTime', title: '下单时间', width: 180 },
-  { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 460 },
+  { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 180 },
 ];
 
 /** 字典 code → 文本 */
@@ -458,7 +458,7 @@ onMounted(async () => {
           showTotal: (t: number) => `共 ${t} 条`,
           total,
         }"
-        :scroll="{ x: 1600 }"
+        :scroll="{ x: 1360 }"
         row-key="id"
         @change="handleTableChange"
       >
@@ -495,7 +495,7 @@ onMounted(async () => {
             {{ formatDateTime(record.orderTime) }}
           </template>
           <template v-if="column.key === 'operation'">
-            <Space :size="0">
+            <Space :size="0" wrap>
               <Button size="small" type="link" @click="openDetail(record as OrderDTO)">
                 详情
               </Button>

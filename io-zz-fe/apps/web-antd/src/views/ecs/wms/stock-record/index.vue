@@ -80,16 +80,16 @@ const recordRef = ref<InstanceType<typeof WmsStockRecordForm>>();
 
 /** 列表列定义 */
 const columns: TableColumnsType = [
-  { dataIndex: 'code', key: 'code', title: '流水单号', width: 180 },
-  { dataIndex: 'warehouseName', key: 'warehouseName', title: '仓库', width: 130 },
-  { dataIndex: 'skuName', key: 'skuName', title: '商品SKU', minWidth: 180 },
-  { dataIndex: 'bizType', key: 'bizType', title: '业务类型', width: 110 },
-  { dataIndex: 'direction', key: 'direction', title: '方向', width: 90 },
-  { dataIndex: 'changeQty', key: 'changeQty', title: '变动数量', width: 100 },
-  { dataIndex: 'availableAfter', key: 'availableAfter', title: '可用(前→后)', width: 140 },
-  { dataIndex: 'lockedAfter', key: 'lockedAfter', title: '锁定(前→后)', width: 140 },
-  { dataIndex: 'relatedOrderNo', key: 'relatedOrderNo', title: '关联单号', width: 150 },
-  { dataIndex: 'creator', key: 'creator', title: '操作人', width: 110 },
+  { dataIndex: 'code', key: 'code', title: '流水单号', width: 190 },
+  { dataIndex: 'warehouseName', key: 'warehouseName', title: '仓库', width: 120 },
+  { dataIndex: 'skuName', key: 'skuName', title: '商品SKU', width: 200 },
+  { dataIndex: 'bizType', key: 'bizType', title: '业务类型', width: 120 },
+  { dataIndex: 'direction', key: 'direction', title: '方向', width: 110 },
+  { dataIndex: 'changeQty', key: 'changeQty', title: '变动数量', width: 90 },
+  { dataIndex: 'availableAfter', key: 'availableAfter', title: '可用(前→后)', width: 170 },
+  { dataIndex: 'lockedAfter', key: 'lockedAfter', title: '锁定(前→后)', width: 150 },
+  { dataIndex: 'relatedOrderNo', key: 'relatedOrderNo', title: '关联单号', width: 210 },
+  { dataIndex: 'creator', key: 'creator', title: '操作人', width: 90 },
   { dataIndex: 'createTime', key: 'createTime', title: '时间', width: 180 },
   { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 90 },
 ];
@@ -261,6 +261,7 @@ onMounted(() => {
           showTotal: (t: number) => `共 ${t} 条`,
           total,
         }"
+        :scroll="{ x: 1720 }"
         row-key="id"
         @change="handleTableChange"
       >

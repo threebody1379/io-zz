@@ -106,7 +106,7 @@ const columns: TableColumnsType = [
   { dataIndex: 'actualRefundAmount', key: 'actualRefundAmount', title: '实际退款', width: 110 },
   { dataIndex: 'exchangeOrderNo', key: 'exchangeOrderNo', title: '换货单号', width: 190 },
   { dataIndex: 'applyTime', key: 'applyTime', title: '申请时间', width: 180 },
-  { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 430 },
+  { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 180 },
 ];
 
 /** 字典 code → 文本 */
@@ -434,7 +434,7 @@ onMounted(async () => {
           showTotal: (t: number) => `共 ${t} 条`,
           total,
         }"
-        :scroll="{ x: 1720 }"
+        :scroll="{ x: 1460 }"
         row-key="id"
         @change="handleTableChange"
       >

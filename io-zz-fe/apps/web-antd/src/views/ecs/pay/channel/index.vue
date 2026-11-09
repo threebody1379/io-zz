@@ -76,7 +76,7 @@ const upsertRef = ref<InstanceType<typeof PayChannelUpsert>>();
 /** 列表列定义 */
 const columns: TableColumnsType = [
   { dataIndex: 'code', key: 'code', title: '渠道编码', width: 160 },
-  { dataIndex: 'name', key: 'name', title: '渠道名称', minWidth: 160 },
+  { dataIndex: 'name', key: 'name', title: '渠道名称', width: 180 },
   { dataIndex: 'type', key: 'type', title: '渠道类型', width: 130 },
   { dataIndex: 'scene', key: 'scene', title: '支付场景', width: 140 },
   { dataIndex: 'terminalNo', key: 'terminalNo', title: '绑定终端', width: 120 },
@@ -259,7 +259,7 @@ onMounted(async () => {
           showTotal: (t: number) => `共 ${t} 条`,
           total,
         }"
-        :scroll="{ x: 1200 }"
+        :scroll="{ x: 1340 }"
         row-key="id"
         @change="handleTableChange"
       >

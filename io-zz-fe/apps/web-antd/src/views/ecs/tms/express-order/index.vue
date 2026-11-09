@@ -79,12 +79,12 @@ const STATUS_COLOR: Record<TmsExpressOrderStatus, string> = {
 
 /** 列表列定义 */
 const columns: TableColumnsType = [
-  { dataIndex: 'expressOrderNo', key: 'expressOrderNo', title: '物流单号', width: 160 },
-  { dataIndex: 'trackingNo', key: 'trackingNo', title: '运单号', width: 150 },
-  { dataIndex: 'supplierName', key: 'supplierName', title: '承运商', width: 120 },
-  { dataIndex: 'orderNo', key: 'orderNo', title: '关联订单号', width: 160 },
+  { dataIndex: 'expressOrderNo', key: 'expressOrderNo', title: '物流单号', width: 220 },
+  { dataIndex: 'trackingNo', key: 'trackingNo', title: '运单号', width: 250 },
+  { dataIndex: 'supplierName', key: 'supplierName', title: '承运商', width: 200 },
+  { dataIndex: 'orderNo', key: 'orderNo', title: '关联订单号', width: 230 },
   { dataIndex: 'status', key: 'status', title: '状态', width: 100 },
-  { dataIndex: 'quantity', key: 'quantity', title: '件数', width: 70 },
+  { dataIndex: 'quantity', key: 'quantity', title: '件数', width: 80 },
   { dataIndex: 'weight', key: 'weight', title: '重量(kg)', width: 90 },
   { dataIndex: 'freightAmount', key: 'freightAmount', title: '运费', width: 90 },
   { dataIndex: 'shipTime', key: 'shipTime', title: '发货时间', width: 180 },
@@ -278,6 +278,7 @@ onMounted(() => {
           showTotal: (t: number) => `共 ${t} 条`,
           total,
         }"
+        :scroll="{ x: 1570 }"
         row-key="id"
         @change="handleTableChange"
       >
