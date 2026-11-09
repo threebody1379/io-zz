@@ -309,3 +309,53 @@ create table `uc_user_session`
     KEY                   `idx_uc_user_session_app_id` (`app_id`),
     KEY                   `idx_uc_user_session_status` (`status`)
 ) comment = '用户登录会话';
+
+-- 用户协议：一个版本一条记录，同一 code 下保留历史版本（旧版本停用后新增新版本）
+-- feature 位：bit0=FORCE_SIGN(强制签署)，bit1=REQUIRE_LOGIN(要求登录)
+create table `uc_agreement`
+(
+    `id`            bigint unsigned primary key auto_increment,
+    `code`          varchar(64)   not null default '' comment '协议编码：同一类协议共用，如 USER / PRIVACY',
+    `name`          varchar(128)  not null default '' comment '协议名称',
+    `content`       longtext      null comment '协议内容（富文本 HTML）',
+    `version`       varchar(32)   not null default '' comment '协议版本，如 1.0.0',
+    `scene`         varchar(32)   null comment '适用场景：LOGIN / REGISTER；为空表示所有场景通用',
+    `app_ids`       json          null comment '适用应用ID列表(uc_app.id)，为空/空数组表示全部应用',
+    `status`        varchar(16)   not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
+
+    `tenant_id`     bigint        not null default 0 comment '租户',
+
+    `feature`       bigint unsigned not null default 0 comment '特性标识：bit0=强制签署，bit1=要求登录',
+    `ext`           json null comment '额外信息, 使用json便于查询',
+    `creator_id`    bigint       not null comment '创建者id',
+    `creator`       varchar(64)  not null comment '创建者',
+    `create_time`   datetime(3)         not null default current_timestamp(3),
+    `modifier_id`   bigint null comment '更新者id',
+    `modifier`      varchar(64) null comment '更新者',
+    `modify_time`   datetime(3)         not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `uc_agreement_code_version` (`code`, `version`, `tenant_id`),
+    KEY             `idx_uc_agreement_status` (`status`)
+) comment = '用户协议';
+
+-- 用户协议签署记录：append-only，签署后不修改；签署时间用 create_time
+-- 可见性由 uc_agreement.tenant_id 间接隔离，故不建 tenant_id / modifier* 列
+create table `uc_agreement_sign_record`
+(
+    `id`                bigint unsigned primary key auto_increment,
+    `agreement_id`      bigint unsigned not null default 0 comment '协议ID（具体版本记录，编码/名称/版本从协议表获取）',
+    `user_id`           bigint unsigned null comment '签署用户ID，匿名签署为 null',
+    `username`          varchar(64)  not null default '' comment '签署用户名（冗余快照），匿名签署为空串',
+    `sign_ip`           varchar(64)  not null default '' comment '签署IP',
+    `sign_os`           varchar(32)  not null default '' comment '签署平台：ANDROID / IOS / WEB / API / HARMONYOS / WX_MINI_PROGRAM',
+    `sign_version`      varchar(64)  not null default '' comment '客户端版本',
+    `sign_fingerprint`  varchar(64)  not null default '' comment '设备指纹（匿名签署的幂等标识）',
+
+    `feature`           bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
+    `ext`               json null comment '额外信息, 使用json便于查询',
+    `creator_id`        bigint       not null default 0 comment '创建者id，匿名签署为 0',
+    `creator`           varchar(64)  not null default '' comment '创建者',
+    `create_time`       datetime(3)  not null default current_timestamp(3),
+    UNIQUE KEY `uk_uc_agreement_sign_record_user` (`user_id`, `agreement_id`),
+    KEY                 `idx_uc_agreement_sign_record_agreement_id` (`agreement_id`),
+    KEY                 `idx_uc_agreement_sign_record_fingerprint` (`sign_fingerprint`)
+) comment = '用户协议签署记录';

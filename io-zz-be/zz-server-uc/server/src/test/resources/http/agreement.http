@@ -1,0 +1,225 @@
+### 协议 web-options
+POST {{host}}/agreement/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{}
+
+### 协议 分页
+POST {{host}}/agreement/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 协议 列表（按编码/状态/特性位/适用应用/场景过滤，enableFeatures 需全部命中）
+POST {{host}}/agreement/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "USER",
+  "status": "ENABLE",
+  "appId": 1,
+  "scene": "LOGIN",
+  "enableFeatures": ["FORCE_SIGN"]
+}
+
+### 协议 列表（excludeFeatures 需全部未命中；appId 会同时命中未指定应用的协议）
+POST {{host}}/agreement/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "appId": 1,
+  "excludeFeatures": ["REQUIRE_LOGIN"]
+}
+
+### 协议 详情
+POST {{host}}/agreement/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 协议 统计（按状态分组统计数量）
+POST {{host}}/agreement/stat
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "id", "alias": "agreementCount"}
+    ],
+    "groupByFields": ["status"],
+    "limit": 200
+  }
+}
+
+### 协议 新增（version 1.0.0，仅适用于应用 1，要求登录 + 强制签署）
+POST {{host}}/agreement/upsert
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tenantId":1,"tokenType":"ACCESS"}
+
+{
+  "code": "USER",
+  "name": "用户服务协议",
+  "content": "<h1>用户服务协议</h1><p>请仔细阅读以下内容。</p>",
+  "version": "1.0.0",
+  "scene": "LOGIN",
+  "appIds": [1],
+  "enabledFeatures": ["FORCE_SIGN", "REQUIRE_LOGIN"],
+  "status": "ENABLE"
+}
+
+### 协议 新增（不指定 appIds = 适用于全部应用；不要求登录，可在登录页匿名查看）
+POST {{host}}/agreement/upsert
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tenantId":1,"tokenType":"ACCESS"}
+
+{
+  "code": "PRIVACY",
+  "name": "隐私政策",
+  "content": "<h1>隐私政策</h1><p>我们如何收集与使用您的信息。</p>",
+  "version": "1.0.0",
+  "scene": "REGISTER",
+  "status": "ENABLE"
+}
+
+### 协议 更新（appIds 传空数组改为适用于全部应用，编码+版本唯一）
+POST {{host}}/agreement/upsert
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tenantId":1,"tokenType":"ACCESS"}
+
+{
+  "id": 1,
+  "code": "USER",
+  "name": "用户服务协议",
+  "content": "<h1>用户服务协议</h1><p>修订后的条款。</p>",
+  "version": "1.0.0",
+  "scene": "LOGIN",
+  "appIds": [],
+  "disabledFeatures": ["FORCE_SIGN"],
+  "status": "DISABLE"
+}
+
+### 当前生效协议（匿名 + REGISTER 场景：返回该场景及通用协议中未开启 REQUIRE_LOGIN 的协议）
+POST {{host}}/agreement/published
+Accept: application/json
+Content-Type: application/json
+
+{
+  "appCode": "web-admin",
+  "scene": "REGISTER"
+}
+
+### 当前生效协议（已登录 + LOGIN 场景：返回该场景及通用协议中全部特性的生效协议）
+POST {{host}}/agreement/published
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tenantId":1,"tokenType":"ACCESS"}
+
+{
+  "appCode": "web-admin",
+  "scene": "LOGIN",
+  "code": "USER"
+}
+
+### 签署协议（已登录，appCode 用于校验协议适用范围）
+POST {{host}}/agreement-sign-record/sign
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tenantId":1,"tokenType":"ACCESS"}
+
+{
+  "agreementId": 1,
+  "appCode": "web-admin",
+  "version": "1.0.0",
+  "fingerprint": "device-0001"
+}
+
+### 签署协议（匿名，仅适用于未开启 REQUIRE_LOGIN 特性且适用于该应用的协议）
+POST {{host}}/agreement-sign-record/sign
+Accept: application/json
+Content-Type: application/json
+
+{
+  "agreementId": 2,
+  "appCode": "web-admin",
+  "version": "1.0.0",
+  "fingerprint": "device-0002"
+}
+
+### 当前登录用户待签署的强制协议
+POST {{host}}/agreement-sign-record/pending
+Accept: application/json
+Content-Type: application/json
+Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tenantId":1,"tokenType":"ACCESS"}
+
+{}
+
+### 签署记录 分页
+POST {{host}}/agreement-sign-record/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "agreementId": 1,
+  "sort": ["id__DESC"]
+}
+
+### 签署记录 列表
+POST {{host}}/agreement-sign-record/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "userId": 1,
+  "username": "Admin"
+}
+
+### 签署记录 详情
+POST {{host}}/agreement-sign-record/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 签署记录 统计（按协议ID分组统计签署人数）
+POST {{host}}/agreement-sign-record/stat
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "userId", "distinct": true, "alias": "userCount"}
+    ],
+    "groupByFields": ["agreementId"],
+    "limit": 200
+  }
+}

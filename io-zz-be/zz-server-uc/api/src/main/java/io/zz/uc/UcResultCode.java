@@ -20,6 +20,10 @@ public enum UcResultCode implements IResultCode {
     APP_VERSION_TOO_LOW("1209", "当前版本过低，请升级后再登录"),
     USER_NO_ROLE("1210", "用户未分配角色，请联系管理员"),
 
+    //用户协议相关 13xx
+    AGREEMENT_NOT_FOUND("1301", "协议不存在或已停用"),
+    AGREEMENT_LOGIN_REQUIRED("1302", "该协议需要登录后签署"),
+
     ;
 
     final private String code;
