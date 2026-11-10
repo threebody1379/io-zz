@@ -91,6 +91,14 @@ pnpm dev
 - 通过环境变量 / 配置中心注入敏感信息（加密密钥、API Key 等）；
 - 不要复用任何本地调试密钥。
 
+## 商务联系
+
+商务合作、技术咨询与定制开发，欢迎通过微信联系（扫码添加，请备注「io-zz」）。
+
+**微信：Zzz**
+
+<img src="./docs/images/my_wx.jpg" alt="商务联系微信二维码" width="220" />
+
 ## License
 
 前端子工程以 **MIT** 声明（基于 [vue-vben-admin](https://github.com/vbenjs/vue-vben-admin) 二次开发）。后端 License 见 [`io-zz-be`](./io-zz-be)。
