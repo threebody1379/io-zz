@@ -9,7 +9,7 @@ import type {
   WebOption,
 } from '#/api';
 
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 
 import { Page } from '@vben/common-ui';
 
@@ -66,8 +66,15 @@ const statusOptions = ref<WebOption[]>([]);
 const detailOpen = ref(false);
 const detailId = ref<number>();
 
-/** 签署记录抽屉 */
+/** 签署记录抽屉（按列表行对应的协议查看） */
 const signRecordOpen = ref(false);
+const signRecordAgreementId = ref<number>();
+const signRecordAgreementName = ref<string>();
+const signRecordTitle = computed(() =>
+  signRecordAgreementName.value
+    ? `${signRecordAgreementName.value} - 签署记录`
+    : '签署记录',
+);
 
 /** 新增/修改抽屉 */
 const upsertOpen = ref(false);
@@ -84,7 +91,7 @@ const columns: TableColumnsType = [
   { dataIndex: 'status', key: 'status', title: '状态', width: 100 },
   { dataIndex: 'creator', key: 'creator', title: '创建人', width: 110 },
   { dataIndex: 'createTime', key: 'createTime', title: '创建时间', width: 180 },
-  { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 130 },
+  { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 230 },
 ];
 
 function sceneText(scene?: AgreementScene | null) {
@@ -143,6 +150,12 @@ function handleTableChange(pagination: { current?: number; pageSize?: number }) 
 function openDetail(row: AgreementDTO) {
   detailId.value = row.id;
   detailOpen.value = true;
+}
+
+function openSignRecord(row: AgreementDTO) {
+  signRecordAgreementId.value = row.id;
+  signRecordAgreementName.value = `${row.name}（${row.version}）`;
+  signRecordOpen.value = true;
 }
 
 function openCreate() {
@@ -237,10 +250,7 @@ onMounted(() => {
       </Form>
 
       <div class="mb-3 flex justify-end">
-        <Space>
-          <Button @click="signRecordOpen = true">查看签署记录</Button>
-          <Button type="primary" @click="openCreate">新增协议</Button>
-        </Space>
+        <Button type="primary" @click="openCreate">新增协议</Button>
       </div>
 
       <Table
@@ -282,8 +292,11 @@ onMounted(() => {
             {{ formatDateTime(record.createTime) }}
           </template>
           <template v-if="column.key === 'operation'">
-            <Space>
+            <Space size="small">
               <Button size="small" type="link" @click="openDetail(record as AgreementDTO)">详情</Button>
+              <Button size="small" type="link" @click="openSignRecord(record as AgreementDTO)">
+                查看签署记录
+              </Button>
               <Button size="small" type="link" @click="openEdit(record as AgreementDTO)">修改</Button>
             </Space>
           </template>
@@ -291,8 +304,8 @@ onMounted(() => {
       </Table>
     </Card>
 
-    <Drawer v-model:open="signRecordOpen" placement="right" title="签署记录" width="1000px">
-      <SignRecord v-if="signRecordOpen" />
+    <Drawer v-model:open="signRecordOpen" placement="right" :title="signRecordTitle" width="1000px">
+      <SignRecord v-if="signRecordOpen" :agreement-id="signRecordAgreementId" />
       <template #footer>
         <Button @click="signRecordOpen = false">关闭</Button>
       </template>

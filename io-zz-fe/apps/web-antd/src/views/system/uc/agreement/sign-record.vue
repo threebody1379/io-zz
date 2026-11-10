@@ -19,12 +19,17 @@ import { formatDateTime } from '#/utils/time';
 
 import SignRecordDetail from './sign-record-detail.vue';
 
+const props = defineProps<{
+  /** 由协议列表行传入时默认按该协议过滤 */
+  agreementId?: number;
+}>();
+
 /** 查询表单 */
 const queryForm = reactive<{
   agreementId?: number;
   username?: string;
 }>({
-  agreementId: undefined,
+  agreementId: props.agreementId,
   username: undefined,
 });
 
@@ -83,7 +88,7 @@ function handleSearch() {
 }
 
 function handleReset() {
-  queryForm.agreementId = undefined;
+  queryForm.agreementId = props.agreementId;
   queryForm.username = undefined;
   handleSearch();
 }

@@ -128,6 +128,16 @@ export interface AgreementSignRecordPageQuery extends PageParams {
   username?: string;
 }
 
+/** 面向用户端：按应用编码 + 场景查询当前生效协议（可匿名访问） */
+export interface AgreementPublishedQuery {
+  /** 应用编码，匿名访问时必填；同时用于解析租户与协议适用范围 */
+  appCode: string;
+  /** 登录 / 注册场景；命中该场景或全场景通用的协议 */
+  scene: AgreementScene;
+  /** 只看某一类协议（可选） */
+  code?: string;
+}
+
 /** 字典原始数据 */
 async function agreementWebOptionsApi() {
   return requestClient.post<WebOptionGroup>(AGREEMENT_OPTIONS_PATH);
@@ -154,6 +164,15 @@ export async function upsertAgreementApi(params: AgreementUpsertParams) {
     '/uc/agreement/upsert',
     params,
   );
+}
+
+/**
+ * 当前生效协议（用户端，允许匿名）
+ * @description 按 appCode + scene 过滤，仅返回启用协议且同一 code 只给最新版本；
+ * 匿名时会排除开启「要求登录」特性的协议。
+ */
+export function getPublishedAgreementsApi(params: AgreementPublishedQuery) {
+  return requestClient.post<AgreementDTO[]>('/uc/agreement/published', params);
 }
 
 /** 签署记录分页 */

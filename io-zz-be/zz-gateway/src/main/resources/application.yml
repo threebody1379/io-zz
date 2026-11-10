@@ -54,8 +54,11 @@ io:
           ## /ecs/pay/callback/** 为支付宝 / 微信支付回调入口：第三方渠道不可能携带我方令牌，
           ## 报文真实性由各渠道适配器的验签保证（渠道密钥在注册渠道时已配置），因此这里必须放行，
           ## 否则所有回调都会被拦成 TOKEN_EXPIRED。
+          ## /uc/agreement/published 为登录页按 appCode + 场景查询需阅读协议的入口，
+          ## 此时用户尚未登录（业务侧已标 @IgnoreAuth），必须同步在网关放行。
           ignore-auth-paths:
             - /uc/auth/**
+            - /uc/agreement/published
             - /infra/swagger-ui/**
             - /infra/swagger-ui.html
             - /infra/v3/api-docs/**
