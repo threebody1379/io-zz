@@ -48,7 +48,7 @@ values
     ('BASIC', '2026-09-16 02:56:26.916', 'admin', 1, 'SELF', NULL, NULL, 0, 1, ';1;', 'admin', 1, '2026-09-16 03:09:28.011', '基础角色', NULL, 1, 'ENABLE', 1),
     ('ADMIN', '2026-09-01 02:24:29.552', 'system', 1, 'ALL', 1, NULL, 1, 2, ';1;2;', 'admin', 1, '2026-09-16 03:08:53.754', '超级管理员', 1, 1, 'ENABLE', 1);
 
--- 菜单 / 资源（共 51 条；M 目录 / C 菜单）
+-- 菜单 / 资源（共 56 条；M 目录 / C 菜单，id=97 报表中心为目录，其下挂报表/数据源/分类/数据集）
 insert into `uc_resource`
     (`app_id`, `create_time`, `creator`, `creator_id`, `ext`, `feature`, `icon`, `id`, `id_path`, `modifier`, `modifier_id`, `modify_time`, `name`, `params`, `parent_id`, `path`, `permission`, `priority`, `resource_type`, `status`, `tenant_id`)
 values
@@ -102,7 +102,12 @@ values
     (1, '2026-09-19 09:26:27.913', 'admin', 1, NULL, 0, 'lucide:cloud-sync', 48, ';38;48;', 'admin', 1, '2026-09-22 06:32:10.975', 'Model', NULL, 38, '/agent/model/credential', 'agent:model:credential', 2, 'C', 'ENABLE', 1),
     (1, '2026-09-22 06:33:48.290', 'admin', 1, NULL, 0, 'lucide:book-open-text', 49, ';38;49;', 'admin', 1, '2026-09-22 06:47:28.463', 'Rag', NULL, 38, '/agent/rag', '', 7, 'M', 'ENABLE', 1),
     (1, '2026-09-22 06:54:59.946', 'admin', 1, NULL, 0, 'lucide:database-search', 50, ';38;49;50;', 'admin', 1, '2026-09-22 06:54:59.946', 'DataSource', NULL, 49, '/agent/rag/data-source', 'agent:rag:data-source', 1, 'C', 'ENABLE', 1),
-    (1, '2026-09-22 06:55:32.482', 'admin', 1, NULL, 0, 'lucide:notebook-pen', 51, ';38;49;51;', 'admin', 1, '2026-09-22 06:56:49.434', 'knowledge', NULL, 49, '/agent/rag/knowledge', 'agent:rag:knowledge', 2, 'C', 'ENABLE', 1);
+    (1, '2026-09-22 06:55:32.482', 'admin', 1, NULL, 0, 'lucide:notebook-pen', 51, ';38;49;51;', 'admin', 1, '2026-09-22 06:56:49.434', 'knowledge', NULL, 49, '/agent/rag/knowledge', 'agent:rag:knowledge', 2, 'C', 'ENABLE', 1),
+    (1, '2026-10-25 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:chart-no-axes-combined', 97, ';97;', 'admin', 1, '2026-10-25 00:00:00.000', '报表中心', NULL, NULL, '/report', 'report', 6, 'M', 'ENABLE', 1),
+    (1, '2026-10-25 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:wand-sparkles', 98, ';97;98;', 'admin', 1, '2026-10-25 00:00:00.000', '报表设计器', NULL, 97, '/report/designer', 'report:designer', 4, 'C', 'ENABLE', 1),
+    (1, '2026-10-25 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:database', 99, ';97;99;', 'admin', 1, '2026-10-25 00:00:00.000', '数据源', NULL, 97, '/report/datasource', 'report:datasource', 1, 'C', 'ENABLE', 1),
+    (1, '2026-10-25 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:folder-tree', 100, ';97;100;', 'admin', 1, '2026-10-25 00:00:00.000', '报表分类', NULL, 97, '/report/category', 'report:category', 3, 'C', 'ENABLE', 1),
+    (1, '2026-11-11 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:database-zap', 101, ';97;101;', 'admin', 1, '2026-11-11 00:00:00.000', '数据集', NULL, 97, '/report/dataset', 'report:dataset', 2, 'C', 'ENABLE', 1);
 
 -- 角色-资源授权
 -- BASIC（基础角色）：仅 Dashboard 工作台相关 3 个菜单
@@ -164,7 +169,12 @@ values
     ('2026-09-22 06:56:22.667', 'admin', 1, NULL, 0, 854, 50, 2, 1),
     ('2026-09-22 06:56:22.667', 'admin', 1, NULL, 0, 855, 51, 2, 1),
     ('2026-09-22 06:56:22.667', 'admin', 1, NULL, 0, 856, 49, 2, 1),
-    ('2026-09-22 06:56:22.667', 'admin', 1, NULL, 0, 857, 38, 2, 1);
+    ('2026-09-22 06:56:22.667', 'admin', 1, NULL, 0, 857, 38, 2, 1),
+    ('2026-10-25 00:00:00.000', 'admin', 1, NULL, 0, 858, 97, 2, 1),
+    ('2026-10-25 00:00:00.000', 'admin', 1, NULL, 0, 859, 98, 2, 1),
+    ('2026-10-25 00:00:00.000', 'admin', 1, NULL, 0, 860, 99, 2, 1),
+    ('2026-10-25 00:00:00.000', 'admin', 1, NULL, 0, 861, 100, 2, 1),
+    ('2026-11-11 00:00:00.000', 'admin', 1, NULL, 0, 862, 101, 2, 1);
 
 -- 用户（admin 超级管理员，密码已加密；post_ids 为空置 NULL）
 insert into `uc_user`

@@ -29,6 +29,8 @@ export const overridesPreferences = defineOverridesPreferences({
     enableCopyPreferences: false,
     // uc-server 提供 /auth/refresh，启用 accessToken 过期自动刷新
     enableRefreshToken: true,
+    // 默认页面布局：混合垂直（顶部一级菜单 + 侧边子菜单）
+    layout: 'mixed-nav',
     name: import.meta.env.VITE_APP_TITLE,
   },
   copyright: appCopyrightPreferences,

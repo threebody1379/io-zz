@@ -1,0 +1,47 @@
+# 本地开发配置（profile=local）：直连本地 MySQL，关闭 Nacos 走静态服务列表
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/zz_report?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: root
+    password: zz@2026
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+server:
+  port: 8096
+
+io:
+  zz:
+    report:
+      spl:
+        enabled: true
+        ## 润乾 SPL 的 JDBC 驱动与本地连接串
+        driver-class: com.esproc.jdbc.InternalDriver
+        url: jdbc:esproc:local://
+        ## 数据源由 report_datasource 表维护，执行 SPL 时动态生成外部 raqsoftConfig.xml；
+        ## 设为 false 则改用 classpath 根目录的静态 raqsoftConfig.xml
+        use-database-config: true
+        ## 可选：dfx/splx 脚本目录，会写入动态配置的 splPathList
+        spl-path-list: []
+        ## 单次执行超时（秒）与结果集行数上限，防止报表把内存打满
+        query-timeout-seconds: 60
+        max-rows: 10000
+    support:
+      dao:
+        encrypt:
+          enable: true
+          ## 本地调试用 AES-256 密钥(Base64)；其它环境必须由配置中心/环境变量覆盖，切勿复用
+          key: DaSBN/1xWrso06cI0mJcL8YnjbDFK1IvxwKF1UCk+no=
+      cloud:
+        ## 本地无 Nacos：改用静态服务列表，使 ServerCenter / OplogClient 生效
+        ## 生产环境改为 mode: NACOS 并去掉 servers
+        mode: local
+        servers:
+          - servername: report-server
+            instances:
+              - url: http://127.0.0.1:8096
+          - servername: infra-server
+            instances:
+              - url: http://127.0.0.1:8091
+          - servername: uc-server
+            instances:
+              - url: http://127.0.0.1:8092

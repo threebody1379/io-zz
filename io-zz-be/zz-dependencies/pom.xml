@@ -66,6 +66,9 @@
 
         <!-- 流程引擎 -->
         <flowable.version>8.0.0</flowable.version>
+
+        <!-- 报表计算引擎：润乾 SPL（esproc） -->
+        <esproc.version>20260507</esproc.version>
     </properties>
 
     <dependencyManagement>
@@ -99,6 +102,93 @@
                 <version>${flowable.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+
+            <!--
+              报表计算引擎：润乾 SPL。
+              esproc 自带一整套 IDE/图形/Office 依赖，与 Spring Boot 4 的 Spring 7、jakarta、日志桥接、
+              MyBatis/Hikari 自动装配冲突，这里统一裁掉；服务端只用 JDBC 方式执行 SPL，不需要这些传递依赖。
+              后续若要启用 SPL 的 Excel/图形函数或 Spring 数据源集成，按需要在 report server 中单独补回。
+            -->
+            <dependency>
+                <groupId>com.scudata.esproc</groupId>
+                <artifactId>esproc</artifactId>
+                <version>${esproc.version}</version>
+                <exclusions>
+                    <!-- 与 spring-jcl 提供同名 org.apache.commons.logging 包 -->
+                    <exclusion>
+                        <groupId>commons-logging</groupId>
+                        <artifactId>commons-logging</artifactId>
+                    </exclusion>
+                    <!-- Boot 4 已全面使用 jakarta.servlet -->
+                    <exclusion>
+                        <groupId>javax.servlet</groupId>
+                        <artifactId>javax.servlet-api</artifactId>
+                    </exclusion>
+                    <!-- esproc 传递 Spring 5.3.39，与 Boot 4 的 Spring 7 不能混用 -->
+                    <exclusion>
+                        <groupId>org.springframework</groupId>
+                        <artifactId>spring-beans</artifactId>
+                    </exclusion>
+                    <exclusion>
+                        <groupId>org.springframework</groupId>
+                        <artifactId>spring-context</artifactId>
+                    </exclusion>
+                    <exclusion>
+                        <groupId>org.springframework</groupId>
+                        <artifactId>spring-core</artifactId>
+                    </exclusion>
+                    <exclusion>
+                        <groupId>org.springframework</groupId>
+                        <artifactId>spring-jdbc</artifactId>
+                    </exclusion>
+                    <exclusion>
+                        <groupId>org.springframework</groupId>
+                        <artifactId>spring-tx</artifactId>
+                    </exclusion>
+                    <!-- classpath 里出现 HSQLDB 会触发 Boot 的嵌入式数据源自动装配 -->
+                    <exclusion>
+                        <groupId>org.hsqldb</groupId>
+                        <artifactId>hsqldb</artifactId>
+                    </exclusion>
+                    <!-- Office / Swing IDE 依赖：服务端执行 SPL 用不到，后续按需恢复 -->
+                    <exclusion>
+                        <groupId>org.apache.poi</groupId>
+                        <artifactId>poi</artifactId>
+                    </exclusion>
+                    <exclusion>
+                        <groupId>org.apache.poi</groupId>
+                        <artifactId>poi-ooxml</artifactId>
+                    </exclusion>
+                    <exclusion>
+                        <groupId>org.apache.poi</groupId>
+                        <artifactId>poi-ooxml-lite</artifactId>
+                    </exclusion>
+                    <exclusion>
+                        <groupId>org.apache.xmlgraphics</groupId>
+                        <artifactId>batik-all</artifactId>
+                    </exclusion>
+                    <exclusion>
+                        <groupId>com.github.insubstantial</groupId>
+                        <artifactId>laf-plugin</artifactId>
+                    </exclusion>
+                    <exclusion>
+                        <groupId>com.github.insubstantial</groupId>
+                        <artifactId>laf-widget</artifactId>
+                    </exclusion>
+                    <exclusion>
+                        <groupId>com.github.insubstantial</groupId>
+                        <artifactId>substance</artifactId>
+                    </exclusion>
+                    <exclusion>
+                        <groupId>com.github.insubstantial</groupId>
+                        <artifactId>trident</artifactId>
+                    </exclusion>
+                    <exclusion>
+                        <groupId>com.fifesoft</groupId>
+                        <artifactId>rsyntaxtextarea</artifactId>
+                    </exclusion>
+                </exclusions>
             </dependency>
 
             <!--agent-->

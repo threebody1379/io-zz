@@ -108,6 +108,9 @@ export default defineConfig(async () => {
 
           // 对接本地 ecs-server 后端（电商业务域，前缀 /api/ecs）
           '/api/ecs': createServerProxy('/api/ecs', 'http://localhost:8095'),
+
+          // 对接本地 report-server 后端（报表业务域，前缀 /api/report）
+          '/api/report': createServerProxy('/api/report', 'http://localhost:8096'),
         },
       },
     },

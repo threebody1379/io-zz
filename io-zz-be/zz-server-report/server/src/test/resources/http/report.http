@@ -1,0 +1,395 @@
+### ============ 报表分类（动态树形分类） ============
+
+### 分类下拉选项
+POST http://127.0.0.1:8096/category/web-options
+Content-Type: application/json
+
+{}
+
+### 分类树（一次性返回全量树）
+POST http://127.0.0.1:8096/category/tree
+Content-Type: application/json
+
+{}
+
+### 分类分页
+POST http://127.0.0.1:8096/category/page
+Content-Type: application/json
+
+{
+  "page": 1,
+  "pageSize": 10
+}
+
+### 新增顶级分类
+POST http://127.0.0.1:8096/category/upsert
+Content-Type: application/json
+
+{
+  "code": "FINANCE",
+  "name": "财务分析",
+  "priority": 3,
+  "status": "ENABLE"
+}
+
+### 新增子分类（parentId 指定上级）
+POST http://127.0.0.1:8096/category/upsert
+Content-Type: application/json
+
+{
+  "code": "FINANCE_COST",
+  "name": "成本分析",
+  "parentId": 2,
+  "priority": 1,
+  "status": "ENABLE"
+}
+
+### 修改分类（支持变更上级，后端防环并级联刷新子树 idPath）
+POST http://127.0.0.1:8096/category/upsert
+Content-Type: application/json
+
+{
+  "id": 3,
+  "name": "订单明细（改名）",
+  "parentId": 1
+}
+
+### ============ 报表数据集（可复用查询定义） ============
+
+### 数据集下拉选项
+POST http://127.0.0.1:8096/dataset/web-options
+Content-Type: application/json
+
+{}
+
+### 数据集分页
+POST http://127.0.0.1:8096/dataset/page
+Content-Type: application/json
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 数据集列表（大屏选数据集）
+POST http://127.0.0.1:8096/dataset/list
+Content-Type: application/json
+
+{
+  "status": "ENABLE"
+}
+
+### 数据集详情
+POST http://127.0.0.1:8096/dataset/detail
+Content-Type: application/json
+
+{
+  "id": 1
+}
+
+### 新增数据集（统一 DSL，明细查询 + 命名参数）
+POST http://127.0.0.1:8096/dataset/upsert
+Content-Type: application/json
+
+{
+  "code": "order_list_ds",
+  "name": "订单明细",
+  "categoryId": 2,
+  "dataSource": "zz_report",
+  "dsl": {
+    "dataSource": "zz_report",
+    "table": "t_order",
+    "fields": [
+      {"column": "id", "label": "ID"},
+      {"column": "order_no", "alias": "orderNo", "label": "订单号"},
+      {"column": "dept_id", "alias": "deptId", "label": "部门"},
+      {"column": "amount", "label": "金额", "role": "MEASURE"}
+    ],
+    "where": {
+      "nodes": [
+        {"filter": {"field": "create_time", "op": "GE", "param": "startTime"}}
+      ]
+    },
+    "orderBy": [{"field": "amount", "direction": "DESC"}],
+    "limit": 100
+  },
+  "status": "ENABLE"
+}
+
+### 新增数据集（聚合 DSL，供大屏图表复用）
+POST http://127.0.0.1:8096/dataset/upsert
+Content-Type: application/json
+
+{
+  "code": "order_screen_ds",
+  "name": "部门订单统计",
+  "categoryId": 2,
+  "dataSource": "zz_report",
+  "dsl": {
+    "dataSource": "zz_report",
+    "table": "t_order",
+    "fields": [
+      {"column": "dept_id", "alias": "deptId", "label": "部门", "role": "DIMENSION"},
+      {"column": "id", "alias": "orderCount", "label": "订单数", "agg": "COUNT", "role": "MEASURE"},
+      {"column": "amount", "alias": "salesAmount", "label": "销售额", "agg": "SUM", "role": "MEASURE"}
+    ],
+    "where": {
+      "nodes": [
+        {"filter": {"field": "create_time", "op": "BETWEEN", "param": "range"}}
+      ]
+    },
+    "groupBy": [{"field": "dept_id"}],
+    "orderBy": [{"field": "salesAmount", "direction": "DESC"}],
+    "limit": 20
+  },
+  "status": "ENABLE"
+}
+
+### 执行数据集（命名参数，大屏组件取数）
+POST http://127.0.0.1:8096/dataset/execute
+Content-Type: application/json
+
+{
+  "code": "order_screen_ds",
+  "params": {
+    "range": ["2026-11-01", "2026-11-30"]
+  },
+  "limitSize": 200
+}
+
+### ============ 报表定义（只存展示配置） ============
+
+### 下拉选项
+POST http://127.0.0.1:8096/def/web-options
+Content-Type: application/json
+
+{}
+
+### 分页
+POST http://127.0.0.1:8096/def/page
+Content-Type: application/json
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 列表
+POST http://127.0.0.1:8096/def/list
+Content-Type: application/json
+
+{}
+
+### 详情
+POST http://127.0.0.1:8096/def/detail
+Content-Type: application/json
+
+{
+  "id": 1
+}
+
+### 统计（按状态分组统计报表数量）
+POST http://127.0.0.1:8096/def/stat
+Content-Type: application/json
+
+{
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "id", "alias": "total"}
+    ],
+    "groupByFields": ["status"],
+    "limit": 200
+  }
+}
+
+### 新增列表报表（引用数据集，viewConfig 存列展示配置）
+POST http://127.0.0.1:8096/def/upsert
+Content-Type: application/json
+
+{
+  "code": "order_list",
+  "name": "订单列表",
+  "categoryId": 2,
+  "mode": "LIST",
+  "datasetId": 2,
+  "viewConfig": {
+    "columns": [
+      {"field": "orderNo", "label": "订单号", "width": 180},
+      {"field": "deptId", "label": "部门", "width": 120},
+      {"field": "amount", "label": "金额", "width": 120}
+    ]
+  },
+  "status": "ENABLE"
+}
+
+### 新增大屏报表（不传报表级 datasetId：组件各自按 datasetId 引用数据集，可多个）
+POST http://127.0.0.1:8096/def/upsert
+Content-Type: application/json
+
+{
+  "code": "order_screen",
+  "name": "订单大屏",
+  "categoryId": 2,
+  "mode": "SCREEN",
+  "viewConfig": {
+    "width": 1920,
+    "height": 1080,
+    "background": "#0b1220",
+    "title": "订单大屏",
+    "components": [
+      {
+        "id": "c1",
+        "type": "bar",
+        "name": "柱状图",
+        "x": 40,
+        "y": 80,
+        "w": 560,
+        "h": 320,
+        "datasetId": 3,
+        "categoryField": "deptId",
+        "valueField": "salesAmount",
+        "title": "部门销售额"
+      },
+      {
+        "id": "c2",
+        "type": "table",
+        "name": "明细表",
+        "x": 40,
+        "y": 440,
+        "w": 900,
+        "h": 360,
+        "datasetId": 2,
+        "title": "订单明细"
+      }
+    ]
+  },
+  "status": "ENABLE"
+}
+
+### 更新（清空 description 用 updateNullFields）
+POST http://127.0.0.1:8096/def/upsert
+Content-Type: application/json
+
+{
+  "id": 1,
+  "name": "SPL 计算示例（改名）",
+  "updateNullFields": ["description"]
+}
+
+### 执行报表（按 id，默认主数据集）
+POST http://127.0.0.1:8096/def/execute
+Content-Type: application/json
+
+{
+  "id": 1,
+  "limitSize": 100
+}
+
+### 执行报表（按 code + 命名参数）
+POST http://127.0.0.1:8096/def/execute
+Content-Type: application/json
+
+{
+  "code": "order_screen",
+  "params": {
+    "range": ["2026-11-01", "2026-11-30"]
+  }
+}
+
+### 执行报表内指定数据集（大屏组件按 datasetId 取数，必须被该报表引用）
+POST http://127.0.0.1:8096/def/execute
+Content-Type: application/json
+
+{
+  "code": "order_screen",
+  "datasetId": 3,
+  "params": {
+    "range": ["2026-11-01", "2026-11-30"]
+  }
+}
+
+### ============ 数据源维护 ============
+
+### 数据源下拉选项（类型/状态/默认驱动/默认端口）
+POST http://127.0.0.1:8096/datasource/web-options
+Content-Type: application/json
+
+{}
+
+### 数据源分页
+POST http://127.0.0.1:8096/datasource/page
+Content-Type: application/json
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 新增 MySQL 数据源（会同步到 SPL，脚本里 connect("zz_report") 即可）
+POST http://127.0.0.1:8096/datasource/upsert
+Content-Type: application/json
+
+{
+  "code": "zz_report",
+  "name": "报表业务库",
+  "type": "MYSQL",
+  "host": "127.0.0.1",
+  "port": 3306,
+  "databaseName": "zz_report",
+  "username": "root",
+  "password": "请替换为本机密码",
+  "description": "本地报表库",
+  "status": "ENABLE"
+}
+
+### 新增 PostgreSQL 数据源（直接填 jdbcUrl，driverClass 可省略，按类型取默认）
+POST http://127.0.0.1:8096/datasource/upsert
+Content-Type: application/json
+
+{
+  "code": "pg_demo",
+  "name": "演示 PG 库",
+  "type": "POSTGRESQL",
+  "jdbcUrl": "jdbc:postgresql://127.0.0.1:5432/demo",
+  "username": "postgres",
+  "password": "请替换为真实密码",
+  "status": "ENABLE"
+}
+
+### 连接测试（已保存数据源，复用库里的密码）
+POST http://127.0.0.1:8096/datasource/test-connection
+Content-Type: application/json
+
+{
+  "id": 1
+}
+
+### 连接测试（未保存表单，直接传连接参数；password 留空复用已保存密码）
+POST http://127.0.0.1:8096/datasource/test-connection
+Content-Type: application/json
+
+{
+  "type": "MYSQL",
+  "host": "127.0.0.1",
+  "port": 3306,
+  "databaseName": "zz_report",
+  "username": "root",
+  "password": "请替换为本机密码"
+}
+
+### 数据源统计（按类型统计数量）
+POST http://127.0.0.1:8096/datasource/stat
+Content-Type: application/json
+
+{
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "id", "alias": "total"}
+    ],
+    "groupByFields": ["type"],
+    "limit": 200
+  }
+}

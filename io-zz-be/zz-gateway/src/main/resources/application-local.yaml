@@ -33,6 +33,12 @@ spring:
                 - Path=/ecs/**
               filters:
                 - StripPrefix=1
+            - id: report-server
+              uri: http://127.0.0.1:8096
+              predicates:
+                - Path=/report/**
+              filters:
+                - StripPrefix=1
 logging:
   level:
     org.springframework.cloud.gateway: debug

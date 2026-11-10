@@ -36,7 +36,8 @@ io-zz-be
 │   ├── api/              # 对外契约：@HttpExchange 声明式 HTTP 接口
 │   └── server/           # 业务实现：controller / service / entity / dao / event
 ├── zz-server-uc/         # 用户中心服务（端口 8092）
-└── zz-server-agent/      # 智能体服务（端口 8093）
+├── zz-server-agent/      # 智能体服务（端口 8093）
+└── zz-server-report/     # 报表服务（端口 8096，润乾 SPL 计算引擎）
 ```
 
 | 模块 | artifactId | 默认端口 | 职责 |
@@ -45,12 +46,13 @@ io-zz-be
 | `zz-server-infra` | `zz-infra-server` | 8091 | OSS / 邮件 / 短信 / 验证码 / 字典 / 配置 / 公告 / MCS / 操作日志 / 短链 / 区域 |
 | `zz-server-uc` | `zz-uc-server` | 8092 | 用户 / 角色 / 菜单 / 岗位 / 应用 / 组织 / 登录日志 / SSO |
 | `zz-server-agent` | `zz-agent-server` | 8093 | Agent / MCP / Skill / Tool / RAG（Qdrant） |
+| `zz-server-report` | `zz-report-server` | 8096 | 报表数据集（DSL→SPL，可复用）/ 报表定义（列表、大屏展示配置）/ JDBC 数据源维护 |
 
 ## 环境要求
 
 - **JDK 25**（项目 `java.version=25`，请使用 JDK 25 编译运行）。
 - **Maven 3.9+**。
-- **MySQL 8.4**（数据库：`zz_infra` / `zz_uc` / `zz_agent`）。
+- **MySQL 8.4**（数据库：`zz_infra` / `zz_uc` / `zz_agent` / `zz_flow` / `zz_ecs` / `zz_report`）。
 - **Redis 8**（用于缓存与分布式能力）。
 - 可选中间件：**Nacos 3.2**（服务发现/配置）、**RocketMQ 5.5**（事件总线）、**Qdrant**（Agent RAG 向量库）。
 
@@ -88,9 +90,10 @@ podman run -d --name qdrant -p 6333:6333 -e QDRANT__SERVICE__API_KEY=zz@2026 qdr
 zz-server-infra/server/src/test/resources/mysql/*.sql
 zz-server-uc/server/src/test/resources/mysql/*.sql
 zz-server-agent/server/src/test/resources/mysql/*.sql
+zz-server-report/server/src/test/resources/mysql/*.sql
 ```
 
-请按模块对应的数据库（`zz_infra` / `zz_uc` / `zz_agent`）执行相应 SQL 完成建表与初始数据导入。
+请按模块对应的数据库（`zz_infra` / `zz_uc` / `zz_agent` / `zz_report`）执行相应 SQL 完成建表与初始数据导入。
 
 ### UC 初始化数据（`zz-server-uc/.../mysql/data/uc-data.sql`）
 
@@ -105,7 +108,7 @@ zz-server-agent/server/src/test/resources/mysql/*.sql
 | `uc_post` | 岗位 | `CEO` / `CFO` / `COO` |
 | `uc_user` | 用户 | `admin`（超级管理员，密码已 BCrypt 加密；`post_ids` 为空置 `NULL`） |
 | `uc_role` | 角色 | `BASIC`(基础角色，数据权限 SELF) / `ADMIN`(超级管理员，数据权限 ALL) |
-| `uc_resource` | 菜单 / 资源 | 共 51 条：`Dashboard`、`系统管理`(用户中心/基础设施)、`Agent`(MCP/Skill/Tool/RAG 等)，`id_path` 为分号包裹的祖先链 |
+| `uc_resource` | 菜单 / 资源 | 共 52 条：`Dashboard`、`系统管理`(用户中心/基础设施)、`Agent`(MCP/Skill/Tool/RAG 等)、`报表中心`(展示占位)，`id_path` 为分号包裹的祖先链 |
 | `uc_role_resource` | 角色-资源 | `BASIC` → Dashboard 工作台 3 项；`ADMIN` → 其余全部管理菜单 |
 | `uc_user_role` | 用户-角色 | `admin` 同时绑定 `BASIC` 与 `ADMIN` |
 
@@ -137,7 +140,7 @@ java -jar zz-server-uc/server/target/zz-uc-server-*.jar --spring.profiles.active
 ./run-modules.sh stop uc infra agent     # 停止
 ```
 
-各服务默认端口：infra `8091`、uc `8092`、agent `8093`。
+各服务默认端口：infra `8091`、uc `8092`、agent `8093`、flow `8094`、ecs `8095`、report `8096`。
 
 ### 3. 运行网关
 

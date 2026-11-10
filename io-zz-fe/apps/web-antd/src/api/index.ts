@@ -14,3 +14,6 @@ export * from './flow';
 
 // 电商业务域模块（与 /ecs/** 页面一一对应，对接 ecs-server /api/ecs）
 export * from './ecs';
+
+// 报表业务域模块（与 /report/** 页面一一对应，对接 report-server /api/report）
+export * from './report';
