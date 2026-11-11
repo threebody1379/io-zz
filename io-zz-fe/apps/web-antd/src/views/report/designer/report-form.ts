@@ -28,7 +28,7 @@ import {
   upsertReportDefApi,
 } from '#/api';
 
-import { parseScreenConfig } from './screen/types';
+import { parseScreenConfig } from '../screen/types';
 
 /** 分类树 → TreeSelect 选项 */
 export interface CategoryTreeOption {

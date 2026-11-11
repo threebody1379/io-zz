@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import type { TableColumnsType } from 'ant-design-vue';
 
-import type { ScreenRows } from './screen/types';
-
 import type {
   EnableStatus,
   ReportCategoryTreeNode,
@@ -10,7 +8,6 @@ import type {
   ReportDefDTO,
   ReportDefPageQuery,
   ReportResult,
-  ReportScreenConfig,
 } from '#/api';
 
 import { computed, onMounted, reactive, ref } from 'vue';
@@ -22,7 +19,6 @@ import {
   Button,
   Card,
   Drawer,
-  Empty,
   Form,
   Input,
   Select,
@@ -34,19 +30,15 @@ import {
 
 import {
   ENABLE_STATUS_OPTIONS,
-  executeReportApi,
-  executeReportDatasetApi,
   getReportCategoryTreeApi,
   getReportDatasetListApi,
-  getReportDefDetailApi,
   getReportDefPageApi,
 } from '#/api';
 import { formatDateTime } from '#/utils/time';
 
+import ReportViewer from '../viewer/report-viewer.vue';
 import { MODE_TEXT } from './constants';
 import ListDesigner from './list/upsert.vue';
-import ScreenViewer from './screen/screen-viewer.vue';
-import { parseScreenConfig } from './screen/types';
 import ScreenEditor from './screen/upsert.vue';
 
 const router = useRouter();
@@ -130,10 +122,12 @@ const listTitle = computed(() =>
 const screenEditorOpen = ref(false);
 const screenId = ref<number>();
 
-/** ---------- 查看表格（结果数据抽屉） ---------- */
+/** ---------- 查看表格（结果数据抽屉，渲染由 ReportViewer 内聚） ---------- */
 const resultOpen = ref(false);
-const resultLoading = ref(false);
+/** 抽屉内查看的报表 ID */
+const resultReportId = ref<number>();
 const resultTitle = ref('');
+/** 列表报表执行结果：仅用于抽屉顶部行数/耗时提示 */
 const reportResult = ref<ReportResult>();
 
 /** 数据集列表：表格列展示 + 新增报表时选择 */
@@ -160,24 +154,6 @@ const columns: TableColumnsType = [
     width: 190,
   },
 ];
-
-/** 执行结果动态列（数据集已配置字段显示名，直接取结果列标签） */
-const resultColumns = computed<TableColumnsType>(() =>
-  (reportResult.value?.columns ?? []).map((column) => ({
-    dataIndex: column.name,
-    key: column.name,
-    title: column.label || column.name,
-    ellipsis: true,
-    width: 160,
-  })),
-);
-
-const resultRows = computed(() =>
-  (reportResult.value?.rows ?? []).map((row, index) => ({
-    __key: index,
-    ...row,
-  })),
-);
 
 function statusText(status?: EnableStatus) {
   return (
@@ -293,91 +269,39 @@ function handleScreenEditorSuccess() {
   loadData();
 }
 
-/** 查看表格：列表报表取主数据集执行，抽屉展示结果数据 */
-async function handleExecute(row: ReportDefDTO) {
+/** 查看表格：抽屉内由 ReportViewer 执行主数据集并渲染结果 */
+function handleExecute(row: ReportDefDTO) {
   resultTitle.value = row.name ?? row.code ?? '';
-  resultOpen.value = true;
-  resultLoading.value = true;
   reportResult.value = undefined;
-  try {
-    reportResult.value = await executeReportApi({
-      id: row.id as number,
-      limitSize: 100,
-    });
-  } finally {
-    resultLoading.value = false;
-  }
+  resultReportId.value = row.id;
+  resultOpen.value = true;
 }
 
-/** ---------- 大屏展示（全屏） ---------- */
+/** 列表报表执行完成：记录行数与耗时，用于抽屉顶部提示 */
+function handleExecuted(result: ReportResult) {
+  reportResult.value = result;
+}
+
+/** ---------- 大屏展示（全屏，渲染由 ReportViewer 内聚） ---------- */
 const screenOpen = ref(false);
-const screenLoading = ref(false);
+/** 全屏查看的报表 ID（与编辑态的 screenId 区分） */
+const viewScreenId = ref<number>();
 const screenTitle = ref('');
-const screenConfig = ref<ReportScreenConfig>();
-const screenDatasets = ref<ReportDatasetDTO[]>([]);
-const screenRows = ref<Record<string, ScreenRows>>({});
-const screenLoadingKeys = ref<Record<string, boolean>>({});
 
 function closeScreen() {
   screenOpen.value = false;
-  screenConfig.value = undefined;
-  screenDatasets.value = [];
-  screenRows.value = {};
-  screenLoadingKeys.value = {};
+  viewScreenId.value = undefined;
+  screenTitle.value = '';
 }
 
 /**
- * 查看大屏：画布配置取报表 view_config，组件按 datasetId 执行数据集取数
- * （后端把数据集 DSL 翻译成 SPL），与设计器所见一致。
+ * 查看大屏：全屏容器内由 ReportViewer 解析画布配置、按 datasetId 并发取数，
+ * 与设计器所见一致。
  */
-async function handleViewScreen(row: ReportDefDTO) {
+function handleViewScreen(row: ReportDefDTO) {
   screenTitle.value = row.name ?? row.code ?? '';
-  screenLoading.value = true;
-  try {
-    const detail = await getReportDefDetailApi(row.id as number);
-    const config = parseScreenConfig(detail.viewConfig);
-    const datasetIds = [
-      ...new Set(
-        config.components
-          .map((item) => item.datasetId)
-          .filter((id): id is number => typeof id === 'number'),
-      ),
-    ];
-    screenConfig.value = config;
-    screenRows.value = {};
-    screenOpen.value = true;
-    if (datasetIds.length === 0) {
-      screenDatasets.value = [];
-      return;
-    }
-    // 数据集元数据用于表头显示名；单个数据集执行失败只影响对应组件
-    const all = await getReportDatasetListApi({ limitSize: 500 }).catch(
-      () => [] as ReportDatasetDTO[],
-    );
-    screenDatasets.value = all.filter(
-      (item) => item.id && datasetIds.includes(item.id),
-    );
-    screenLoadingKeys.value = Object.fromEntries(
-      datasetIds.map((id) => [String(id), true]),
-    );
-    const entries = await Promise.all(
-      datasetIds.map(async (datasetId) => {
-        try {
-          const result = await executeReportDatasetApi({
-            id: datasetId,
-            limitSize: 500,
-          });
-          return [String(datasetId), result.rows ?? []] as const;
-        } catch {
-          return [String(datasetId), [] as ScreenRows] as const;
-        }
-      }),
-    );
-    screenRows.value = Object.fromEntries(entries);
-  } finally {
-    screenLoading.value = false;
-    screenLoadingKeys.value = {};
-  }
+  viewScreenId.value = row.id;
+  screenOpen.value = true;
 }
 
 onMounted(() => {
@@ -590,7 +514,7 @@ onMounted(() => {
       />
     </Drawer>
 
-    <!-- 报表执行结果抽屉 -->
+    <!-- 报表执行结果抽屉：表格渲染由 ReportViewer 内聚，页面只保留行数/耗时提示 -->
     <Drawer
       v-model:open="resultOpen"
       placement="right"
@@ -601,38 +525,19 @@ onMounted(() => {
         共 {{ reportResult.rowCount ?? 0 }} 行，耗时
         {{ reportResult.elapsedMillis ?? 0 }} ms
       </div>
-      <Table
-        v-if="resultColumns.length > 0"
-        row-key="__key"
-        size="small"
-        :columns="resultColumns"
-        :data-source="resultRows"
-        :loading="resultLoading"
-        :pagination="{
-          pageSize: 20,
-          showSizeChanger: true,
-          showTotal: (total: number) => `共 ${total} 行`,
-        }"
-        :scroll="{ x: 900 }"
-      />
-      <Empty
-        v-else-if="!resultLoading"
-        description="暂无数据（请确认报表 DSL 已配置且数据源可用）"
-      />
+      <div class="h-[calc(100vh-180px)]">
+        <ReportViewer
+          v-if="resultOpen"
+          :id="resultReportId"
+          mode="LIST"
+          @executed="handleExecuted"
+        />
+      </div>
     </Drawer>
 
     <!-- 大屏全屏展示：F11 全屏后即为上墙效果 -->
-    <div
-      v-if="screenOpen && screenConfig"
-      class="fixed inset-0 z-[1000] bg-black"
-    >
-      <ScreenViewer
-        :config="screenConfig"
-        :datasets="screenDatasets"
-        :loading="screenLoading"
-        :loading-keys="screenLoadingKeys"
-        :rows-by-dataset="screenRows"
-      />
+    <div v-if="screenOpen" class="fixed inset-0 z-[1000] bg-black">
+      <ReportViewer v-if="screenOpen" :id="viewScreenId" mode="SCREEN" />
       <div class="absolute top-4 right-4 z-10 flex items-center gap-2">
         <span class="text-xs text-[#7d94b5]">{{ screenTitle }}</span>
         <Button ghost size="small" type="primary" @click="closeScreen">

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ScreenRows } from './types';
+import type { ScreenRows } from '../../screen/types';
 
 /**
  * 大屏设计器（深色工作台：左侧组件库 + 中间画布 + 右侧属性面板）
@@ -36,9 +36,8 @@ import {
 
 import { previewReportApi } from '#/api';
 
-import CanvasItem from './canvas-item.vue';
-import ScreenViewer from './screen-viewer.vue';
-import ScreenWidget from './screen-widget.vue';
+import ScreenViewer from '../../screen/screen-viewer.vue';
+import ScreenWidget from '../../screen/screen-widget.vue';
 import {
   createScreenComponent,
   datasetLabels,
@@ -52,7 +51,8 @@ import {
   SCREEN_PALETTE_GROUPS,
   screenFieldOptions,
   toScreenConfig,
-} from './types';
+} from '../../screen/types';
+import CanvasItem from './canvas-item.vue';
 
 const props = defineProps<{
   /** 可绑定的数据集：画布中的每个组件各自绑定其中一个 */

@@ -7,7 +7,7 @@ import type { ReportScreenComponent } from '#/api';
 
 import { computed } from 'vue';
 
-import { MIN_COMPONENT_H, MIN_COMPONENT_W } from './types';
+import { MIN_COMPONENT_H, MIN_COMPONENT_W } from '../../screen/types';
 
 const props = defineProps<{
   item: ReportScreenComponent;
