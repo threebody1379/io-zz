@@ -47,6 +47,7 @@ import ReportViewer from '../viewer/report-viewer.vue';
 import { MODE_TEXT } from './constants';
 import ListDesigner from './list/upsert.vue';
 import ScreenEditor from './screen/upsert.vue';
+import ShareModal from '../share/share-modal.vue';
 
 const router = useRouter();
 
@@ -303,6 +304,17 @@ const screenOpen = ref(false);
 /** 全屏查看的报表 ID（与编辑态的 screenId 区分） */
 const viewScreenId = ref<number>();
 const screenTitle = ref('');
+
+/** ---------- 对外分享 ---------- */
+const shareOpen = ref(false);
+const shareReportId = ref<number>();
+const shareReportName = ref('');
+
+function openShare(row: ReportDefDTO) {
+  shareReportId.value = row.id;
+  shareReportName.value = row.name || row.code || '';
+  shareOpen.value = true;
+}
 
 function closeScreen() {
   screenOpen.value = false;
@@ -561,6 +573,13 @@ onMounted(() => {
               >
                 查看表格
               </Button>
+              <Button
+                size="small"
+                type="link"
+                @click="openShare(record as ReportDefDTO)"
+              >
+                分享
+              </Button>
             </Space>
           </template>
         </template>
@@ -699,5 +718,12 @@ onMounted(() => {
         </span>
       </div>
     </div>
+
+    <!-- 报表对外分享：配置刷新频率 / 有效期并生成短链 + 长链 -->
+    <ShareModal
+      v-model:open="shareOpen"
+      :report-id="shareReportId!"
+      :report-name="shareReportName"
+    />
   </Page>
 </template>

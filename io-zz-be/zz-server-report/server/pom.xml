@@ -33,6 +33,17 @@
             <artifactId>common-support-lib</artifactId>
             <version>${revision}</version>
         </dependency>
+        <!-- 调用基础服务：短链服务（ShortUrlApi），用于报表对外分享生成短链接 -->
+        <dependency>
+            <groupId>io.zz</groupId>
+            <artifactId>zz-infra-api</artifactId>
+            <version>${revision}</version>
+        </dependency>
+        <!-- 分享令牌：把 tenantId/reportId/刷新间隔/过期时间 编码进 code（带服务端盐，防伪造） -->
+        <dependency>
+            <groupId>org.hashids</groupId>
+            <artifactId>hashids</artifactId>
+        </dependency>
         <!-- 报表导出：复用统一的异步导出能力（DTS 任务 + OSS） -->
         <dependency>
             <groupId>io.zz</groupId>

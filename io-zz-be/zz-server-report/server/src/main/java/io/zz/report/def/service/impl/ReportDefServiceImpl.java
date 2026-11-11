@@ -373,7 +373,19 @@ public class ReportDefServiceImpl extends ServiceImpl<ReportDefMapper, ReportDef
         if (!CollectionUtils.isEmpty(req.getOrderByAsc())) {
             req.getOrderByAsc().forEach(e -> wrapper.lambda().orderByAsc(e));
         }
-        return list(wrapper).stream().map(beanConverter::fromReportDef).toList();
+        List<ReportDefDTO> dtos = list(wrapper).stream().map(beanConverter::fromReportDef).toList();
+        if (Boolean.TRUE.equals(req.getNeedDatasets())) {
+            for (ReportDefDTO dto : dtos) {
+                Set<Long> ids = resolveDatasetIds(dto.getViewConfig());
+                if (ids.isEmpty()) {
+                    dto.setDatasets(List.of());
+                } else {
+                    dto.setDatasets(reportDatasetService.list(
+                            ReportDatasetService.ListReq.builder().ids(ids).limitSize(10000).build()));
+                }
+            }
+        }
+        return dtos;
     }
 
     /**

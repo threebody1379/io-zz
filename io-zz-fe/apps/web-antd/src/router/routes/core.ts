@@ -109,6 +109,23 @@ const coreRoutes: RouteRecordRaw[] = [
       },
     ],
   },
+  /**
+   * 报表对外分享公开页（免登录）：通过短链 / 长链访问，按分享令牌渲染报表。
+   * 独立顶层路由、不套用基础布局（避免菜单/登录态干扰）；coreRoutes 不经过权限拦截，
+   * 同时声明 ignoreAccess，未登录用户也能直接访问。
+   */
+  {
+    name: 'ReportShare',
+    path: '/share/report/:token',
+    component: () => import('#/views/report/share/index.vue'),
+    meta: {
+      hideInBreadcrumb: true,
+      hideInMenu: true,
+      hideInTab: true,
+      ignoreAccess: true,
+      title: '报表分享',
+    },
+  },
 ];
 
 export { coreRoutes, fallbackNotFoundRoute };

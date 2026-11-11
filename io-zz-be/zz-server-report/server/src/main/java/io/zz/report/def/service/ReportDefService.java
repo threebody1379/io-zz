@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import io.zz.report.def.entity.ReportDef;
+import io.zz.report.def.service.ReportDatasetService;
 import io.zz.report.engine.SplResult;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.web.WebOperator;
@@ -70,6 +71,12 @@ public interface ReportDefService {
         Integer limitSize;
         @CriteriaField(ignore = true)
         List<SFunction<ReportDef, Long>> orderByAsc;
+        /**
+         * 是否一并返回本报表展示配置引用的数据集（按 id 去重），用于分享页字段显示名。
+         * 列表报表为主数据集；大屏为画布各组件引用的数据集。默认不返回，避免无谓查询。
+         */
+        @CriteriaField(ignore = true)
+        Boolean needDatasets;
 
         public QueryWrapper<ReportDef> toQueryWrapper() {
             return QueryWrapperHelper.fromBean(this, ReportDef.class);
@@ -118,6 +125,10 @@ public interface ReportDefService {
     @NoArgsConstructor
     @EqualsAndHashCode(callSuper = true)
     class ReportDefDTO extends ReportDef {
+        /**
+         * needDatasets=true 时填充：本报表展示配置引用的数据集（按 id 去重），用于字段显示名。
+         */
+        List<ReportDatasetService.ReportDatasetDTO> datasets;
     }
 
     @Data

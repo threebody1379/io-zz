@@ -54,6 +54,7 @@ public class ZzUser {
 
     public WebOperator toOperator() {
         return WebOperator.builder()
+                .tenantId(tenantId)
                 .operatorId(id)
                 .operatorName(username)
                 .operatorOrgId(orgId)

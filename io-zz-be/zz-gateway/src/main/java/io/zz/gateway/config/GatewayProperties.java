@@ -54,7 +54,9 @@ public class GatewayProperties {
                 "/uc/doc.html",
                 "/uc/webjars/**",
                 // 网关自身：健康检查、路由查看
-                "/actuator/**");
+                "/actuator/**",
+                // 报表对外分享：免登录公开预览/执行（令牌自包含参数，preview 时解码校验）
+                "/report/share/public/**");
 
         /**
          * JWT 密钥，默认值与 WebProperties.ContextProperties#secret 相同

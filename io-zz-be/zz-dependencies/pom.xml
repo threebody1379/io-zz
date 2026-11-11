@@ -30,6 +30,7 @@
         <lombok.version>1.18.46</lombok.version>
         <guava.version>33.6.0-jre</guava.version>
         <easy-excel.version>4.0.3</easy-excel.version>
+        <hashids.version>1.0.3</hashids.version>
 
         <!--orm-->
         <mybatis-plus.version>3.5.17</mybatis-plus.version>
@@ -279,6 +280,11 @@
                 <groupId>com.google.guava</groupId>
                 <artifactId>guava</artifactId>
                 <version>${guava.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.hashids</groupId>
+                <artifactId>hashids</artifactId>
+                <version>${hashids.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.mapstruct</groupId>
