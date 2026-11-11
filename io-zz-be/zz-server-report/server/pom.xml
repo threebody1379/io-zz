@@ -33,6 +33,12 @@
             <artifactId>common-support-lib</artifactId>
             <version>${revision}</version>
         </dependency>
+        <!-- 报表导出：复用统一的异步导出能力（DTS 任务 + OSS） -->
+        <dependency>
+            <groupId>io.zz</groupId>
+            <artifactId>excel-support-lib</artifactId>
+            <version>${revision}</version>
+        </dependency>
 
         <dependency>
             <groupId>com.mysql</groupId>

@@ -76,6 +76,15 @@ public class ReportDefController {
     }
 
     /**
+     * 异步导出列表报表：入参与 {@code /execute} 一致（但不受表格 100 行的预览限制），
+     * 立即返回 DTS 任务 id，前端提示用户到下载中心查看进度与下载。
+     */
+    @PostMapping("/export/async")
+    public Map<String, Long> exportAsync(@RequestBody ReportDefService.ExecuteReq req) {
+        return Map.of("taskId", reportDefService.exportAsync(req));
+    }
+
+    /**
      * HTTP 层请求体：toReq() 转成 Service 领域模型。
      */
     @Data

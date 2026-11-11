@@ -13,6 +13,7 @@ import io.zz.report.def.service.ReportCategoryService;
 import io.zz.report.def.service.ReportDatasetService;
 import io.zz.report.def.service.ReportDefService;
 import io.zz.report.def.support.ReportQueryRunner;
+import io.zz.report.engine.SplProperties;
 import io.zz.report.engine.SplResult;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
@@ -22,6 +23,10 @@ import io.zz.support.dao.support.converter.PageConverter;
 import io.zz.support.dao.support.mysql.EntityColumnUtils;
 import io.zz.support.dao.support.mysql.MybatisPlusHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
+import io.zz.support.excel.exportor.ExportSheetMeta;
+import io.zz.support.excel.exportor.Exporter;
+import io.zz.support.excel.exportor.ExporterBuilder;
+import io.zz.support.excel.exportor.ExporterBuilder.ExportMeta;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -29,8 +34,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -44,6 +52,13 @@ public class ReportDefServiceImpl extends ServiceImpl<ReportDefMapper, ReportDef
     private final ReportCategoryService reportCategoryService;
     private final ReportDatasetService reportDatasetService;
     private final ReportQueryRunner queryRunner;
+    private final ExporterBuilder exporterBuilder;
+    private final SplProperties splProperties;
+
+    /** 文件名 / Sheet 名里不允许出现的字符（Excel 与常见文件系统共用一份规则） */
+    private static final String ILLEGAL_NAME_CHARS = "[\\\\/:*?\"<>|\\[\\]]";
+    /** Excel Sheet 名长度上限 */
+    private static final int SHEET_NAME_MAX_LENGTH = 31;
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
@@ -111,6 +126,65 @@ public class ReportDefServiceImpl extends ServiceImpl<ReportDefMapper, ReportDef
 
     @Override
     public ReportResult execute(ExecuteReq req) {
+        ResolvedReport resolved = resolveReport(req);
+        ReportDataset dataset = resolved.dataset();
+        SplResult result = queryRunner.execute(dataset.getCode(), dataset.getDsl(), dataset.getSpl(),
+                req.getParams(), req.getArgs(), req.getLimitSize());
+
+        return ReportResult.builder()
+                .code(resolved.reportDef().getCode())
+                .name(resolved.reportDef().getName())
+                .mode(resolved.mode())
+                .columns(result.getColumns())
+                .rows(result.getRows())
+                .rowCount(result.getRowCount())
+                .elapsedMillis(result.getElapsedMillis())
+                .build();
+    }
+
+    /**
+     * 异步导出列表报表：只做一次性取数（报表查询没有 offset，无法按页拉取），
+     * 生成 Excel 与上传 OSS 由 excel-support-lib 在后台线程完成，此处立即返回 DTS 任务 id。
+     */
+    @Override
+    public Long exportAsync(ExecuteReq req) {
+        ResolvedReport resolved = resolveReport(req);
+        Zssert.check(resolved.mode() == ReportDef.ReportMode.LIST,
+                ResultCode.INVALID_PARAMS, "仅列表报表支持导出");
+
+        ReportDataset dataset = resolved.dataset();
+        int limit = exportLimit(req.getLimitSize());
+        // Excel 表头必须在提交任务前确定，而列名/列类型只存在于执行结果里：
+        // 先用 limitSize=1 的探测查询取列元数据（只回一行，比全量查询轻得多）
+        SplResult probe = queryRunner.execute(dataset.getCode(), dataset.getDsl(), dataset.getSpl(),
+                req.getParams(), req.getArgs(), 1);
+        List<ExportSheetMeta.Header> headers = exportHeaders(resolved.reportDef().getViewConfig(),
+                probe.getColumns());
+        Zssert.checkNotEmpty(headers, "数据集未返回任何列，无法导出");
+
+        String reportName = Optional.ofNullable(resolved.reportDef().getName())
+                .filter(StringUtils::hasText)
+                .orElse(resolved.reportDef().getCode());
+        Exporter exporter = exporterBuilder.build(ExportMeta.builder()
+                .scene("报表导出-" + reportName)
+                .filename(fileSafeName(reportName) + ".xlsx")
+                .appendTimeToFilename(true)
+                .metas(List.of(ExportSheetMeta.builder()
+                        .sheetName(sheetName(reportName))
+                        .headers(headers)
+                        .limit(limit)
+                        .listValueSupplier(() -> new ArrayList<>(queryRunner.execute(dataset.getCode(),
+                                dataset.getDsl(), dataset.getSpl(), req.getParams(), req.getArgs(), limit)
+                                .getRows()))
+                        .build()))
+                .build());
+        return exporter.exportAsync();
+    }
+
+    /**
+     * 定位报表定义并解析本次执行的数据集：执行与导出共用，避免两条链路口径漂移。
+     */
+    private ResolvedReport resolveReport(ExecuteReq req) {
         Zssert.checkNonNull(req, "执行请求不能为空");
         Zssert.check(req.getId() != null || StringUtils.hasText(req.getCode()),
                 ResultCode.INVALID_PARAMS, "报表 id 与 code 至少传一个");
@@ -138,19 +212,109 @@ public class ReportDefServiceImpl extends ServiceImpl<ReportDefMapper, ReportDef
                 ResultCode.INVALID_PARAMS,
                 mode == ReportDef.ReportMode.SCREEN ? "大屏报表请按组件指定数据集" : "报表未绑定数据集");
 
-        ReportDataset dataset = reportDatasetService.requireEnabled(datasetId);
-        SplResult result = queryRunner.execute(dataset.getCode(), dataset.getDsl(), dataset.getSpl(),
-                req.getParams(), req.getArgs(), req.getLimitSize());
+        return new ResolvedReport(reportDef, mode, reportDatasetService.requireEnabled(datasetId));
+    }
 
-        return ReportResult.builder()
-                .code(reportDef.getCode())
-                .name(reportDef.getName())
-                .mode(Optional.ofNullable(reportDef.getMode()).orElse(ReportDef.ReportMode.LIST))
-                .columns(result.getColumns())
-                .rows(result.getRows())
-                .rowCount(result.getRowCount())
-                .elapsedMillis(result.getElapsedMillis())
-                .build();
+    /** 报表定义与本次执行所用数据集的解析结果 */
+    private record ResolvedReport(ReportDefDTO reportDef, ReportDef.ReportMode mode, ReportDataset dataset) {
+    }
+
+    /**
+     * 导出上限：请求可缩小，不能突破引擎单次执行的行数上限（{@code io.zz.report.spl.max-rows}）。
+     */
+    private int exportLimit(Integer limitSize) {
+        int max = splProperties.getMaxRows();
+        int limit = Optional.ofNullable(limitSize).filter(size -> size > 0).orElse(max);
+        return Math.min(limit, max);
+    }
+
+    /**
+     * 结果列 → Excel 表头：显示名优先取展示配置（view_config.columns）的 label，
+     * 其次结果集列标签，最后列名；jsonPointer 指向行 Map 的 key。
+     */
+    static List<ExportSheetMeta.Header> exportHeaders(String viewConfig, List<SplResult.ColumnMeta> columns) {
+        Map<String, String> labels = listColumnLabels(viewConfig);
+        return columns.stream()
+                .map(column -> ExportSheetMeta.Header.builder()
+                        .name(Optional.ofNullable(labels.get(column.getName().toLowerCase(Locale.ROOT)))
+                                .orElseGet(() -> StringUtils.hasText(column.getLabel())
+                                        ? column.getLabel() : column.getName()))
+                        .jsonPointer(jsonPointer(column.getName()))
+                        .valueType(valueTypeOf(column.getType()))
+                        .build())
+                .toList();
+    }
+
+    /**
+     * 列表展示配置里的列显示名：{@code {"columns":[{"field":"amount","label":"金额"}]}}。
+     * 解析失败只影响表头显示，不阻断导出。
+     */
+    static Map<String, String> listColumnLabels(String viewConfig) {
+        if (!StringUtils.hasText(viewConfig)) {
+            return Map.of();
+        }
+        Object tree;
+        try {
+            tree = JsonUtil.toObject(viewConfig, Object.class);
+        } catch (RuntimeException e) {
+            log.warn("报表展示配置解析失败，导出表头退回结果列名: {}", e.getMessage());
+            return Map.of();
+        }
+        if (!(tree instanceof Map<?, ?> root) || !(root.get("columns") instanceof List<?> columns)) {
+            return Map.of();
+        }
+        Map<String, String> labels = new HashMap<>();
+        for (Object item : columns) {
+            if (item instanceof Map<?, ?> column
+                    && column.get("field") instanceof String field
+                    && column.get("label") instanceof String label
+                    && StringUtils.hasText(field) && StringUtils.hasText(label)) {
+                labels.put(field.toLowerCase(Locale.ROOT), label);
+            }
+        }
+        return labels;
+    }
+
+    /** 列名 → JSON Pointer：转义 ~ 与 /，避免列名里的特殊字符取不到值 */
+    private static String jsonPointer(String columnName) {
+        return "/" + columnName.replace("~", "~0").replace("/", "~1");
+    }
+
+    /**
+     * JDBC 类型名 → 单元格取值类型：数值列写成数字便于二次计算，
+     * 其余（含已被转成 ISO 字符串的日期/时间）按文本，不做二次解析。
+     */
+    static ExportSheetMeta.ValueType valueTypeOf(String typeName) {
+        if (!StringUtils.hasText(typeName)) {
+            return ExportSheetMeta.ValueType.STRING;
+        }
+        String type = typeName.toUpperCase(Locale.ROOT);
+        if (type.contains("BIGINT") || type.contains("LONG")) {
+            return ExportSheetMeta.ValueType.LONG;
+        }
+        if (type.contains("INT")) {
+            return ExportSheetMeta.ValueType.INTEGER;
+        }
+        if (type.contains("DECIMAL") || type.contains("NUMERIC") || type.contains("NUMBER")
+                || type.contains("DOUBLE") || type.contains("FLOAT") || type.contains("REAL")
+                || type.contains("MONEY")) {
+            return ExportSheetMeta.ValueType.BIG_DECIMAL;
+        }
+        return ExportSheetMeta.ValueType.STRING;
+    }
+
+    /** Excel Sheet 名：非法字符替换为下划线，超长截断到 31 字符 */
+    static String sheetName(String reportName) {
+        String name = fileSafeName(reportName);
+        if (!StringUtils.hasText(name)) {
+            return "报表数据";
+        }
+        return name.length() > SHEET_NAME_MAX_LENGTH ? name.substring(0, SHEET_NAME_MAX_LENGTH) : name;
+    }
+
+    /** 文件名 / Sheet 名通用清洗：替换 Excel 与常见文件系统的非法字符 */
+    private static String fileSafeName(String name) {
+        return Optional.ofNullable(name).orElse("").replaceAll(ILLEGAL_NAME_CHARS, "_").trim();
     }
 
     /**

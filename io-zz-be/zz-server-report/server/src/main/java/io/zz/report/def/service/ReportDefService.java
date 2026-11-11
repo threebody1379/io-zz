@@ -40,6 +40,13 @@ public interface ReportDefService {
     /** 执行报表：取报表引用的数据集执行（DSL → SPL），只读，不发事件 */
     ReportResult execute(ExecuteReq executeReq);
 
+    /**
+     * 异步导出列表报表：后台生成 Excel 并上传 OSS，成功后回写 DTS 任务。
+     *
+     * @return DTS 任务 id，调用方凭此在下载中心查看进度与下载地址
+     */
+    Long exportAsync(ExecuteReq executeReq);
+
     @Data
     @Builder
     @NoArgsConstructor

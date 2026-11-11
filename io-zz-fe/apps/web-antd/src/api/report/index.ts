@@ -769,6 +769,17 @@ export async function executeReportApi(params: ReportExecuteParams) {
   return requestClient.post<ReportResult>('/report/def/execute', params);
 }
 
+/**
+ * 异步导出列表报表
+ * @description 提交 DTS 导出任务，立即返回 taskId；文件生成完成后到「下载中心」取。
+ */
+export async function exportReportAsyncApi(params: ReportExecuteParams) {
+  return requestClient.post<{ taskId: number }>(
+    '/report/def/export/async',
+    params,
+  );
+}
+
 /* ============================ 报表设计器（designer） ============================ */
 
 /** 数据源表/视图元数据 */
