@@ -13,7 +13,7 @@ import { onMounted, reactive, ref } from 'vue';
 
 import { Page } from '@vben/common-ui';
 
-import { Button, Card, Drawer, Dropdown, Form, Input, Menu, Select, Space, Table, Tag } from 'ant-design-vue';
+import { Button, Drawer, Dropdown, Form, Input, Menu, Select, Space, Table, Tag } from 'ant-design-vue';
 
 import {
   formatRateLimitRule,
@@ -21,6 +21,8 @@ import {
   getSmsTemplateStatusOptions,
   getSmsTemplateTypeOptions,
 } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
 import SmsTemplateDetail from './detail.vue';
@@ -230,52 +232,43 @@ onMounted(() => {
 
 <template>
   <Page>
-    <Card>
-      <!-- 查询区 -->
-      <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
-        <Form.Item label="名称" name="nameLike">
-          <Input
-            v-model:value="queryForm.nameLike"
-            allow-clear
-            class="w-44"
-            placeholder="模板名称模糊匹配"
-          />
-        </Form.Item>
-        <Form.Item label="编码" name="code">
-          <Input v-model:value="queryForm.code" allow-clear class="w-44" placeholder="模板编码" />
-        </Form.Item>
-        <Form.Item label="类型" name="type">
-          <Select
-            v-model:value="queryForm.type"
-            allow-clear
-            class="w-40"
-            placeholder="请选择类型"
-            :options="typeOptions.map((item) => ({ label: item.name, value: item.code }))"
-          />
-        </Form.Item>
-        <Form.Item label="状态" name="status">
-          <Select
-            v-model:value="queryForm.status"
-            allow-clear
-            class="w-40"
-            placeholder="请选择状态"
-            :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
-          />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <Form.Item label="名称" name="nameLike">
+        <Input
+          v-model:value="queryForm.nameLike"
+          allow-clear
+          class="w-44"
+          placeholder="模板名称模糊匹配"
+        />
+      </Form.Item>
+      <Form.Item label="编码" name="code">
+        <Input v-model:value="queryForm.code" allow-clear class="w-44" placeholder="模板编码" />
+      </Form.Item>
+      <Form.Item label="类型" name="type">
+        <Select
+          v-model:value="queryForm.type"
+          allow-clear
+          class="w-40"
+          placeholder="请选择类型"
+          :options="typeOptions.map((item) => ({ label: item.name, value: item.code }))"
+        />
+      </Form.Item>
+      <Form.Item label="状态" name="status">
+        <Select
+          v-model:value="queryForm.status"
+          allow-clear
+          class="w-40"
+          placeholder="请选择状态"
+          :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
+        />
+      </Form.Item>
+    </QueryCard>
 
-      <!-- 表头新增 -->
-      <div class="mb-3 flex justify-end">
+    <TableCard>
+      <template #actions>
         <Button type="primary" @click="openCreate">新增模板</Button>
-      </div>
+      </template>
 
-      <!-- 数据表格 -->
       <Table
         :columns="columns"
         :data-source="records"
@@ -336,7 +329,7 @@ onMounted(() => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <!-- 详情抽屉 -->
     <Drawer v-model:open="detailOpen" placement="right" title="模板详情" width="720px">

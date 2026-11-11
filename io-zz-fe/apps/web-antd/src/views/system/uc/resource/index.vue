@@ -13,6 +13,7 @@ import {
   Col,
   Drawer,
   Dropdown,
+  Form,
   Input,
   Menu,
   message,
@@ -34,6 +35,8 @@ import {
   getResourceTypeOptions,
   upsertResourceApi,
 } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 
 import ResourceDetail from './detail.vue';
 import ResourceUpsert from './upsert.vue';
@@ -107,6 +110,15 @@ function filterTree(
     }
   }
   return result;
+}
+
+/** 查询（本地过滤，无需额外请求） */
+function handleSearch() {}
+
+/** 重置 */
+function handleReset() {
+  queryForm.name = undefined;
+  queryForm.resourceType = undefined;
 }
 
 /** 在树中按 ID 递归查找节点 */
@@ -205,14 +217,14 @@ function resourceIcon(record: ResourceDTO): string {
     return normalizeIcon(record.icon);
   }
   switch (record.resourceType) {
-    case 'M': {
-      return 'lucide:folder';
-    }
     case 'C': {
       return 'lucide:menu';
     }
     case 'F': {
       return 'lucide:mouse-pointer-click';
+    }
+    case 'M': {
+      return 'lucide:folder';
     }
     default: {
       return 'lucide:file-text';
@@ -224,7 +236,7 @@ async function loadApps() {
   try {
     const list = await getAppListApi();
     appOptions.value = list;
-    if (list.length && !selectedAppId.value) {
+    if (list.length > 0 && !selectedAppId.value) {
       selectedAppId.value = list[0]?.id;
     }
   } catch {
@@ -443,19 +455,16 @@ function handleToggleStatus(checked: boolean, record: ResourceDTO) {
 }
 
 function toggleExpandAll() {
-  if (expandedKeys.value.length) {
-    expandedKeys.value = [];
-  } else {
-    expandedKeys.value = collectResourceIds(filteredTreeData.value);
-  }
+  expandedKeys.value =
+    expandedKeys.value.length > 0
+      ? []
+      : collectResourceIds(filteredTreeData.value);
 }
 
 function handleExpand(expanded: boolean, record: ResourceDTO) {
-  if (expanded) {
-    expandedKeys.value = [...expandedKeys.value, record.id];
-  } else {
-    expandedKeys.value = expandedKeys.value.filter((id) => id !== record.id);
-  }
+  expandedKeys.value = expanded
+    ? [...expandedKeys.value, record.id]
+    : expandedKeys.value.filter((id) => id !== record.id);
 }
 
 const columns: TableColumnsType<ResourceDTO> = [
@@ -578,37 +587,42 @@ onMounted(async () => {
 
       <!-- 右侧菜单树 -->
       <Col :span="19" class="h-full">
-        <Card class="h-full" title="菜单管理">
-          <template #extra>
-            <Space>
-              <span class="text-text-tertiary">
-                当前目录：{{ selectedDirectory?.name ?? '-' }}
-              </span>
-              <!-- 拆分为两个独立按钮，去掉 Dropdown.Button 默认的「…」下拉触发器 -->
-              <Button type="primary" @click="openAddMenu">新增菜单</Button>
-              <Button @click="openAddDirectory">新增目录</Button>
-              <Button @click="toggleExpandAll">
-                {{ expandedKeys.length ? '收起全部' : '展开全部' }}
-              </Button>
-            </Space>
-          </template>
-
-          <!-- 查询表单 -->
-          <div class="mb-4 flex items-center gap-4">
+        <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+          <Form.Item label="资源名称" name="name">
             <Input
               v-model:value="queryForm.name"
-              :allow-clear="true"
+              allow-clear
               class="w-60"
               placeholder="请输入资源名称"
+              @press-enter="handleSearch"
             />
+          </Form.Item>
+          <Form.Item label="资源类型" name="resourceType">
             <Select
               v-model:value="queryForm.resourceType"
-              :allow-clear="true"
+              allow-clear
               :options="typeOptions"
               class="w-48"
               placeholder="请选择资源类型"
             />
-          </div>
+          </Form.Item>
+        </QueryCard>
+
+        <TableCard>
+          <template #actions>
+            <!-- 拆分为两个独立按钮，去掉 Dropdown.Button 默认的「…」下拉触发器 -->
+            <Button type="primary" @click="openAddMenu">新增菜单</Button>
+            <Button @click="openAddDirectory">新增目录</Button>
+            <Button @click="toggleExpandAll">
+              {{ expandedKeys.length ? '收起全部' : '展开全部' }}
+            </Button>
+          </template>
+
+          <template #extra>
+            <span class="text-text-tertiary">
+              当前目录：{{ selectedDirectory?.name ?? '-' }}
+            </span>
+          </template>
 
           <Table
             children-column-name="children"
@@ -618,7 +632,6 @@ onMounted(async () => {
             :loading="treeLoading"
             :pagination="false"
             :row-key="(record) => record.id"
-            size="small"
             @expand="handleExpand"
           >
             <template #bodyCell="{ column, record }">
@@ -695,7 +708,7 @@ onMounted(async () => {
               </template>
             </template>
           </Table>
-        </Card>
+        </TableCard>
       </Col>
     </Row>
   </div>

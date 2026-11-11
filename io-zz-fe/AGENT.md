@@ -33,6 +33,8 @@ src/views/system/uc/<domain>/
   upsert.vue           # 新增/修改表单抽屉内容组件（emit cancel/success）
   (role 域另有) permission.vue / scope.vue / basic-info.vue   # 授权等子抽屉
 src/components/         # 通用组件目录：需要上传/裁剪等通用能力时先查这里，已有则复用
+  list-page/QueryCard.vue          # 列表页查询卡片（条件 + 查询/重置/更多 + #tip）
+  list-page/TableCard.vue          # 列表页表格卡片（#actions 左上角按钮、#extra 右侧信息）
   uploader/BackendUploader.vue     # 通用文件上传（OSS，支持多选）
   uploader/CropBackendUploader.vue # 图片上传（选图→按比例裁剪→OSS）
 src/utils/
@@ -41,36 +43,42 @@ src/utils/
 ```
 
 - 页面 import 一律从 `#/api` 顶层取类型与函数（barrel 已聚合），**不要**跨模块目录深层相对 import；通用组件从 `#/components/...` 引入。
-- **通用组件先查 `src/components/`**：需要上传/裁剪等通用能力时优先复用 `uploader/BackendUploader.vue`（通用文件）/ `uploader/CropBackendUploader.vue`（图片，`crop-aspect-ratio` 必填，`@success` 回传 `OssUploadResp`），不要再自写或引第三方；表单图片字段的标准用法（预览 + 按钮开 Modal 装载上传组件、`previewUrl || url` 回填表单）参照 `views/_core/profile/base-setting.vue`、`views/agent/agent/dsl/upsert.vue`、`views/ecs/goods/brand/upsert.vue`。
+- **通用组件先查 `src/components/`**：列表页一律复用 `list-page/QueryCard.vue` + `list-page/TableCard.vue`（见 §3.1）；需要上传/裁剪等通用能力时优先复用 `uploader/BackendUploader.vue`（通用文件）/ `uploader/CropBackendUploader.vue`（图片，`crop-aspect-ratio` 必填，`@success` 回传 `OssUploadResp`），不要再自写或引第三方；表单图片字段的标准用法（预览 + 按钮开 Modal 装载上传组件、`previewUrl || url` 回填表单）参照 `views/_core/profile/base-setting.vue`、`views/agent/agent/dsl/upsert.vue`、`views/ecs/goods/brand/upsert.vue`。
 - API 文件以「模块」为粒度：类型、web-options 字典、查询/详情/保存函数集中在一个 `<domain>.ts`，文件顶部用大段 `/** */` 记录后端契约要点。
 
 ## 3. 页面形态（index.vue）
 
 按业务复杂度二选一，均在 `system` 模块内已有实现可参照：
 
-### 3.1 简单列表页（post / app / org 等）
+### 3.1 简单列表页（post / app / org / ecs / report 等）
 
-无头布局：`<Page>` 不传 `title/description`（头部自动不渲染，页面打开即卡片内容），结构为：
+无头布局：`<Page>` 不传 `title/description`（头部自动不渲染，页面打开即卡片内容）；**查询区与表格必须拆成两个卡片**，分别复用 `#/components/list-page/QueryCard.vue` 与 `TableCard.vue`：
 
 ```vue
 <Page>
-  <Card>
-    <!-- 查询区 -->
-    <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
-      <!-- Form.Item label + Input/Select(class="w-40~w-56"、allow-clear、@press-enter) -->
-      <!-- 尾部 Form.Item：Space 包 查询(primary) + 重置 -->
-    </Form>
-    <!-- 表头新增 -->
-    <div class="mb-3 flex justify-end"><Button type="primary">新增xxx</Button></div>
-    <!-- 表格 -->
+  <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+    <!-- 条件项直接写 Form.Item label + 控件：class="w-40~w-56"、allow-clear、@press-enter -->
+    <template #tip><!-- 页面级筛选/业务提示 --></template>
+  </QueryCard>
+
+  <TableCard>
+    <!-- 表格左上角按钮组 -->
+    <template #actions><Button type="primary">新增xxx</Button></template>
+    <!-- 右上角信息（已选数量 / 统计） -->
+    <template #extra>...</template>
     <Table :columns="columns" :data-source="records" :loading="loading"
-      :pagination="{...}" :row-key="(r) => r.id" :scroll="{ x: ... }" @change="handleTableChange">
+      :pagination="{...}" row-key="id" :scroll="{ x: ... }" @change="handleTableChange">
       <template #bodyCell="{ column, record }"> ... </template>
     </Table>
-  </Card>
+  </TableCard>
   <!-- 新增/修改/详情 Drawer（见 §5） -->
 </Page>
 ```
+
+- 查询/重置按钮由 `QueryCard` 内部渲染（条件区下方右对齐），页面不再手写 `Form` 尾部按钮 `Space`；条件项按控件自身宽度自适应换行，超过两行自动「更多 / 收起」（`visibleRows` 可调）。
+- 表格级按钮统一放 `TableCard` 的 `#actions`，右侧信息放 `#extra`；页面不再手写 `<div class="mb-3 flex justify-end">` 或 `border-t border-muted pt-3` 操作行。
+- 参照实现：`views/ecs/**/index.vue`（member / goods / pay）、`views/report/**/index.vue`（designer / dataset / datasource / category），以及 `views/flow/**`、`views/agent/**`、`views/system/{uc,infra}/**` 下各列表页（均已按此布局改造）。
+- 表格不设 `size`（默认尺寸，树表同样）；行内 `Button size="small"` 保留。同一页面若有「嵌入抽屉」分支（`embedded`），该分支也用 `QueryCard` + `TableCard`，不要保留单 `Card` 旧写法。
 
 ### 3.2 左右分栏页（user）
 
@@ -96,10 +104,10 @@ src/utils/
 - 查询走**后端分页**：`pager = reactive({ current, pageSize })`，`handleTableChange` 同步回写；参数对象只放有值字段（见 §6.5）。
 - 分页配置统一：`showSizeChanger: true`、`showTotal: (t) => \`共 ${t} 条\``。
 
-### 3.3 树表 + 多抽屉（role）
+### 3.3 树表 + 多抽屉（role / goods 分类 / report 分类）
 
-- `<Page><Card>` 内放 `a-table` 树形（`row-key="id"`、`:pagination="false"`、`:expanded-row-keys` 默认全展开）。
-- 数据量小/名称后端精确匹配时，查询可做**本地过滤**（`computed` 递归过滤树），过滤后仍保留含命中子节点的父节点。
+- `<Page>` 下同样 `QueryCard` + `TableCard` 两卡片，表格为树形（`row-key="id"`、`:pagination="false"`、`:expanded-row-keys` 默认全展开）。
+- 数据量小/名称后端精确匹配时，查询可做**本地过滤**（`computed` 递归过滤树），过滤后仍保留含命中子节点的父节点；`handleSearch` 保留空实现承接 `QueryCard` 事件。
 - 每个右侧抽屉独立 `openXxx/id` ref；行内操作**平铺 `type="link"` 小按钮**（勿用嵌套 Dropdown，避免树表行定位问题）。
 - 详情抽屉 footer 放“修改/授权”等跳转按钮，需“先关详情再开目标抽屉”（`goEditFromDetail` 模式）。
 
@@ -215,11 +223,12 @@ src/utils/
 
 ## 7. 近期统一约定（新增页面须遵守）
 
-- 页面头部：列表页 `<Page>` 不带 `title/description`（避免出现冗余页头）；如需页面级说明文字放在卡片内 `Alert`。
+- 页面头部：列表页 `<Page>` 不带 `title/description`（避免出现冗余页头）；页面级说明文字放 `QueryCard` 的 `#tip`，不再在卡片内写独立说明行。
+- 列表页布局：查询与表格**拆成两个卡片**——`#/components/list-page/QueryCard.vue`（条件 + 查询/重置/更多）+ `#/components/list-page/TableCard.vue`（`#actions` 表格左上角按钮、`#extra` 右侧信息、默认插槽放表格），见 §3.1；旧写法（单卡片内 Form + 说明行 + Table）视为待整改态。
 - 详情：不用表格线框样式（Descriptions），用 §4 的分组色条 + 分隔线 + 信息块网格。
 - 详情/表单均不展示 ID、租户等内部编号；系统审计字段只保留 创建人/创建时间/修改人/修改时间。
 - 行内操作：`Button size="small" type="link"`，多入口时用 `Space size="small"` 平铺。
-- 参照文件优先级：需要新写同风格页面时，先看同模块已有实现——简单列表 `post/index.vue`、双栏 `user/index.vue`、树表多抽屉 `role/index.vue`、详情 `role/detail.vue`、表单 `post/upsert.vue` 与 `user/upsert.vue`。
+- 参照文件优先级：需要新写同风格页面时，先看同模块已有实现——列表布局 `ecs/**/index.vue`、`report/**/index.vue`、`flow/**/index.vue`、`agent/**/index.vue`、`system/infra/**/index.vue`；简单列表 `post/index.vue`、双栏 `user/index.vue`、树表多抽屉 `role/index.vue`、详情 `role/detail.vue`、表单 `post/upsert.vue` 与 `user/upsert.vue`。
 
 ---
 
@@ -293,6 +302,6 @@ agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新
   - 支付渠道（`/ecs/pay/channel/{web-options,page,list,detail,upsert}`）：一条记录 = 「某渠道在某支付场景下的一套参数」，商品/订单侧按 `code` 选渠道；`code` / `type` / `scene` 创建后不可修改（编辑态禁用且不提交），`terminalNo` 绑定线下收银终端。
   - `config` 为渠道私有 JSON 参数，结构由 `type` 决定；`web-options` 的 `types[].ext.fields`（`{name,type,values?}`）由后端反射参数类生成，表单据此动态渲染；中文标签/必填/密钥多行样式维护在 `PAY_CHANNEL_CONFIG_FIELD_META`（新增渠道类型时与后端参数类同步补）。
 - 组织部门维护「部门主管」：`POST /uc/org/upsert` 传 `leaderId` 设置、`null`/缺省不修改，清空用 `updateNullFields: ['leaderId']` 显式置空（后端按实体属性名转列名后单独 update，`updateById` 忽略 null 的特性不再需要「传 0 清空」约定）；`/org/list|page|detail` 传 `needLeader=true` 时由 `assemble` 批量回填 `leader`，类型直接为 `UserService.UserDTO`（复用 `UserBeanConverter#fromUser(user, false)`，加密字段按 maskType 打码；展示名取 `nickName || username`）；审批人运行期解析不再有专用接口（`OrgLeaderApi` / `OrgService.leadersByUser` 已移除）：部门主管 / 逐级部门主管由 flow 侧组合 `UserApi#list`（取用户 `orgId`）+ `OrgApi#tree`（`rootId + direction=ASCENDANT + needLeader=true`，树节点 `leader` 即部门主管）完成；「指定部门主管」走 `OrgApi#list` 查部门后自行取 `leaderId` 去重；「系统角色」走 `RoleApi#list`（`needUsers=true`）取 `RoleDTO.users` 后自行去重（`RoleService` 的 users 回填仅含本角色成员）。
-- **列表页统一布局（ecs）**：`views/ecs/**/index.vue` 列表页的查询与表格拆成两个卡片，复用 `src/components/list-page/QueryCard.vue`（条件项按字段自身宽度自适应换行，默认两行，超过两行用「更多 / 收起」展开；查询、重置、更多按钮在条件区下方右对齐；查询、重置走 `search` / `reset` 事件，`#tip` 放筛选提示）与 `TableCard.vue`（`#actions` 放新增 / 批量删除等按钮，固定表格左上角；`#extra` 放已选数量等右侧信息）；下单表单页 `order/create/index.vue` 不适用。
+- **列表页统一布局**（通用规范见 §3.1，ecs 为最早落地实现，report 域已按此改造）：`views/ecs/**/index.vue` 与 `views/report/**/index.vue` 的查询与表格拆成两个卡片，复用 `src/components/list-page/QueryCard.vue`（条件项按字段自身宽度自适应换行，默认两行，超过两行用「更多 / 收起」展开；查询、重置、更多按钮在条件区下方右对齐；查询、重置走 `search` / `reset` 事件，`#tip` 放筛选提示）与 `TableCard.vue`（`#actions` 放新增 / 批量删除等按钮，固定表格左上角；`#extra` 放已选数量等右侧信息）；下单表单页 `order/create/index.vue` 不适用。
 
 ---

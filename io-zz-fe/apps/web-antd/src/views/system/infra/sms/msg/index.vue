@@ -7,9 +7,11 @@ import { computed, onMounted, reactive, ref } from 'vue';
 
 import { Page } from '@vben/common-ui';
 
-import { Button, Card, Drawer, Form, Input, Modal, Select, Space, Table, Tag, message } from 'ant-design-vue';
+import { Button, Drawer, Form, Input, Modal, Select, Space, Table, Tag, message } from 'ant-design-vue';
 
 import { batchSendSmsMsgApi, getSmsMsgPageApi, getSmsMsgStatusOptions } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
 import SmsMsgDetail from './detail.vue';
@@ -211,56 +213,46 @@ onMounted(() => {
 
 <template>
   <Page>
-    <Card>
-      <!-- 查询区 -->
-      <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
-        <Form.Item label="模板编码" name="templateCode">
-          <Input
-            v-model:value="queryForm.templateCode"
-            allow-clear
-            class="w-44"
-            placeholder="模板编码"
-          />
-        </Form.Item>
-        <Form.Item label="手机号" name="mobile">
-          <Input v-model:value="queryForm.mobile" allow-clear class="w-44" placeholder="接收手机号" />
-        </Form.Item>
-        <Form.Item label="状态" name="status">
-          <Select
-            v-model:value="queryForm.status"
-            allow-clear
-            class="w-40"
-            placeholder="请选择状态"
-            :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
-          />
-        </Form.Item>
-        <Form.Item label="业务类型" name="bizType">
-          <Input v-model:value="queryForm.bizType" allow-clear class="w-40" placeholder="业务类型" />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <Form.Item label="模板编码" name="templateCode">
+        <Input
+          v-model:value="queryForm.templateCode"
+          allow-clear
+          class="w-44"
+          placeholder="模板编码"
+        />
+      </Form.Item>
+      <Form.Item label="手机号" name="mobile">
+        <Input v-model:value="queryForm.mobile" allow-clear class="w-44" placeholder="接收手机号" />
+      </Form.Item>
+      <Form.Item label="状态" name="status">
+        <Select
+          v-model:value="queryForm.status"
+          allow-clear
+          class="w-40"
+          placeholder="请选择状态"
+          :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
+        />
+      </Form.Item>
+      <Form.Item label="业务类型" name="bizType">
+        <Input v-model:value="queryForm.bizType" allow-clear class="w-40" placeholder="业务类型" />
+      </Form.Item>
+    </QueryCard>
 
+    <TableCard>
       <!-- 批量操作 -->
-      <div class="mb-3 mt-4 flex items-center justify-between border-t border-muted pt-3">
-        <div class="flex items-center gap-3">
-          <Button
-            :disabled="selectedRowKeys.length === 0"
-            :loading="batchSending"
-            type="primary"
-            @click="handleBatchSend"
-          >
-            批量发送<span v-if="selectedRowKeys.length">（{{ selectedRowKeys.length }}）</span>
-          </Button>
-          <span class="text-xs text-muted-foreground">仅支持重发「处理中 / 发送失败」的记录</span>
-        </div>
-      </div>
+      <template #actions>
+        <Button
+          :disabled="selectedRowKeys.length === 0"
+          :loading="batchSending"
+          type="primary"
+          @click="handleBatchSend"
+        >
+          批量发送<span v-if="selectedRowKeys.length">（{{ selectedRowKeys.length }}）</span>
+        </Button>
+        <span class="text-xs text-muted-foreground">仅支持重发「处理中 / 发送失败」的记录</span>
+      </template>
 
-      <!-- 数据表格 -->
       <Table
         :columns="columns"
         :data-source="records"
@@ -316,7 +308,7 @@ onMounted(() => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <!-- 详情抽屉 -->
     <Drawer v-model:open="detailOpen" placement="right" title="短信记录详情" width="720px">

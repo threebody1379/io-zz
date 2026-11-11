@@ -16,24 +16,25 @@ import { Page } from '@vben/common-ui';
 
 import {
   Button,
-  Card,
   Drawer,
   Dropdown,
   Form,
   Input,
   Menu,
+  message,
   Select,
   Space,
   Table,
   Tag,
-  message,
 } from 'ant-design-vue';
 
 import { getAgentDslPageApi, getAgentDslWebOptions } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
-import AgentChat from './chat.vue';
 import AgentDslBinding from './binding.vue';
+import AgentChat from './chat.vue';
 import AgentDslDetail from './detail.vue';
 import AgentSessionHistory from './session.vue';
 import AgentDslUpsert from './upsert.vue';
@@ -41,8 +42,8 @@ import AgentDslUpsert from './upsert.vue';
 const queryForm = reactive<{
   code?: string;
   nameLike?: string;
-  type?: AgentDslType;
   status?: EnableStatus;
+  type?: AgentDslType;
 }>({
   code: undefined,
   nameLike: undefined,
@@ -78,7 +79,7 @@ const sessionOpen = ref(false);
 const bindingOpen = ref(false);
 const bindingAgentId = ref<number>();
 const bindingAgentName = ref<string>('');
-const bindingTab = ref<'skill' | 'tool' | 'knowledge'>('skill');
+const bindingTab = ref<'knowledge' | 'skill' | 'tool'>('skill');
 
 /** 类型 / 状态中文 */
 function typeText(type?: AgentDslType) {
@@ -196,7 +197,7 @@ function startChat(row: AgentDslDTO) {
 /** 进入“绑定 Skill/Tool/知识库”抽屉，可指定默认 Tab（skill / tool / knowledge） */
 function openBinding(
   row: AgentDslDTO,
-  tab: 'skill' | 'tool' | 'knowledge' = 'skill',
+  tab: 'knowledge' | 'skill' | 'tool' = 'skill',
 ) {
   bindingAgentId.value = row.id;
   bindingAgentName.value = row.name ?? '';
@@ -242,78 +243,63 @@ onMounted(() => {
 
 <template>
   <Page>
-    <Card>
-      <!-- 查询区 -->
-      <Form
-        class="mb-4 flex flex-wrap gap-3"
-        layout="inline"
-        :model="queryForm"
-      >
-        <Form.Item label="名称" name="nameLike">
-          <Input
-            v-model:value="queryForm.nameLike"
-            allow-clear
-            class="w-44"
-            placeholder="智能体名称模糊匹配"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="编码" name="code">
-          <Input
-            v-model:value="queryForm.code"
-            allow-clear
-            class="w-44"
-            placeholder="智能体编码"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="类型" name="type">
-          <Select
-            v-model:value="queryForm.type"
-            allow-clear
-            class="w-40"
-            placeholder="请选择类型"
-            :options="
-              options.types.map((item) => ({
-                label: item.name,
-                value: item.code,
-              }))
-            "
-            @change="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="状态" name="status">
-          <Select
-            v-model:value="queryForm.status"
-            allow-clear
-            class="w-36"
-            placeholder="请选择状态"
-            :options="
-              statusOptions.map((item) => ({
-                label: item.name,
-                value: item.code,
-              }))
-            "
-            @change="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <Form.Item label="名称" name="nameLike">
+        <Input
+          v-model:value="queryForm.nameLike"
+          allow-clear
+          class="w-44"
+          placeholder="智能体名称模糊匹配"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="编码" name="code">
+        <Input
+          v-model:value="queryForm.code"
+          allow-clear
+          class="w-44"
+          placeholder="智能体编码"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="类型" name="type">
+        <Select
+          v-model:value="queryForm.type"
+          allow-clear
+          class="w-40"
+          placeholder="请选择类型"
+          :options="
+            options.types.map((item) => ({
+              label: item.name,
+              value: item.code,
+            }))
+          "
+          @change="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="状态" name="status">
+        <Select
+          v-model:value="queryForm.status"
+          allow-clear
+          class="w-36"
+          placeholder="请选择状态"
+          :options="
+            statusOptions.map((item) => ({
+              label: item.name,
+              value: item.code,
+            }))
+          "
+          @change="handleSearch"
+        />
+      </Form.Item>
+    </QueryCard>
 
-      <!-- 表头操作 -->
-      <div class="mb-3 flex justify-end">
-        <Space>
-          <Button @click="sessionOpen = true">历史会话</Button>
-          <Button type="primary" @click="openCreate">新增智能体</Button>
-        </Space>
-      </div>
+    <TableCard>
+      <template #actions>
+        <Button @click="sessionOpen = true">历史会话</Button>
+        <Button type="primary" @click="openCreate">新增智能体</Button>
+      </template>
 
-      <!-- 数据表格 -->
       <Table
         :columns="columns"
         :data-source="records"
@@ -400,8 +386,9 @@ onMounted(() => {
                     <Menu.Item
                       key="edit"
                       @click="openEdit(record as AgentDslDTO)"
-                      >修改</Menu.Item
                     >
+                      修改
+                    </Menu.Item>
                     <Menu.Item
                       key="chat"
                       @click="startChat(record as AgentDslDTO)"
@@ -415,7 +402,7 @@ onMounted(() => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <!-- 详情抽屉 -->
     <Drawer
@@ -448,9 +435,9 @@ onMounted(() => {
       />
       <template #footer>
         <Space class="flex w-full justify-end">
-          <Button :disabled="!!upsertRef?.saving" @click="handleUpsertCancel"
-            >取消</Button
-          >
+          <Button :disabled="!!upsertRef?.saving" @click="handleUpsertCancel">
+            取消
+          </Button>
           <Button
             :loading="!!upsertRef?.saving"
             type="primary"

@@ -15,7 +15,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 
 import { Page } from '@vben/common-ui';
 
-import { Button, Card, Drawer, Dropdown, Form, Input, Menu, Select, Space, Table, Tag } from 'ant-design-vue';
+import { Button, Drawer, Dropdown, Form, Input, Menu, Select, Space, Table, Tag } from 'ant-design-vue';
 
 import {
   getMcsMsgPageApi,
@@ -24,10 +24,12 @@ import {
   getMcsRuleListApi,
   getUserPageApi,
 } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
-import McsMsgDetail from './detail.vue';
 import McsMsgLogList from '../msg-log/index.vue';
+import McsMsgDetail from './detail.vue';
 import McsMsgUpsert from './upsert.vue';
 
 const queryForm = reactive<{
@@ -133,14 +135,18 @@ function channelSummary(row: McsMsgDTO) {
 
 function logStatusColor(status?: McsMsgLogStatus) {
   switch (status) {
-    case 'CONFIRMED':
+    case 'CONFIRMED': {
       return 'success';
-    case 'FAILED':
+    }
+    case 'FAILED': {
       return 'error';
-    case 'PUSHED':
+    }
+    case 'PUSHED': {
       return 'processing';
-    default:
+    }
+    default: {
       return 'default';
+    }
   }
 }
 
@@ -313,58 +319,49 @@ onMounted(() => {
 
 <template>
   <Page>
-    <Card>
-      <!-- 查询区 -->
-      <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
-        <Form.Item label="标题" name="titleLike">
-          <Input
-            v-model:value="queryForm.titleLike"
-            allow-clear
-            class="w-44"
-            placeholder="消息标题模糊匹配"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="来源规则" name="mcsRuleId">
-          <Select
-            v-model:value="queryForm.mcsRuleId"
-            allow-clear
-            class="w-56"
-            placeholder="选择消息规则"
-            show-search
-            :options="ruleOptions"
-            :filter-option="filterOption"
-          />
-        </Form.Item>
-        <Form.Item label="收件人 ID" name="userId">
-          <Input
-            v-model:value="queryForm.userId"
-            allow-clear
-            class="w-36"
-            placeholder="用户 ID"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="业务类型" name="bizType">
-          <Input v-model:value="queryForm.bizType" allow-clear class="w-36" placeholder="业务类型" />
-        </Form.Item>
-        <Form.Item label="业务单号" name="bizNo">
-          <Input v-model:value="queryForm.bizNo" allow-clear class="w-44" placeholder="业务单号" />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <Form.Item label="标题" name="titleLike">
+        <Input
+          v-model:value="queryForm.titleLike"
+          allow-clear
+          class="w-44"
+          placeholder="消息标题模糊匹配"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="来源规则" name="mcsRuleId">
+        <Select
+          v-model:value="queryForm.mcsRuleId"
+          allow-clear
+          class="w-56"
+          placeholder="选择消息规则"
+          show-search
+          :options="ruleOptions"
+          :filter-option="filterOption"
+        />
+      </Form.Item>
+      <Form.Item label="收件人 ID" name="userId">
+        <Input
+          v-model:value="queryForm.userId"
+          allow-clear
+          class="w-36"
+          placeholder="用户 ID"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="业务类型" name="bizType">
+        <Input v-model:value="queryForm.bizType" allow-clear class="w-36" placeholder="业务类型" />
+      </Form.Item>
+      <Form.Item label="业务单号" name="bizNo">
+        <Input v-model:value="queryForm.bizNo" allow-clear class="w-44" placeholder="业务单号" />
+      </Form.Item>
+    </QueryCard>
 
-      <!-- 表头发送 -->
-      <div class="mb-3 flex justify-end">
+    <TableCard>
+      <template #actions>
         <Button type="primary" @click="openCreate">发送消息</Button>
-      </div>
+      </template>
 
-      <!-- 数据表格 -->
       <Table
         :columns="columns"
         :data-source="records"
@@ -444,7 +441,7 @@ onMounted(() => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <!-- 详情抽屉 -->
     <Drawer

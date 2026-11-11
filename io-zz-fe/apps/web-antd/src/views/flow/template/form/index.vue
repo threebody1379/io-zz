@@ -14,7 +14,6 @@ import { Page } from '@vben/common-ui';
 
 import {
   Button,
-  Card,
   Drawer,
   Form,
   Input,
@@ -24,13 +23,14 @@ import {
   Tag,
 } from 'ant-design-vue';
 
+import { getFormPageApi, getFormStatusOptions } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
 import FlowFormDesign from './design.vue';
 import FlowFormDetail from './detail.vue';
 import FlowFormUpsert from './upsert.vue';
-
-import { getFormPageApi, getFormStatusOptions } from '#/api';
 
 /** 查询表单 */
 const queryForm = reactive<{
@@ -229,52 +229,45 @@ onMounted(() => {
 
 <template>
   <Page>
-    <Card>
-      <!-- 查询区 -->
-      <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
-        <Form.Item label="表单编码" name="code">
-          <Input
-            v-model:value="queryForm.code"
-            allow-clear
-            class="w-48"
-            placeholder="请输入表单编码"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="表单名称" name="name">
-          <Input
-            v-model:value="queryForm.name"
-            allow-clear
-            class="w-48"
-            placeholder="请输入表单名称"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="状态" name="status">
-          <Select
-            v-model:value="queryForm.status"
-            allow-clear
-            class="w-36"
-            placeholder="请选择状态"
-            :options="
-              statusOptions.map((item) => ({ label: item.name, value: item.code }))
-            "
-          />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
+    <!-- 查询区 -->
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <Form.Item label="表单编码" name="code">
+        <Input
+          v-model:value="queryForm.code"
+          allow-clear
+          class="w-48"
+          placeholder="请输入表单编码"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="表单名称" name="name">
+        <Input
+          v-model:value="queryForm.name"
+          allow-clear
+          class="w-48"
+          placeholder="请输入表单名称"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="状态" name="status">
+        <Select
+          v-model:value="queryForm.status"
+          allow-clear
+          class="w-36"
+          placeholder="请选择状态"
+          :options="
+            statusOptions.map((item) => ({ label: item.name, value: item.code }))
+          "
+        />
+      </Form.Item>
+    </QueryCard>
 
-      <!-- 表头新增 -->
-      <div class="mb-3 flex justify-end">
+    <!-- 数据表格 -->
+    <TableCard>
+      <template #actions>
         <Button type="primary" @click="openCreate">新增表单</Button>
-      </div>
+      </template>
 
-      <!-- 数据表格 -->
       <Table
         :columns="columns"
         :data-source="records"
@@ -316,7 +309,7 @@ onMounted(() => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <!-- 详情抽屉 -->
     <Drawer

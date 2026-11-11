@@ -35,21 +35,23 @@ import {
 
 import {
   ENABLE_STATUS_OPTIONS,
-  GENDER_OPTIONS,
   exportUserApi,
+  GENDER_OPTIONS,
   getOrgTreeApi,
   getUserGenderOptions,
   getUserPageApi,
   inviteRegisterApi,
   upsertUserApi,
 } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
 import UserAssignRole from './assign-role.vue';
 import UserDetail from './detail.vue';
-import UserUpsert from './upsert.vue';
-import RawPasswordModal from './raw-password-modal.vue';
 import InvitationModal from './invitation-modal.vue';
+import RawPasswordModal from './raw-password-modal.vue';
+import UserUpsert from './upsert.vue';
 
 /** 查询表单 */
 const queryForm = reactive<{
@@ -158,7 +160,7 @@ function handleOrgExpand(keys: readonly (number | string)[]) {
  * 取消选中则回到全部用户
  */
 function handleOrgSelect(keys: (number | string)[]) {
-  const id = keys.length ? Number(keys[0]) : undefined;
+  const id = keys.length > 0 ? Number(keys[0]) : undefined;
   selectOrg(id);
 }
 
@@ -302,7 +304,7 @@ const invitationExpire = ref('');
 /** 邀请短链（注册地址） */
 const invitationShortUrl = ref('');
 /** 邀请短链过期时间（ISO 字符串，可能为 null 表示长期有效） */
-const invitationShortUrlExpire = ref<string | null>(null);
+const invitationShortUrlExpire = ref<null | string>(null);
 
 /** 邀请注册：调用 /uc/user/register/invitation（请求体 {}），由后端生成邀请 */
 async function handleInviteRegister() {
@@ -529,7 +531,73 @@ onMounted(() => {
 
       <!-- 右侧用户列表 -->
       <Col :span="18" class="h-full">
-        <Card class="h-full" title="用户列表">
+        <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+          <Form.Item label="用户名" name="username">
+            <Input
+              v-model:value="queryForm.username"
+              allow-clear
+              class="w-44"
+              placeholder="请输入用户名"
+              @press-enter="handleSearch"
+            />
+          </Form.Item>
+          <Form.Item label="昵称" name="nickName">
+            <Input
+              v-model:value="queryForm.nickName"
+              allow-clear
+              class="w-44"
+              placeholder="请输入昵称"
+              @press-enter="handleSearch"
+            />
+          </Form.Item>
+          <Form.Item label="手机号" name="phone">
+            <Input
+              v-model:value="queryForm.phone"
+              allow-clear
+              class="w-44"
+              placeholder="请输入手机号"
+              @press-enter="handleSearch"
+            />
+          </Form.Item>
+          <Form.Item label="性别" name="gender">
+            <Select
+              v-model:value="queryForm.gender"
+              allow-clear
+              class="w-28"
+              placeholder="请选择性别"
+              :options="
+                genderOptions.map((item) => ({
+                  label: item.name,
+                  value: item.code,
+                }))
+              "
+            />
+          </Form.Item>
+          <Form.Item label="状态" name="status">
+            <Select
+              v-model:value="queryForm.status"
+              allow-clear
+              class="w-28"
+              placeholder="请选择状态"
+              :options="
+                ENABLE_STATUS_OPTIONS.map((item) => ({
+                  label: item.name,
+                  value: item.code,
+                }))
+              "
+            />
+          </Form.Item>
+        </QueryCard>
+
+        <TableCard>
+          <template #actions>
+            <Button :loading="exporting" @click="handleExport">导出</Button>
+            <Button :loading="inviting" @click="handleInviteRegister">
+              邀请注册
+            </Button>
+            <Button type="primary" @click="openCreate">新增用户</Button>
+          </template>
+
           <template #extra>
             <span class="text-text-tertiary">
               当前范围：
@@ -540,84 +608,6 @@ onMounted(() => {
               }}
             </span>
           </template>
-
-          <!-- 查询区 -->
-          <Form
-            class="mb-4 flex flex-wrap gap-3"
-            layout="inline"
-            :model="queryForm"
-          >
-            <Form.Item label="用户名" name="username">
-              <Input
-                v-model:value="queryForm.username"
-                allow-clear
-                class="w-44"
-                placeholder="请输入用户名"
-                @press-enter="handleSearch"
-              />
-            </Form.Item>
-            <Form.Item label="昵称" name="nickName">
-              <Input
-                v-model:value="queryForm.nickName"
-                allow-clear
-                class="w-44"
-                placeholder="请输入昵称"
-                @press-enter="handleSearch"
-              />
-            </Form.Item>
-            <Form.Item label="手机号" name="phone">
-              <Input
-                v-model:value="queryForm.phone"
-                allow-clear
-                class="w-44"
-                placeholder="请输入手机号"
-                @press-enter="handleSearch"
-              />
-            </Form.Item>
-            <Form.Item label="性别" name="gender">
-              <Select
-                v-model:value="queryForm.gender"
-                allow-clear
-                class="w-28"
-                placeholder="请选择性别"
-                :options="
-                  genderOptions.map((item) => ({
-                    label: item.name,
-                    value: item.code,
-                  }))
-                "
-              />
-            </Form.Item>
-            <Form.Item label="状态" name="status">
-              <Select
-                v-model:value="queryForm.status"
-                allow-clear
-                class="w-28"
-                placeholder="请选择状态"
-                :options="
-                  ENABLE_STATUS_OPTIONS.map((item) => ({
-                    label: item.name,
-                    value: item.code,
-                  }))
-                "
-              />
-            </Form.Item>
-            <Form.Item>
-              <Space>
-                <Button type="primary" @click="handleSearch">查询</Button>
-                <Button @click="handleReset">重置</Button>
-              </Space>
-            </Form.Item>
-          </Form>
-
-          <!-- 表头新增 -->
-          <div class="mb-3 flex justify-end gap-2">
-            <Button :loading="exporting" @click="handleExport">导出</Button>
-            <Button :loading="inviting" @click="handleInviteRegister"
-              >邀请注册</Button
-            >
-            <Button type="primary" @click="openCreate">新增用户</Button>
-          </div>
 
           <!-- 数据表格 -->
           <Table
@@ -697,7 +687,7 @@ onMounted(() => {
               </template>
             </template>
           </Table>
-        </Card>
+        </TableCard>
       </Col>
     </Row>
 
@@ -735,9 +725,9 @@ onMounted(() => {
       <!-- 底栏固定：表单内容滚动时按钮始终可见 -->
       <template #footer>
         <Space class="flex w-full justify-end">
-          <Button :disabled="!!upsertRef?.saving" @click="handleUpsertCancel"
-            >取消</Button
-          >
+          <Button :disabled="!!upsertRef?.saving" @click="handleUpsertCancel">
+取消
+</Button>
           <Button
             :loading="!!upsertRef?.saving"
             type="primary"

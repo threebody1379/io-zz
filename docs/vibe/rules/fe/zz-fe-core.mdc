@@ -2,13 +2,13 @@
 description: io-zz-fe 工程上下文、目录组织、通用组件目录（src/components）与导入铁律（alwaysApply）
 alwaysApply: true
 enabled: true
-updatedAt: 2026-10-25
+updatedAt: 2026-11-11
 provider:
 ---
 
 # 工程上下文与目录组织（核心铁律）
 
-> 证据来源：`io-zz-fe/AGENT.md` §1–§2、§7；`src/components/uploader/*.vue` 及四个业务用法参照。
+> 证据来源：`io-zz-fe/AGENT.md` §1–§2、§7；`src/components/list-page/*.vue`、`src/components/uploader/*.vue` 及业务用法参照。
 
 ## 工程上下文
 
@@ -25,11 +25,13 @@ provider:
 
 ## 通用组件目录（用到先查这里）
 
-- 需要通用组件（文件/图片上传、裁剪、选择器等）时，**先查 `apps/web-antd/src/components/`**：已有则直接复用，不要再自己包一层或引第三方；确无再评估新建。
+- 需要通用组件（列表页卡片、文件/图片上传、裁剪、选择器等）时，**先查 `apps/web-antd/src/components/`**：已有则直接复用，不要再自己包一层或引第三方；确无再评估新建。
 - 现有组件：
 
 | 组件 | 用途 | 关键约定 |
 | --- | --- | --- |
+| `list-page/QueryCard.vue` | **列表页查询卡片**（与表格卡片分离） | props：`model`、`visibleRows`（默认 2）；events：`search` / `reset`；条件项按控件自身宽度换行，超行自动「更多 / 收起」；`#tip` 放筛选提示 |
+| `list-page/TableCard.vue` | **列表页表格卡片** | `#actions` 放新增/批量删除等表格左上角按钮，`#extra` 放已选数量等右侧信息，默认插槽放表格；详见 `zz-fe-page.mdc` |
 | `uploader/BackendUploader.vue` | 通用文件上传（OSS `/infra/oss/file/upload`，支持多选） | props：`providerType/bucketAlias/bizType/bizNo/needPreviewUrl/allowNoBucket/multiple`；`@success` 回传 `OssUploadResp` |
 | `uploader/CropBackendUploader.vue` | **图片上传**：选图 → 按比例裁剪 → OSS 上传 | 必填 `cropAspectRatio`（如 `1:1`）；其余 props 透传 BackendUploader；`@success` 回传 `OssUploadResp` |
 

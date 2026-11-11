@@ -26,18 +26,20 @@ import {
   Tag,
 } from 'ant-design-vue';
 
-import { getMcpToolPageApi, formatMcpSchema } from '#/api';
+import { formatMcpSchema, getMcpToolPageApi } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
 import ToolDetail from './detail.vue';
 
 const props = defineProps<{
+  /** 嵌入模式：隐藏页面级标题栏 */
+  embedded?: boolean;
   /** 所属 MCP Server ID（嵌入模式由父组件传入；独立页面模式从路由 query 读取） */
   mcpServerId?: number;
   /** 所属 MCP Server 简要信息（用于展示服务器名） */
   serverName?: string;
-  /** 嵌入模式：隐藏页面级标题栏 */
-  embedded?: boolean;
 }>();
 
 const route = useRoute();
@@ -114,7 +116,7 @@ function descTitle(desc?: string) {
 /**
  * 格式化 tool 入参/出参：超长截断，鼠标悬停显示完整 JSON
  */
-function schemaText(schema: null | McpJsonSchema | undefined) {
+function schemaText(schema: McpJsonSchema | null | undefined) {
   const text = formatMcpSchema(schema);
   return text.length > 42 ? `${text.slice(0, 42)}…` : text;
 }
@@ -229,12 +231,12 @@ onMounted(() => {
 
 <template>
   <Page v-if="!embedded">
-    <div class="mb-3">
-      <span class="text-base font-medium">
-        Tools 管理 · {{ serverName || `MCP Server #${effectiveServerId}` }}
-      </span>
-    </div>
-    <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <template #tip>
+        <span class="text-base font-medium">
+          Tools 管理 · {{ serverName || `MCP Server #${effectiveServerId}` }}
+        </span>
+      </template>
       <Form.Item label="工具名称" name="nameLike">
         <Input
           v-model:value="queryForm.nameLike"
@@ -256,69 +258,69 @@ onMounted(() => {
           @change="handleSearch"
         />
       </Form.Item>
-      <Form.Item>
-        <Space>
-          <Button type="primary" @click="handleSearch">查询</Button>
-          <Button @click="handleReset">重置</Button>
-        </Space>
-      </Form.Item>
-    </Form>
-    <Table
-      :columns="columns"
-      :data-source="records"
-      :loading="loading"
-      :pagination="{
-        current: pager.current,
-        pageSize: pager.pageSize,
-        showSizeChanger: true,
-        total,
-      }"
-      :scroll="{ x: 1300 }"
-      row-key="id"
-      @change="handleTableChange"
-    >
-      <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'type'">
-          {{ typeText((record as McpToolDTO).type) }}
+    </QueryCard>
+
+    <TableCard>
+      <Table
+        :columns="columns"
+        :data-source="records"
+        :loading="loading"
+        :pagination="{
+          current: pager.current,
+          pageSize: pager.pageSize,
+          showSizeChanger: true,
+          showTotal: (t: number) => `共 ${t} 条`,
+          total,
+        }"
+        :scroll="{ x: 1300 }"
+        row-key="id"
+        @change="handleTableChange"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'type'">
+            {{ typeText((record as McpToolDTO).type) }}
+          </template>
+          <template v-if="column.key === 'description'">
+            <span :title="descTitle((record as McpToolDTO).description)">
+              {{ descText((record as McpToolDTO).description) }}
+            </span>
+          </template>
+          <template v-if="column.key === 'inputSchema'">
+            <span :title="formatMcpSchema((record as McpToolDTO).inputSchema)">
+              {{ schemaText((record as McpToolDTO).inputSchema) }}
+            </span>
+          </template>
+          <template v-if="column.key === 'outputSchema'">
+            <span :title="formatMcpSchema((record as McpToolDTO).outputSchema)">
+              {{ schemaText((record as McpToolDTO).outputSchema) }}
+            </span>
+          </template>
+          <template v-if="column.key === 'status'">
+            <Tag
+              :color="
+                (record as McpToolDTO).status === 'ENABLE'
+                  ? 'success'
+                  : 'default'
+              "
+            >
+              {{ statusText((record as McpToolDTO).status) }}
+            </Tag>
+          </template>
+          <template v-if="column.key === 'createTime'">
+            {{ formatDateTime((record as McpToolDTO).createTime) }}
+          </template>
+          <template v-if="column.key === 'operation'">
+            <Button
+              size="small"
+              type="link"
+              @click="openDetail(record as McpToolDTO)"
+            >
+              详情
+            </Button>
+          </template>
         </template>
-        <template v-if="column.key === 'description'">
-          <span :title="descTitle((record as McpToolDTO).description)">
-            {{ descText((record as McpToolDTO).description) }}
-          </span>
-        </template>
-        <template v-if="column.key === 'inputSchema'">
-          <span :title="formatMcpSchema((record as McpToolDTO).inputSchema)">
-            {{ schemaText((record as McpToolDTO).inputSchema) }}
-          </span>
-        </template>
-        <template v-if="column.key === 'outputSchema'">
-          <span :title="formatMcpSchema((record as McpToolDTO).outputSchema)">
-            {{ schemaText((record as McpToolDTO).outputSchema) }}
-          </span>
-        </template>
-        <template v-if="column.key === 'status'">
-          <Tag
-            :color="
-              (record as McpToolDTO).status === 'ENABLE' ? 'success' : 'default'
-            "
-          >
-            {{ statusText((record as McpToolDTO).status) }}
-          </Tag>
-        </template>
-        <template v-if="column.key === 'createTime'">
-          {{ formatDateTime((record as McpToolDTO).createTime) }}
-        </template>
-        <template v-if="column.key === 'operation'">
-          <Button
-            size="small"
-            type="link"
-            @click="openDetail(record as McpToolDTO)"
-          >
-            详情
-          </Button>
-        </template>
-      </template>
-    </Table>
+      </Table>
+    </TableCard>
 
     <!-- 详情抽屉 -->
     <Drawer
@@ -338,67 +340,71 @@ onMounted(() => {
 
   <!-- 嵌入模式：主要经 MCP Server 列表「查看 Tools」抽屉打开 -->
   <div v-else>
-    <div class="mb-3 flex items-center justify-between">
-      <span class="text-sm text-muted-foreground">共 {{ total }} 个 Tools</span>
-      <Button size="small" @click="loadData">刷新</Button>
-    </div>
-    <Table
-      :columns="columns"
-      :data-source="records"
-      :loading="loading"
-      :pagination="{
-        current: pager.current,
-        pageSize: pager.pageSize,
-        showSizeChanger: true,
-        total,
-      }"
-      :scroll="{ x: 1250 }"
-      size="small"
-      row-key="id"
-      @change="handleTableChange"
-    >
-      <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'type'">
-          {{ typeText((record as McpToolDTO).type) }}
-        </template>
-        <template v-if="column.key === 'description'">
-          <span :title="descTitle((record as McpToolDTO).description)">
-            {{ descText((record as McpToolDTO).description) }}
-          </span>
-        </template>
-        <template v-if="column.key === 'inputSchema'">
-          <span :title="formatMcpSchema((record as McpToolDTO).inputSchema)">
-            {{ schemaText((record as McpToolDTO).inputSchema) }}
-          </span>
-        </template>
-        <template v-if="column.key === 'outputSchema'">
-          <span :title="formatMcpSchema((record as McpToolDTO).outputSchema)">
-            {{ schemaText((record as McpToolDTO).outputSchema) }}
-          </span>
-        </template>
-        <template v-if="column.key === 'status'">
-          <Tag
-            :color="
-              (record as McpToolDTO).status === 'ENABLE' ? 'success' : 'default'
-            "
-          >
-            {{ statusText((record as McpToolDTO).status) }}
-          </Tag>
-        </template>
-        <template v-if="column.key === 'createTime'">
-          {{ formatDateTime((record as McpToolDTO).createTime) }}
-        </template>
-        <template v-if="column.key === 'operation'">
-          <Button
-            size="small"
-            type="link"
-            @click="openDetail(record as McpToolDTO)"
-          >
-            详情
-          </Button>
-        </template>
+    <TableCard>
+      <template #actions>
+        <Button @click="loadData">刷新</Button>
       </template>
-    </Table>
+      <template #extra>
+        <span class="text-sm text-muted-foreground">共 {{ total }} 个 Tools</span>
+      </template>
+      <Table
+        :columns="columns"
+        :data-source="records"
+        :loading="loading"
+        :pagination="{
+          current: pager.current,
+          pageSize: pager.pageSize,
+          showSizeChanger: true,
+          showTotal: (t: number) => `共 ${t} 条`,
+          total,
+        }"
+        :scroll="{ x: 1250 }"
+        row-key="id"
+        @change="handleTableChange"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'type'">
+            {{ typeText((record as McpToolDTO).type) }}
+          </template>
+          <template v-if="column.key === 'description'">
+            <span :title="descTitle((record as McpToolDTO).description)">
+              {{ descText((record as McpToolDTO).description) }}
+            </span>
+          </template>
+          <template v-if="column.key === 'inputSchema'">
+            <span :title="formatMcpSchema((record as McpToolDTO).inputSchema)">
+              {{ schemaText((record as McpToolDTO).inputSchema) }}
+            </span>
+          </template>
+          <template v-if="column.key === 'outputSchema'">
+            <span :title="formatMcpSchema((record as McpToolDTO).outputSchema)">
+              {{ schemaText((record as McpToolDTO).outputSchema) }}
+            </span>
+          </template>
+          <template v-if="column.key === 'status'">
+            <Tag
+              :color="
+                (record as McpToolDTO).status === 'ENABLE' ? 'success' : 'default'
+              "
+            >
+              {{ statusText((record as McpToolDTO).status) }}
+            </Tag>
+          </template>
+          <template v-if="column.key === 'createTime'">
+            {{ formatDateTime((record as McpToolDTO).createTime) }}
+          </template>
+          <template v-if="column.key === 'operation'">
+            <Button
+              size="small"
+              type="link"
+              @click="openDetail(record as McpToolDTO)"
+            >
+              详情
+            </Button>
+          </template>
+        </template>
+      </Table>
+    </TableCard>
 
     <!-- 详情抽屉 -->
     <Drawer

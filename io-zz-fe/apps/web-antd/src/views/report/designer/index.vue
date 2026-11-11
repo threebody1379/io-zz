@@ -17,7 +17,6 @@ import { Page } from '@vben/common-ui';
 
 import {
   Button,
-  Card,
   Drawer,
   Form,
   Input,
@@ -34,6 +33,8 @@ import {
   getReportDatasetListApi,
   getReportDefPageApi,
 } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
 import ReportViewer from '../viewer/report-viewer.vue';
@@ -313,78 +314,63 @@ onMounted(() => {
 
 <template>
   <Page>
-    <Card>
-      <!-- 查询区 -->
-      <Form
-        class="mb-4 flex flex-wrap gap-3"
-        layout="inline"
-        :model="queryForm"
-      >
-        <Form.Item label="报表编码" name="code">
-          <Input
-            v-model:value="queryForm.code"
-            allow-clear
-            class="w-44"
-            placeholder="请输入报表编码"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="报表名称" name="nameLike">
-          <Input
-            v-model:value="queryForm.nameLike"
-            allow-clear
-            class="w-44"
-            placeholder="名称模糊匹配"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="分类" name="categoryId">
-          <TreeSelect
-            v-model:value="queryForm.categoryId"
-            allow-clear
-            class="w-44"
-            placeholder="请选择分类"
-            :tree-data="categoryTreeOptions"
-            tree-default-expand-all
-          />
-        </Form.Item>
-        <Form.Item label="状态" name="status">
-          <Select
-            v-model:value="queryForm.status"
-            allow-clear
-            class="w-32"
-            placeholder="请选择状态"
-            :options="
-              ENABLE_STATUS_OPTIONS.map((item) => ({
-                label: item.name,
-                value: item.code,
-              }))
-            "
-          />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
-
-      <!-- 表头新增 -->
-      <div
-        class="mb-3 flex items-center justify-between border-t border-muted pt-3"
-      >
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <template #tip>
         <span class="text-xs text-muted-foreground">
           报表只保存「引用哪些数据集 + 怎么展示」：列表引用一个数据集，大屏按组件引用多个数据集；查询口径在数据集里统一维护
         </span>
-        <Space>
-          <Button @click="router.push('/report/dataset')">数据集管理</Button>
-          <Button @click="openListCreate()">新增表格</Button>
-          <Button type="primary" @click="openScreenCreate()">新增大屏</Button>
-        </Space>
-      </div>
+      </template>
+      <Form.Item label="报表编码" name="code">
+        <Input
+          v-model:value="queryForm.code"
+          allow-clear
+          class="w-44"
+          placeholder="请输入报表编码"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="报表名称" name="nameLike">
+        <Input
+          v-model:value="queryForm.nameLike"
+          allow-clear
+          class="w-44"
+          placeholder="名称模糊匹配"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="分类" name="categoryId">
+        <TreeSelect
+          v-model:value="queryForm.categoryId"
+          allow-clear
+          class="w-44"
+          placeholder="请选择分类"
+          :tree-data="categoryTreeOptions"
+          tree-default-expand-all
+        />
+      </Form.Item>
+      <Form.Item label="状态" name="status">
+        <Select
+          v-model:value="queryForm.status"
+          allow-clear
+          class="w-32"
+          placeholder="请选择状态"
+          :options="
+            ENABLE_STATUS_OPTIONS.map((item) => ({
+              label: item.name,
+              value: item.code,
+            }))
+          "
+        />
+      </Form.Item>
+    </QueryCard>
 
-      <!-- 数据表格 -->
+    <TableCard>
+      <template #actions>
+        <Button @click="router.push('/report/dataset')">数据集管理</Button>
+        <Button @click="openListCreate()">新增表格</Button>
+        <Button type="primary" @click="openScreenCreate()">新增大屏</Button>
+      </template>
+
       <Table
         :columns="columns"
         :data-source="records"
@@ -466,7 +452,7 @@ onMounted(() => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <!-- 列表报表设计器：窄抽屉，只维护数据集与基础信息 -->
     <Drawer

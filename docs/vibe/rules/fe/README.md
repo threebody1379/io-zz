@@ -8,10 +8,10 @@
 | --- | --- | --- | --- |
 | `zz-fe-core.mdc` | 工程上下文 / 目录组织（含**通用组件目录 `src/components/`，用到先查**）/ 导入与展示铁律 | §1、§2、§7 | true |
 | `zz-fe-api.mdc` | 接口封装（POST+JSON、函数命名、类型体系、web-options、信封剥离、审计字段不回传、空值过滤） | §6 | false |
-| `zz-fe-page.mdc` | 列表页三种形态、分页与抽屉编排 | §3、§7 | false |
+| `zz-fe-page.mdc` | 列表页统一布局（`QueryCard` + `TableCard` 两卡片）、三种形态、分页与抽屉编排 | §3、§7 | false |
 | `zz-fe-detail-form.mdc` | 详情分组展示、表单 props/emit/校验/候选加载 | §4、§5 | false |
 
-> 这些 `*.mdc` 是从 `src/views/system/uc/{post,user,role}`、`src/api/{request,common,system/uc/post}.ts` 等既有实现中提炼的**通用**模式；域特有细节（agent/flow 域、左右分栏/树表变体）仍以 `io-zz-fe/AGENT.md` §8/§9 与参照文件为准。
+> 这些 `*.mdc` 是从 `src/views/system/uc/{post,user,role}`、`src/views/ecs/**` 与 `src/views/report/**`（列表页统一布局）、`src/components/list-page/{QueryCard,TableCard}.vue`、`src/api/{request,common,system/uc/post}.ts` 等既有实现中提炼的**通用**模式；域特有细节（agent/flow 域、左右分栏/树表变体）仍以 `io-zz-fe/AGENT.md` §8/§9 与参照文件为准。
 
 ## 1. Agent 关联链路
 
@@ -29,11 +29,11 @@
 | --- | --- | --- | --- | --- |
 | §1 工程上下文 | L15 | 技术栈与取数入口 | `apps/web-antd` + Vue 3 `<script setup>` + AntD Vue 4 + Vben 5；接口一律 POST + JSON；`#/` → `src/`；接口定义看 `v3/api-docs`（infra :8091 / uc :8092 / agent :8093） | 任何前端任务 |
 | §2 目录与文件组织 | L23 | 文件落位 | `src/api/<域>/<模块>.ts` 单模块聚合、`views/<域>/<模块>/{index,detail,upsert}.vue`；只从 `#/api` 顶层 barrel 取类型/函数；**通用组件先查 `src/components/`（`uploader/BackendUploader.vue` 通用文件 / `uploader/CropBackendUploader.vue` 图片上传）** | 新建模块、调整目录、找通用组件 |
-| §3 页面形态 | L47 | `index.vue` 三种形态 | 简单列表（`Page` 无 title）、左右分栏（user）、树表 + 多抽屉（role）；后端分页、`showSizeChanger`、`共 N 条` | 写列表页 |
+| §3 页面形态 | L47 | `index.vue` 三种形态 | **查询与表格拆两卡片**（`QueryCard` + `TableCard`，`#actions`/`#extra`/`#tip`）；简单列表（`Page` 无 title）、左右分栏（user）、树表 + 多抽屉（role）；后端分页、`showSizeChanger`、`共 N 条` | 写列表页 |
 | §4 详情展示 | L106 | `detail.vue` | `defineProps<{ id?: number }>` + `watch(immediate)` 自加载；分组色条 + 虚线分隔 + 信息块网格，**不用 Descriptions**；不展示 ID/租户 | 写详情抽屉 |
 | §5 表单规范 | L142 | `upsert.vue` | `emit cancel/success`，父级负责关闭/刷新；`label-col 5 / wrapper-col 19`；编辑态业务标识字段禁用；候选数据 `Promise.all` 并发 + 独立 try/catch | 写新增/修改表单 |
 | §6 API 风格 | L156 | `src/api/**` 封装 | §6.1 URL/函数命名（`getXxxPageApi`…）、§6.2 类型体系（`BaseDTO`/`PageParams`）、§6.3 `web-options` + `cachedWebOptions`、§6.4 审计字段不回传 + 关联覆盖语义、§6.5 空值过滤、§6.6 信封 `{code,msg,data}` 与 `data` 已剥离 | 写接口封装/字典 |
-| §7 近期统一约定 | L216 | 全局兜底 | `<Page>` 不带 title、详情不用表格线框、不展示内部编号、行内操作 `type="link"`、**参照文件优先级**（post→user→role） | 新页面开工前 |
+| §7 近期统一约定 | L216 | 全局兜底 | `<Page>` 不带 title、**列表页两卡片布局**、详情不用表格线框、不展示内部编号、行内操作 `type="link"`、**参照文件优先级**（ecs/report 列表 → post → user → role） | 新页面开工前 |
 | §8 Agent 模块后端 API | L226 | agent-server 对接 | 契约不固化，实时查 `:8093/v3/api-docs`；rag/knowledge 三级从属、collection/document 语义、上传走 `BackendUploader` | 写 `views/agent/**` |
 | §9 流程业务域（flow） | L247 | flow-server 对接 | `/api/flow` → `:8094`；发起/我的/待办三态语义（`mine`/`assigneeId`/`applicantId`）、`bpmnXml` 设计产物、审批人 UEL 解析链路 | 写 `views/flow/**` |
 

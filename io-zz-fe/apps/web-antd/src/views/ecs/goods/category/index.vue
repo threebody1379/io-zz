@@ -255,7 +255,6 @@ onMounted(async () => {
         :loading="loading"
         :pagination="false"
         row-key="id"
-        size="small"
         @expanded-rows-change="handleExpandedRowsChange"
       >
         <template #bodyCell="{ column, record }">

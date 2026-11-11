@@ -21,7 +21,6 @@ import { useUserStore } from '@vben/stores';
 
 import {
   Button,
-  Card,
   Drawer,
   Form,
   Input,
@@ -39,6 +38,8 @@ import {
   getInstanceStatusOptions,
   getUserPageApi,
 } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
 import InstanceDetail from './detail.vue';
@@ -235,38 +236,32 @@ onMounted(async () => {
 
 <template>
   <Page>
-    <Card>
-      <!-- 查询区 -->
-      <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
-        <Form.Item label="申请标题" name="titleLike">
-          <Input
-            v-model:value="queryForm.titleLike"
-            allow-clear
-            class="w-56"
-            placeholder="请输入申请标题"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="状态" name="status">
-          <Select
-            v-model:value="queryForm.status"
-            allow-clear
-            class="w-36"
-            placeholder="请选择状态"
-            :options="
-              statusOptions.map((item) => ({ label: item.name, value: item.code }))
-            "
-          />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
+    <!-- 查询区 -->
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <Form.Item label="申请标题" name="titleLike">
+        <Input
+          v-model:value="queryForm.titleLike"
+          allow-clear
+          class="w-56"
+          placeholder="请输入申请标题"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="状态" name="status">
+        <Select
+          v-model:value="queryForm.status"
+          allow-clear
+          class="w-36"
+          placeholder="请选择状态"
+          :options="
+            statusOptions.map((item) => ({ label: item.name, value: item.code }))
+          "
+        />
+      </Form.Item>
+    </QueryCard>
 
-      <!-- 数据表格 -->
+    <!-- 数据表格 -->
+    <TableCard>
       <Table
         :columns="columns"
         :data-source="records"
@@ -318,7 +313,7 @@ onMounted(async () => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <!-- 详情抽屉 -->
     <Drawer

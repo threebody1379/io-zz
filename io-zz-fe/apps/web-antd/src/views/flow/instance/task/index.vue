@@ -17,9 +17,10 @@ import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { Page } from '@vben/common-ui';
 import { useUserStore } from '@vben/stores';
 
-import { Button, Card, Drawer, Space, Table, Tabs, Tag } from 'ant-design-vue';
+import { Button, Drawer, Space, Table, Tabs, Tag } from 'ant-design-vue';
 
 import { getInstanceTaskPageApi } from '#/api';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
 import InstanceTaskDetail from './detail.vue';
@@ -141,7 +142,7 @@ onMounted(() => {
 
 <template>
   <Page>
-    <Card>
+    <TableCard>
       <!-- 待办 / 已办页签 -->
       <Tabs v-model:active-key="activeTab">
         <Tabs.TabPane key="PENDING" tab="待办" />
@@ -197,7 +198,7 @@ onMounted(() => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <!-- 审批详情抽屉 -->
     <Drawer

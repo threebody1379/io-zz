@@ -9,7 +9,6 @@ import { Page } from '@vben/common-ui';
 
 import {
   Button,
-  Card,
   Drawer,
   Dropdown,
   Form,
@@ -21,6 +20,8 @@ import {
 } from 'ant-design-vue';
 
 import { ENABLE_STATUS_OPTIONS, getOrgTreeApi } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
 import OrgDetail from './detail.vue';
@@ -182,30 +183,22 @@ onMounted(() => {
 
 <template>
   <Page>
-    <Card>
-      <!-- 查询区 -->
-      <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
-        <Form.Item label="部门名称" name="name">
-          <Input
-            v-model:value="queryForm.name"
-            allow-clear
-            class="w-56"
-            placeholder="请输入部门名称"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <Form.Item label="部门名称" name="name">
+        <Input
+          v-model:value="queryForm.name"
+          allow-clear
+          class="w-56"
+          placeholder="请输入部门名称"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+    </QueryCard>
 
-      <!-- 表头新增 -->
-      <div class="mb-3 flex justify-end">
+    <TableCard>
+      <template #actions>
         <Button type="primary" @click="openCreate">新增部门</Button>
-      </div>
+      </template>
 
       <!-- 树形表格（不分页） -->
       <Table
@@ -255,7 +248,7 @@ onMounted(() => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <!-- 详情抽屉 -->
     <Drawer

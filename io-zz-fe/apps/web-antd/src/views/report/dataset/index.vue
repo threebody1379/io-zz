@@ -20,7 +20,6 @@ import { Page } from '@vben/common-ui';
 
 import {
   Button,
-  Card,
   Drawer,
   Empty,
   Form,
@@ -39,6 +38,8 @@ import {
   getReportCategoryTreeApi,
   getReportDatasetPageApi,
 } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
 import DatasetUpsert from './upsert.vue';
@@ -182,6 +183,12 @@ function handleReset() {
   handleSearch();
 }
 
+function handleTableChange(pagination: { current?: number; pageSize?: number }) {
+  pager.current = pagination.current ?? 1;
+  pager.pageSize = pagination.pageSize ?? 10;
+  loadData();
+}
+
 function openCreate() {
   editorId.value = undefined;
   editorOpen.value = true;
@@ -245,61 +252,60 @@ onMounted(() => {
 </script>
 
 <template>
-  <Page auto-content-height>
-    <Card class="mb-3" size="small">
-      <Form layout="inline" class="flex flex-wrap gap-3">
-        <Form.Item label="数据集名称">
-          <Input
-            v-model:value="queryForm.nameLike"
-            allow-clear
-            class="w-44"
-            placeholder="模糊匹配"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="编码">
-          <Input
-            v-model:value="queryForm.code"
-            allow-clear
-            class="w-40"
-            placeholder="精确匹配"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="分类">
-          <TreeSelect
-            v-model:value="queryForm.categoryId"
-            allow-clear
-            placeholder="全部分类"
-            style="width: 200px"
-            :tree-data="categoryTreeOptions"
-            tree-default-expand-all
-          />
-        </Form.Item>
-        <Form.Item label="状态">
-          <Select
-            v-model:value="queryForm.status"
-            allow-clear
-            class="w-32"
-            placeholder="全部"
-            :options="ENABLE_STATUS_OPTIONS"
-            :field-names="{ label: 'name', value: 'code' }"
-          />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-            <Button type="primary" ghost @click="openCreate">新增数据集</Button>
-          </Space>
-        </Form.Item>
-      </Form>
-    </Card>
+  <Page>
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <template #tip>
+        <span class="text-xs text-muted-foreground">
+          数据集维护可复用的查询口径：列表报表引用一个数据集，大屏按组件引用多个数据集
+        </span>
+      </template>
+      <Form.Item label="数据集名称" name="nameLike">
+        <Input
+          v-model:value="queryForm.nameLike"
+          allow-clear
+          class="w-44"
+          placeholder="模糊匹配"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="编码" name="code">
+        <Input
+          v-model:value="queryForm.code"
+          allow-clear
+          class="w-40"
+          placeholder="精确匹配"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="分类" name="categoryId">
+        <TreeSelect
+          v-model:value="queryForm.categoryId"
+          allow-clear
+          class="w-48"
+          placeholder="全部分类"
+          :tree-data="categoryTreeOptions"
+          tree-default-expand-all
+        />
+      </Form.Item>
+      <Form.Item label="状态" name="status">
+        <Select
+          v-model:value="queryForm.status"
+          allow-clear
+          class="w-32"
+          placeholder="全部"
+          :options="ENABLE_STATUS_OPTIONS"
+          :field-names="{ label: 'name', value: 'code' }"
+        />
+      </Form.Item>
+    </QueryCard>
 
-    <Card size="small">
+    <TableCard>
+      <template #actions>
+        <Button type="primary" @click="openCreate">新增数据集</Button>
+      </template>
+
       <Table
         row-key="id"
-        size="small"
         :columns="columns"
         :data-source="records"
         :loading="loading"
@@ -309,20 +315,16 @@ onMounted(() => {
           total,
           showSizeChanger: true,
           showTotal: (count: number) => `共 ${count} 条`,
-          onChange: (page: number, size: number) => {
-            pager.current = page;
-            pager.pageSize = size;
-            loadData();
-          },
         }"
         :scroll="{ x: 1200 }"
+        @change="handleTableChange"
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'categoryId'">
             {{ categoryNameMap.get((record as ReportDatasetDTO).categoryId as number) ?? '-' }}
           </template>
           <template v-else-if="column.key === 'status'">
-            <Tag :color="(record as ReportDatasetDTO).status === 'ENABLE' ? 'green' : 'red'">
+            <Tag :color="(record as ReportDatasetDTO).status === 'ENABLE' ? 'success' : 'error'">
               {{ statusText((record as ReportDatasetDTO).status) }}
             </Tag>
           </template>
@@ -349,7 +351,7 @@ onMounted(() => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <Drawer
       v-model:open="editorOpen"

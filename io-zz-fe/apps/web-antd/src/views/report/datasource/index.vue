@@ -15,7 +15,6 @@ import { Page } from '@vben/common-ui';
 
 import {
   Button,
-  Card,
   Drawer,
   Form,
   Input,
@@ -31,6 +30,8 @@ import {
   getReportDataSourceWebOptionsApi,
   testReportDataSourceApi,
 } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
 import DataSourceUpsert from './upsert.vue';
@@ -220,69 +221,62 @@ onMounted(() => {
 
 <template>
   <Page>
-    <Card>
-      <!-- 查询区 -->
-      <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
-        <Form.Item label="数据源编码" name="code">
-          <Input
-            v-model:value="queryForm.code"
-            allow-clear
-            class="w-44"
-            placeholder="请输入编码"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="名称" name="nameLike">
-          <Input
-            v-model:value="queryForm.nameLike"
-            allow-clear
-            class="w-44"
-            placeholder="名称模糊匹配"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="类型" name="type">
-          <Select
-            v-model:value="queryForm.type"
-            allow-clear
-            class="w-36"
-            placeholder="请选择类型"
-            :options="
-              typeOptions.map((item) => ({ label: item.name, value: item.code }))
-            "
-          />
-        </Form.Item>
-        <Form.Item label="状态" name="status">
-          <Select
-            v-model:value="queryForm.status"
-            allow-clear
-            class="w-32"
-            placeholder="请选择状态"
-            :options="
-              statusOptions.map((item) => ({
-                label: item.name,
-                value: item.code,
-              }))
-            "
-          />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
-
-      <!-- 表头新增 -->
-      <div class="mb-3 flex items-center justify-between border-t border-muted pt-3">
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <template #tip>
         <span class="text-xs text-muted-foreground">
           报表设计器与报表执行均通过此处维护的 JDBC 数据源取数；保存后可测试连通性
         </span>
-        <Button type="primary" @click="openCreate">新增数据源</Button>
-      </div>
+      </template>
+      <Form.Item label="数据源编码" name="code">
+        <Input
+          v-model:value="queryForm.code"
+          allow-clear
+          class="w-44"
+          placeholder="请输入编码"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="名称" name="nameLike">
+        <Input
+          v-model:value="queryForm.nameLike"
+          allow-clear
+          class="w-44"
+          placeholder="名称模糊匹配"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="类型" name="type">
+        <Select
+          v-model:value="queryForm.type"
+          allow-clear
+          class="w-36"
+          placeholder="请选择类型"
+          :options="
+            typeOptions.map((item) => ({ label: item.name, value: item.code }))
+          "
+        />
+      </Form.Item>
+      <Form.Item label="状态" name="status">
+        <Select
+          v-model:value="queryForm.status"
+          allow-clear
+          class="w-32"
+          placeholder="请选择状态"
+          :options="
+            statusOptions.map((item) => ({
+              label: item.name,
+              value: item.code,
+            }))
+          "
+        />
+      </Form.Item>
+    </QueryCard>
 
-      <!-- 数据表格 -->
+    <TableCard>
+      <template #actions>
+        <Button type="primary" @click="openCreate">新增数据源</Button>
+      </template>
+
       <Table
         :columns="columns"
         :data-source="records"
@@ -342,7 +336,7 @@ onMounted(() => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <!-- 新增/修改抽屉 -->
     <Drawer

@@ -17,7 +17,6 @@ import { Page } from '@vben/common-ui';
 
 import {
   Button,
-  Card,
   Drawer,
   Form,
   Input,
@@ -34,6 +33,8 @@ import {
   getOssProviderListApi,
   getOssProviderTypeOptions,
 } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
 import OssBucketDetail from './detail.vue';
@@ -310,58 +311,47 @@ onMounted(async () => {
 <template>
   <!-- 独立页面模式 -->
   <Page v-if="!embedded">
-    <Card>
-      <!-- 查询区 -->
-      <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
-        <Form.Item label="所属服务商" name="providerId">
-          <Select
-            v-model:value="selectedProviderId"
-            class="w-56"
-            placeholder="请选择所属服务商"
-            :options="providerOptions.map((item) => ({ label: providerLabel(item.id), value: item.id }))"
-            @change="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="桶别名" name="alias">
-          <Input
-            v-model:value="queryForm.alias"
-            allow-clear
-            class="w-44"
-            placeholder="请输入桶别名"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="访问权限" name="alcType">
-          <Select
-            v-model:value="queryForm.alcType"
-            allow-clear
-            class="w-36"
-            placeholder="请选择权限"
-            :options="alcTypeOptions.map((item) => ({ label: item.name, value: item.code }))"
-          />
-        </Form.Item>
-        <Form.Item label="状态" name="status">
-          <Select
-            v-model:value="queryForm.status"
-            allow-clear
-            class="w-36"
-            placeholder="请选择状态"
-            :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
-          />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <Form.Item label="所属服务商" name="providerId">
+        <Select
+          v-model:value="selectedProviderId"
+          class="w-56"
+          placeholder="请选择所属服务商"
+          :options="providerOptions.map((item) => ({ label: providerLabel(item.id), value: item.id }))"
+          @change="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="桶别名" name="alias">
+        <Input
+          v-model:value="queryForm.alias"
+          allow-clear
+          class="w-44"
+          placeholder="请输入桶别名"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="访问权限" name="alcType">
+        <Select
+          v-model:value="queryForm.alcType"
+          allow-clear
+          class="w-36"
+          placeholder="请选择权限"
+          :options="alcTypeOptions.map((item) => ({ label: item.name, value: item.code }))"
+        />
+      </Form.Item>
+      <Form.Item label="状态" name="status">
+        <Select
+          v-model:value="queryForm.status"
+          allow-clear
+          class="w-36"
+          placeholder="请选择状态"
+          :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
+        />
+      </Form.Item>
+    </QueryCard>
 
-      <!-- 表头新增 -->
-      <div class="mb-3 flex items-center justify-between">
-        <span class="text-sm text-muted-foreground">
-          当前服务商：{{ currentProviderName || '未选择' }}
-        </span>
+    <TableCard>
+      <template #actions>
         <Button
           type="primary"
           :disabled="!effectiveProviderId"
@@ -369,9 +359,13 @@ onMounted(async () => {
         >
           新增桶
         </Button>
-      </div>
+      </template>
+      <template #extra>
+        <span class="text-sm text-muted-foreground">
+          当前服务商：{{ currentProviderName || '未选择' }}
+        </span>
+      </template>
 
-      <!-- 数据表格 -->
       <Table
         :columns="columns"
         :data-source="records"
@@ -426,13 +420,17 @@ onMounted(async () => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
   </Page>
 
   <!-- 嵌入模式：仅渲染内容，由父组件 Drawer 承载 -->
   <div v-else>
-    <!-- 查询区 -->
-    <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <template #tip>
+        <span class="text-sm text-muted-foreground">
+          当前服务商：{{ currentProviderName }} · 共 {{ total }} 个桶
+        </span>
+      </template>
       <Form.Item label="桶别名" name="alias">
         <Input
           v-model:value="queryForm.alias"
@@ -460,88 +458,76 @@ onMounted(async () => {
           :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
         />
       </Form.Item>
-      <Form.Item>
-        <Space>
-          <Button type="primary" @click="handleSearch">查询</Button>
-          <Button @click="handleReset">重置</Button>
-        </Space>
-      </Form.Item>
-    </Form>
+    </QueryCard>
 
-    <!-- 表头新增（服务商由父级固定，查询/新增/编辑均锁定当前服务商） -->
-    <div class="mb-3 flex items-center justify-between">
-      <span class="text-sm text-muted-foreground">
-        当前服务商：{{ currentProviderName }} · 共 {{ total }} 个桶
-      </span>
-      <Space>
+    <TableCard>
+      <!-- 服务商由父级固定，查询/新增/编辑均锁定当前服务商 -->
+      <template #actions>
         <Button
-          size="small"
           type="primary"
           :disabled="!effectiveProviderId"
           @click="openCreate"
         >
           新增桶
         </Button>
-        <Button size="small" @click="loadData">刷新</Button>
-      </Space>
-    </div>
-
-    <!-- 数据表格 -->
-    <Table
-      :columns="columns"
-      :data-source="records"
-      :loading="loading"
-      :pagination="{
-        current: pager.current,
-        pageSize: pager.pageSize,
-        showSizeChanger: true,
-        showTotal: (t: number) => `共 ${t} 条`,
-        total,
-      }"
-      :scroll="{ x: 1520 }"
-      row-key="id"
-      size="small"
-      @change="handleTableChange"
-    >
-      <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'priority'">
-          {{ (record as OssProviderBucketDTO).priority ?? '-' }}
-        </template>
-        <template v-if="column.key === 'alcType'">
-          <Tag :color="record.alcType === 'PUBLIC' ? 'blue' : 'default'">
-            {{ alcTypeText(record.alcType) }}
-          </Tag>
-        </template>
-        <template v-if="column.key === 'limitFileSize'">
-          {{ fileSizeText(record.limitFileSize) }}
-        </template>
-        <template v-if="column.key === 'features'">
-          <Tag v-if="record.features?.includes('DEFAULT')" color="blue">默认桶</Tag>
-          <span v-else>-</span>
-        </template>
-        <template v-if="column.key === 'status'">
-          <Tag :color="record.status === 'ENABLE' ? 'success' : 'error'">
-            {{ statusText(record.status) }}
-          </Tag>
-        </template>
-        <template v-if="column.key === 'createTime'">
-          {{ formatDateTime(record.createTime) }}
-        </template>
-        <template v-if="column.key === 'modifyTime'">
-          {{ formatDateTime(record.modifyTime) }}
-        </template>
-        <template v-if="column.key === 'operation'">
-          <Space>
-            <Button size="small" type="link" @click="openDetail(record as OssProviderBucketDTO)">
-              详情
-            </Button>
-            <Button size="small" type="link" @click="openEdit(record as OssProviderBucketDTO)">
-              修改
-            </Button>
-          </Space>
-        </template>
+        <Button @click="loadData">刷新</Button>
       </template>
-    </Table>
+
+      <Table
+        :columns="columns"
+        :data-source="records"
+        :loading="loading"
+        :pagination="{
+          current: pager.current,
+          pageSize: pager.pageSize,
+          showSizeChanger: true,
+          showTotal: (t: number) => `共 ${t} 条`,
+          total,
+        }"
+        :scroll="{ x: 1520 }"
+        row-key="id"
+        @change="handleTableChange"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'priority'">
+            {{ (record as OssProviderBucketDTO).priority ?? '-' }}
+          </template>
+          <template v-if="column.key === 'alcType'">
+            <Tag :color="record.alcType === 'PUBLIC' ? 'blue' : 'default'">
+              {{ alcTypeText(record.alcType) }}
+            </Tag>
+          </template>
+          <template v-if="column.key === 'limitFileSize'">
+            {{ fileSizeText(record.limitFileSize) }}
+          </template>
+          <template v-if="column.key === 'features'">
+            <Tag v-if="record.features?.includes('DEFAULT')" color="blue">默认桶</Tag>
+            <span v-else>-</span>
+          </template>
+          <template v-if="column.key === 'status'">
+            <Tag :color="record.status === 'ENABLE' ? 'success' : 'error'">
+              {{ statusText(record.status) }}
+            </Tag>
+          </template>
+          <template v-if="column.key === 'createTime'">
+            {{ formatDateTime(record.createTime) }}
+          </template>
+          <template v-if="column.key === 'modifyTime'">
+            {{ formatDateTime(record.modifyTime) }}
+          </template>
+          <template v-if="column.key === 'operation'">
+            <Space>
+              <Button size="small" type="link" @click="openDetail(record as OssProviderBucketDTO)">
+                详情
+              </Button>
+              <Button size="small" type="link" @click="openEdit(record as OssProviderBucketDTO)">
+                修改
+              </Button>
+            </Space>
+          </template>
+        </template>
+      </Table>
+    </TableCard>
   </div>
 
   <!-- 详情抽屉 -->

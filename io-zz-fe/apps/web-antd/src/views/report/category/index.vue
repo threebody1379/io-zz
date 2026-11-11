@@ -13,7 +13,6 @@ import { Page } from '@vben/common-ui';
 
 import {
   Button,
-  Card,
   Drawer,
   Form,
   Input,
@@ -27,6 +26,8 @@ import {
   getReportCategoryStatusOptions,
   getReportCategoryTreeApi,
 } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 
 import CategoryDetail from './detail.vue';
 import CategoryUpsert from './upsert.vue';
@@ -141,7 +142,7 @@ const filteredTreeData = computed<ReportCategoryTreeNode[]>(() => {
   return filter(records.value);
 });
 
-/** 查询（本地过滤，无需额外请求） */
+/** 查询（本地过滤，无需额外请求；保留空实现供 QueryCard 事件绑定） */
 function handleSearch() {}
 
 /** 重置 */
@@ -224,44 +225,37 @@ onMounted(async () => {
 
 <template>
   <Page>
-    <Card>
-      <!-- 查询区 -->
-      <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
-        <Form.Item label="分类名称" name="name">
-          <Input
-            v-model:value="queryForm.name"
-            allow-clear
-            class="w-56"
-            placeholder="请输入分类名称"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="状态" name="status">
-          <Select
-            v-model:value="queryForm.status"
-            allow-clear
-            class="w-40"
-            placeholder="请选择状态"
-            :options="statusOptions"
-          />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
-
-      <!-- 表头说明与新增 -->
-      <div class="mb-3 flex items-center justify-between border-t border-muted pt-3">
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <template #tip>
         <span class="text-xs text-muted-foreground">
           报表分类为运行时动态维护的树形数据，报表定义引用分类归属业务分组；支持多级分类
         </span>
-        <Button type="primary" @click="openCreate">新增分类</Button>
-      </div>
+      </template>
+      <Form.Item label="分类名称" name="name">
+        <Input
+          v-model:value="queryForm.name"
+          allow-clear
+          class="w-56"
+          placeholder="请输入分类名称"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="状态" name="status">
+        <Select
+          v-model:value="queryForm.status"
+          allow-clear
+          class="w-40"
+          placeholder="请选择状态"
+          :options="statusOptions"
+        />
+      </Form.Item>
+    </QueryCard>
 
-      <!-- 树形表格（不分页） -->
+    <TableCard>
+      <template #actions>
+        <Button type="primary" @click="openCreate">新增分类</Button>
+      </template>
+
       <Table
         :columns="columns"
         :data-source="filteredTreeData"
@@ -269,7 +263,6 @@ onMounted(async () => {
         :loading="loading"
         :pagination="false"
         row-key="id"
-        size="small"
         @expanded-rows-change="handleExpandedRowsChange"
       >
         <template #bodyCell="{ column, record }">
@@ -311,7 +304,7 @@ onMounted(async () => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <!-- 详情抽屉 -->
     <Drawer

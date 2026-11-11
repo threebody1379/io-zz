@@ -9,7 +9,6 @@ import { Page } from '@vben/common-ui';
 
 import {
   Button,
-  Card,
   Drawer,
   Dropdown,
   Form,
@@ -26,6 +25,8 @@ import {
   getRoleStatusOptions,
   getRoleTreeApi,
 } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 
 import RoleDetail from './detail.vue';
 import RolePermission from './permission.vue';
@@ -276,39 +277,31 @@ onMounted(async () => {
 
 <template>
   <Page>
-    <Card>
-      <!-- 查询区 -->
-      <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
-        <Form.Item label="角色名称" name="name">
-          <Input
-            v-model:value="queryForm.name"
-            allow-clear
-            class="w-56"
-            placeholder="请输入角色名称"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="状态" name="status">
-          <Select
-            v-model:value="queryForm.status"
-            :allow-clear="true"
-            :options="statusOptions"
-            class="w-40"
-            placeholder="请选择状态"
-          />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <Form.Item label="角色名称" name="name">
+        <Input
+          v-model:value="queryForm.name"
+          allow-clear
+          class="w-56"
+          placeholder="请输入角色名称"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="状态" name="status">
+        <Select
+          v-model:value="queryForm.status"
+          :allow-clear="true"
+          :options="statusOptions"
+          class="w-40"
+          placeholder="请选择状态"
+        />
+      </Form.Item>
+    </QueryCard>
 
-      <!-- 表头新增 -->
-      <div class="mb-3 flex justify-end">
+    <TableCard>
+      <template #actions>
         <Button type="primary" @click="openCreate">新增角色</Button>
-      </div>
+      </template>
 
       <!-- 树形表格（不分页） -->
       <Table
@@ -318,7 +311,6 @@ onMounted(async () => {
         :loading="loading"
         :pagination="false"
         row-key="id"
-        size="small"
         @expanded-rows-change="handleExpandedRowsChange"
       >
         <template #bodyCell="{ column, record }">
@@ -368,7 +360,7 @@ onMounted(async () => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <!-- 详情抽屉 -->
     <Drawer

@@ -15,7 +15,6 @@ import { Page } from '@vben/common-ui';
 
 import {
   Button,
-  Card,
   Drawer,
   Form,
   Input,
@@ -34,6 +33,8 @@ import {
   getSessionStatusOptions,
   upsertSessionApi,
 } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
 import SessionDetail from './detail.vue';
@@ -187,53 +188,46 @@ onMounted(() => {
 
 <template>
   <Page>
-    <Card>
-      <!-- 查询区 -->
-      <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
-        <Form.Item label="用户名" name="usernameLike">
-          <Input
-            v-model:value="queryForm.usernameLike"
-            allow-clear
-            class="w-48"
-            placeholder="请输入用户名"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="应用名称" name="appNameLike">
-          <Input
-            v-model:value="queryForm.appNameLike"
-            allow-clear
-            class="w-48"
-            placeholder="请输入应用名称"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="登录方式" name="loginType">
-          <Select
-            v-model:value="queryForm.loginType"
-            allow-clear
-            class="w-44"
-            placeholder="请选择登录方式"
-            :options="loginTypeOptions.map((item) => ({ label: item.name, value: item.code }))"
-          />
-        </Form.Item>
-        <Form.Item label="状态" name="status">
-          <Select
-            v-model:value="queryForm.status"
-            allow-clear
-            class="w-36"
-            placeholder="请选择状态"
-            :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
-          />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <Form.Item label="用户名" name="usernameLike">
+        <Input
+          v-model:value="queryForm.usernameLike"
+          allow-clear
+          class="w-48"
+          placeholder="请输入用户名"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="应用名称" name="appNameLike">
+        <Input
+          v-model:value="queryForm.appNameLike"
+          allow-clear
+          class="w-48"
+          placeholder="请输入应用名称"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="登录方式" name="loginType">
+        <Select
+          v-model:value="queryForm.loginType"
+          allow-clear
+          class="w-44"
+          placeholder="请选择登录方式"
+          :options="loginTypeOptions.map((item) => ({ label: item.name, value: item.code }))"
+        />
+      </Form.Item>
+      <Form.Item label="状态" name="status">
+        <Select
+          v-model:value="queryForm.status"
+          allow-clear
+          class="w-36"
+          placeholder="请选择状态"
+          :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
+        />
+      </Form.Item>
+    </QueryCard>
 
+    <TableCard>
       <!-- 数据表格 -->
       <Table
         :columns="columns"
@@ -290,7 +284,7 @@ onMounted(() => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <!-- 详情抽屉 -->
     <Drawer

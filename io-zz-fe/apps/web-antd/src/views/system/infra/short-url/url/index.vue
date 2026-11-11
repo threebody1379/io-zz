@@ -24,6 +24,8 @@ import {
   getShortUrlPageApi,
   getShortUrlRuleOptions,
 } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
 import ShortUrlDetail from './detail.vue';
@@ -223,45 +225,37 @@ onMounted(() => {
       </div>
     </Card>
 
-    <Card>
-      <!-- 查询区 -->
-      <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
-        <Form.Item label="规则" name="ruleCode">
-          <Select
-            v-model:value="queryForm.ruleCode"
-            allow-clear
-            class="w-56"
-            placeholder="请选择规则"
-            :options="ruleOptions.map((item) => ({ label: item.name, value: item.code }))"
-          />
-        </Form.Item>
-        <Form.Item label="原始路径" name="path">
-          <Input
-            v-model:value="queryForm.path"
-            allow-clear
-            class="w-72"
-            placeholder="原始路径模糊匹配"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="短码" name="shortCode">
-          <Input
-            v-model:value="queryForm.shortCode"
-            allow-clear
-            class="w-48"
-            placeholder="短码精确匹配"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <Form.Item label="规则" name="ruleCode">
+        <Select
+          v-model:value="queryForm.ruleCode"
+          allow-clear
+          class="w-56"
+          placeholder="请选择规则"
+          :options="ruleOptions.map((item) => ({ label: item.name, value: item.code }))"
+        />
+      </Form.Item>
+      <Form.Item label="原始路径" name="path">
+        <Input
+          v-model:value="queryForm.path"
+          allow-clear
+          class="w-72"
+          placeholder="原始路径模糊匹配"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="短码" name="shortCode">
+        <Input
+          v-model:value="queryForm.shortCode"
+          allow-clear
+          class="w-48"
+          placeholder="短码精确匹配"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+    </QueryCard>
 
-      <!-- 数据表格 -->
+    <TableCard>
       <Table
         :columns="columns"
         :data-source="records"
@@ -297,7 +291,7 @@ onMounted(() => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <!-- 详情抽屉 -->
     <Drawer

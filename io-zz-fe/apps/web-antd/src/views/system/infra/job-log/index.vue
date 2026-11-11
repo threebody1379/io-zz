@@ -7,9 +7,11 @@ import { onMounted, reactive, ref } from 'vue';
 
 import { Page } from '@vben/common-ui';
 
-import { Button, Card, Drawer, Form, Input, Select, Space, Table, Tag } from 'ant-design-vue';
+import { Button, Drawer, Form, Input, Select, Space, Table, Tag } from 'ant-design-vue';
 
 import { getJobLogPageApi } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
 import JobLogDetail from './detail.vue';
@@ -37,14 +39,13 @@ const statusOptions: { label: string; value: JobRunStatus }[] = [
 
 /** 状态 Tag 颜色 */
 function statusColor(status?: JobRunStatus) {
-  switch (status) {
-    case 'SUCCESS':
-      return 'success';
-    case 'FAIL':
-      return 'error';
-    default:
-      return 'default';
+  if (status === 'SUCCESS') {
+    return 'success';
   }
+  if (status === 'FAIL') {
+    return 'error';
+  }
+  return 'default';
 }
 
 /** 状态中文文案 */
@@ -113,36 +114,29 @@ onMounted(() => {
 
 <template>
   <Page>
-    <Card>
-      <!-- 查询区 -->
-      <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
-        <Form.Item label="任务名称" name="nameLike">
-          <Input
-            v-model:value="queryForm.nameLike"
-            allow-clear
-            class="w-48"
-            placeholder="请输入任务名称"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="执行状态" name="status">
-          <Select
-            v-model:value="queryForm.status"
-            allow-clear
-            class="w-40"
-            placeholder="执行状态"
-            :options="statusOptions"
-            @change="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <Form.Item label="任务名称" name="nameLike">
+        <Input
+          v-model:value="queryForm.nameLike"
+          allow-clear
+          class="w-48"
+          placeholder="请输入任务名称"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="执行状态" name="status">
+        <Select
+          v-model:value="queryForm.status"
+          allow-clear
+          class="w-40"
+          placeholder="执行状态"
+          :options="statusOptions"
+          @change="handleSearch"
+        />
+      </Form.Item>
+    </QueryCard>
 
+    <TableCard>
       <!-- 数据表格 -->
       <Table
         :columns="columns"
@@ -188,7 +182,7 @@ onMounted(() => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <!-- 详情抽屉 -->
     <Drawer v-model:open="detailOpen" placement="right" title="任务运行日志详情" width="820px">

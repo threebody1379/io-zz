@@ -7,9 +7,11 @@ import { onMounted, reactive, ref } from 'vue';
 
 import { Page } from '@vben/common-ui';
 
-import { Button, Card, Drawer, Form, Input, Space, Table } from 'ant-design-vue';
+import { Button, Drawer, Form, Input, Space, Table } from 'ant-design-vue';
 
 import { getOplogPageApi } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
 import OplogDetail from './detail.vue';
@@ -103,44 +105,37 @@ onMounted(() => {
 
 <template>
   <Page>
-    <Card>
-      <!-- 查询区 -->
-      <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
-        <Form.Item label="操作名称" name="nameLike">
-          <Input
-            v-model:value="queryForm.nameLike"
-            allow-clear
-            class="w-48"
-            placeholder="请输入操作名称"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="来源服务" name="serverName">
-          <Input
-            v-model:value="queryForm.serverName"
-            allow-clear
-            class="w-44"
-            placeholder="来源服务"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="链路 ID" name="traceId">
-          <Input
-            v-model:value="queryForm.traceId"
-            allow-clear
-            class="w-56"
-            placeholder="traceId"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <Form.Item label="操作名称" name="nameLike">
+        <Input
+          v-model:value="queryForm.nameLike"
+          allow-clear
+          class="w-48"
+          placeholder="请输入操作名称"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="来源服务" name="serverName">
+        <Input
+          v-model:value="queryForm.serverName"
+          allow-clear
+          class="w-44"
+          placeholder="来源服务"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="链路 ID" name="traceId">
+        <Input
+          v-model:value="queryForm.traceId"
+          allow-clear
+          class="w-56"
+          placeholder="traceId"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+    </QueryCard>
 
+    <TableCard>
       <!-- 数据表格 -->
       <Table
         :columns="columns"
@@ -186,7 +181,7 @@ onMounted(() => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <!-- 详情抽屉 -->
     <Drawer v-model:open="detailOpen" placement="right" title="操作日志详情" width="720px">

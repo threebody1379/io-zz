@@ -12,7 +12,7 @@ import { onMounted, reactive, ref } from 'vue';
 
 import { Page } from '@vben/common-ui';
 
-import { Button, Card, Form, Input, message, Select, Space, Table, Tag } from 'ant-design-vue';
+import { Button, Form, Input, message, Select, Table, Tag } from 'ant-design-vue';
 
 import {
   DTS_TASK_STATUS_OPTIONS,
@@ -23,6 +23,8 @@ import {
   getDtsTaskPageApi,
   getOssUrlsApi,
 } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
 const queryForm = reactive<{
@@ -162,46 +164,39 @@ onMounted(() => {
 
 <template>
   <Page>
-    <Card>
-      <!-- 查询区 -->
-      <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
-        <Form.Item label="文件名" name="nameLike">
-          <Input
-            v-model:value="queryForm.nameLike"
-            allow-clear
-            class="w-48"
-            placeholder="请输入文件名"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="类型" name="type">
-          <Select
-            v-model:value="queryForm.type"
-            allow-clear
-            class="w-32"
-            placeholder="任务类型"
-            :options="DTS_TASK_TYPE_OPTIONS"
-            @change="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="状态" name="status">
-          <Select
-            v-model:value="queryForm.status"
-            allow-clear
-            class="w-32"
-            placeholder="任务状态"
-            :options="DTS_TASK_STATUS_OPTIONS"
-            @change="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <Form.Item label="文件名" name="nameLike">
+        <Input
+          v-model:value="queryForm.nameLike"
+          allow-clear
+          class="w-48"
+          placeholder="请输入文件名"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="类型" name="type">
+        <Select
+          v-model:value="queryForm.type"
+          allow-clear
+          class="w-32"
+          placeholder="任务类型"
+          :options="DTS_TASK_TYPE_OPTIONS"
+          @change="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="状态" name="status">
+        <Select
+          v-model:value="queryForm.status"
+          allow-clear
+          class="w-32"
+          placeholder="任务状态"
+          :options="DTS_TASK_STATUS_OPTIONS"
+          @change="handleSearch"
+        />
+      </Form.Item>
+    </QueryCard>
 
+    <TableCard>
       <!-- 数据表格 -->
       <Table
         :columns="columns"
@@ -268,6 +263,6 @@ onMounted(() => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
   </Page>
 </template>

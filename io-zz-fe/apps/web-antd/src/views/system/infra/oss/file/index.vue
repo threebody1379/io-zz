@@ -16,7 +16,6 @@ import { Page } from '@vben/common-ui';
 
 import {
   Button,
-  Card,
   Drawer,
   Form,
   Input,
@@ -35,6 +34,8 @@ import {
   getOssProviderTypeOptions,
   getOssUrlsApi,
 } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
 import OssFileDetail from './detail.vue';
@@ -305,77 +306,68 @@ onMounted(() => {
 
 <template>
   <Page>
-    <Card>
-      <!-- 查询区 -->
-      <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
-        <Form.Item label="文件名" name="nameLike">
-          <Input
-            v-model:value="queryForm.nameLike"
-            allow-clear
-            class="w-44"
-            placeholder="请输入文件名"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="文件分类" name="fileType">
-          <Select
-            v-model:value="queryForm.fileType"
-            allow-clear
-            class="w-36"
-            placeholder="请选择分类"
-            :options="fileTypeOptions.map((item) => ({ label: item.name, value: item.code }))"
-          />
-        </Form.Item>
-        <Form.Item label="所属服务商" name="providerId">
-          <Select
-            v-model:value="queryForm.providerId"
-            allow-clear
-            class="w-44"
-            placeholder="请选择服务商"
-            :options="providerOptions.map((item) => ({ label: providerLabel(item.id), value: item.id }))"
-          />
-        </Form.Item>
-        <Form.Item label="所属桶" name="bucketId">
-          <Select
-            v-model:value="queryForm.bucketId"
-            allow-clear
-            class="w-40"
-            placeholder="请选择桶"
-            :options="bucketOptions"
-          />
-        </Form.Item>
-        <Form.Item label="业务类型" name="bizType">
-          <Input
-            v-model:value="queryForm.bizType"
-            allow-clear
-            class="w-36"
-            placeholder="如 avatar"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="业务单号" name="bizNo">
-          <Input
-            v-model:value="queryForm.bizNo"
-            allow-clear
-            class="w-40"
-            placeholder="请输入业务单号"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <Form.Item label="文件名" name="nameLike">
+        <Input
+          v-model:value="queryForm.nameLike"
+          allow-clear
+          class="w-44"
+          placeholder="请输入文件名"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="文件分类" name="fileType">
+        <Select
+          v-model:value="queryForm.fileType"
+          allow-clear
+          class="w-36"
+          placeholder="请选择分类"
+          :options="fileTypeOptions.map((item) => ({ label: item.name, value: item.code }))"
+        />
+      </Form.Item>
+      <Form.Item label="所属服务商" name="providerId">
+        <Select
+          v-model:value="queryForm.providerId"
+          allow-clear
+          class="w-44"
+          placeholder="请选择服务商"
+          :options="providerOptions.map((item) => ({ label: providerLabel(item.id), value: item.id }))"
+        />
+      </Form.Item>
+      <Form.Item label="所属桶" name="bucketId">
+        <Select
+          v-model:value="queryForm.bucketId"
+          allow-clear
+          class="w-40"
+          placeholder="请选择桶"
+          :options="bucketOptions"
+        />
+      </Form.Item>
+      <Form.Item label="业务类型" name="bizType">
+        <Input
+          v-model:value="queryForm.bizType"
+          allow-clear
+          class="w-36"
+          placeholder="如 avatar"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="业务单号" name="bizNo">
+        <Input
+          v-model:value="queryForm.bizNo"
+          allow-clear
+          class="w-40"
+          placeholder="请输入业务单号"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+    </QueryCard>
 
-      <!-- 表头上传 -->
-      <div class="mb-3 flex justify-end">
+    <TableCard>
+      <template #actions>
         <Button type="primary" @click="openUpload">上传文件</Button>
-      </div>
+      </template>
 
-      <!-- 数据表格 -->
       <Table
         :columns="columns"
         :data-source="records"
@@ -429,7 +421,7 @@ onMounted(() => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <!-- 详情抽屉 -->
     <Drawer
@@ -459,6 +451,5 @@ onMounted(() => {
         </Space>
       </template>
     </Drawer>
-
-  </Page>
+</Page>
 </template>
