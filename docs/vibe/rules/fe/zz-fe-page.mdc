@@ -62,6 +62,16 @@ provider:
 
 - slots：`actions`（表格左上角按钮组）、`extra`（右上角信息）、默认（表格本体）；两个具名插槽都为空时不渲染顶部操作行。
 - 页面对齐与间距由组件内 `mb-3` 处理，页面**不要再手写** `<div class="mb-3 flex justify-end">`、`border-t border-muted pt-3` 一类操作行。
+- **异步导出按钮放 `#actions`，统一用 `#/components/async-export/AsyncExportButton.vue`**：页面只传 `submit`（调后端「提交即返回」的导出接口），`loading`、成功文案「导出任务已提交，请稍后到下载中心查看」与「去下载中心」跳转均由组件承担；不要自写 `exporting` ref + `message.success`，也不要把表格预览的 `limitSize` 透给导出接口。
+
+```vue
+<TableCard>
+  <template #actions>
+    <AsyncExportButton :submit="submitExport" />
+    <Button type="primary" @click="openCreate">新增xxx</Button>
+  </template>
+</TableCard>
+```
 
 ### 改造口径
 

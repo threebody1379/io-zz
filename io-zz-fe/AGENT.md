@@ -32,7 +32,8 @@ src/views/system/uc/<domain>/
   detail.vue           # 详情抽屉内容组件（接收 :id prop，自加载详情）
   upsert.vue           # 新增/修改表单抽屉内容组件（emit cancel/success）
   (role 域另有) permission.vue / scope.vue / basic-info.vue   # 授权等子抽屉
-src/components/         # 通用组件目录：需要上传/裁剪等通用能力时先查这里，已有则复用
+src/components/         # 通用组件目录：需要上传/裁剪/异步导出等通用能力时先查这里，已有则复用
+  async-export/AsyncExportButton.vue # 异步导出按钮（提交后台任务 + 统一提示 + 跳转下载中心）
   list-page/QueryCard.vue          # 列表页查询卡片（条件 + 查询/重置/更多 + #tip）
   list-page/TableCard.vue          # 列表页表格卡片（#actions 左上角按钮、#extra 右侧信息）
   uploader/BackendUploader.vue     # 通用文件上传（OSS，支持多选）
@@ -43,7 +44,7 @@ src/utils/
 ```
 
 - 页面 import 一律从 `#/api` 顶层取类型与函数（barrel 已聚合），**不要**跨模块目录深层相对 import；通用组件从 `#/components/...` 引入。
-- **通用组件先查 `src/components/`**：列表页一律复用 `list-page/QueryCard.vue` + `list-page/TableCard.vue`（见 §3.1）；需要上传/裁剪等通用能力时优先复用 `uploader/BackendUploader.vue`（通用文件）/ `uploader/CropBackendUploader.vue`（图片，`crop-aspect-ratio` 必填，`@success` 回传 `OssUploadResp`），不要再自写或引第三方；表单图片字段的标准用法（预览 + 按钮开 Modal 装载上传组件、`previewUrl || url` 回填表单）参照 `views/_core/profile/base-setting.vue`、`views/agent/agent/dsl/upsert.vue`、`views/ecs/goods/brand/upsert.vue`。
+- **通用组件先查 `src/components/`**：列表页一律复用 `list-page/QueryCard.vue` + `list-page/TableCard.vue`（见 §3.1）；**异步导出（提交后台任务 → 生成文件 → 下载中心取件）一律复用 `async-export/AsyncExportButton.vue`**（见 §3.1 与 §7）；需要上传/裁剪等通用能力时优先复用 `uploader/BackendUploader.vue`（通用文件）/ `uploader/CropBackendUploader.vue`（图片，`crop-aspect-ratio` 必填，`@success` 回传 `OssUploadResp`），不要再自写或引第三方；表单图片字段的标准用法（预览 + 按钮开 Modal 装载上传组件、`previewUrl || url` 回填表单）参照 `views/_core/profile/base-setting.vue`、`views/agent/agent/dsl/upsert.vue`、`views/ecs/goods/brand/upsert.vue`。
 - API 文件以「模块」为粒度：类型、web-options 字典、查询/详情/保存函数集中在一个 `<domain>.ts`，文件顶部用大段 `/** */` 记录后端契约要点。
 
 ## 3. 页面形态（index.vue）
@@ -79,6 +80,22 @@ src/utils/
 - 表格级按钮统一放 `TableCard` 的 `#actions`，右侧信息放 `#extra`；页面不再手写 `<div class="mb-3 flex justify-end">` 或 `border-t border-muted pt-3` 操作行。
 - 参照实现：`views/ecs/**/index.vue`（member / goods / pay）、`views/report/**/index.vue`（designer / dataset / datasource / category），以及 `views/flow/**`、`views/agent/**`、`views/system/{uc,infra}/**` 下各列表页（均已按此布局改造）。
 - 表格不设 `size`（默认尺寸，树表同样）；行内 `Button size="small"` 保留。同一页面若有「嵌入抽屉」分支（`embedded`），该分支也用 `QueryCard` + `TableCard`，不要保留单 `Card` 旧写法。
+- **异步导出统一用 `#/components/async-export/AsyncExportButton.vue`**：页面只提供 `submit`（调后端「提交即返回」的导出接口），组件负责 `loading` 防重复提交、统一成功文案「导出任务已提交，请稍后到下载中心查看」以及提示内的「去下载中心」跳转（`/system/infra/dts-task`）。页面**不要**再自写 `exporting` ref + `message.success`；导出取数上限由服务端决定，**不要**把表格预览的 `limitSize`（如 100）透给导出接口。
+
+```vue
+<TableCard>
+  <template #actions>
+    <AsyncExportButton :submit="submitExport" />   <!-- 默认文案「导出」，可选 text/type/size/disabled -->
+  </template>
+</TableCard>
+```
+
+```ts
+/** 页面侧只做「提交任务」这一件事 */
+function submitExport() {
+  return exportXxxAsyncApi({ ...buildFilterParams() });
+}
+```
 
 ### 3.2 左右分栏页（user）
 
@@ -228,6 +245,7 @@ src/utils/
 - 详情：不用表格线框样式（Descriptions），用 §4 的分组色条 + 分隔线 + 信息块网格。
 - 详情/表单均不展示 ID、租户等内部编号；系统审计字段只保留 创建人/创建时间/修改人/修改时间。
 - 行内操作：`Button size="small" type="link"`，多入口时用 `Space size="small"` 平铺。
+- 异步导出：一律复用 `#/components/async-export/AsyncExportButton.vue`（`submit` 传提交函数即可），文案与「去下载中心」跳转由组件统一处理，禁止页面内各自实现提示（详见 §3.1）。
 - 参照文件优先级：需要新写同风格页面时，先看同模块已有实现——列表布局 `ecs/**/index.vue`、`report/**/index.vue`、`flow/**/index.vue`、`agent/**/index.vue`、`system/infra/**/index.vue`；简单列表 `post/index.vue`、双栏 `user/index.vue`、树表多抽屉 `role/index.vue`、详情 `role/detail.vue`、表单 `post/upsert.vue` 与 `user/upsert.vue`。
 
 ---

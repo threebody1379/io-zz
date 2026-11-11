@@ -20,7 +20,6 @@ import {
   Drawer,
   Form,
   Input,
-  message,
   Select,
   Space,
   Table,
@@ -35,6 +34,7 @@ import {
   getReportDatasetListApi,
   getReportDefPageApi,
 } from '#/api';
+import AsyncExportButton from '#/components/async-export/AsyncExportButton.vue';
 import QueryCard from '#/components/list-page/QueryCard.vue';
 import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
@@ -132,8 +132,6 @@ const resultReportId = ref<number>();
 const resultTitle = ref('');
 /** 列表报表执行结果：仅用于抽屉顶部行数/耗时提示 */
 const reportResult = ref<ReportResult>();
-/** 导出提交中：避免重复点击产生多个 DTS 任务 */
-const exporting = ref(false);
 
 /** 数据集列表：表格列展示 + 新增报表时选择 */
 const datasets = ref<ReportDatasetDTO[]>([]);
@@ -290,21 +288,10 @@ function handleExecuted(result: ReportResult) {
 /**
  * 下载：把当前查看的报表提交为异步导出任务
  * @description 导出上限由服务端引擎配置决定（默认 1 万行），与表格预览的 100 行无关；
- * 文件生成完成后到「下载中心」查看进度并下载
+ * 提交后的提示与下载中心跳转由 AsyncExportButton 统一处理
  */
-async function handleExport() {
-  if (!resultReportId.value) {
-    return;
-  }
-  exporting.value = true;
-  try {
-    await exportReportAsyncApi({ id: resultReportId.value });
-    message.success('导出任务已提交，请稍后到下载中心查看');
-  } catch {
-    // 错误提示由请求层拦截器统一处理
-  } finally {
-    exporting.value = false;
-  }
+function submitExport() {
+  return exportReportAsyncApi({ id: resultReportId.value });
 }
 
 /** ---------- 大屏展示（全屏，渲染由 ReportViewer 内聚） ---------- */
@@ -532,15 +519,13 @@ onMounted(() => {
       width="80%"
     >
       <template #extra>
-        <Button
+        <AsyncExportButton
           :disabled="!resultReportId"
-          :loading="exporting"
+          :submit="submitExport"
           size="small"
+          text="下载 Excel"
           type="primary"
-          @click="handleExport"
-        >
-          下载 Excel
-        </Button>
+        />
       </template>
       <div v-if="reportResult" class="mb-2 text-xs text-muted-foreground">
         共 {{ reportResult.rowCount ?? 0 }} 行，耗时

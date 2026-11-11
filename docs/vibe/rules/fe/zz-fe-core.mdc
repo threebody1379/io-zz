@@ -8,7 +8,7 @@ provider:
 
 # 工程上下文与目录组织（核心铁律）
 
-> 证据来源：`io-zz-fe/AGENT.md` §1–§2、§7；`src/components/list-page/*.vue`、`src/components/uploader/*.vue` 及业务用法参照。
+> 证据来源：`io-zz-fe/AGENT.md` §1–§2、§7；`src/components/async-export/AsyncExportButton.vue`、`src/components/list-page/*.vue`、`src/components/uploader/*.vue` 及业务用法参照（`views/report/designer/index.vue`、`views/system/uc/user/index.vue`）。
 
 ## 工程上下文
 
@@ -30,6 +30,7 @@ provider:
 
 | 组件 | 用途 | 关键约定 |
 | --- | --- | --- |
+| `async-export/AsyncExportButton.vue` | **异步导出按钮**（提交后台任务 → 提示 → 跳下载中心） | props：`submit`（必填，调「提交即返回」的导出接口）、`text`（默认「导出」）、`type`/`size`/`disabled`，默认插槽可替代 `text`；组件内部做 `loading` 防重复、统一文案「导出任务已提交，请稍后到下载中心查看」+ 提示内「去下载中心」（`/system/infra/dts-task`）；页面不要再自写 `exporting` + `message.success` |
 | `list-page/QueryCard.vue` | **列表页查询卡片**（与表格卡片分离） | props：`model`、`visibleRows`（默认 2）；events：`search` / `reset`；条件项按控件自身宽度换行，超行自动「更多 / 收起」；`#tip` 放筛选提示 |
 | `list-page/TableCard.vue` | **列表页表格卡片** | `#actions` 放新增/批量删除等表格左上角按钮，`#extra` 放已选数量等右侧信息，默认插槽放表格；详见 `zz-fe-page.mdc` |
 | `uploader/BackendUploader.vue` | 通用文件上传（OSS `/infra/oss/file/upload`，支持多选） | props：`providerType/bucketAlias/bizType/bizNo/needPreviewUrl/allowNoBucket/multiple`；`@success` 回传 `OssUploadResp` |
@@ -37,6 +38,7 @@ provider:
 
 - 表单中的图片/文件字段标准用法（头像、Logo 等）：表单内放「预览 + 上传按钮」，点击打开 `Modal` 装载上传组件；`@success` 里取 `previewUrl || url` 回填表单字段，保存时随业务字段提交（不单独落库）。用法参照：`views/_core/profile/base-setting.vue`、`views/agent/agent/dsl/upsert.vue`、`views/ecs/goods/brand/upsert.vue`。
 - 未指定 OSS 桶时传 `allow-no-bucket`，目标由后端默认策略处理；`bizType` 仅作对象 key 前缀（如 `avatar` / `brand-logo` / `rag-document`），后端无白名单校验。
+- 异步导出（Excel/文件由后台生成、进度与下载统一在下载中心）**一律复用 `async-export/AsyncExportButton.vue`**，页面只传 `submit`；导出接口若为「提交即返回」，不要把表格预览的 `limitSize` 透给导出接口（取数上限由服务端决定）。
 - 新增通用组件时落到 `src/components/<分类>/`，并同步 `io-zz-fe/AGENT.md` §2 与本规则，避免复用方找不到。
 
 ## 导入与展示铁律

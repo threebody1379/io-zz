@@ -1,5 +1,6 @@
 package io.zz.report.def.service.impl;
 
+import com.alibaba.excel.support.ExcelTypeEnum;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -168,6 +169,7 @@ public class ReportDefServiceImpl extends ServiceImpl<ReportDefMapper, ReportDef
         Exporter exporter = exporterBuilder.build(ExportMeta.builder()
                 .scene("报表导出-" + reportName)
                 .filename(fileSafeName(reportName) + ".xlsx")
+                .type(ExcelTypeEnum.XLSX)
                 .appendTimeToFilename(true)
                 .metas(List.of(ExportSheetMeta.builder()
                         .sheetName(sheetName(reportName))

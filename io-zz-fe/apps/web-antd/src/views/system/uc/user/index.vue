@@ -43,6 +43,7 @@ import {
   inviteRegisterApi,
   upsertUserApi,
 } from '#/api';
+import AsyncExportButton from '#/components/async-export/AsyncExportButton.vue';
 import QueryCard from '#/components/list-page/QueryCard.vue';
 import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
@@ -221,28 +222,17 @@ async function loadUsers() {
 }
 
 /** ---------- 导出 ---------- */
-/** 导出提交中 */
-const exporting = ref(false);
-
 /**
  * 导出用户（Excel）
- * @description 沿用当前查询条件与机构范围，调用 POST /uc/user/export 下载文件流；
- * 导出为全量数据，不受分页影响
+ * @description 沿用当前查询条件与机构范围，调用 POST /uc/user/export/async 提交后台任务；
+ * 导出为全量数据，不受分页影响。提交后的提示与下载中心跳转由 AsyncExportButton 统一处理
  */
-async function handleExport() {
-  exporting.value = true;
-  try {
-    await exportUserApi({
-      ...buildFilterParams(),
-      needOrg: true,
-      needPosts: true,
-    });
-    message.success('请稍后到下载中心查看');
-  } catch {
-    // 错误提示由请求层拦截器统一处理
-  } finally {
-    exporting.value = false;
-  }
+function submitExport() {
+  return exportUserApi({
+    ...buildFilterParams(),
+    needOrg: true,
+    needPosts: true,
+  });
 }
 
 /** 查询 */
@@ -591,7 +581,7 @@ onMounted(() => {
 
         <TableCard>
           <template #actions>
-            <Button :loading="exporting" @click="handleExport">导出</Button>
+            <AsyncExportButton :submit="submitExport" />
             <Button :loading="inviting" @click="handleInviteRegister">
               邀请注册
             </Button>
