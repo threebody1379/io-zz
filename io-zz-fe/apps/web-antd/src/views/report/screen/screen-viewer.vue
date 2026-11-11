@@ -64,10 +64,12 @@ function rowsOf(datasetId?: number) {
 <template>
   <div
     ref="root"
+    data-screen-root
     class="relative h-full w-full overflow-hidden"
     :style="{ backgroundColor: config.background || '#0b1220' }"
   >
     <div
+      data-screen-content
       class="absolute origin-top-left"
       :style="{
         width: `${config.width}px`,

@@ -215,49 +215,60 @@ defineExpose({ detail, listResult, loading, reload: load });
 </script>
 
 <template>
-  <div class="h-full w-full overflow-hidden">
-    <Spin :spinning="loading">
-      <template v-if="error">
-        <div class="flex h-full items-center justify-center py-10">
-          <Empty :description="error" />
-        </div>
-      </template>
-
-      <template v-else-if="resolvedMode === 'SCREEN'">
-        <ScreenViewer
-          v-if="screenConfig"
-          :config="screenConfig"
-          :datasets="datasets"
-          :loading="loading"
-          :loading-keys="loadingKeys"
-          :rows-by-dataset="rowsByDataset"
-        />
-        <div v-else class="flex h-full items-center justify-center py-10">
-          <Empty v-if="!loading" description="暂无画布配置" />
-        </div>
-      </template>
-
-      <template v-else-if="columns.length > 0">
-        <Table
-          row-key="__key"
-          size="small"
-          :columns="columns"
-          :data-source="rows"
-          :pagination="{
-            pageSize: 20,
-            showSizeChanger: true,
-            showTotal: (total: number) => `共 ${total} 行`,
-          }"
-          :scroll="{ x: 'max-content' }"
-        />
-      </template>
-
-      <div v-else class="flex h-full items-center justify-center py-10">
-        <Empty
-          v-if="!loading"
-          description="暂无数据（请确认数据集 DSL 已配置且数据源可用）"
-        />
+  <div class="relative h-full w-full overflow-hidden">
+    <!--
+      内容区不能用 <Spin> 包裹：.ant-spin-nested-loading / .ant-spin-container 是 position:relative
+      且高度 auto，会截断外层确定的高度（fixed 全屏、h-[600px]），大屏 ScreenViewer 按 h-full
+      只能量到 0 高度而整块不可见；加载态改用下面绝对定位的遮罩层，不参与布局。
+    -->
+    <template v-if="error">
+      <div class="flex h-full items-center justify-center py-10">
+        <Empty :description="error" />
       </div>
-    </Spin>
+    </template>
+
+    <template v-else-if="resolvedMode === 'SCREEN'">
+      <!-- ScreenViewer 必须是「有确定高度」容器的直接子节点，等比缩放才量得到尺寸 -->
+      <ScreenViewer
+        v-if="screenConfig"
+        :config="screenConfig"
+        :datasets="datasets"
+        :loading-keys="loadingKeys"
+        :rows-by-dataset="rowsByDataset"
+      />
+      <div v-else class="flex h-full items-center justify-center py-10">
+        <Empty v-if="!loading" description="暂无画布配置" />
+      </div>
+    </template>
+
+    <template v-else-if="columns.length > 0">
+      <Table
+        row-key="__key"
+        size="small"
+        :columns="columns"
+        :data-source="rows"
+        :pagination="{
+          pageSize: 20,
+          showSizeChanger: true,
+          showTotal: (total: number) => `共 ${total} 行`,
+        }"
+        :scroll="{ x: 'max-content' }"
+      />
+    </template>
+
+    <div v-else class="flex h-full items-center justify-center py-10">
+      <Empty
+        v-if="!loading"
+        description="暂无数据（请确认数据集 DSL 已配置且数据源可用）"
+      />
+    </div>
+
+    <!-- 加载遮罩：浮在内容之上，不占用/不打断高度链 -->
+    <div
+      v-if="loading"
+      class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
+    >
+      <Spin />
+    </div>
   </div>
 </template>

@@ -14,6 +14,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { Page } from '@vben/common-ui';
+import { IconifyIcon } from '@vben/icons';
 
 import {
   Button,
@@ -24,8 +25,11 @@ import {
   Space,
   Table,
   Tag,
+  Tooltip,
   TreeSelect,
 } from 'ant-design-vue';
+import html2canvas from 'html2canvas';
+import { jsPDF } from 'jspdf';
 
 import {
   ENABLE_STATUS_OPTIONS,
@@ -306,6 +310,104 @@ function closeScreen() {
   screenTitle.value = '';
 }
 
+/** 大屏导出中：'' | 'image' | 'pdf'，避免重复点击 */
+const exporting = ref<'' | 'image' | 'pdf'>('');
+
+/**
+ * 将大屏内容元素（1920×1080 设计稿，当前被等比缩小铺满容器）临时还原为 1:1，
+ * 用 html2canvas 抓出高清位图；抓取完成后恢复缩放样式。
+ */
+async function captureScreenCanvas(): Promise<HTMLCanvasElement> {
+  const el = document.querySelector<HTMLElement>('[data-screen-content]');
+  if (!el) {
+    throw new Error('未找到大屏内容，请确认报表已渲染');
+  }
+  const parent = el.parentElement;
+  const prev = {
+    left: el.style.left,
+    top: el.style.top,
+    transform: el.style.transform,
+  };
+  const background = parent
+    ? getComputedStyle(parent).backgroundColor
+    : '#0b1220';
+  el.style.transform = 'scale(1)';
+  el.style.left = '0px';
+  el.style.top = '0px';
+  try {
+    return await html2canvas(el, {
+      backgroundColor: background,
+      height: el.offsetHeight,
+      logging: false,
+      scale: 1,
+      useCORS: true,
+      width: el.offsetWidth,
+    });
+  } finally {
+    el.style.left = prev.left;
+    el.style.top = prev.top;
+    el.style.transform = prev.transform;
+  }
+}
+
+function triggerDownload(href: string, fileName: string) {
+  const link = document.createElement('a');
+  link.download = fileName;
+  link.href = href;
+  link.style.display = 'none';
+  document.body.append(link);
+  link.click();
+  link.remove();
+}
+
+async function handleExportImage() {
+  if (exporting.value) {
+    return;
+  }
+  exporting.value = 'image';
+  try {
+    const canvas = await captureScreenCanvas();
+    await new Promise<void>((resolve) => {
+      canvas.toBlob((blob) => {
+        if (blob) {
+          const url = URL.createObjectURL(blob);
+          triggerDownload(url, `${screenTitle.value || '数据大屏'}.png`);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+        resolve();
+      }, 'image/png');
+    });
+  } catch (err) {
+    console.error('导出图片失败', err);
+  } finally {
+    exporting.value = '';
+  }
+}
+
+async function handleExportPdf() {
+  if (exporting.value) {
+    return;
+  }
+  exporting.value = 'pdf';
+  try {
+    const canvas = await captureScreenCanvas();
+    const imgData = canvas.toDataURL('image/png');
+    const width = canvas.width;
+    const height = canvas.height;
+    const pdf = new jsPDF({
+      format: [width, height],
+      orientation: width >= height ? 'landscape' : 'portrait',
+      unit: 'px',
+    });
+    pdf.addImage(imgData, 'PNG', 0, 0, width, height);
+    pdf.save(`${screenTitle.value || '数据大屏'}.pdf`);
+  } catch (err) {
+    console.error('导出 PDF 失败', err);
+  } finally {
+    exporting.value = '';
+  }
+}
+
 /**
  * 查看大屏：全屏容器内由 ReportViewer 解析画布配置、按 datasetId 并发取数，
  * 与设计器所见一致。
@@ -544,11 +646,57 @@ onMounted(() => {
     <!-- 大屏全屏展示：F11 全屏后即为上墙效果 -->
     <div v-if="screenOpen" class="fixed inset-0 z-[1000] bg-black">
       <ReportViewer v-if="screenOpen" :id="viewScreenId" mode="SCREEN" />
-      <div class="absolute top-4 right-4 z-10 flex items-center gap-2">
-        <span class="text-xs text-[#7d94b5]">{{ screenTitle }}</span>
-        <Button ghost size="small" type="primary" @click="closeScreen">
-          退出大屏
-        </Button>
+      <!-- 左侧竖排工具栏：退出 / 导出图片 / 导出 PDF（旋转 90°，避免遮挡画布内容） -->
+      <div
+        class="absolute left-3 top-1/2 z-10 flex -translate-y-1/2 flex-col items-center gap-2 rounded-full bg-[rgba(11,18,32,0.55)] px-1.5 py-2 backdrop-blur"
+      >
+        <Tooltip title="退出大屏" placement="right">
+          <Button
+            shape="circle"
+            ghost
+            size="small"
+            type="primary"
+            @click="closeScreen"
+          >
+            <template #icon>
+              <IconifyIcon icon="lucide:x" />
+            </template>
+          </Button>
+        </Tooltip>
+        <Tooltip title="导出图片" placement="right">
+          <Button
+            shape="circle"
+            ghost
+            size="small"
+            type="primary"
+            :loading="exporting === 'image'"
+            @click="handleExportImage"
+          >
+            <template #icon>
+              <IconifyIcon icon="lucide:image-down" />
+            </template>
+          </Button>
+        </Tooltip>
+        <Tooltip title="导出 PDF" placement="right">
+          <Button
+            shape="circle"
+            ghost
+            size="small"
+            type="primary"
+            :loading="exporting === 'pdf'"
+            @click="handleExportPdf"
+          >
+            <template #icon>
+              <IconifyIcon icon="lucide:file-down" />
+            </template>
+          </Button>
+        </Tooltip>
+        <span
+          class="my-1 text-sm text-[#dbeafe]"
+          style="writing-mode: vertical-rl"
+        >
+          {{ screenTitle }}
+        </span>
       </div>
     </div>
   </Page>
