@@ -16,6 +16,8 @@ import type { TableColumnsType } from 'ant-design-vue';
 import type { ReportLoader, ReportRef } from './types';
 
 import type {
+  ReportColumnCondition,
+  ReportColumnSummary,
   ReportDatasetDTO,
   ReportDefDTO,
   ReportListColumnConfig,
@@ -24,9 +26,15 @@ import type {
   ReportScreenConfig,
 } from '#/api';
 
-import { computed, ref, watch } from 'vue';
+import { computed, h, ref, watch } from 'vue';
 
-import { Empty, Spin, Table } from 'ant-design-vue';
+import {
+  Empty,
+  Spin,
+  Table,
+  TableSummaryCell,
+  TableSummaryRow,
+} from 'ant-design-vue';
 
 import ScreenViewer from '../screen/screen-viewer.vue';
 import { parseScreenConfig } from '../screen/types';
@@ -87,43 +95,329 @@ const resolvedMode = computed<ReportMode>(
   () => props.mode ?? detail.value?.mode ?? 'LIST',
 );
 
-/** 列表展示配置（report_def.view_config.columns） */
-function parseListColumns(raw?: string): ReportListColumnConfig[] {
+/** 列表展示配置（report_def.view_config）：列配置 + 分组小计 + 分页 */
+function parseListView(raw?: string) {
+  const empty = {
+    columns: [] as ReportListColumnConfig[],
+    groupByField: undefined as string | undefined,
+    pageSize: 20,
+  };
   if (!raw) {
-    return [];
+    return empty;
   }
   try {
-    const parsed = JSON.parse(raw) as { columns?: ReportListColumnConfig[] };
-    return Array.isArray(parsed.columns) ? parsed.columns : [];
+    const parsed = JSON.parse(raw) as {
+      columns?: ReportListColumnConfig[];
+      groupByField?: string;
+      pageSize?: number;
+    };
+    return {
+      columns: Array.isArray(parsed.columns) ? parsed.columns : [],
+      groupByField: parsed.groupByField,
+      pageSize: parsed.pageSize ?? 20,
+    };
   } catch {
-    return [];
+    return empty;
   }
 }
 
-/** 结果列 → 表格列：优先用列表展示配置里的显示名与列宽 */
+/** 解析后的列表展示配置（响应式） */
+const listViewConfig = computed(() => parseListView(detail.value?.viewConfig));
+
+/** 字段名(小写) → 列配置 */
+const configMap = computed(
+  () =>
+    new Map(
+      listViewConfig.value.columns.map((item) => [
+        item.field.toLowerCase(),
+        item,
+      ]),
+    ),
+);
+
+/** 分组小计字段（需在结果集中存在的维度列） */
+const groupByField = computed(() => {
+  const field = listViewConfig.value.groupByField;
+  if (!field || !configMap.value.has(field.toLowerCase())) {
+    return undefined;
+  }
+  return field;
+});
+
+/** 数值比较（排序用） */
+function compareValues(a: unknown, b: unknown): number {
+  if (a == null && b == null) return 0;
+  if (a == null) return -1;
+  if (b == null) return 1;
+  const na = Number(a);
+  const nb = Number(b);
+  if (Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
+  return String(a).localeCompare(String(b));
+}
+
+/** 生成列筛选选项（按列去重值，最多 50 项） */
+function buildFilters(field: string) {
+  const values = (listResult.value?.rows ?? [])
+    .map((r) => r[field])
+    .filter((v) => v !== null && v !== undefined && v !== '');
+  const uniq = [...new Set(values.map(String))].slice(0, 50);
+  return uniq.map((v) => ({ text: v, value: v }));
+}
+
+/** 聚合计算（合计 / 分组小计用） */
+function aggregate(values: unknown[], type: ReportColumnSummary): number {
+  const nums = values.map((v) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  });
+  switch (type) {
+    case 'sum':
+      return nums.reduce((a, b) => a + b, 0);
+    case 'avg':
+      return nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : 0;
+    case 'count':
+      return values.filter(
+        (v) => v !== null && v !== undefined && v !== '',
+      ).length;
+    case 'max':
+      return nums.length ? Math.max(...nums) : 0;
+    case 'min':
+      return nums.length ? Math.min(...nums) : 0;
+    default:
+      return 0;
+  }
+}
+
+/** 数值 / 总计格式化 */
+function formatNumber(value: unknown): string {
+  if (value == null || value === '') return '';
+  const n = Number(value);
+  if (!Number.isFinite(n)) return String(value);
+  return Number.isInteger(n) ? String(n) : n.toFixed(2);
+}
+
+/** 条件格式：命中第一条规则返回样式 */
+function matchCondition(
+  value: unknown,
+  conditions?: ReportColumnCondition[],
+): { background?: string; color?: string; text?: string } | undefined {
+  if (!conditions?.length) return undefined;
+  const str = value == null ? '' : String(value);
+  const num = Number(value);
+  for (const cond of conditions) {
+    const cv = cond.value;
+    const cvStr = cv == null ? '' : String(cv);
+    let hit = false;
+    switch (cond.op) {
+      case 'EQ':
+        hit = str === cvStr;
+        break;
+      case 'NE':
+        hit = str !== cvStr;
+        break;
+      case 'GT':
+        hit =
+          Number.isFinite(num) &&
+          Number.isFinite(Number(cv)) &&
+          num > Number(cv);
+        break;
+      case 'GE':
+        hit =
+          Number.isFinite(num) &&
+          Number.isFinite(Number(cv)) &&
+          num >= Number(cv);
+        break;
+      case 'LT':
+        hit =
+          Number.isFinite(num) &&
+          Number.isFinite(Number(cv)) &&
+          num < Number(cv);
+        break;
+      case 'LE':
+        hit =
+          Number.isFinite(num) &&
+          Number.isFinite(Number(cv)) &&
+          num <= Number(cv);
+        break;
+      case 'IN': {
+        const arr = Array.isArray(cv)
+          ? cv.map(String)
+          : cvStr.split(',').map((s) => s.trim()).filter(Boolean);
+        hit = arr.includes(str);
+        break;
+      }
+      case 'NOT_IN': {
+        const arr = Array.isArray(cv)
+          ? cv.map(String)
+          : cvStr.split(',').map((s) => s.trim()).filter(Boolean);
+        hit = !arr.includes(str);
+        break;
+      }
+      case 'BETWEEN': {
+        const arr = Array.isArray(cv)
+          ? cv.map(String)
+          : cvStr.split(',').map((s) => s.trim());
+        if (arr.length >= 2 && Number.isFinite(num)) {
+          hit = num >= Number(arr[0]) && num <= Number(arr[1]);
+        }
+        break;
+      }
+    }
+    if (hit) {
+      return {
+        background: cond.background,
+        color: cond.color,
+        text: cond.text,
+      };
+    }
+  }
+  return undefined;
+}
+
+/** 结果列 → 表格列：展示配置驱动排序 / 筛选 / 冻结 / 条件格式 */
 const columns = computed<TableColumnsType>(() => {
-  const configs = parseListColumns(detail.value?.viewConfig);
-  const configMap = new Map(
-    configs.map((item) => [item.field.toLowerCase(), item]),
-  );
+  const hasGroup = !!groupByField.value;
   return (listResult.value?.columns ?? []).map((column) => {
-    const config = configMap.get(column.name.toLowerCase());
-    return {
+    const config = configMap.value.get(column.name.toLowerCase());
+    const col: Record<string, unknown> = {
       dataIndex: column.name,
       ellipsis: true,
       key: column.name,
       title: config?.label || column.label || column.name,
       width: config?.width ?? 160,
     };
+    if (config?.fixed) {
+      col.fixed = config.fixed;
+    }
+    // 分组小计场景下禁用客户端排序，避免打乱分组
+    if (!hasGroup && config?.sortable) {
+      col.sorter = (a: Record<string, unknown>, b: Record<string, unknown>) =>
+        compareValues(a[column.name], b[column.name]);
+    }
+    if (config?.filterable) {
+      col.filters = buildFilters(column.name);
+      col.onFilter = (value: unknown, record: Record<string, unknown>) =>
+        String(record[column.name] ?? '') === String(value);
+    }
+    if (config?.conditions?.length) {
+      col.customRender = ({
+        text,
+        record,
+      }: {
+        text: unknown;
+        record: Record<string, unknown>;
+      }) => {
+        // 小计行：分组列显示「小计(组值)」，汇总列显示小计值，其余置空
+        if (record.__isSubtotal) {
+          if (
+            groupByField.value &&
+            column.name === groupByField.value &&
+            record.__groupLabel !== undefined
+          ) {
+            return h('span', {}, `小计 (${record.__groupLabel})`);
+          }
+          if (config.summary && config.summary !== 'none') {
+            return h(
+              'span',
+              { style: { fontWeight: '600' } },
+              formatNumber(record[column.name]),
+            );
+          }
+          return h('span', {}, '');
+        }
+        const m = matchCondition(text, config.conditions);
+        if (m) {
+          const style: Record<string, string> = {};
+          if (m.color) style.color = m.color;
+          if (m.background) style.background = m.background;
+          return h('span', { style }, m.text ?? text);
+        }
+        return h('span', {}, text == null ? '' : String(text));
+      };
+    }
+    return col as TableColumnsType[number];
   });
 });
 
-const rows = computed(() =>
+/** 原始结果行（带 __key） */
+const baseRows = computed(() =>
   (listResult.value?.rows ?? []).map((row, index) => ({
     __key: index,
     ...row,
   })),
 );
+
+/** 展示行：分组小计时按分组字段插入小计虚拟行 */
+const rows = computed(() => {
+  const base = baseRows.value;
+  const gf = groupByField.value;
+  if (!gf) {
+    return base;
+  }
+  const summaryCols = listViewConfig.value.columns.filter(
+    (c) => c.summary && c.summary !== 'none',
+  );
+  const groups = new Map<string, Record<string, unknown>[]>();
+  for (const row of base) {
+    const key = String(row[gf] ?? '');
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(row);
+  }
+  const out: Record<string, unknown>[] = [];
+  let idx = base.length;
+  for (const [key, items] of groups) {
+    out.push(...items);
+    const subtotal: Record<string, unknown> = {
+      __groupLabel: key,
+      __isSubtotal: true,
+      __key: `subtotal-${idx++}`,
+    };
+    for (const col of summaryCols) {
+      subtotal[col.field] = aggregate(
+        items.map((r) => r[col.field]),
+        col.summary!,
+      );
+    }
+    out.push(subtotal);
+  }
+  return out;
+});
+
+/** 是否存在合计列（决定是否渲染总计行） */
+const hasSummary = computed(() =>
+  listViewConfig.value.columns.some(
+    (c) => c.summary && c.summary !== 'none',
+  ),
+);
+
+/** 总计行单元格（与 columns 等长，保证对齐） */
+const summaryCells = computed(() => {
+  const cfg = listViewConfig.value;
+  const summaryCols = new Map(
+    cfg.columns
+      .filter((c) => c.summary && c.summary !== 'none')
+      .map((c) => [c.field, c]),
+  );
+  const rowData = listResult.value?.rows ?? [];
+  return cfg.columns.map((col, i) => {
+    if (i === 0) return { text: '总计' };
+    const sc = summaryCols.get(col.field);
+    if (sc) {
+      return {
+        text: formatNumber(
+          aggregate(
+            rowData.map((r) => r[col.field]),
+            sc.summary!,
+          ),
+        ),
+      };
+    }
+    return { text: '' };
+  });
+});
+
+/** 每页条数（列表展示配置） */
+const pageSize = computed(() => listViewConfig.value.pageSize ?? 20);
 
 function refOf(): ReportRef {
   return { code: props.code, id: props.id };
@@ -248,12 +542,29 @@ defineExpose({ detail, listResult, loading, reload: load });
         :columns="columns"
         :data-source="rows"
         :pagination="{
-          pageSize: 20,
+          pageSize,
+          showQuickJumper: true,
           showSizeChanger: true,
           showTotal: (total: number) => `共 ${total} 行`,
         }"
+        :row-class-name="
+          (record: Record<string, unknown>) =>
+            record.__isSubtotal ? 'report-subtotal-row' : ''
+        "
         :scroll="{ x: 'max-content' }"
-      />
+      >
+        <template v-if="hasSummary" #summary>
+          <TableSummaryRow>
+            <TableSummaryCell
+              v-for="(cell, i) in summaryCells"
+              :key="i"
+              :index="i"
+            >
+              {{ cell.text }}
+            </TableSummaryCell>
+          </TableSummaryRow>
+        </template>
+      </Table>
     </template>
 
     <div v-else class="flex h-full items-center justify-center py-10">
@@ -272,3 +583,10 @@ defineExpose({ detail, listResult, loading, reload: load });
     </div>
   </div>
 </template>
+
+<style scoped>
+:deep(.report-subtotal-row > td) {
+  background: rgb(250 250 250);
+  font-weight: 600;
+}
+</style>

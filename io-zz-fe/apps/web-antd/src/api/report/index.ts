@@ -577,7 +577,45 @@ export interface ReportScreenConfig {
   components: ReportScreenComponent[];
 }
 
-/** 列表展示配置（report_def.view_config，列表模式使用） */
+/** 列表列固定位置 */
+export type ReportColumnFixed = 'left' | 'right';
+
+/** 列表列合计方式（总计行 / 分组小计行对该列生效） */
+export type ReportColumnSummary =
+  | 'avg'
+  | 'count'
+  | 'max'
+  | 'min'
+  | 'none'
+  | 'sum';
+
+/** 条件格式比较操作符（与数据集 DSL 操作符对齐） */
+export type ReportConditionOp =
+  | 'BETWEEN'
+  | 'EQ'
+  | 'GE'
+  | 'GT'
+  | 'IN'
+  | 'LE'
+  | 'LT'
+  | 'NE'
+  | 'NOT_IN';
+
+/** 条件格式单条规则（阈值着色，按顺序命中第一条即生效） */
+export interface ReportColumnCondition {
+  /** 比较操作符 */
+  op: ReportConditionOp;
+  /** 比较值：BETWEEN 传 [起始, 结束]，IN/NOT_IN 传数组，其余标量 */
+  value?: unknown;
+  /** 命中时单元格文本颜色（CSS 颜色值） */
+  color?: string;
+  /** 命中时单元格背景色（CSS 颜色值） */
+  background?: string;
+  /** 命中时替代原值显示的文本（可选） */
+  text?: string;
+}
+
+/** 列表展示列配置（report_def.view_config，列表模式使用） */
 export interface ReportListColumnConfig {
   /** 结果列名（数据集输出别名） */
   field: string;
@@ -585,12 +623,26 @@ export interface ReportListColumnConfig {
   label?: string;
   /** 列宽 */
   width?: number;
+  /** 是否允许列头点击排序（客户端排序） */
+  sortable?: boolean;
+  /** 是否允许列头筛选（按列去重值，客户端筛选） */
+  filterable?: boolean;
+  /** 列固定位置（左右冻结） */
+  fixed?: ReportColumnFixed;
+  /** 合计方式：总计行与分组小计行对该列聚合，none 表示不参与合计 */
+  summary?: ReportColumnSummary;
+  /** 条件格式规则（阈值着色，按顺序命中第一条） */
+  conditions?: ReportColumnCondition[];
 }
 
 /** 列表展示配置 */
 export interface ReportListViewConfig {
   /** 列配置，为空时按数据集字段顺序展示 */
   columns?: ReportListColumnConfig[];
+  /** 分组小计字段（结果集中的维度列名）；设置后按该列值分组并在各组后插入小计行 */
+  groupByField?: string;
+  /** 分页每页条数（默认 20） */
+  pageSize?: number;
 }
 
 /** 统一报表查询 DSL（后端翻译为 SPL 或预览 SQL） */

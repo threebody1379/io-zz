@@ -11,6 +11,7 @@ import type {
   ReportDataSourceDTO,
   ReportDefDTO,
   ReportDefUpsertParams,
+  ReportListColumnConfig,
   ReportListViewConfig,
   ReportMode,
   ReportScreenConfig,
@@ -21,6 +22,7 @@ import { computed, reactive, ref } from 'vue';
 import { message } from 'ant-design-vue';
 
 import {
+  executeReportDatasetApi,
   getReportCategoryTreeApi,
   getReportDatasetListApi,
   getReportDataSourceListApi,
@@ -98,6 +100,16 @@ export function useReportForm(mode: ReportMode) {
   /** 列表报表必须有唯一主数据集；大屏报表的数据来自画布组件 */
   const isList = mode === 'LIST';
 
+  /**
+   * 列表报表列配置（对应 report_def.view_config）
+   * @description 选择数据集后按输出字段初始化，编辑时回填；保存时随基础信息一并提交。
+   */
+  const listConfig = reactive<ReportListViewConfig>({
+    columns: [],
+    groupByField: undefined,
+    pageSize: 20,
+  });
+
   const categoryTreeOptions = computed(() =>
     toCategoryOptions(categoryTree.value),
   );
@@ -136,6 +148,31 @@ export function useReportForm(mode: ReportMode) {
     form.status = 'ENABLE';
     form.priority = 0;
     screenInitial.value = undefined;
+    listConfig.columns = [];
+    listConfig.groupByField = undefined;
+    listConfig.pageSize = 20;
+  }
+
+  /** 解析列表展示配置（report_def.view_config）到列配置状态 */
+  function applyListConfig(raw?: string) {
+    if (!raw) {
+      listConfig.columns = [];
+      listConfig.groupByField = undefined;
+      listConfig.pageSize = 20;
+      return;
+    }
+    try {
+      const parsed = JSON.parse(raw) as ReportListViewConfig;
+      listConfig.columns = Array.isArray(parsed.columns)
+        ? parsed.columns
+        : [];
+      listConfig.groupByField = parsed.groupByField;
+      listConfig.pageSize = parsed.pageSize ?? 20;
+    } catch {
+      listConfig.columns = [];
+      listConfig.groupByField = undefined;
+      listConfig.pageSize = 20;
+    }
   }
 
   function applyDetail(detail: ReportDefDTO) {
@@ -150,7 +187,56 @@ export function useReportForm(mode: ReportMode) {
     form.priority = detail.priority ?? 0;
     if (mode === 'SCREEN') {
       screenInitial.value = parseScreenConfig(detail.viewConfig);
+    } else {
+      applyListConfig(detail.viewConfig);
     }
+  }
+
+  /**
+   * 从数据集输出字段初始化列配置
+   * @description 优先解析数据集 DSL 的 fields（无需执行、不依赖参数）；
+   * DSL 为空（手写 SPL）时退化为执行数据集取列元数据（limitSize=1）。
+   * 与现有列配置按 field 合并：保留已配置的显示名与增强项，新增字段追加、消失字段移除。
+   */
+  async function loadListColumns(datasetId?: number) {
+    const ds = datasets.value.find((item) => item.id === datasetId);
+    let fields: { field: string; label?: string }[] = [];
+    if (ds?.dsl) {
+      try {
+        const parsed = JSON.parse(ds.dsl) as { fields?: ReportListColumnConfig[] };
+        if (Array.isArray(parsed.fields)) {
+          fields = parsed.fields
+            .map((f) => ({
+              field: f.alias || f.column,
+              label: f.label || f.alias || f.column,
+            }))
+            .filter((f) => f.field);
+        }
+      } catch {
+        fields = [];
+      }
+    }
+    if (fields.length === 0 && datasetId) {
+      try {
+        const res = await executeReportDatasetApi({
+          id: datasetId,
+          limitSize: 1,
+        });
+        fields = (res.columns ?? []).map((c) => ({
+          field: c.name,
+          label: c.label || c.name,
+        }));
+      } catch {
+        fields = [];
+      }
+    }
+    const existing = new Map(listConfig.columns.map((c) => [c.field, c]));
+    listConfig.columns = fields.map((f) => {
+      const prev = existing.get(f.field);
+      return prev
+        ? { ...prev, field: f.field, label: prev.label ?? f.label }
+        : { field: f.field, label: f.label };
+    });
   }
 
   /**
@@ -164,6 +250,10 @@ export function useReportForm(mode: ReportMode) {
       reset();
       if (id !== undefined && Number.isInteger(id) && id > 0) {
         applyDetail(await getReportDefDetailApi(id));
+      }
+      // 列表报表按数据集输出字段初始化/补全列配置（编辑时回填后补全新字段）
+      if (isList) {
+        void loadListColumns(form.datasetId);
       }
     } catch {
       message.error('报表详情加载失败');
@@ -179,18 +269,20 @@ export function useReportForm(mode: ReportMode) {
    */
   function handleDatasetChange(value?: number) {
     const dataset = datasets.value.find((item) => item.id === value);
-    if (!dataset || form.id !== undefined) {
-      return;
+    // 新增态：名称 / 分类 / 状态仅在用户未自定义时跟随数据集带入
+    if (dataset && form.id === undefined) {
+      const untouchedName =
+        !form.name || datasets.value.some((item) => item.name === form.name);
+      if (untouchedName) {
+        form.name = dataset.name ?? '';
+      }
+      if (!form.categoryId) {
+        form.categoryId = dataset.categoryId;
+      }
+      form.status = dataset.status ?? 'ENABLE';
     }
-    const untouchedName =
-      !form.name || datasets.value.some((item) => item.name === form.name);
-    if (untouchedName) {
-      form.name = dataset.name ?? '';
-    }
-    if (!form.categoryId) {
-      form.categoryId = dataset.categoryId;
-    }
-    form.status = dataset.status ?? 'ENABLE';
+    // 数据集切换后按输出字段初始化/补全列配置
+    void loadListColumns(value);
   }
 
   /**
@@ -217,13 +309,24 @@ export function useReportForm(mode: ReportMode) {
 
     const code = form.code.trim() || nextReportCode();
     const isCreate = form.id === undefined;
+    // 列表报表的展示配置由列配置状态构造，大屏沿用传入的画布配置
+    const finalViewConfig:
+      | ReportListViewConfig
+      | ReportScreenConfig
+      | undefined = isList
+      ? {
+          columns: listConfig.columns,
+          groupByField: listConfig.groupByField,
+          pageSize: listConfig.pageSize,
+        }
+      : viewConfig;
     const params: ReportDefUpsertParams = {
       id: form.id,
       code,
       name,
       categoryId: form.categoryId,
       mode,
-      viewConfig,
+      viewConfig: finalViewConfig,
       description: form.description,
       status: form.status,
       priority: form.priority,
@@ -254,6 +357,8 @@ export function useReportForm(mode: ReportMode) {
     datasets,
     form,
     isList,
+    listConfig,
+    loadListColumns,
     loading,
     saving,
     screenInitial,

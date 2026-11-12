@@ -586,12 +586,12 @@ onMounted(() => {
       </Table>
     </TableCard>
 
-    <!-- 列表报表设计器：窄抽屉，只维护数据集与基础信息 -->
+    <!-- 列表报表设计器：数据集选择 + 基础信息 + 列配置（排序/筛选/冻结/合计/条件格式） -->
     <Drawer
       v-model:open="listOpen"
       placement="right"
       :title="listTitle"
-      width="640px"
+      width="min(1000px, calc(100vw - 32px))"
     >
       <ListDesigner
         v-if="listOpen"
