@@ -46,11 +46,7 @@ function statusColor(status?: SeqnoStatus) {
 }
 
 function ruleText(data: SeqnoSceneDTO) {
-  if (data.pattern) {
-    return data.pattern;
-  }
-  const parts = [data.prefix, data.datePattern].filter(Boolean);
-  return `${parts.join('') || '(无前缀)'}[${data.seqLength ?? 5}位流水]`;
+  return data.pattern || '-';
 }
 
 watch(
@@ -137,9 +133,7 @@ getSeqnoResetTypeOptions().then((options) => {
         </div>
         <div class="grid grid-cols-2 gap-x-6 gap-y-4">
           <div class="col-span-2">
-            <div class="text-xs text-muted-foreground">
-              {{ detailData.pattern ? '编码模板' : '兼容模式（前缀 + 日期 + 流水）' }}
-            </div>
+            <div class="text-xs text-muted-foreground">编码模板</div>
             <div class="mt-1 break-all text-sm font-mono">{{ ruleText(detailData) }}</div>
           </div>
           <div class="col-span-2">
@@ -148,17 +142,10 @@ getSeqnoResetTypeOptions().then((options) => {
               {{ detailData.sample || '需提供模板参数或暂无预览' }}
             </div>
           </div>
-          <div>
-            <div class="text-xs text-muted-foreground">流水位数 / 起始值 / 步长</div>
+          <div class="col-span-2">
+            <div class="text-xs text-muted-foreground">起始值 / 步长</div>
             <div class="mt-1 text-sm">
-              {{ detailData.seqLength ?? 5 }} / {{ detailData.seqStart ?? 1 }} /
-              {{ detailData.step ?? 1 }}
-            </div>
-          </div>
-          <div>
-            <div class="text-xs text-muted-foreground">前缀 / 日期格式</div>
-            <div class="mt-1 break-all text-sm">
-              {{ detailData.prefix || '-' }} / {{ detailData.datePattern || '-' }}
+              {{ detailData.seqStart ?? 1 }} / {{ detailData.step ?? 1 }}
             </div>
           </div>
         </div>

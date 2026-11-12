@@ -15,7 +15,7 @@ public class CodePattern {
     List<CodeSegment> segments;
     DateGranularity granularity;
     /**
-     * ${seq} 显式指定的位数；0 表示回退到 scene.seqLength
+     * ${seq} 显式指定的位数；0 表示回退到 CodeArgs.DEFAULT_SEQ_LENGTH
      */
     int seqLength;
     int seqRadix;

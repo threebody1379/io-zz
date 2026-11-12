@@ -91,13 +91,9 @@ function statusColor(status?: SeqnoStatus) {
   return status === 'ENABLE' ? 'success' : 'default';
 }
 
-/** 模板为空时展示兼容模式摘要 */
+/** 编码模板摘要 */
 function ruleText(row: SeqnoSceneDTO) {
-  if (row.pattern) {
-    return row.pattern;
-  }
-  const parts = [row.prefix, row.datePattern].filter(Boolean);
-  return `${parts.join('') || '(无前缀)'}[${row.seqLength ?? 5}位流水]`;
+  return row.pattern || '-';
 }
 
 function parseParams(): SeqnoParams | undefined {

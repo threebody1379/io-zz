@@ -10,6 +10,7 @@ import io.zz.support.cloud.server.impl.NacosServerCenter;
 import io.zz.support.common.cloud.*;
 import io.zz.support.common.cloud.vo.ConfigDict;
 import io.zz.support.common.cloud.vo.JobLogVO;
+import io.zz.support.common.exception.ResultCode;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -199,6 +200,42 @@ public class CloudConfig {
                             .body(ConfigDict.class))
                     .build();
 
+        }
+
+        /**
+         * 发号器客户端：一次批量取号（默认 20 个）缓存到本地，业务取号只读本地缓存，
+         * 低于低水位时由 cloudScheduledExecutor 后台补充。
+         */
+        @Bean
+        @ConditionalOnMissingBean(SeqnoClient.class)
+        @ConditionalOnProperty(prefix = "io.zz.support.endpoints.seqno", name = "enabled", havingValue = "true", matchIfMissing = true)
+        SeqnoClient seqnoClient(RestClient restClient,
+                                CloudProperties cloudProperties,
+                                ScheduledThreadPoolExecutor cloudScheduledExecutor) {
+            CloudProperties.Endpoint endpoint = cloudProperties.getEndpoints()
+                    .getOrDefault(CloudProperties.EndpointType.seqno, CloudProperties.EndpointType.seqno.getDefaultEndpoint());
+            if (!endpoint.valid()) {
+                // 发号不可用不能返回伪造编码，调用时明确失败
+                return (sceneCode, params) -> {
+                    throw ResultCode.NETWORK_FAILURE.toException("seqno 端点未启用, sceneCode: {}", sceneCode);
+                };
+            }
+            URI uri = endpoint.getUri();
+            SeqnoClient.BatchSupplier supplier = (sceneCode, count, params) -> {
+                Map<String, Object> body = new HashMap<>(4);
+                body.put("sceneCode", sceneCode);
+                body.put("count", count);
+                body.put("params", params);
+                return restClient.post().uri(uri)
+                        .body(body)
+                        .retrieve()
+                        .body(SeqnoClient.GenerateResp.class);
+            };
+            return SeqnoClientImpl.builder()
+                    .endpoint(endpoint)
+                    .executor(cloudScheduledExecutor)
+                    .supplier(supplier)
+                    .build();
         }
 
         @Bean

@@ -31,6 +31,7 @@ public class CloudProperties {
             EndpointType.oplog, EndpointType.oplog.getDefaultEndpoint(),
             EndpointType.jobLog, EndpointType.jobLog.getDefaultEndpoint(),
             EndpointType.config, EndpointType.config.getDefaultEndpoint(),
+            EndpointType.seqno, EndpointType.seqno.getDefaultEndpoint(),
             EndpointType.dtsTask, EndpointType.dtsTask.getDefaultEndpoint(),
             EndpointType.oss, EndpointType.oss.getDefaultEndpoint()
     );
@@ -60,6 +61,10 @@ public class CloudProperties {
         config(Endpoint.builder()
                 .enabled(true)
                 .url("lb://infra-server/config/get-if-changed")
+                .build()),
+        seqno(Endpoint.builder()
+                .enabled(true)
+                .url("lb://infra-server/seqno/generate")
                 .build()),
         permission(Endpoint.builder()
                 .enabled(false)

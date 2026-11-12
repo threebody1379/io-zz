@@ -1,6 +1,5 @@
 package io.zz.infra.seqno.codec;
 
-import io.zz.infra.seqno.entity.SeqnoScene;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 
@@ -10,6 +9,9 @@ import java.math.BigInteger;
  * 模板参数解析的小工具，供解析器与各段策略共用。
  */
 public final class CodeArgs {
+
+    /** ${seq} 未显式指定位数时的默认位数 */
+    public static final int DEFAULT_SEQ_LENGTH = 5;
 
     private CodeArgs() {
     }
@@ -31,11 +33,6 @@ public final class CodeArgs {
             Zssert.check(false, ResultCode.INVALID_PARAMS, "模板参数不是数字: {0}", a[idx]);
             return def;
         }
-    }
-
-    public static int seqLength(SeqnoScene scene) {
-        int len = scene.getSeqLength() == null ? 5 : scene.getSeqLength();
-        return Math.max(1, Math.min(len, 64));
     }
 
     /**

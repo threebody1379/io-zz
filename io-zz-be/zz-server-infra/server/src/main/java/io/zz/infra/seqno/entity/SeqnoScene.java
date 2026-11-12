@@ -19,8 +19,8 @@ import java.util.List;
 /**
  * 发号器场景定义：每个业务场景的编码生成规则。
  * 全局共享配置（无 tenant_id），供其它服务按 {@code code} 取号。
- * 编码由 {@code pattern} 模板渲染（见 io.zz.infra.seqno.codec）；模板为空时走兼容模式
- * 「前缀 + 日期(可选) + 左补零流水号」。流水按「周期键」重置，周期不得细于编码中的日期精度。
+ * 编码由 {@code pattern} 模板渲染（见 io.zz.infra.seqno.codec）；模板必填且只能包含一个 seq 段。
+ * 流水按「周期键」重置，周期不得细于编码中的日期精度。
  */
 @Data
 @SuperBuilder(toBuilder = true)
@@ -50,25 +50,9 @@ public class SeqnoScene extends UpsertEntity {
     private List<String> owner;
 
     /**
-     * 编码前缀
-     */
-    private String prefix;
-
-    /**
-     * 编码模板，支持 ${date:...} / ${seq:...} / ${param:...} / ${code} / ${prefix} / ${check} / ${random}；
-     * 为空则走兼容模式（prefix + datePattern + 左补零流水）
+     * 编码模板（必填），支持 ${date:...} / ${seq:...} / ${param:...} / ${code} / ${prefix:...} / ${check} / ${random}
      */
     private String pattern;
-
-    /**
-     * 日期格式（Java DateTimeFormatter 模式，如 yyyyMMdd）；为空则不拼接日期
-     */
-    private String datePattern;
-
-    /**
-     * 流水号位数（不足左侧补零）
-     */
-    private Integer seqLength;
 
     /**
      * 流水起始值

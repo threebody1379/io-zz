@@ -83,14 +83,11 @@ public class SeqnoSceneServiceImpl extends ServiceImpl<SeqnoSceneMapper, SeqnoSc
             scene.setModifierId(req.getOperator().getOperatorId());
             if (nonNullContent) {
                 // 编辑同样校验模板/周期：以库中现有配置为基础叠加本次提交字段，避免局部更新绕过校验
-                if (scene.getPattern() != null || scene.getDatePattern() != null || scene.getResetType() != null) {
+                if (scene.getPattern() != null || scene.getResetType() != null) {
                     SeqnoScene current = getById(scene.getId());
                     Zssert.checkNonNull(current, ResultCode.ENTITY_NOT_FOUND, "发号场景不存在");
                     if (scene.getPattern() != null) {
                         current.setPattern(scene.getPattern());
-                    }
-                    if (scene.getDatePattern() != null) {
-                        current.setDatePattern(scene.getDatePattern());
                     }
                     if (scene.getResetType() != null) {
                         current.setResetType(scene.getResetType());

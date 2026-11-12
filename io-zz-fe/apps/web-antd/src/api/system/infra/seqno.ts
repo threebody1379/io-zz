@@ -14,7 +14,7 @@ import { cachedWebOptions, ENABLE_STATUS_OPTIONS } from '../../common';
 /**
  * 发号器（Seqno）模块接口
  * @description 对接 infra-server /seqno/**（基础设施域，代理前缀 /api/infra）：
- * - 场景（seqno_scene）定义编码规则：pattern 模板，或兼容模式 prefix + datePattern + seqLength
+ * - 场景（seqno_scene）定义编码规则：pattern 模板必填；seqStart / step 控制流水取值
  * - 场景 owner 为归属后端服务名数组，下拉选项来自 /be/server/list（注册中心服务列表）
  * - 模板段：date / seq / param / code / prefix / check / random（web-options 下发 segmentTypes）
  * - /seqno/list 支持 needSample（示例编码预览）、needLogs（附带流水）、params（模板变量）
@@ -110,8 +110,6 @@ export interface SeqnoSceneDTO extends BaseDTO {
   code?: string;
   /** 当前流水值（下一次发号取值） */
   currentValue?: number;
-  /** 兼容模式日期格式 */
-  datePattern?: string;
   /** 最近一次发号的周期键 */
   lastIssueDate?: string;
   /** needLogs=true 时回填的流水 */
@@ -120,18 +118,14 @@ export interface SeqnoSceneDTO extends BaseDTO {
   name?: string;
   /** 归属服务名数组（后端服务名） */
   owner?: string[];
-  /** 编码模板；为空走兼容模式 */
+  /** 编码模板（必填） */
   pattern?: string;
-  /** 兼容模式前缀（模板里也可用 ${prefix}） */
-  prefix?: string;
   /** 重置周期 */
   resetType?: SeqnoResetType;
   /** 备注 */
   remark?: string;
   /** needSample=true 时回填的示例编码 */
   sample?: string;
-  /** 流水位数 */
-  seqLength?: number;
   /** 流水起始值 */
   seqStart?: number;
   /** 状态 */
@@ -186,14 +180,11 @@ export interface SeqnoSceneDetailQuery {
 /** 新增/修改参数（审计字段与运行时状态由后端维护，前端不传） */
 export interface SeqnoSceneUpsertParams extends BaseUpsertParams {
   code: string;
-  datePattern?: string;
   name: string;
   owner?: string[];
-  pattern?: string;
-  prefix?: string;
+  pattern: string;
   remark?: string;
   resetType?: SeqnoResetType;
-  seqLength?: number;
   seqStart?: number;
   status?: SeqnoStatus;
   step?: number;

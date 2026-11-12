@@ -54,7 +54,7 @@ Authorization: Raw {}
   "id": 1
 }
 
-### 新增场景（兼容模式：prefix + datePattern + 左补零流水）
+### 新增场景（模板模式：前缀 + 日期 + 5 位流水）
 POST {{host}}/seqno/upsert
 Accept: application/json
 Content-Type: application/json
@@ -64,14 +64,27 @@ Authorization: Raw {}
   "code": "ORDER",
   "name": "订单号",
   "owner": ["order-service", "pay-service"],
-  "prefix": "ORD",
-  "datePattern": "yyyyMMdd",
-  "seqLength": 5,
+  "pattern": "${prefix:ORD}${date:yyyyMMdd}${seq:5}",
   "seqStart": 1,
   "step": 1,
   "resetType": "DAILY",
   "status": "ENABLE",
   "remark": "每日订单流水"
+}
+
+### 新增场景（空模板应被拒绝）
+POST {{host}}/seqno/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "ORDER_EMPTY_TPL",
+  "name": "空模板",
+  "seqStart": 1,
+  "step": 1,
+  "resetType": "NONE",
+  "status": "ENABLE"
 }
 
 ### 新增场景（模板模式：日期 + 业务渠道 + 36 进制流水 + Luhn 校验位）

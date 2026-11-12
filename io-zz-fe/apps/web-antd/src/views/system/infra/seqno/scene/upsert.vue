@@ -8,11 +8,12 @@ import type {
   WebOption,
 } from '#/api';
 
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 
 import {
   AutoComplete,
   Button,
+  Checkbox,
   Form,
   Input,
   InputNumber,
@@ -41,6 +42,9 @@ const emit = defineEmits<{
   success: [];
 }>();
 
+/** ${seq} 未显式指定位数时后端使用的默认位数 */
+const DEFAULT_SEQ_LENGTH = 5;
+
 const isEdit = ref(false);
 const loading = ref(false);
 const saving = ref(false);
@@ -51,15 +55,12 @@ const trimText = (value?: string) => value?.trim() ?? '';
 
 const editForm = reactive<{
   code: string;
-  datePattern: string;
   id?: number;
   name: string;
   owner: string[];
   pattern: string;
-  prefix: string;
   remark: string;
   resetType?: SeqnoResetType;
-  seqLength?: number;
   seqStart?: number;
   status?: SeqnoStatus;
   step?: number;
@@ -69,9 +70,6 @@ const editForm = reactive<{
   code: '',
   owner: [],
   pattern: '',
-  prefix: '',
-  datePattern: '',
-  seqLength: 5,
   seqStart: 1,
   step: 1,
   resetType: 'NONE',
@@ -89,7 +87,7 @@ const editRules: Record<string, RuleObject | RuleObject[]> = {
       validator: (_rule: RuleObject, value?: string) => {
         const template = trimText(value);
         if (!template) {
-          return Promise.resolve();
+          return Promise.reject(new Error('编码模板不能为空，请添加块'));
         }
         const placeholder = /\$\{([^}]*)\}/g;
         const bodies: string[] = [];
@@ -115,7 +113,9 @@ const editRules: Record<string, RuleObject | RuleObject[]> = {
         if (tail.includes('${') || tail.includes('}')) {
           return Promise.reject(new Error('模板存在未闭合的 ${ 或多余的 }'));
         }
-        const seqCount = bodies.filter((item) => /^seq(?::|$)/i.test(item)).length;
+        const seqCount = bodies.filter((item) =>
+          /^seq(?::|$)/i.test(item),
+        ).length;
         if (seqCount !== 1) {
           return Promise.reject(new Error('编码模板必须且只能包含一个 seq 段'));
         }
@@ -148,7 +148,7 @@ const SEGMENT_SNIPPETS: Record<string, string> = {
   code: '${code}',
   date: '${date:yyyyMMdd}',
   param: '${param:key}',
-  prefix: '${prefix}',
+  prefix: '${prefix:ORD}',
   random: '${random:4}',
   seq: '${seq}',
 };
@@ -164,7 +164,7 @@ const SEGMENT_LABELS: Record<string, string> = {
   seq: '流水号',
 };
 
-/** 模板块：一个占位符或一段静态文本，整块添加/删除，块内不可再插入字符 */
+/** 模板块：段块只读，文本块内容在块内编辑；整块添加/删除，块间不可插入占位符边界字符 */
 type PatternBlock = {
   id: number;
   kind: 'segment' | 'text';
@@ -173,13 +173,17 @@ type PatternBlock = {
 
 let blockId = 0;
 const patternBlocks = ref<PatternBlock[]>([]);
+/** 拖拽排序时记录来源块下标 */
 const draggingBlockIndex = ref<null | number>(null);
-/** 静态文本块输入（整段添加，不允许包含 ${ 或 }） */
-const textBlockInput = ref('');
-/** 需要额外配置才能生成的段类型：date 选格式，param 填参数名 */
-const pendingSegment = ref<'' | 'date' | 'param'>('');
+/** 需要额外配置才能生成的段类型：date 选格式、param 填参数名、prefix 填前缀、seq 设位数/进制 */
+const pendingSegment = ref<'' | 'date' | 'param' | 'prefix' | 'seq'>('');
 const dateFormat = ref('yyyyMMdd');
 const paramName = ref('key');
+const prefixText = ref('ORD');
+const seqUseDefault = ref(false);
+const seqLengthArg = ref<number | undefined>(5);
+const seqRadixArg = ref<number | undefined>(10);
+const seqUpper = ref(false);
 
 const dateSnippet = computed(
   () => `\${date:${dateFormat.value.trim() || 'yyyyMMdd'}}`,
@@ -187,8 +191,51 @@ const dateSnippet = computed(
 const paramSnippet = computed(
   () => `\${param:${paramName.value.trim() || 'key'}}`,
 );
+/** 前缀文本内联在段参数里，不再依赖场景字段 */
+const prefixSnippet = computed(
+  () => `\${prefix:${prefixText.value.trim() || 'ORD'}}`,
+);
+/** 后端语法：${seq:长度:进制:U}，十进制且不大写时省略进制，勾选默认时回到 ${seq} */
+const seqSnippet = computed(() => {
+  if (seqUseDefault.value) {
+    return '${seq}';
+  }
+  const len = seqLengthArg.value ?? 5;
+  const radix = seqRadixArg.value ?? 10;
+  const args = [String(len)];
+  if (radix !== 10 || seqUpper.value) {
+    args.push(String(radix));
+  }
+  if (seqUpper.value) {
+    args.push('U');
+  }
+  return `\${seq:${args.join(':')}}`;
+});
 const pendingSnippet = computed(() =>
-  pendingSegment.value === 'date' ? dateSnippet.value : paramSnippet.value,
+  pendingSegment.value === 'date'
+    ? dateSnippet.value
+    : pendingSegment.value === 'seq'
+      ? seqSnippet.value
+      : pendingSegment.value === 'prefix'
+        ? prefixSnippet.value
+        : paramSnippet.value,
+);
+
+/** 模板里已有的 seq 块下标；模板只能有一个 seq 段，配置时直接更新它 */
+const seqBlockIndex = computed(() =>
+  patternBlocks.value.findIndex(
+    (block) =>
+      block.kind === 'segment' && /^\$\{seq(?::[^}]*)?\}$/.test(block.value),
+  ),
+);
+/** 模板含流水号段时才需要配置流水起始值/步长 */
+const hasSeqSegment = computed(() => seqBlockIndex.value >= 0);
+/** 模板含日期段时才需要配置重置周期 */
+const hasDateSegment = computed(() =>
+  patternBlocks.value.some(
+    (block) =>
+      block.kind === 'segment' && /^\$\{date(?::[^}]*)?\}$/.test(block.value),
+  ),
 );
 
 /** 把已有模板还原成块；历史畸形模板也拆成块，便于整块删除修正 */
@@ -265,19 +312,29 @@ function onBlockDrop(index: number) {
   syncPattern();
 }
 
-/** 静态文本整块添加，禁止在块里混入占位符边界字符 */
+/** 先添加空文本块，再在块内输入内容 */
 function addTextBlock() {
-  const text = textBlockInput.value;
-  if (!text) {
-    message.warning('请输入静态文本');
-    return;
+  const id = ++blockId;
+  patternBlocks.value.push({ id, kind: 'text', value: '' });
+  syncPattern();
+  void nextTick(() => {
+    document
+      .querySelector<HTMLInputElement>(`[data-block-id="${id}"] input`)
+      ?.focus();
+  });
+}
+
+/** 文本块内容变更：含 ${ / } 会标红并被模板校验拦截 */
+function updateTextBlock(block: PatternBlock, value: string) {
+  block.value = value;
+  syncPattern();
+}
+
+/** 失焦时清掉没填内容的空文本块 */
+function onTextBlockBlur(block: PatternBlock, index: number) {
+  if (!block.value) {
+    removeBlock(index);
   }
-  if (text.includes('${') || text.includes('}')) {
-    message.warning('静态文本块不能包含 ${ 或 }');
-    return;
-  }
-  addBlock(text, 'text');
-  textBlockInput.value = '';
 }
 
 /** 段类型 → 快捷标签文本 */
@@ -290,25 +347,85 @@ function segmentSnippet(code: string) {
   return SEGMENT_SNIPPETS[code] ?? `\${${code}}`;
 }
 
-/** 点选段类型：date/param 需先配置，其它段直接生成一个块 */
+/** 编辑已有 seq 块时，把参数回填到配置面板 */
+function fillSeqConfigFromBlock() {
+  const block = patternBlocks.value[seqBlockIndex.value];
+  if (!block) {
+    seqUseDefault.value = false;
+    seqLengthArg.value = DEFAULT_SEQ_LENGTH;
+    seqRadixArg.value = 10;
+    seqUpper.value = false;
+    return;
+  }
+  const args =
+    /^\$\{seq(?::([^}]*))?\}$/.exec(block.value)?.[1]?.split(':') ?? [];
+  const len = Number(args[0]);
+  const radix = Number(args[1]);
+  seqUseDefault.value = args.length === 0;
+  seqLengthArg.value =
+    Number.isInteger(len) && len > 0 ? len : DEFAULT_SEQ_LENGTH;
+  seqRadixArg.value = Number.isInteger(radix) && radix >= 2 ? radix : 10;
+  seqUpper.value = args[2]?.toUpperCase() === 'U';
+}
+
+/** 点选段类型：date/param/prefix/seq 需先配置，其它段直接生成一个块 */
 function onSegmentClick(code: string) {
-  if (code === 'date' || code === 'param') {
+  if (
+    code === 'date' ||
+    code === 'param' ||
+    code === 'prefix' ||
+    code === 'seq'
+  ) {
     pendingSegment.value = pendingSegment.value === code ? '' : code;
+    if (pendingSegment.value === 'seq') {
+      fillSeqConfigFromBlock();
+    }
     return;
   }
   pendingSegment.value = '';
   addBlock(segmentSnippet(code), 'segment');
 }
 
-/** 配置完成后生成 date / param 块 */
+/** 配置完成后生成/更新块 */
 function confirmPendingSegment() {
+  if (pendingSegment.value === 'seq') {
+    if (!seqUseDefault.value) {
+      const len = Number(seqLengthArg.value);
+      const radix = Number(seqRadixArg.value);
+      if (!Number.isInteger(len) || len < 1 || len > 64) {
+        message.warning('流水位数须在 1..64');
+        return;
+      }
+      if (!Number.isInteger(radix) || radix < 2 || radix > 36) {
+        message.warning('流水进制须在 2..36');
+        return;
+      }
+    }
+    // 模板只能有一个 seq 段：已有则原地更新，否则追加新块
+    const block = patternBlocks.value[seqBlockIndex.value];
+    if (block) {
+      block.value = seqSnippet.value;
+      syncPattern();
+    } else {
+      addBlock(seqSnippet.value, 'segment');
+    }
+    pendingSegment.value = '';
+    return;
+  }
+  const type = pendingSegment.value;
   const value =
-    pendingSegment.value === 'date'
+    type === 'date'
       ? dateFormat.value.trim()
-      : paramName.value.trim();
+      : type === 'prefix'
+        ? prefixText.value.trim()
+        : paramName.value.trim();
   if (!value) {
     message.warning(
-      pendingSegment.value === 'date' ? '请选择或输入日期格式' : '请输入参数名',
+      type === 'date'
+        ? '请选择或输入日期格式'
+        : type === 'prefix'
+          ? '请输入前缀文本'
+          : '请输入参数名',
     );
     return;
   }
@@ -326,9 +443,6 @@ function resetForm() {
   editForm.code = '';
   editForm.owner = [];
   editForm.pattern = '';
-  editForm.prefix = '';
-  editForm.datePattern = '';
-  editForm.seqLength = 5;
   editForm.seqStart = 1;
   editForm.step = 1;
   editForm.resetType = 'NONE';
@@ -336,10 +450,14 @@ function resetForm() {
   editForm.remark = '';
   patternBlocks.value = [];
   draggingBlockIndex.value = null;
-  textBlockInput.value = '';
   pendingSegment.value = '';
   dateFormat.value = 'yyyyMMdd';
   paramName.value = 'key';
+  prefixText.value = 'ORD';
+  seqUseDefault.value = false;
+  seqLengthArg.value = DEFAULT_SEQ_LENGTH;
+  seqRadixArg.value = 10;
+  seqUpper.value = false;
   editFormRef.value?.clearValidate?.();
 }
 
@@ -362,9 +480,6 @@ watch(
       patternBlocks.value = parsePatternToBlocks(editForm.pattern);
       // 历史畸形模板打开时即时提示，配合红色块定位
       validatePattern();
-      editForm.prefix = detail.prefix ?? '';
-      editForm.datePattern = detail.datePattern ?? '';
-      editForm.seqLength = detail.seqLength;
       editForm.seqStart = detail.seqStart;
       editForm.step = detail.step;
       editForm.resetType = detail.resetType ?? 'NONE';
@@ -434,22 +549,17 @@ async function submit(): Promise<boolean> {
       name: trimText(editForm.name),
       code: trimText(editForm.code),
       owner: editForm.owner ?? [],
-      // 空串即清空配置，后端按模板为空走兼容模式
       pattern: trimText(editForm.pattern),
-      prefix: trimText(editForm.prefix),
-      datePattern: trimText(editForm.datePattern),
       remark: trimText(editForm.remark),
-      resetType: editForm.resetType,
+      resetType: hasDateSegment.value ? editForm.resetType : 'NONE',
       status: editForm.status as SeqnoStatus,
       ...(isEdit.value
         ? {
             id: editForm.id,
-            seqLength: editForm.seqLength,
             seqStart: editForm.seqStart,
             step: editForm.step,
           }
         : {
-            seqLength: editForm.seqLength ?? 5,
             seqStart: editForm.seqStart ?? 1,
             step: editForm.step ?? 1,
           }),
@@ -482,7 +592,11 @@ defineExpose({ saving, submit });
       <Form.Item
         label="场景编码"
         name="code"
-        :extra="isEdit ? '编码全局唯一且不可修改，其它服务按此取号' : '全局唯一，其它服务按此取号'"
+        :extra="
+          isEdit
+            ? '编码全局唯一且不可修改，其它服务按此取号'
+            : '全局唯一，其它服务按此取号'
+        "
       >
         <Input
           v-model:value="editForm.code"
@@ -494,7 +608,12 @@ defineExpose({ saving, submit });
         <Select
           v-model:value="editForm.status"
           placeholder="请选择状态"
-          :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
+          :options="
+            statusOptions.map((item) => ({
+              label: item.name,
+              value: item.code,
+            }))
+          "
         />
       </Form.Item>
       <Form.Item
@@ -508,7 +627,12 @@ defineExpose({ saving, submit });
           :loading="ownerLoading"
           :max-tag-count="3"
           mode="multiple"
-          :options="ownerSelectOptions.map((item) => ({ label: item.name, value: item.code }))"
+          :options="
+            ownerSelectOptions.map((item) => ({
+              label: item.name,
+              value: item.code,
+            }))
+          "
           placeholder="请选择归属服务（可多选，选填）"
           show-search
         />
@@ -523,7 +647,8 @@ defineExpose({ saving, submit });
           <div
             v-for="(block, index) in patternBlocks"
             :key="block.id"
-            class="flex cursor-move items-center gap-1 rounded border px-2 py-1 font-mono text-xs"
+            :data-block-id="block.id"
+            class="flex items-center gap-1 rounded border px-2 py-1 font-mono text-xs"
             :class="
               isBlockInvalid(block)
                 ? 'border-red-400 bg-red-50'
@@ -532,18 +657,41 @@ defineExpose({ saving, submit });
                   : 'border-primary/40 bg-primary/5'
             "
             draggable="true"
-            :title="block.kind === 'text' ? '静态文本块（整块删除重建）' : block.value"
+            :title="
+              block.kind === 'text'
+                ? '静态文本块（块内输入，整块删除）'
+                : block.value
+            "
             @dragover.prevent
             @dragstart="onBlockDragStart(index)"
             @drop="onBlockDrop(index)"
           >
-            <span class="max-w-[220px] truncate">
-              {{ block.kind === 'text' ? `文本: ${block.value}` : block.value }}
+            <span
+              class="cursor-move select-none text-muted-foreground"
+              title="拖拽排序"
+            >
+              ⋮⋮
             </span>
-            <Button size="small" type="text" @click="removeBlock(index)">×</Button>
+            <Input
+              v-if="block.kind === 'text'"
+              :id="`pattern-text-${block.id}`"
+              :value="block.value"
+              class="w-[140px] text-xs"
+              placeholder="输入静态文本"
+              size="small"
+              @blur="onTextBlockBlur(block, index)"
+              @update:value="(value) => updateTextBlock(block, String(value))"
+            />
+            <span v-else class="max-w-[220px] truncate">{{ block.value }}</span>
+            <Button size="small" type="text" @click="removeBlock(index)"
+              >×</Button
+            >
           </div>
-          <span v-if="!patternBlocks.length" class="text-xs text-muted-foreground">
-            留空走兼容模式；点击下方标签添加块
+          <span
+            v-if="!patternBlocks.length"
+            class="text-xs text-muted-foreground"
+          >
+            模板必填；点击下方标签添加块
           </span>
         </div>
         <div class="mt-2 flex flex-wrap items-center gap-1">
@@ -551,7 +699,13 @@ defineExpose({ saving, submit });
           <Tooltip
             v-for="item in segmentTypeOptions"
             :key="item.code"
-            :title="`添加 ${segmentSnippet(item.code)}`"
+            :title="
+              item.code === 'seq'
+                ? '配置流水位数/进制，如 ${seq:6}'
+                : item.code === 'prefix'
+                  ? '配置内联前缀文本，如 ${prefix:ORD}'
+                  : `添加 ${segmentSnippet(item.code)}`
+            "
           >
             <Tag
               class="cursor-pointer select-none"
@@ -563,69 +717,142 @@ defineExpose({ saving, submit });
           </Tooltip>
         </div>
         <div class="mt-2 flex flex-wrap items-center gap-2">
-          <Input
-            v-model:value="textBlockInput"
-            class="w-[180px]"
-            placeholder="静态文本，如 -"
-          />
-          <Button size="small" @click="addTextBlock">添加文本块</Button>
+          <Button size="small" type="primary" @click="addTextBlock">
+            + 添加文本块
+          </Button>
+          <span class="text-xs text-muted-foreground">
+            先添加块，再在块内输入；块内容不允许 ${ 或 }
+          </span>
         </div>
         <div
           v-if="pendingSegment"
           class="mt-2 flex flex-wrap items-center gap-2 rounded-md bg-muted p-2"
         >
-          <span class="whitespace-nowrap text-xs text-muted-foreground">
-            {{ pendingSegment === 'date' ? '日期格式' : '参数名' }}
-          </span>
-          <AutoComplete
-            v-if="pendingSegment === 'date'"
-            v-model:value="dateFormat"
-            allow-clear
-            class="w-[180px]"
-            placeholder="如 yyyyMMdd"
-            :options="DATE_FORMAT_OPTIONS.map((value) => ({ value }))"
-          />
-          <Input
-            v-else
-            v-model:value="paramName"
-            class="w-[180px]"
-            placeholder="如 channel"
-          />
-          <Button size="small" type="primary" @click="confirmPendingSegment">添加块</Button>
-          <code class="text-xs text-muted-foreground">{{ pendingSnippet }}</code>
+          <template v-if="pendingSegment === 'seq'">
+            <Checkbox v-model:checked="seqUseDefault">
+              使用默认位数 5（${seq}）
+            </Checkbox>
+            <template v-if="!seqUseDefault">
+              <span class="text-xs text-muted-foreground">位数</span>
+              <InputNumber
+                v-model:value="seqLengthArg"
+                :max="64"
+                :min="1"
+                class="w-[90px]"
+              />
+              <Tooltip
+                title="流水值按此进制重编码后左补 0，范围 2..36，10 以上用 0-9A-Z；位数不变时可发更多号（36 进制 5 位约 6046 万个，10 进制仅 10 万个）。默认 10 不写入模板，「大写」仅对 10 以上进制有可见效果"
+              >
+                <span
+                  class="cursor-help text-xs text-muted-foreground underline decoration-dotted"
+                >
+                  进制
+                </span>
+              </Tooltip>
+              <InputNumber
+                v-model:value="seqRadixArg"
+                :max="36"
+                :min="2"
+                class="w-[90px]"
+              />
+              <Checkbox v-model:checked="seqUpper">大写</Checkbox>
+            </template>
+          </template>
+          <template v-else>
+            <span class="whitespace-nowrap text-xs text-muted-foreground">
+              {{
+                pendingSegment === 'date'
+                  ? '日期格式'
+                  : pendingSegment === 'prefix'
+                    ? '前缀文本'
+                    : '参数名'
+              }}
+            </span>
+            <AutoComplete
+              v-if="pendingSegment === 'date'"
+              v-model:value="dateFormat"
+              allow-clear
+              class="w-[180px]"
+              placeholder="如 yyyyMMdd"
+              :options="DATE_FORMAT_OPTIONS.map((value) => ({ value }))"
+            />
+            <Input
+              v-else-if="pendingSegment === 'prefix'"
+              v-model:value="prefixText"
+              class="w-[180px]"
+              placeholder="如 ORD"
+            />
+            <Input
+              v-else
+              v-model:value="paramName"
+              class="w-[180px]"
+              placeholder="如 channel"
+            />
+          </template>
+          <Button size="small" type="primary" @click="confirmPendingSegment">
+            {{
+              pendingSegment === 'seq' && seqBlockIndex >= 0
+                ? '更新块'
+                : '添加块'
+            }}
+          </Button>
+          <code class="text-xs text-muted-foreground">{{
+            pendingSnippet
+          }}</code>
         </div>
         <template #extra>
-          模板由块组成：整块添加/删除、拖拽排序，块内不可再插入字符；必须且只能包含一个 seq 段，留空走兼容模式
+          模板必填，由块组成：段块点选添加、文本块添加后在块内输入，整块删除/拖拽排序；点「前缀」可内联前缀文本、点「流水号」可设位数/进制；文本块不允许
+          ${ 或 }；必须且只能包含一个 seq 段
         </template>
       </Form.Item>
 
       <div class="my-4 border-t border-dashed border-border"></div>
-      <div class="mb-3 text-sm font-semibold">兼容模式（模板留空时生效）</div>
-      <Form.Item label="前缀" name="prefix">
-        <Input v-model:value="editForm.prefix" placeholder="如 ORD" />
+      <template v-if="hasSeqSegment || hasDateSegment">
+        <div class="mb-3 text-sm font-semibold">发号参数</div>
+        <div class="mb-3 text-xs text-muted-foreground">
+          编码由模板渲染，模板必填；以下为发号运行时参数，与编码文本无关
+        </div>
+      </template>
+      <Form.Item
+        v-if="hasSeqSegment"
+        label="流水起始值"
+        name="seqStart"
+        extra="新建场景或周期重置归零后，从这个值开始"
+      >
+        <InputNumber
+          v-model:value="editForm.seqStart"
+          :min="0"
+          class="w-full"
+        />
       </Form.Item>
-      <Form.Item label="日期格式" name="datePattern">
-        <Input v-model:value="editForm.datePattern" placeholder="如 yyyyMMdd，留空不拼接日期" />
-      </Form.Item>
-      <Form.Item label="流水位数" name="seqLength">
-        <InputNumber v-model:value="editForm.seqLength" :min="1" :max="64" class="w-full" />
-      </Form.Item>
-      <Form.Item label="流水起始值" name="seqStart">
-        <InputNumber v-model:value="editForm.seqStart" :min="0" class="w-full" />
-      </Form.Item>
-      <Form.Item label="步长" name="step">
+      <Form.Item
+        v-if="hasSeqSegment"
+        label="步长"
+        name="step"
+        extra="每次取号的递增值，批量取号按步长连续生成"
+      >
         <InputNumber v-model:value="editForm.step" :min="1" class="w-full" />
       </Form.Item>
 
-      <div class="my-4 border-t border-dashed border-border"></div>
-      <Form.Item label="重置周期" name="resetType">
-        <Select
-          v-model:value="editForm.resetType"
-          placeholder="请选择重置周期"
-          :options="resetTypeOptions.map((item) => ({ label: item.name, value: item.code }))"
-        />
-        <template #extra>实际重置周期取「配置周期」与「模板日期精度」中较粗者</template>
-      </Form.Item>
+      <template v-if="hasDateSegment">
+        <div class="my-4 border-t border-dashed border-border"></div>
+        <Form.Item
+          label="重置周期"
+          name="resetType"
+          extra="实际重置周期取「配置周期」与「模板日期精度」中较粗者"
+        >
+          <Select
+            v-model:value="editForm.resetType"
+            placeholder="请选择重置周期"
+            :options="
+              resetTypeOptions.map((item) => ({
+                label: item.name,
+                value: item.code,
+              }))
+            "
+          />
+        </Form.Item>
+      </template>
       <Form.Item label="备注" name="remark">
         <Input.TextArea
           v-model:value="editForm.remark"

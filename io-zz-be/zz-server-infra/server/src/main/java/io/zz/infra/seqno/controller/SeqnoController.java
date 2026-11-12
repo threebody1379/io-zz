@@ -94,10 +94,7 @@ public class SeqnoController implements SeqnoApi {
         String code;
         String name;
         List<String> owner;
-        String prefix;
         String pattern;
-        String datePattern;
-        Integer seqLength;
         Long seqStart;
         Integer step;
         SeqnoScene.ResetType resetType;
@@ -113,10 +110,7 @@ public class SeqnoController implements SeqnoApi {
                             .code(code)
                             .name(name)
                             .owner(owner)
-                            .prefix(prefix)
                             .pattern(pattern)
-                            .datePattern(datePattern)
-                            .seqLength(seqLength)
                             .seqStart(seqStart)
                             .step(step)
                             .resetType(resetType)

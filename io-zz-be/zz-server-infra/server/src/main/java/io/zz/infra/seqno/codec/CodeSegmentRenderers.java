@@ -35,7 +35,7 @@ public class CodeSegmentRenderers {
     public CodeSegmentRenderer seqSegmentRenderer() {
         return new CodeSegmentRenderer.Simple("seq", (s, c) -> {
             String[] a = CodeArgs.split(s.getArg());
-            int len = CodeArgs.intArg(a, 0, CodeArgs.seqLength(c.getScene()));
+            int len = CodeArgs.intArg(a, 0, CodeArgs.DEFAULT_SEQ_LENGTH);
             int radix = CodeArgs.intArg(a, 1, 10);
             Zssert.check(len >= 1 && len <= 64, ResultCode.INVALID_PARAMS, "seq 段位数须在 1..64");
             Zssert.check(radix >= 2 && radix <= 36, ResultCode.INVALID_PARAMS, "seq 段进制须在 2..36");
@@ -67,7 +67,7 @@ public class CodeSegmentRenderers {
     @Bean
     public CodeSegmentRenderer prefixSegmentRenderer() {
         return new CodeSegmentRenderer.Simple("prefix",
-                (s, c) -> StringUtils.defaultString(c.getScene().getPrefix()));
+                (s, c) -> StringUtils.trimToEmpty(s.getArg()));
     }
 
     /**

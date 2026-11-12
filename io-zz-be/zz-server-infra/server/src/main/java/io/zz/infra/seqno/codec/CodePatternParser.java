@@ -23,7 +23,7 @@ import java.util.stream.Collectors;
  * <pre>
  *   ORD-${date:yyyyMMdd}-${seq:6}                 日期 + 6 位流水
  *   ${code}-${param:channel}-${seq:5:36:U}        场景码 + 业务参数 + 36 进制大写流水
- *   ${prefix}${date:yyyyMM}${seq:8}${check:luhn}  含校验位
+ *   ${prefix:ORD}${date:yyyyMM}${seq:8}${check:luhn} 内联前缀 + 校验位
  *   ${seq}${random:4}                            随机位防遍历
  * </pre>
  * 模板必须且只能包含一个 seq 段，保证每次发号编码唯一。
@@ -48,12 +48,10 @@ public class CodePatternParser {
     }
 
     /**
-     * 模板为空返回 null，表示走兼容模式（prefix + datePattern + 左补零流水）。
+     * 模板必填；解析即校验，空模板直接拒绝（兼容模式已下线）。
      */
     public CodePattern parse(String template) {
-        if (StringUtils.isBlank(template)) {
-            return null;
-        }
+        Zssert.check(StringUtils.isNotBlank(template), ResultCode.INVALID_PARAMS, "编码模板不能为空");
         return cache.computeIfAbsent(template, this::doParse);
     }
 
@@ -135,7 +133,7 @@ public class CodePatternParser {
                     int len = CodeArgs.intArg(a, 0, 0);
                     int radix = CodeArgs.intArg(a, 1, 10);
                     Zssert.check(len >= 0 && len <= 64, ResultCode.INVALID_PARAMS,
-                            "seq 段位数须在 0..64，0 表示回退到场景 seqLength");
+                            "seq 段位数须在 0..64，0 表示回退到默认位数");
                     Zssert.check(radix >= 2 && radix <= 36, ResultCode.INVALID_PARAMS,
                             "seq 段进制须在 2..36");
                     seqCount++;
@@ -154,8 +152,10 @@ public class CodePatternParser {
                 }
                 case "param" -> Zssert.checkStringNotEmpty(StringUtils.trimToEmpty(arg),
                         "模板 param 段缺少参数名");
+                case "prefix" -> Zssert.checkStringNotEmpty(StringUtils.trimToEmpty(arg),
+                        "模板 prefix 段缺少前缀文本，请写成 ${prefix:ORD}");
                 default -> {
-                    // code / prefix 等无参数段
+                    // code 等无参数段
                 }
             }
 
