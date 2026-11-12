@@ -36,12 +36,21 @@ io:
         ## 生产环境改为 mode: NACOS 并去掉 servers
         mode: local
         servers:
-          - servername: report-server
-            instances:
-              - url: http://127.0.0.1:8096
           - servername: infra-server
             instances:
               - url: http://127.0.0.1:8091
           - servername: uc-server
             instances:
               - url: http://127.0.0.1:8092
+          - servername: agent-server
+            instances:
+              - url: http://127.0.0.1:8093
+          - servername: flow-server
+            instances:
+              - url: http://127.0.0.1:8094
+          - servername: ecs-server
+            instances:
+              - url: http://127.0.0.1:8095
+          - servername: report-server
+            instances:
+              - url: http://127.0.0.1:8096

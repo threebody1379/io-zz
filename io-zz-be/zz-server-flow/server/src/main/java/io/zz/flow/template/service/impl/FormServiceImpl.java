@@ -9,7 +9,7 @@ import io.zz.flow.template.dao.FormItemMapper;
 import io.zz.flow.template.dao.FormMapper;
 import io.zz.flow.template.entity.Form;
 import io.zz.flow.template.entity.FormItem;
-import io.zz.flow.template.service.FormBeanConverter;
+import io.zz.flow.template.service.TemplateBeanConverter;
 import io.zz.flow.template.service.FormService;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
@@ -35,7 +35,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class FormServiceImpl extends ServiceImpl<FormMapper, Form> implements FormService {
 
-    private final FormBeanConverter beanConverter;
+    private final TemplateBeanConverter beanConverter;
     private final FormItemMapper formItemMapper;
 
     @Override

@@ -37,3 +37,12 @@ io:
           - servername: agent-server
             instances:
               - url: http://127.0.0.1:8093
+          - servername: flow-server
+            instances:
+              - url: http://127.0.0.1:8094
+          - servername: ecs-server
+            instances:
+              - url: http://127.0.0.1:8095
+          - servername: report-server
+            instances:
+              - url: http://127.0.0.1:8096

@@ -3,7 +3,6 @@ package io.zz.infra.config.controller;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import io.zz.infra.config.entity.Config;
 import io.zz.infra.config.service.ConfigService;
-import io.zz.support.cloud.server.ServerCenter;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
@@ -17,7 +16,6 @@ import io.zz.support.web.log.IgnoreApiConsoleLog;
 import io.zz.support.web.log.IgnoreType;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -34,7 +32,6 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class ConfigController {
     private final ConfigService configService;
-    private final ObjectProvider<ServerCenter> serverCenterProvider;
 
     @PostMapping("/web-options")
     public Map<String, Object> webOptions() {
@@ -61,21 +58,6 @@ public class ConfigController {
     @PostMapping("/list")
     public List<ConfigService.ConfigDTO> list(@RequestBody ConfigService.ListReq req) {
         return configService.list(req);
-    }
-
-    @PostMapping("/owner/list")
-    public List<WebOption> ownerList() {
-        // config 仅面向后端服务，下拉直接列出所有后端服务名
-        ServerCenter serverCenter = serverCenterProvider.getIfAvailable();
-        if (serverCenter == null) {
-            return List.of();
-        }
-        return serverCenter.listAll().stream()
-                .map(server -> WebOption.builder()
-                        .code(server.getServername())
-                        .name(server.getServername())
-                        .build())
-                .toList();
     }
 
     @PostMapping("/detail")

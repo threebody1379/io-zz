@@ -1,12 +1,13 @@
 package io.zz.agent.skill.service;
 
 import io.zz.agent.skill.entity.Skill;
+import io.zz.agent.skill.entity.SkillTool;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Builder;
 import org.mapstruct.Mapper;
 
 /**
- * skill 域 Bean 转换器。
+ * skill 域 Bean 转换器（技能、技能工具关联）。
  */
 @Mapper(componentModel = "spring", implementationName = "SkillBeanConverterImpl")
 public interface SkillBeanConverter {
@@ -17,4 +18,7 @@ public interface SkillBeanConverter {
      */
     @BeanMapping(builder = @Builder(disableBuilder = true))
     SkillService.SkillDTO fromSkill(Skill skill);
+
+    @BeanMapping(builder = @Builder(disableBuilder = true))
+    SkillToolService.SkillToolDTO fromSkillTool(SkillTool skillTool);
 }

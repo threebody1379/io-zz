@@ -1,0 +1,186 @@
+### 下拉选项（statuses / resetTypes / segmentTypes）
+POST {{host}}/seqno/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{}
+
+### 分页
+POST {{host}}/seqno/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 按归属服务过滤
+POST {{host}}/seqno/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "owner": "order-service"
+}
+
+### 列表（含示例编码 + 流水；params 供模板预览）
+POST {{host}}/seqno/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "needSample": true,
+  "needLogs": true,
+  "params": {
+    "channel": "WEB"
+  }
+}
+
+### 详情
+POST {{host}}/seqno/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增场景（兼容模式：prefix + datePattern + 左补零流水）
+POST {{host}}/seqno/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "ORDER",
+  "name": "订单号",
+  "owner": ["order-service", "pay-service"],
+  "prefix": "ORD",
+  "datePattern": "yyyyMMdd",
+  "seqLength": 5,
+  "seqStart": 1,
+  "step": 1,
+  "resetType": "DAILY",
+  "status": "ENABLE",
+  "remark": "每日订单流水"
+}
+
+### 新增场景（模板模式：日期 + 业务渠道 + 36 进制流水 + Luhn 校验位）
+POST {{host}}/seqno/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "ORDER_TPL",
+  "name": "订单号(模板)",
+  "owner": ["order-service", "pay-service"],
+  "pattern": "${code}-${date:yyyyMMdd}-${param:channel}-${seq:6:36:U}${check:luhn}",
+  "seqStart": 1,
+  "step": 1,
+  "resetType": "DAILY",
+  "status": "ENABLE",
+  "remark": "模板必须且只能含一个 seq 段；重置周期不得细于模板日期精度"
+}
+
+### 更新场景
+POST {{host}}/seqno/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "remark": "更新备注"
+}
+
+### 更新场景（非法模板：编辑也必须被拒绝）
+POST {{host}}/seqno/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "pattern": "${date:yyyyMMdd}key}${param:${seq}key}"
+}
+
+### 新增场景（非法模板：嵌套 ${ 与多余的 }）
+POST {{host}}/seqno/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "ORDER_BAD_TPL",
+  "name": "非法模板",
+  "pattern": "${date:yyyyMMdd}key}${param:${seq}key}",
+  "seqStart": 1,
+  "step": 1,
+  "resetType": "NONE",
+  "status": "ENABLE"
+}
+
+### 原子批量发号（服务间调用，Zz-Servername 需命中场景 owner）
+POST {{host}}/seqno/generate
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+Zz-Servername: order-service
+
+{
+  "sceneCode": "ORDER",
+  "count": 10
+}
+
+### 原子批量发号（模板模式，params 渲染业务维度）
+POST {{host}}/seqno/generate
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+Zz-Servername: order-service
+
+{
+  "sceneCode": "ORDER_TPL",
+  "count": 10,
+  "params": {
+    "channel": "WEB"
+  }
+}
+
+### 原子批量发号（非法调用方，应返回「无权获取」）
+POST {{host}}/seqno/generate
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+Zz-Servername: other-service
+
+{
+  "sceneCode": "ORDER",
+  "count": 1
+}
+
+### 统计（按 status 分组统计数量）
+POST {{host}}/seqno/stat
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "id", "distinct": true}
+    ],
+    "groupByFields": ["status"],
+    "limit": 200
+  }
+}

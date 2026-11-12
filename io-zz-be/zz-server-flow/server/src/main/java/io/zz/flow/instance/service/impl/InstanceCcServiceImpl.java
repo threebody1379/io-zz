@@ -6,7 +6,7 @@ import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import io.zz.flow.instance.dao.InstanceCcMapper;
 import io.zz.flow.instance.entity.Instance;
 import io.zz.flow.instance.entity.InstanceCc;
-import io.zz.flow.instance.service.InstanceCcBeanConverter;
+import io.zz.flow.instance.service.InstanceBeanConverter;
 import io.zz.flow.instance.service.InstanceCcService;
 import io.zz.flow.instance.service.InstanceService;
 import io.zz.support.dao.support.converter.PageConverter;
@@ -40,7 +40,7 @@ public class InstanceCcServiceImpl extends ServiceImpl<InstanceCcMapper, Instanc
     /** 按实例条件预过滤时的最大实例数（防止 IN 过大） */
     private static final int INSTANCE_FILTER_LIMIT = 10_000;
 
-    private final InstanceCcBeanConverter beanConverter;
+    private final InstanceBeanConverter beanConverter;
     private final InstanceService instanceService;
 
     @Override

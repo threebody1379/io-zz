@@ -14,7 +14,6 @@ import io.zz.flow.instance.runtime.InstanceTaskSynchronizer;
 import io.zz.flow.instance.runtime.ProcessRuntimeGateway;
 import io.zz.flow.instance.service.InstanceBeanConverter;
 import io.zz.flow.instance.service.InstanceService;
-import io.zz.flow.instance.service.InstanceTaskBeanConverter;
 import io.zz.flow.template.entity.Template;
 import io.zz.flow.template.service.TemplateService;
 import io.zz.support.common.exception.ResultCode;
@@ -55,7 +54,6 @@ public class InstanceServiceImpl extends ServiceImpl<InstanceMapper, Instance> i
 
     private final InstanceBeanConverter beanConverter;
     private final InstanceTaskMapper instanceTaskMapper;
-    private final InstanceTaskBeanConverter instanceTaskBeanConverter;
     private final TemplateService templateService;
     private final ProcessRuntimeGateway runtimeGateway;
     private final InstanceTaskSynchronizer taskSynchronizer;
@@ -250,7 +248,7 @@ public class InstanceServiceImpl extends ServiceImpl<InstanceMapper, Instance> i
                 .stream()
                 .collect(Collectors.groupingBy(InstanceTask::getInstanceId));
         records.forEach(e -> e.setTasks(tasksMap.getOrDefault(e.getId(), List.of()).stream()
-                .map(instanceTaskBeanConverter::fromInstanceTask)
+                .map(beanConverter::fromInstanceTask)
                 .collect(Collectors.toList())));
     }
 }

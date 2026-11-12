@@ -9,7 +9,7 @@ import io.zz.flow.instance.entity.InstanceTask;
 import io.zz.flow.instance.runtime.InstanceTaskSynchronizer;
 import io.zz.flow.instance.runtime.ProcessRuntimeGateway;
 import io.zz.flow.instance.service.InstanceService;
-import io.zz.flow.instance.service.InstanceTaskBeanConverter;
+import io.zz.flow.instance.service.InstanceBeanConverter;
 import io.zz.flow.instance.service.InstanceTaskService;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
@@ -48,7 +48,7 @@ import java.util.stream.Collectors;
 public class InstanceTaskServiceImpl extends ServiceImpl<InstanceTaskMapper, InstanceTask>
         implements InstanceTaskService {
 
-    private final InstanceTaskBeanConverter beanConverter;
+    private final InstanceBeanConverter beanConverter;
     private final InstanceService instanceService;
     private final ProcessRuntimeGateway runtimeGateway;
     private final InstanceTaskSynchronizer taskSynchronizer;
