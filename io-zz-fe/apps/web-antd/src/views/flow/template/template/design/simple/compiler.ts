@@ -272,6 +272,37 @@ export function compileSimpleModel(
     return element;
   };
 
+  /** 网关元素（布局 + DI，不含 element 定义行） */
+  const gatewayElement = (
+    node: SimpleFlowNode,
+    cx: number,
+    y: number,
+    suffix: string,
+  ): LayoutEl => {
+    const element: LayoutEl = {
+      h: NODE_H,
+      id: `${toElementId(node.id, 'gateway')}_${suffix}`,
+      w: NODE_W,
+      x: cx - NODE_W / 2,
+      y,
+    };
+    addShape(element);
+    return element;
+  };
+
+  /** 网关元素定义行（条件网关的默认流出线通过 default 属性指定） */
+  const gatewayLine = (
+    node: SimpleFlowNode,
+    element: LayoutEl,
+    defaultFlow?: string,
+  ): string => {
+    const tag =
+      node.type === 'parallel' ? 'parallelGateway' : 'exclusiveGateway';
+    const name =
+      node.name || (node.type === 'parallel' ? '并行分支' : '条件分支');
+    return `    <${tag} id="${element.id}" name="${escapeXml(name)}"${defaultFlow ? ` default="${defaultFlow}"` : ''} />`;
+  };
+
   /** 网关（拆分 / 汇聚） */
   const createGatewayEl = (
     node: SimpleFlowNode,
@@ -279,14 +310,8 @@ export function compileSimpleModel(
     y: number,
     suffix: string,
   ): LayoutEl => {
-    const id = `${toElementId(node.id, 'gateway')}_${suffix}`;
-    const tag =
-      node.type === 'parallel' ? 'parallelGateway' : 'exclusiveGateway';
-    body.push(
-      `    <${tag} id="${id}" name="${escapeXml(node.name || (node.type === 'parallel' ? '并行分支' : '条件分支'))}" />`,
-    );
-    const element: LayoutEl = { h: NODE_H, id, w: NODE_W, x: cx - NODE_W / 2, y };
-    addShape(element);
+    const element = gatewayElement(node, cx, y, suffix);
+    body.push(gatewayLine(node, element));
     return element;
   };
 
@@ -332,8 +357,11 @@ export function compileSimpleModel(
         continue;
       }
 
-      // 拆分网关
-      const split = createGatewayEl(node, cx, y, 'split');
+      // 拆分网关：条件分支的 default 要等连线生成后才知道 flow id，
+      // 先占位、分支连完再回填，保证网关仍写在它的出线之前
+      const splitSlot = body.length;
+      body.push('');
+      const split = gatewayElement(node, cx, y, 'split');
       if (prev) {
         connect(prev, split);
       }
@@ -345,6 +373,7 @@ export function compileSimpleModel(
         // 没有任何分支时直连汇聚网关，避免出现悬空的拆分网关
         const emptyJoin = createGatewayEl(node, cx, branchTop, 'join');
         connect(split, emptyJoin);
+        body[splitSlot] = gatewayLine(node, split);
         prev = emptyJoin;
         last = emptyJoin;
         y = branchTop + NODE_H + GAP_Y;
@@ -360,24 +389,55 @@ export function compileSimpleModel(
         ...laidBranches.map((item) => item.bottom),
       );
 
-      // 汇聚网关：放在所有分支下方
+      // 默认分支：条件分支中最后一个未配表达式的分支（与设计器「默认条件固定在最后」一致），
+      // 编译为网关 default 流出线，其余分支只能靠条件命中，避免无条件流出线抢走流转
+      const conditions =
+        node.type === 'condition'
+          ? branches.map(
+              (branch) => normalizeExpression(branch.expression) || undefined,
+            )
+          : [];
+      const defaultIndex =
+        node.type === 'condition' ? conditions.lastIndexOf(undefined) : -1;
+
+      // 全部分支都以终止结束事件收尾时汇聚网关不可达：不再生成，流程在此终结
+      const allTerminated = laidBranches.every((item) => item.terminated);
       const joinY = maxBottom + GAP_Y;
-      const join = createGatewayEl(node, cx, joinY, 'join');
+      const join = allTerminated
+        ? null
+        : createGatewayEl(node, cx, joinY, 'join');
+      let defaultFlow: string | undefined;
 
       branches.forEach((branch, index) => {
         const laid = laidBranches[index];
         const target = laid?.first ?? join;
-        connect(split, target, {
-          condition:
-            node.type === 'condition'
-              ? normalizeExpression(branch.expression) || undefined
-              : undefined,
+        if (!target) {
+          return;
+        }
+        const flowId = connect(split, target, {
+          condition: conditions[index],
           name: branch.name,
         });
-        if (laid?.last) {
+        if (index === defaultIndex) {
+          defaultFlow = flowId;
+        }
+        // 终止结束事件不能有出线：该分支已结束整个流程实例，不再连汇聚网关
+        if (join && laid?.last && !laid.terminated) {
           connect(laid.last, join);
         }
       });
+      body[splitSlot] = gatewayLine(node, split, defaultFlow);
+
+      if (!join) {
+        // 全部分支终止：整条链到此结束，外层不再补结束节点
+        terminated = true;
+        last = laidBranches.reduce<LayoutEl | null>(
+          (acc, item) =>
+            item.last && (!acc || item.last.y > acc.y) ? item.last : acc,
+          null,
+        );
+        break;
+      }
 
       prev = join;
       last = join;

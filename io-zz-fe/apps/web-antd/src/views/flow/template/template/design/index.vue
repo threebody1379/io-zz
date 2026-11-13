@@ -396,7 +396,7 @@ defineExpose({ saving, submit });
         <Alert
           v-if="wflowWarnings.length > 0"
           class="mx-3 mt-2 shrink-0"
-          :message="`有 ${wflowWarnings.length} 处配置暂不支持编译`"
+          :message="`有 ${wflowWarnings.length} 处配置需要处理`"
           show-icon
           type="warning"
         >

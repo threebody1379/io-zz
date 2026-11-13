@@ -467,6 +467,20 @@ function convertGateway(node: WflowNode, warnings: string[]): SimpleFlowNode {
     return branch;
   });
 
+  if (!isParallel) {
+    // 编译期只把最后一个无条件分支当作网关 default，其余无条件分支会被无条件流出线抢走流转
+    const defaultIndex = branches
+      .map((branch) => branch.expression)
+      .lastIndexOf(undefined);
+    branches.forEach((branch, index) => {
+      if (!branch.expression && index !== defaultIndex) {
+        warnings.push(
+          `${node.name}：分支「${branch.name}」未设置条件，仅最后一个无条件分支会作为默认分支`,
+        );
+      }
+    });
+  }
+
   return {
     branches,
     // 网关 id 去掉上游的 _fork 后缀，避免编译后出现 xxx_fork_split

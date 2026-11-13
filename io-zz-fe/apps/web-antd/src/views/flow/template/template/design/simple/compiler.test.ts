@@ -167,6 +167,101 @@ describe('compiler', () => {
     expect(warnings).toEqual([]);
   });
 
+  it('条件分支的默认分支编译为网关 default 流出线', () => {
+    const xml = compileSimpleModel(model, {
+      processId: 'p_demo',
+      processName: '报销流程',
+    });
+    const doc = parseXml(xml);
+    const gateway = doc.querySelector('exclusiveGateway[id="n_condition_split"]');
+    const defaultFlow = gateway?.getAttribute('default');
+    expect(defaultFlow).toBeTruthy();
+
+    const flow = [...doc.getElementsByTagName('sequenceFlow')].find(
+      (el) => el.getAttribute('id') === defaultFlow,
+    );
+    // 默认分支（条件2，空链）直连汇聚网关，且不携带条件表达式
+    expect(flow?.getAttribute('name')).toBe('条件2');
+    expect(flow?.getAttribute('targetRef')).toBe('n_condition_join');
+    expect(flow?.querySelector('conditionExpression')).toBeNull();
+  });
+
+  it('分支内自动驳回不再连汇聚网关（终止结束事件不能有出线）', async () => {
+    const xml = compileSimpleModel(
+      {
+        nodes: [
+          {
+            branches: [
+              {
+                expression: 'amount > 100',
+                id: 'b_1',
+                name: '条件1',
+                nodes: [
+                  {
+                    autoMode: 'refuse',
+                    id: 'n_refuse',
+                    name: '自动驳回',
+                    type: 'approval',
+                  },
+                ],
+              },
+              {
+                id: 'b_2',
+                name: '默认条件',
+                nodes: [
+                  { assignee: '1', id: 'n_ok', name: '经理审批', type: 'approval' },
+                ],
+              },
+            ],
+            id: 'n_gate',
+            name: '条件分支',
+            type: 'condition',
+          },
+        ],
+        version: 1,
+      },
+      { processId: 'p_branch_refuse', processName: '驳回流程' },
+    );
+
+    const doc = parseXml(xml);
+    const sources = [...doc.getElementsByTagName('sequenceFlow')].map((el) =>
+      el.getAttribute('sourceRef'),
+    );
+    expect(sources).not.toContain('n_refuse');
+    // 另一分支正常落到汇聚网关
+    expect(sources).toContain('n_ok');
+    expect(xml).toContain('id="n_gate_join"');
+
+    const { warnings } = await parseWithModdle(xml);
+    expect(warnings).toEqual([]);
+  });
+
+  it('全部分支都以自动驳回收尾时不再生成汇聚网关与主结束节点', () => {
+    const xml = compileSimpleModel(
+      {
+        nodes: [
+          {
+            branches: [
+              { id: 'b_1', name: '条件1', nodes: [{ autoMode: 'refuse', id: 'n_r1', name: '驳回1', type: 'approval' }] },
+              { id: 'b_2', name: '默认条件', nodes: [{ autoMode: 'refuse', id: 'n_r2', name: '驳回2', type: 'approval' }] },
+            ],
+            id: 'n_gate',
+            name: '条件分支',
+            type: 'condition',
+          },
+          { assignee: '1', id: 'n_after', name: '后续审批', type: 'approval' },
+        ],
+        version: 1,
+      },
+      { processId: 'p_all_refuse', processName: '全驳回流程' },
+    );
+
+    // 汇聚网关与后续节点均不可达，不再生成
+    expect(xml).not.toContain('n_gate_join');
+    expect(xml).not.toContain('n_after');
+    expect(xml).not.toContain('endEvent1');
+  });
+
   it('办理人节点的字段权限写入 flowable:field', async () => {
     const xml = compileSimpleModel(
       {

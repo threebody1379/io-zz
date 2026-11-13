@@ -415,6 +415,38 @@ describe('model-adapter', () => {
     });
   });
 
+  it('非默认的无条件分支给出告警（编译期只认最后一个无条件分支）', () => {
+    const { warnings } = wflowToSimple([
+      { id: 'node_root', name: '发起人', props: {}, type: 'Start' },
+      {
+        branch: [[], []],
+        id: 'n_gateway',
+        name: '条件分支',
+        props: {
+          branch: [
+            {
+              id: 'b_1',
+              name: '条件1',
+              props: { groups: [{ conditions: [], logic: true }], logic: true },
+              type: 'Exclusive',
+            },
+            {
+              id: 'b_2',
+              name: '默认条件',
+              props: { groups: [{ conditions: [], logic: true }], logic: true },
+              type: 'Exclusive',
+            },
+          ],
+          type: 'Exclusive',
+        },
+        type: 'Gateway',
+      },
+    ]);
+
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('分支「条件1」未设置条件');
+  });
+
   it('办理人节点携带字段权限（只读为默认值不落库）', () => {
     const { model, warnings } = wflowToSimple([
       { id: 'node_root', name: '发起人', props: {}, type: 'Start' },
