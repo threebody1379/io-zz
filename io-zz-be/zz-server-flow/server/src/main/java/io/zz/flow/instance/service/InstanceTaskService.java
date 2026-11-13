@@ -48,6 +48,78 @@ public interface InstanceTaskService {
      */
     ApproveDTO approve(ApproveReq approveReq);
 
+    /**
+     * 转交待办：把本人未办理的待办转交给指定人员。
+     * <p>
+     * 转交是「原地改派」：记录归属改为目标人，转出人不再看到该待办；
+     * 会签节点转交是「替换名额」而非加人，审批记录总数与会签阈值都不变。
+     *
+     * @param req 转交请求（任务ID + 目标受理人）
+     * @return 目标人的待办记录
+     */
+    TransferDTO transfer(TransferReq req, WebOperator operator);
+
+    /**
+     * 委托（代办）：把本人未办理的待办委托给指定人员代为办理。
+     * <p>
+     * 引擎侧走 {@code delegateTask}（owner=委托人，assignee=代办人，delegationState=PENDING），
+     * 本表原地改派受理人并把委托人记入 owner：不新增记录，会签阈值与顺序轮次都不变，
+     * 代办人办结后仍可追溯到委托人。
+     *
+     * @param req      委托请求（任务ID + 代办人 + 说明）
+     * @param operator 操作人（必须是当前受理人）
+     * @return 代办人收到的待办
+     */
+    DelegateDTO delegate(DelegateReq req, WebOperator operator);
+
+    /**
+     * 解除委托：代办人退回 / 委托人收回，待办回到委托人。
+     * <p>
+     * 引擎侧 {@code resolveTask}（assignee 回到 owner），本表受理人改回委托人并清空委托信息。
+     *
+     * @param req      解除请求（任务ID + 说明）
+     * @param operator 操作人（委托人本人或代办人）
+     * @return 回到委托人手里的待办
+     */
+    DelegateDTO undelegate(UndelegateReq req, WebOperator operator);
+
+    /**
+     * 加签：在当前审批节点追加加签人，节点需全员同意后才办结推进。
+     * <p>
+     * 不新增引擎任务，只在同一 flowableTaskId 下追加 PENDING 记录（sign_type 标识加签类型）：
+     * 前加签（加签人先审）、后加签（本人先审）、并行加签（同时审）。
+     * 加签人不在引擎候选人中，不参与「按候选人重新对齐待办」的补偿。
+     *
+     * @param req      加签请求（任务ID + 加签人集合 + 加签类型）
+     * @param operator 操作人（必须是当前受理人）
+     * @return 加签产生的待办
+     */
+    AddSignDTO addSign(AddSignReq req, WebOperator operator);
+
+    /**
+     * 撤回加签：撤回本节点尚未办理的加签待办（加签发起人或加签人本人可撤回）。
+     * <p>
+     * 只改业务记录状态（置为「已取消」），不动引擎任务；加签人已办理的记录不可撤回。
+     * 撤回后节点通过口径随之回退：没有加签人时恢复按节点策略统计（或签一人办结即可）。
+     *
+     * @param req      撤回请求（节点记录ID + 可选加签人 + 原因）
+     * @param operator 操作人（加签发起人或加签人本人）
+     * @return 被撤回的加签待办 + 节点是否仍有加签人
+     */
+    CancelSignDTO cancelSign(CancelSignReq req, WebOperator operator);
+
+    /**
+     * 处理审批超时（内部编排）：按节点 approvalPolicy.timeout 扫描待办，超过限时后
+     * 自动通过（TO_PASS）/ 自动驳回（TO_REFUSE）/ 催办（NOTIFY，当前无消息通道，跳过）。
+     * <p>
+     * 已办理的待办不会再被扫描到，天然幂等；由运行时补偿任务按固定间隔调用。
+     *
+     * @param instanceId 流程实例ID
+     * @param operator   操作人（自动处理留痕的创建人）
+     * @return 本次处理的待办数
+     */
+    int applyTimeouts(Long instanceId, WebOperator operator);
+
     @Data
     @Builder
     @NoArgsConstructor
@@ -67,6 +139,8 @@ public interface InstanceTaskService {
         /** 审批人ID（精确匹配；不传则查全部，需配合 mine 使用） */
         @CriteriaField(ignore = true)
         Long assigneeId;
+        /** 委托人ID（查「我委托出去的」待办） */
+        Long ownerId;
         /**
          * 是否只看“我的”：assignee = 当前用户，或公共待办（assignee 为空，任一用户可签收）。
          * <p>
@@ -134,6 +208,115 @@ public interface InstanceTaskService {
     @AllArgsConstructor
     class ApproveDTO {
         InstanceTaskDTO task;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class TransferReq {
+        /** 审批任务ID（flow_instance_task.id） */
+        Long id;
+        /** 目标受理人ID */
+        Long targetUserId;
+        /** 转交原因 */
+        String comment;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class TransferDTO {
+        /** 目标人收到的待办 */
+        InstanceTaskDTO task;
+        /** 目标受理人姓名 */
+        String assigneeName;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class DelegateReq {
+        /** 审批任务ID（flow_instance_task.id） */
+        Long id;
+        /** 代办人ID */
+        Long targetUserId;
+        /** 委托说明 */
+        String comment;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class UndelegateReq {
+        /** 审批任务ID（flow_instance_task.id） */
+        Long id;
+        /** 解除原因（代办人退回 / 委托人收回） */
+        String comment;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class DelegateDTO {
+        /** 委托 / 解除后的待办 */
+        InstanceTaskDTO task;
+        /** 委托人姓名（解除委托后为空：待办已回到委托人手里） */
+        String ownerName;
+        /** 当前受理人姓名（代办时是代办人，解除后是委托人） */
+        String assigneeName;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class AddSignReq {
+        /** 审批任务ID（flow_instance_task.id） */
+        Long id;
+        /** 加签人ID（可多人） */
+        List<Long> userIds;
+        /** 加签类型：BEFORE 前加签 / AFTER 后加签 / PARALLEL 并行加签（不传按并行） */
+        InstanceTask.SignType type;
+        /** 加签说明 */
+        String comment;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class AddSignDTO {
+        /** 加签产生的待办 */
+        List<InstanceTaskDTO> tasks;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class CancelSignReq {
+        /** 审批任务ID（该节点的任意记录ID：原待办或加签待办） */
+        Long id;
+        /** 只撤回指定加签人ID（为空则撤回全部可撤回的加签） */
+        List<Long> userIds;
+        /** 撤回原因 */
+        String comment;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class CancelSignDTO {
+        /** 已撤回的加签待办 */
+        List<InstanceTaskDTO> tasks;
+        /** 该节点是否仍有加签人（true 表示仍需全员同意才办结） */
+        Boolean hasAddedSign;
     }
 
     @Data

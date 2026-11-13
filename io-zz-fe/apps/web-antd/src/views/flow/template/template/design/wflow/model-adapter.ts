@@ -17,11 +17,17 @@
  */
 import type {
   FormFieldPermission,
+  NoUserHandlerType,
+  SameRootType,
   SimpleBranch,
   SimpleCondition,
   SimpleConditionGroup,
   SimpleFlowModel,
   SimpleFlowNode,
+  SimpleNoUserHandler,
+  SimpleTaskMode,
+  TaskModeType,
+  TimeoutAction,
 } from '../simple/model';
 
 import { toDelayTimeUnit } from '../simple/model';
@@ -238,6 +244,142 @@ function positiveInt(value: any, fallback = 1): number {
   return Number.isFinite(num) && num > 0 ? Math.trunc(num) : fallback;
 }
 
+/** 审批策略默认值：与当前实际执行语义一致，等于默认值时既不落模型也不写入 BPMN */
+const DEFAULT_TASK_MODE: TaskModeType = 'OR';
+const DEFAULT_NO_USER: NoUserHandlerType = 'TO_NEXT';
+const DEFAULT_SAME_ROOT: SameRootType = 'TO_SELF';
+const DEFAULT_TIMEOUT_ACTION: TimeoutAction = 'TO_PASS';
+
+const TASK_MODES = new Set<TaskModeType>(['AND', 'NEXT', 'OR']);
+const NO_USER_HANDLERS = new Set<NoUserHandlerType>([
+  'TO_ADMIN',
+  'TO_NEXT',
+  'TO_REFUSE',
+  'TO_USER',
+]);
+const SAME_ROOTS = new Set<SameRootType>([
+  'TO_LEADER',
+  'TO_SELF',
+  'TO_SKIP',
+]);
+const TIMEOUT_ACTIONS = new Set<TimeoutAction>([
+  'NOTIFY',
+  'TO_PASS',
+  'TO_REFUSE',
+]);
+
+/** 审批策略各项中文名（用于「后端暂未支持」提示） */
+const SAME_ROOT_LABELS: Record<string, string> = {
+  TO_LEADER: '转给直属主管',
+  TO_SELF: '自己审批',
+  TO_SKIP: '跳过任务',
+};
+
+/**
+ * 节点是否存在多个审批人
+ * @description 会签/或签只对多人才有意义：部门主管（LEADER）、发起人自己（ROOT_SELF）固定单人，
+ * 其余规则在设计态人数未知或明确可多人，按「可能多人」处理
+ */
+function hasMultipleApprovers(props: Record<string, any>): boolean {
+  switch (props.ruleType) {
+    case 'ASSIGN_DEPT':
+    case 'ASSIGN_ROLE':
+    case 'LEADER_TOP':
+    case 'ROOT_SELECT': {
+      return true;
+    }
+    case 'ASSIGN_USER': {
+      return idsOf(props.assignUser).includes(',');
+    }
+    default: {
+      return false;
+    }
+  }
+}
+
+/**
+ * 审批策略 → 模型
+ * @description 会签方式 / 签字 / 无人处理 / 同人处理 / 限时：默认值不落库，
+ * 避免每个审批节点都带一坨默认配置（回填时按默认值补齐）
+ */
+function applyApprovalPolicy(
+  props: Record<string, any>,
+  flowNode: SimpleFlowNode,
+): void {
+  // 会签/或签只对多审批人生效：单人审批时不落库（归一化为默认的或签）
+  const taskModeType = String(props.taskMode?.type ?? DEFAULT_TASK_MODE);
+  if (
+    taskModeType !== DEFAULT_TASK_MODE &&
+    TASK_MODES.has(taskModeType as TaskModeType) &&
+    hasMultipleApprovers(props)
+  ) {
+    flowNode.taskMode = { type: taskModeType as TaskModeType };
+  }
+
+  if (props.needSign === true) {
+    flowNode.needSign = true;
+  }
+
+  const noUserType = String(props.noUserHandler?.type ?? DEFAULT_NO_USER);
+  if (
+    NO_USER_HANDLERS.has(noUserType as NoUserHandlerType) &&
+    noUserType !== DEFAULT_NO_USER
+  ) {
+    const noUserHandler: SimpleNoUserHandler = {
+      type: noUserType as NoUserHandlerType,
+    };
+    const assigned = idsOf(props.noUserHandler?.assigned);
+    if (assigned) {
+      noUserHandler.assigned = assigned;
+    }
+    flowNode.noUserHandler = noUserHandler;
+  }
+
+  const sameRootType = String(props.sameRoot?.type ?? DEFAULT_SAME_ROOT);
+  if (
+    SAME_ROOTS.has(sameRootType as SameRootType) &&
+    sameRootType !== DEFAULT_SAME_ROOT
+  ) {
+    flowNode.sameRoot = { type: sameRootType as SameRootType };
+  }
+
+  if (props.timeout?.enable === true) {
+    const action = String(props.timeout?.type ?? DEFAULT_TIMEOUT_ACTION);
+    flowNode.timeout = {
+      enable: true,
+      time: positiveInt(props.timeout?.time, 1),
+      timeUnit: toDelayTimeUnit(props.timeout?.timeUnit),
+      type: (TIMEOUT_ACTIONS.has(action as TimeoutAction)
+        ? action
+        : DEFAULT_TIMEOUT_ACTION) as TimeoutAction,
+    };
+  }
+}
+
+/**
+ * 后端尚未生效的审批策略
+ * @description 会签（taskMode）、审批人为空处理（noUserHandler）、审批限时（timeout）
+ * 已由运行时消费；审批签字与同人处理仍未接入，与默认行为不一致时必须提示，
+ * 避免用户以为配置已生效（保存前由调用方拦截）
+ */
+function unsupportedPolicyNotes(props: Record<string, any>): string[] {
+  const notes: string[] = [];
+  // 自定义通过比例已下线（会签按「全部同意」处理），存量配置需要显式改选
+  if (String(props.taskMode?.type ?? DEFAULT_TASK_MODE) === 'CUSTOM') {
+    notes.push('自定义通过比例已下线，请改选并行会签 / 顺序会签 / 或签');
+  }
+  if (props.needSign === true) {
+    notes.push('审批签字当前不生效');
+  }
+  const sameRootType = String(props.sameRoot?.type ?? DEFAULT_SAME_ROOT);
+  if (sameRootType === 'TO_LEADER' || sameRootType === 'TO_SKIP') {
+    notes.push(
+      `审批人与发起人相同时「${SAME_ROOT_LABELS[sameRootType] ?? sameRootType}」当前由本人审批`,
+    );
+  }
+  return notes;
+}
+
 /** 审批节点 → SimpleFlowNode */
 function convertApproval(node: WflowNode, warnings: string[]): SimpleFlowNode {
   const props = node.props ?? {};
@@ -330,6 +472,13 @@ function convertApproval(node: WflowNode, warnings: string[]): SimpleFlowNode {
     }
   }
 
+  // 审批策略随模型落库（编译为 approvalPolicy 扩展字段）；运行时尚未接入的项先提示
+  applyApprovalPolicy(props, flowNode);
+  const notes = unsupportedPolicyNotes(props);
+  if (notes.length > 0) {
+    warnings.push(`${node.name}：${notes.join('；')}`);
+  }
+
   return flowNode;
 }
 
@@ -344,7 +493,7 @@ function convertCc(node: WflowNode, warnings: string[]): SimpleFlowNode {
   };
   if (props.ruleType && props.ruleType !== 'ASSIGN_USER') {
     const label = RULE_LABELS[props.ruleType as string] ?? String(props.ruleType);
-    warnings.push(`${node.name}：抄送规则「${label}」暂不支持，仅支持指定人员`);
+    warnings.push(`${node.name}：抄送规则「${label}」暂不支持，请改为指定人员`);
   }
   return flowNode;
 }
@@ -652,13 +801,28 @@ function toWflowApproval(node: SimpleFlowNode, names?: OrgNameMap): WflowNode {
       fieldPermissions: node.formPermissions ?? {},
       isHandler: node.handler === true,
       mode: toWflowMode(node),
-      needSign: false,
-      noUserHandler: { assigned: [], type: 'TO_NEXT' },
+      needSign: node.needSign === true,
+      noUserHandler: {
+        assigned: toOrgItems(node.noUserHandler?.assigned, 'user', names),
+        type: node.noUserHandler?.type ?? DEFAULT_NO_USER,
+      },
       rootSelect: parsed.rootSelect ?? { multiple: false },
       ruleType: parsed.ruleType,
-      sameRoot: { assigned: [], type: 'TO_SELF' },
-      taskMode: { percentage: 100, type: 'AND' },
-      timeout: { enable: false, time: 1, timeUnit: 'M', type: 'TO_PASS' },
+      sameRoot: {
+        assigned: toOrgItems(node.sameRoot?.assigned, 'user', names),
+        type: node.sameRoot?.type ?? DEFAULT_SAME_ROOT,
+      },
+      taskMode: {
+        type: node.taskMode?.type ?? DEFAULT_TASK_MODE,
+      },
+      timeout: node.timeout?.enable === true
+        ? {
+            enable: true,
+            time: node.timeout.time ?? 1,
+            timeUnit: node.timeout.timeUnit ?? 'M',
+            type: node.timeout.type ?? DEFAULT_TIMEOUT_ACTION,
+          }
+        : { enable: false, time: 1, timeUnit: 'M', type: DEFAULT_TIMEOUT_ACTION },
     },
     type: 'Approval',
   };

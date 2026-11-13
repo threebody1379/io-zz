@@ -32,6 +32,58 @@ export interface SimpleDelay {
   dateTime?: string;
 }
 
+/** 多人审批方式（仅 approval，且节点存在多个审批人时才有意义） */
+export type TaskModeType = 'AND' | 'NEXT' | 'OR';
+
+/** 审批方式配置：会签（全部同意，任一驳回即终止） / 或签（一人同意即可） */
+export interface SimpleTaskMode {
+  /** 并行会签 / 顺序会签 / 或签 */
+  type: TaskModeType;
+}
+
+/** 审批人为空时的处理方式 */
+export type NoUserHandlerType = 'TO_ADMIN' | 'TO_NEXT' | 'TO_REFUSE' | 'TO_USER';
+
+/** 审批人为空时的处理 */
+export interface SimpleNoUserHandler {
+  /** 审批人 id 串（type=TO_USER） */
+  assigned?: string;
+  type: NoUserHandlerType;
+}
+
+/** 审批人与发起人相同时的处理方式 */
+export type SameRootType = 'TO_LEADER' | 'TO_SELF' | 'TO_SKIP';
+
+/** 审批人与发起人相同时的处理 */
+export interface SimpleSameRoot {
+  /** 转交人 id 串（当前版本不使用，预留） */
+  assigned?: string;
+  type: SameRootType;
+}
+
+/** 审批超时后的动作 */
+export type TimeoutAction = 'NOTIFY' | 'TO_PASS' | 'TO_REFUSE';
+
+/** 审批限时配置 */
+export interface SimpleTimeout {
+  enable: boolean;
+  /** 限时时长数值 */
+  time?: number;
+  /** 限时单位：分钟 / 小时 / 天 */
+  timeUnit?: 'D' | 'H' | 'M';
+  /** 超时后执行的动作 */
+  type?: TimeoutAction;
+}
+
+/** 审批策略（仅 approval）：默认值不落库，编译为 approvalPolicy 扩展字段 */
+export interface SimpleApprovalPolicy {
+  needSign?: boolean;
+  noUserHandler?: SimpleNoUserHandler;
+  sameRoot?: SimpleSameRoot;
+  taskMode?: SimpleTaskMode;
+  timeout?: SimpleTimeout;
+}
+
 /** 节点 */
 export interface SimpleFlowNode {
   /** 指定成员（Flowable assignee） */
@@ -57,11 +109,21 @@ export interface SimpleFlowNode {
   handler?: boolean;
   /** 节点 id（同时作为 BPMN 元素 id） */
   id: string;
+  /** 审批同意时是否需要签字（仅 approval，默认不需要） */
+  needSign?: boolean;
+  /** 审批人为空时的处理（仅 approval，默认自动通过） */
+  noUserHandler?: SimpleNoUserHandler;
   /**
    * 发起人自选（仅 approval）：发起时由发起人选择审批人
    * @description 编译为变量表达式 `rootSelect_<节点id>`，发起时写入同名的流程变量
    */
   rootSelect?: { multiple: boolean };
+  /** 审批人与发起人相同时的处理（仅 approval，默认由本人审批） */
+  sameRoot?: SimpleSameRoot;
+  /** 多人审批方式（仅 approval，默认或签） */
+  taskMode?: SimpleTaskMode;
+  /** 审批限时（仅 approval，默认不限时） */
+  timeout?: SimpleTimeout;
   /** 节点名称 */
   name: string;
   type: SimpleNodeType;

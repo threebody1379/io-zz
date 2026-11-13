@@ -15,7 +15,7 @@ const wflowModel: WflowNode[] = [
       assignUser: [{ id: 1001, name: '张三', type: 'user' }],
       mode: 'USER',
       ruleType: 'ASSIGN_USER',
-      taskMode: { percentage: 100, type: 'AND' },
+      taskMode: { type: 'OR' },
     },
     type: 'Approval',
   },
@@ -445,6 +445,148 @@ describe('model-adapter', () => {
 
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain('分支「条件1」未设置条件');
+  });
+
+  it('审批策略随模型往返（会签 / 无人处理 / 同人处理 / 限时 / 签字）', () => {
+    const { model, warnings } = wflowToSimple([
+      { id: 'node_root', name: '发起人', props: {}, type: 'Start' },
+      {
+        id: 'n1',
+        name: '会签审批',
+        props: {
+          assignUser: [{ id: '1' }, { id: '2' }],
+          mode: 'USER',
+          needSign: true,
+          noUserHandler: { assigned: [{ id: '9' }], type: 'TO_USER' },
+          ruleType: 'ASSIGN_USER',
+          sameRoot: { type: 'TO_SKIP' },
+          taskMode: { type: 'AND' },
+          timeout: { enable: true, time: 2, timeUnit: 'D', type: 'TO_REFUSE' },
+        },
+        type: 'Approval',
+      },
+    ]);
+
+    expect(model.nodes[0]).toMatchObject({
+      candidateUsers: '1,2',
+      needSign: true,
+      noUserHandler: { assigned: '9', type: 'TO_USER' },
+      sameRoot: { type: 'TO_SKIP' },
+      taskMode: { type: 'AND' },
+      timeout: { enable: true, time: 2, timeUnit: 'D', type: 'TO_REFUSE' },
+    });
+
+    // 会签 / 无人处理 / 限时已由运行时消费；仅签字与同人处理仍未接入，合并成一条提示
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('审批签字当前不生效');
+    expect(warnings[0]).toContain('审批人与发起人相同时「跳过任务」当前由本人审批');
+    expect(warnings[0]).not.toContain('多人审批方式');
+
+    const nodes = simpleToWflow(model);
+    expect(nodes[1]?.props).toMatchObject({
+      needSign: true,
+      noUserHandler: {
+        assigned: [{ id: '9', name: '9', type: 'user' }],
+        type: 'TO_USER',
+      },
+      sameRoot: { type: 'TO_SKIP' },
+      taskMode: { type: 'AND' },
+      timeout: { enable: true, time: 2, timeUnit: 'D', type: 'TO_REFUSE' },
+    });
+  });
+
+  it('审批策略默认值不落库、不告警', () => {
+    const { model, warnings } = wflowToSimple([
+      { id: 'node_root', name: '发起人', props: {}, type: 'Start' },
+      {
+        id: 'n1',
+        name: '或签审批',
+        props: {
+          assignUser: [{ id: '1' }],
+          mode: 'USER',
+          needSign: false,
+          noUserHandler: { assigned: [], type: 'TO_NEXT' },
+          ruleType: 'ASSIGN_USER',
+          sameRoot: { assigned: [], type: 'TO_SELF' },
+          taskMode: { type: 'OR' },
+          timeout: { enable: false, time: 1, timeUnit: 'M', type: 'TO_PASS' },
+        },
+        type: 'Approval',
+      },
+    ]);
+
+    expect(warnings).toEqual([]);
+    expect(model.nodes[0]).toEqual({
+      assignee: '1',
+      id: 'n1',
+      name: '或签审批',
+      type: 'approval',
+    });
+
+    // 回填时按默认值补齐，设计器面板不会出现空配置
+    const nodes = simpleToWflow(model);
+    expect(nodes[1]?.props).toMatchObject({
+      needSign: false,
+      noUserHandler: { assigned: [], type: 'TO_NEXT' },
+      sameRoot: { assigned: [], type: 'TO_SELF' },
+      taskMode: { type: 'OR' },
+      timeout: { enable: false, time: 1, timeUnit: 'M', type: 'TO_PASS' },
+    });
+  });
+
+  it('单人审批的会签配置归一化为或签，不落库也不告警', () => {
+    const { model, warnings } = wflowToSimple([
+      { id: 'node_root', name: '发起人', props: {}, type: 'Start' },
+      {
+        id: 'n1',
+        name: '单人审批',
+        props: {
+          assignUser: [{ id: '1' }],
+          mode: 'USER',
+          ruleType: 'ASSIGN_USER',
+          taskMode: { type: 'AND' },
+        },
+        type: 'Approval',
+      },
+      {
+        id: 'n2',
+        name: '部门主管审批',
+        props: {
+          leader: { emptySkip: false, level: 1 },
+          mode: 'USER',
+          ruleType: 'LEADER',
+          taskMode: { type: 'AND' },
+        },
+        type: 'Approval',
+      },
+    ]);
+
+    // 单审批人时会签/或签无差异，避免存量模板（默认曾为并行会签）打开即被拦
+    expect(warnings).toEqual([]);
+    expect(model.nodes[0]?.taskMode).toBeUndefined();
+    expect(model.nodes[1]?.taskMode).toBeUndefined();
+  });
+
+  it('已下线的自定义通过比例给出告警且不落库', () => {
+    const { model, warnings } = wflowToSimple([
+      { id: 'node_root', name: '发起人', props: {}, type: 'Start' },
+      {
+        id: 'n1',
+        name: '会签审批',
+        props: {
+          assignUser: [{ id: '1' }, { id: '2' }],
+          mode: 'USER',
+          ruleType: 'ASSIGN_USER',
+          taskMode: { percentage: 60, type: 'CUSTOM' },
+        },
+        type: 'Approval',
+      },
+    ]);
+
+    // 会签按全部同意处理，比例配置不再支持：提示显式改选
+    expect(model.nodes[0]?.taskMode).toBeUndefined();
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('自定义通过比例已下线');
   });
 
   it('办理人节点携带字段权限（只读为默认值不落库）', () => {

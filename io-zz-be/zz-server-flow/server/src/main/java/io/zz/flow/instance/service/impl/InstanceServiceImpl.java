@@ -9,6 +9,7 @@ import io.zz.flow.instance.dao.InstanceMapper;
 import io.zz.flow.instance.dao.InstanceTaskMapper;
 import io.zz.flow.instance.entity.Instance;
 import io.zz.flow.instance.entity.InstanceTask;
+import io.zz.support.dao.mybatisplus.plugins.tenant.CrossTenantQuery;
 import io.zz.flow.instance.runtime.InstanceCcSynchronizer;
 import io.zz.flow.instance.runtime.InstanceTaskSynchronizer;
 import io.zz.flow.instance.runtime.ProcessRuntimeGateway;
@@ -51,6 +52,9 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class InstanceServiceImpl extends ServiceImpl<InstanceMapper, Instance> implements InstanceService {
+
+    /** 无人节点自动通过的连续推进上限（防止配置异常的流程无限推进） */
+    private static final int MAX_AUTO_ROUNDS = 5;
 
     private final InstanceBeanConverter beanConverter;
     private final InstanceTaskMapper instanceTaskMapper;
@@ -174,9 +178,41 @@ public class InstanceServiceImpl extends ServiceImpl<InstanceMapper, Instance> i
     }
 
     @Override
+    public List<Long> runningTenantIds() {
+        // 定时补偿在无租户上下文的线程执行，必须跨租户取「有审批中实例」的租户，否则只能查到 tenant_id = -1
+        return CrossTenantQuery.call(() -> baseMapper.selectList(new QueryWrapper<Instance>()
+                        .select("DISTINCT tenant_id")
+                        .eq("status", Instance.Status.RUNNING.name()))
+                .stream()
+                .map(Instance::getTenantId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList());
+    }
+
+    @Override
+    public Long tenantIdOfProcessInstance(String flowableProcessInstanceId) {
+        if (StringUtils.isBlank(flowableProcessInstanceId)) {
+            return null;
+        }
+        return CrossTenantQuery.call(() -> baseMapper.selectList(new QueryWrapper<Instance>()
+                        .select("tenant_id")
+                        .eq("flowable_process_instance_id", flowableProcessInstanceId)
+                        .last("limit 1"))
+                .stream()
+                .map(Instance::getTenantId)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null));
+    }
+
+    @Override
     public void finish(Long instanceId, Instance.Status status, WebOperator operator) {
+        // 仅「审批中」可回填终态：多个收尾入口（审批 / 运行时补偿 / 无人自动驳回）可能重复调用，
+        // 加上状态条件可避免后到的 APPROVED 覆盖已确定的 REJECTED
         lambdaUpdate()
                 .eq(Instance::getId, instanceId)
+                .eq(Instance::getStatus, Instance.Status.RUNNING)
                 .set(Instance::getStatus, status)
                 .set(Instance::getEndTime, LocalDateTime.now())
                 .set(Instance::getModifier, operator.getOperatorName())
@@ -198,7 +234,28 @@ public class InstanceServiceImpl extends ServiceImpl<InstanceMapper, Instance> i
     public void syncTasks(Long instanceId, WebOperator operator) {
         Instance instance = Optional.ofNullable(getById(instanceId))
                 .orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);
-        taskSynchronizer.syncPendingTasks(instance, operator);
+        // 「审批人为空 → 自动通过」会推进流程到新的节点，可能又是无人节点，循环同步直到稳定
+        for (int round = 0; round < MAX_AUTO_ROUNDS; round++) {
+            taskSynchronizer.syncPendingTasks(instance, operator);
+            InstanceTaskSynchronizer.NoUserOutcome outcome = taskSynchronizer.applyNoUserPolicy(instance, operator);
+            if (outcome == InstanceTaskSynchronizer.NoUserOutcome.REFUSED) {
+                // 无人节点按策略驳回：引擎实例已终止，这里回填终态并取消其余待办
+                taskSynchronizer.cancelPending(instanceId, null, operator);
+                finish(instanceId, Instance.Status.REJECTED, operator);
+                return;
+            }
+            if (outcome != InstanceTaskSynchronizer.NoUserOutcome.PROGRESSED) {
+                return;
+            }
+        }
+        log.warn("[flow] 实例 {} 无人节点自动通过连续推进超过 {} 轮，停止同步", instanceId, MAX_AUTO_ROUNDS);
+    }
+
+    @Override
+    public void reconcileTasks(Long instanceId, WebOperator operator) {
+        Instance instance = Optional.ofNullable(getById(instanceId))
+                .orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);
+        taskSynchronizer.reconcilePendingAssignees(instance, operator);
     }
 
     @Override

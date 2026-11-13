@@ -38,6 +38,8 @@ public class InstanceTaskController {
                 "statuses", Arrays.stream(InstanceTask.Status.values())
                         .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build()).toList(),
                 "actions", Arrays.stream(InstanceTask.Action.values())
+                        .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build()).toList(),
+                "signTypes", Arrays.stream(InstanceTask.SignType.values())
                         .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build()).toList());
     }
 
@@ -76,6 +78,51 @@ public class InstanceTaskController {
     }
 
     /**
+     * 转交待办：把本人未办理的待办转交给指定人员（转出人不再看到该待办）
+     */
+    @PostMapping("/transfer")
+    public InstanceTaskService.TransferDTO transfer(
+            @RequestBody @Validated TransferReq req, WebOperator operator) {
+        return instanceTaskService.transfer(req.toReq(), operator);
+    }
+
+    /**
+     * 委托（代办）：把本人未办理的待办委托给指定人员代为办理（委托人仍可追溯）
+     */
+    @PostMapping("/delegate")
+    public InstanceTaskService.DelegateDTO delegate(
+            @RequestBody @Validated DelegateReq req, WebOperator operator) {
+        return instanceTaskService.delegate(req.toReq(), operator);
+    }
+
+    /**
+     * 解除委托：代办人退回 / 委托人收回，待办回到委托人
+     */
+    @PostMapping("/undelegate")
+    public InstanceTaskService.DelegateDTO undelegate(
+            @RequestBody @Validated UndelegateReq req, WebOperator operator) {
+        return instanceTaskService.undelegate(req.toReq(), operator);
+    }
+
+    /**
+     * 加签：在当前节点追加加签人（前加签 / 后加签 / 并行加签），全员同意后节点才办结
+     */
+    @PostMapping("/add-sign")
+    public InstanceTaskService.AddSignDTO addSign(
+            @RequestBody @Validated AddSignReq req, WebOperator operator) {
+        return instanceTaskService.addSign(req.toReq(), operator);
+    }
+
+    /**
+     * 撤回加签：撤回本节点尚未办理的加签待办（加签发起人或加签人本人可撤回）
+     */
+    @PostMapping("/cancel-sign")
+    public InstanceTaskService.CancelSignDTO cancelSign(
+            @RequestBody @Validated CancelSignReq req, WebOperator operator) {
+        return instanceTaskService.cancelSign(req.toReq(), operator);
+    }
+
+    /**
      * HTTP 层请求体：字段命名对前端友好，toReq() 转成 Service 领域模型。
      */
     @Data
@@ -96,6 +143,111 @@ public class InstanceTaskController {
                     .comment(comment)
                     .formData(formData)
                     .operator(operator)
+                    .build();
+        }
+    }
+
+    /**
+     * 转交请求体
+     */
+    @Data
+    static class TransferReq {
+        /** 审批任务ID（flow_instance_task.id） */
+        Long id;
+        /** 目标受理人ID */
+        Long targetUserId;
+        /** 转交原因 */
+        String comment;
+
+        public InstanceTaskService.TransferReq toReq() {
+            return InstanceTaskService.TransferReq.builder()
+                    .id(id)
+                    .targetUserId(targetUserId)
+                    .comment(comment)
+                    .build();
+        }
+    }
+
+    /**
+     * 委托（代办）请求体
+     */
+    @Data
+    static class DelegateReq {
+        /** 审批任务ID（flow_instance_task.id） */
+        Long id;
+        /** 代办人ID */
+        Long targetUserId;
+        /** 委托说明 */
+        String comment;
+
+        public InstanceTaskService.DelegateReq toReq() {
+            return InstanceTaskService.DelegateReq.builder()
+                    .id(id)
+                    .targetUserId(targetUserId)
+                    .comment(comment)
+                    .build();
+        }
+    }
+
+    /**
+     * 解除委托请求体（代办人退回 / 委托人收回）
+     */
+    @Data
+    static class UndelegateReq {
+        /** 审批任务ID（flow_instance_task.id） */
+        Long id;
+        /** 解除原因 */
+        String comment;
+
+        public InstanceTaskService.UndelegateReq toReq() {
+            return InstanceTaskService.UndelegateReq.builder()
+                    .id(id)
+                    .comment(comment)
+                    .build();
+        }
+    }
+
+    /**
+     * 加签请求体：可一次加多个人，按 type 决定与原审批人的先后顺序
+     */
+    @Data
+    static class AddSignReq {
+        /** 审批任务ID（flow_instance_task.id） */
+        Long id;
+        /** 加签人ID集合 */
+        List<Long> userIds;
+        /** 加签类型：BEFORE 前加签 / AFTER 后加签 / PARALLEL 并行加签（不传按并行） */
+        InstanceTask.SignType type;
+        /** 加签说明 */
+        String comment;
+
+        public InstanceTaskService.AddSignReq toReq() {
+            return InstanceTaskService.AddSignReq.builder()
+                    .id(id)
+                    .userIds(userIds)
+                    .type(type)
+                    .comment(comment)
+                    .build();
+        }
+    }
+
+    /**
+     * 撤回加签请求体
+     */
+    @Data
+    static class CancelSignReq {
+        /** 审批任务ID（该节点任意记录ID：原待办或加签待办） */
+        Long id;
+        /** 只撤回指定加签人（为空撤回全部可撤回的加签） */
+        List<Long> userIds;
+        /** 撤回原因 */
+        String comment;
+
+        public InstanceTaskService.CancelSignReq toReq() {
+            return InstanceTaskService.CancelSignReq.builder()
+                    .id(id)
+                    .userIds(userIds)
+                    .comment(comment)
                     .build();
         }
     }

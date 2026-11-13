@@ -117,9 +117,8 @@ const Approval = {
       props: {
         mode: 'USER', //审批方式：人工处理、自动通过、自动拒绝
         ruleType: 'ASSIGN_USER', //规则类型，用哪种审批规则
-        taskMode: { //审批模式
-          type: 'AND',
-          percentage: 100,
+        taskMode: { //审批模式：默认或签（会签为全部同意，任一驳回即终止）
+          type: 'OR',
         },
         needSign: false,
         assignUser: [], //指定人员

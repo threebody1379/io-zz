@@ -81,12 +81,38 @@ public interface InstanceService {
     void syncTasks(Long instanceId, WebOperator operator);
 
     /**
+     * 按引擎当前候选人重新对齐未办理的待办（内部编排，组织变动补偿）。
+     * <p>
+     * 会签节点到达时一次性生成待办，之后主管/角色成员变化不会自动跟随：
+     * 由运行时补偿任务定期调用，补建新增候选人、取消已不在候选人中的未办理待办。
+     */
+    void reconcileTasks(Long instanceId, WebOperator operator);
+
+    /**
      * 同步流程实例的抄送记录（内部编排，按「已流经的抄送节点 + 抄送人」幂等）。
      * <p>
      * 发起时与每次审批推进后调用，保证「抄送我的」随流程推进即时可见；
      * 未到达的（未执行）抄送节点不产生记录。
      */
     void syncCcs(Long instanceId, WebOperator operator);
+
+    /**
+     * 运行中实例涉及的租户ID（跨租户查询，供定时补偿任务按租户轮转）
+     * <p>
+     * 定时任务没有登录上下文，直接查会被租户隔离过滤成 {@code tenant_id = -1}，
+     * 因此先跨租户取出「存在审批中实例」的租户，再逐个租户切换上下文处理。
+     *
+     * @return 租户ID去重列表（无审批中实例时返回空列表）
+     */
+    List<Long> runningTenantIds();
+
+    /**
+     * 按引擎流程实例ID反查所属租户（跨租户查询，供引擎事件补偿定位租户）
+     *
+     * @param flowableProcessInstanceId Flowable 流程实例ID
+     * @return 租户ID；找不到（非本服务实例或已清理）返回 null
+     */
+    Long tenantIdOfProcessInstance(String flowableProcessInstanceId);
 
     @Data
     @Builder
@@ -102,6 +128,8 @@ public interface InstanceService {
         Long templateId;
         /** 申请单号（精确匹配） */
         String code;
+        /** 引擎流程实例ID（精确匹配；引擎事件补偿按引擎实例反查申请单） */
+        String flowableProcessInstanceId;
         /** 申请标题（模糊匹配） */
         @CriteriaField(field = "title", operator = Operator.LIKE)
         String titleLike;

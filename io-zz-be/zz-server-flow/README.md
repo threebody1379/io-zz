@@ -99,7 +99,7 @@ zz-server-flow/
 | 表 | 说明 |
 |---|---|
 | `flow_instance` | 流程实例（申请单）：标题、表单数据快照、发起人、状态（RUNNING/APPROVED/REJECTED/CANCELLED）、引擎流程实例ID |
-| `flow_instance_task` | 审批任务（办理记录）：与 Flowable 任务一一对应，驱动待办/已办列表；办理只更新状态留痕，不删除 |
+| `flow_instance_task` | 审批任务（办理记录）：与 Flowable 任务一一对应，驱动待办/已办列表；办理只更新状态留痕，不删除。委托记 `owner_id`（委托人）+ `assignee_id`（代办人），加签记录以 `sign_type` 标识 |
 | `flow_instance_cc` | 抄送记录（「抄送我的」）：流程流经抄送节点后按该节点配置的抄送人生成，按 `(instance_id, node_id, cc_user_id)` 幂等 |
 | Flowable `ACT_*` | 引擎侧流程状态权威（运行实例 / 任务 / 历史），业务表通过 `flowable_process_instance_id` 关联 |
 
@@ -115,8 +115,13 @@ zz-server-flow/
 | `POST /instance/start` | 发起：`{templateId, title, formData}`，formData 同步作为流程变量 |
 | `POST /instance/page` / `list` / `detail` / `stat` | 我的申请查询（`applicantId` 传当前用户；detail 带 `needTasks=true` 返回审批流水） |
 | `POST /instance/cancel` | 撤销（仅发起人本人、审批中） |
-| `POST /instance-task/page` / `list` / `detail` / `stat` | 待办/已办查询（`mine=true` + `assigneeId` 表示"我的"：指定给我 + 公共待办） |
+| `POST /instance-task/page` / `list` / `detail` / `stat` | 待办/已办查询（`mine=true` + `assigneeId` 表示"我的"：指定给我 + 公共待办）；`ownerId` 查「我委托出去的」代办中待办 |
 | `POST /instance-task/approve` | 审批：`{id, action: APPROVED/REJECTED, comment}` |
+| `POST /instance-task/transfer` | 转交：`{id, targetUserId, comment}`，待办改归目标人（原地改派） |
+| `POST /instance-task/delegate` | 委托（代办）：`{id, targetUserId, comment}`，代办人办完即可，委托人仍可追溯 |
+| `POST /instance-task/undelegate` | 解除委托：`{id, comment}`，代办人退回 / 委托人收回 |
+| `POST /instance-task/add-sign` | 加签：`{id, userIds: [], type: BEFORE/AFTER/PARALLEL, comment}`，追加必审人 |
+| `POST /instance-task/cancel-sign` | 撤回加签：`{id, userIds?: [], comment}`，只撤未办理的加签待办 |
 | `POST /instance-cc/page` / `list` / `detail` / `stat` | 抄送我的查询：`ccUserId` 传当前用户，`needInstance=true` 返回申请单摘要，可按申请标题 / 状态过滤 |
 
 ### 运行约定（`io.zz.flow.instance`）
@@ -125,13 +130,71 @@ zz-server-flow/
   又原样作为流程变量（条件分支表达式依赖）；启动后按引擎活跃任务生成待办记录（按 `flowableTaskId` 幂等）。
 - **审批人解析**：指定成员（assignee）→ 候选用户（每人一条，任一人办结后其余取消）→
   候选组 / 未指定（公共待办，`assignee` 为空，任一登录用户可签收办理）。
-- **同意**：未签收任务先签收给办理人再办结，推进流程；走完所有节点后实例置为 `APPROVED`。
-- **驳回**：终止引擎流程实例（历史保留），实例置为 `REJECTED`，其余待办取消。
+  解析为空的待办再按节点 `noUserHandler` 策略处理（见下节「节点审批策略」）。
+- **同意**：未签收任务先签收给办理人再办结，推进流程；会签节点按审批策略累计通过人数，
+  未达阈值只记办理记录、不推进；走完所有节点后实例置为 `APPROVED`。
+- **驳回**：终止引擎流程实例（历史保留），实例置为 `REJECTED`，其余待办取消。会签下同样适用（一票否决）。
+- **转交**：本人未办理的待办可转给指定人员（`POST /instance-task/transfer`）：引擎侧改受理人
+  （指定人任务改签收人，候选任务替换候选人身份链接），待办记录**原地改派**给目标人，转出人随之查不到该待办。
+  不新增记录，所以顺序会签的轮次与会签通过阈值都不受影响；转交原因写入审批意见、修改人记录转出人，便于追溯。
+- **委托（代办）**：本人未办理的待办可委托给指定人员代办（`POST /instance-task/delegate`）：引擎侧走
+  `delegateTask`（`owner`=委托人、`assignee`=代办人、`delegationState=PENDING`），本表原地改派受理人并把委托人记入
+  `owner_id`/`owner_name`，代办人办结时先 `resolveTask` 再办结，引擎历史仍能追溯到委托人。
+  与转交的差别是「代办」而非「易主」：委托人可用 `ownerId` 查出「我委托出去的」待办，也可随时收回
+  （`POST /instance-task/undelegate`，代办人同样可退回）。链式委托保留最初的委托人。
+- **加签**：当前办理人可给本节点追加必审人（`POST /instance-task/add-sign`，支持多人）：不新增引擎任务，
+  只在同一 `flowableTaskId` 下追加 `PENDING` 记录，记录上以 `sign_type` 标识加签类型。加签后该节点按
+  **全员同意**统计（或签节点一旦加签也不再「一人办结」），顺序为：`BEFORE` 前加签人 → 本人 → `AFTER` 后加签人，
+  `PARALLEL` 并行加签与本人同时审批，无先后限制。加签人不是引擎候选人，`InstanceRuntimeSyncJob` 的
+  「按候选人重新对齐待办」会跳过加签记录，不会误取消。
+- **撤回加签**：加签发起人或加签人本人可撤回本节点**尚未办理**的加签待办
+  （`POST /instance-task/cancel-sign`，可只撤指定加签人）：只把业务记录置为「已取消」，不动引擎任务；
+  加签人已同意的记录不可撤回。撤回后节点通过口径自动回退——没有加签人时恢复按节点策略统计
+  （或签一人办结即可），仍有加签人时继续全员同意。
+- **我委托的**：委托出去的待办按 `ownerId` 查询（受理人已改为代办人），前端「待办审批」页签旁有
+  「我委托的」入口，可在详情里解除委托（收回）；代办人办结后该待办不再出现在委托人的列表中。
+- **并发**：办理前校验引擎任务是否仍存活，若已被其他审批人办结则提示「请刷新后查看最新进度」，
+  避免会签最后几人同时提交时抛出引擎异常。
 - **撤销**：发起人终止引擎实例并取消全部待办，实例置为 `CANCELLED`。
+- **待办对齐**：运行时补偿（`InstanceRuntimeSyncJob` + `FlowableInstanceEventListener`）每轮先按引擎当前候选人重算会签待办
+  （补建新增候选人、取消已移出候选人的未办理待办，已办结记录不变），用于组织调整后的补偿。
+- **运行时补偿（延迟器 / 异步节点）**：延迟器编译为 BPMN 定时器中间捕获事件，到点由 Flowable 异步执行器推进流程；
+  该推进不经过业务接口，因此不会触发待办/抄送同步，流程走完也不会回填实例终态。补偿由两条链路覆盖：
+  1. **实时**：`FlowableInstanceEventListener` 监听 `TASK_CREATED`/`TASK_COMPLETED`/`ACTIVITY_COMPLETED`/`PROCESS_COMPLETED`/
+     `PROCESS_CANCELLED`/`TIMER_FIRED`，在引擎事件后 ~1s（独立本地调度，与 30s 全量扫描隔离）按引擎实例反查租户并同步；
+  2. **兜底**：`InstanceRuntimeSyncJob` 每 30s 全量扫描（分布式锁保证单节点执行），覆盖事件丢失、服务重启、跨天的长延迟。
+  两条链路都复用 `RuntimeSyncExecutor`（幂等）。**多租户**：定时任务没有登录上下文，直接查询会被租户隔离过滤成
+  `tenant_id = -1`，因此先跨租户取出「存在审批中实例」的租户，再逐个租户切换上下文（`DataIsolationContext.init`）扫描。
 - **抄送**：设计器把抄送人写入抄送节点（serviceTask）的 `flowable:field name="ccUsers"`；发起与每次审批后，
   按引擎历史中**已执行完成**的抄送节点生成 `flow_instance_cc` 记录（未到达的分支不抄送），
   `dedupe` 键为 `(instance_id, node_id, cc_user_id)`，抄送不产生待办、不影响流程推进。
+  抄送人当前只支持「指定人员」（设计态确定）；部门主管 / 系统角色等运行期解析规则暂未开放。
 - **事务**：引擎操作与业务表写入同在 Spring 事务内（共享数据源），任一步失败整体回滚。
+
+### 节点审批策略（`approvalPolicy`）
+
+设计器把审批节点的策略（会签方式 / 签字 / 审批人为空 / 同人处理 / 限时）编译为 userTask 上的
+`flowable:field name="approvalPolicy"`，值为 JSON，**随 bpmnXml 落库**，不额外建表。查询入口为
+`ProcessRuntimeGateway.taskPolicy(processDefinitionId, activityId)`（带进程内缓存，部署产物不可变，无需失效）。
+
+- **只写非默认项**：与默认值相同的配置不落库，缺省即当前语义（或签 / 无需签字 / 自动通过 / 本人审批 / 不限时）。
+- **修改前端编译器（`simple/compiler.ts` 的 `approvalPolicyOf`）时必须同步 `ProcessRuntimeGateway.TaskPolicy` 字段**，
+  解析失败会降级为默认策略，不会阻断流程。
+
+| 字段 | 取值 | 缺省 | 运行时行为 |
+|---|---|---|---|
+| `taskMode` | `{type: OR/NEXT/AND}` | `OR` | `AND/NEXT` 为会签（需全部同意）：按同一 `flowableTaskId` 的审批记录累计通过人数，全部同意才办结引擎任务；`NEXT` 额外要求前序审批人先办。驳回不分会签与或签，任一审批人驳回即终止流程（一票否决） |
+| `needSign` | `true` | `false` | 仅落库，尚未强制校验签字 |
+| `noUserHandler` | `{type: TO_NEXT/TO_REFUSE/TO_ADMIN/TO_USER, assigned}` | `TO_NEXT` | 审批人解析为空时：自动通过 / 自动驳回 / 保留公共待办 / 转交 `assigned` |
+| `sameRoot` | `{type: TO_SELF/TO_LEADER/TO_SKIP}` | `TO_SELF` | 尚未接入，非默认值在设计器侧会被拦截保存 |
+| `timeout` | `{enable, time, timeUnit: M/H/D, type: TO_PASS/TO_REFUSE/NOTIFY}` | 关闭 | `InstanceTaskService.applyTimeouts` 超时自动通过 / 驳回；由 `FlowableInstanceEventListener`（事件后 ~1s）与 `InstanceRuntimeSyncJob`（30s 兜底）驱动扫描；`NOTIFY` 无消息通道，暂不处理 |
+
+消费方：`InstanceTaskServiceImpl.approve`（会签阈值）、`InstanceTaskServiceImpl.applyTimeouts`（限时）、
+`InstanceTaskSynchronizer.applyNoUserPolicy`（无人处理）、`InstanceRuntimeSyncJob`（30s 补偿）。
+
+> 会签统计口径为「同一 `flowableTaskId` 且非 `CANCELLED` 的审批记录」，因此只有候选用户（多审批人）节点才会生效；
+> 指定单人的节点只有一条记录，阈值恒为 1，等价或签（设计器已把单人节点归一化为或签）。
+> 会签不提供「自定义通过比例」，存量 `CUSTOM` 配置会在设计器侧提示改选并拦截保存。
 
 ### 已知限制（后续可扩展）
 
@@ -140,12 +203,18 @@ zz-server-flow/
   由 `ProcessRuntimeGateway.isAutoRefused` 区分「自动驳回（REJECTED）」与「正常走完（APPROVED）」。
   旧版本编译器产出的 `${wflowAutoApprove}` / `${wflowAutoRefuse}` 定义残留在库里，必须先在设计器
   重新保存并发布，否则发起时报 `Cannot resolve identifier 'wflowAutoApprove'`。
-- 候选组（按系统角色审批）的成员解析依赖 uc 组织数据，当前按公共待办处理。
+- 系统角色 / 部门主管的成员解析依赖 uc 组织数据，解析为空时按节点 `noUserHandler` 处理（缺省自动通过）；
+  需要「必须有人审批」的场景应显式配置为 `TO_REFUSE` 或 `TO_ADMIN`。
+- 审批签字（`needSign`）与同人处理（`sameRoot`）尚未接入运行时，设计器侧禁止配置为非默认值。
 - `startScope`（可发起数据范围）暂未做发起权限校验。
-- 本模块尚未接入事件（RocketMQ）与 uc 用户信息查询，审批人姓名由前端按 ID 反查展示。
+- 加签只能撤回「尚未办理」的记录（`/instance-task/cancel-sign`）：加签人已同意的属于既成事实，
+  需要撤销只能终止实例；委托可随时由委托人或代办人解除（`/instance-task/undelegate`）。
+- 委托是「单次委托」（针对某条待办），长期委托（某人的待办自动转给代办人）尚未实现。
+- 审批人姓名未落 `assignee_name`（仅办理时回填），列表由前端按 ID 批量反查展示。
 
 ## 后续可扩展方向
 
 - 历史流程 / 任务查询（基于 Flowable HistoryService 的已终结实例归档）
 - 与 uc 的用户 / 组织（候选人、审批人姓名回查）打通，替换前端反查
-- 抄送（cc 节点）对接通知服务；任务转办 / 委托 / 加签
+- 抄送（cc 节点）对接通知服务；委托 / 加签的通知提醒（转交、委托、加签已支持）
+- 委托规则化：按「长期委托」（某人的待办自动转给代办人）代替当前的单次委托

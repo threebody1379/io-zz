@@ -152,6 +152,8 @@ create table `flow_instance`
 -- 流程审批任务（办理记录）
 -- 与 Flowable 任务一一对应：发起 / 每次审批后按引擎活跃任务同步生成，驱动「待办审批 / 已办」列表；
 -- 审批办理（同意 / 驳回）只更新本表状态，不删除记录，作为审批流水留痕
+-- 委托（代办）只改归属：owner_id 记录委托人、assignee_id 改为代办人；加签在同一 flowable_task_id
+-- 下追加 PENDING 记录（sign_type 非空）并强制全员同意，不新增引擎任务
 create table `flow_instance_task`
 (
     `id`               bigint unsigned primary key auto_increment,
@@ -165,6 +167,12 @@ create table `flow_instance_task`
     `action`           varchar(16)   null comment '办理动作：APPROVED 同意 / REJECTED 驳回',
     `comment`          varchar(1024) not null default '' comment '审批意见',
     `deal_time`        datetime(3)   null comment '办理时间',
+    `owner_id`         bigint        null comment '委托人ID（代办：任务原审批人；为空表示未委托）',
+    `owner_name`       varchar(64)   null comment '委托人姓名',
+    `delegate_time`    datetime(3)   null comment '委托时间',
+    `sign_type`        varchar(16)   null comment '加签类型：BEFORE 前加签 / AFTER 后加签 / PARALLEL 并行加签（非空表示该记录由加签产生）',
+    `sign_from_id`     bigint        null comment '加签发起人ID',
+    `sign_from_name`   varchar(64)   null comment '加签发起人姓名',
 
     `tenant_id`        bigint        not null default 0 comment '租户',
 
@@ -178,7 +186,8 @@ create table `flow_instance_task`
     `modify_time`      datetime(3)   not null default current_timestamp(3) on update current_timestamp(3),
     KEY                `idx_flow_instance_task_instance_id` (`instance_id`),
     KEY                `idx_flow_instance_task_assignee_status` (`assignee_id`, `status`),
-    KEY                `idx_flow_instance_task_flowable_task_id` (`flowable_task_id`)
+    KEY                `idx_flow_instance_task_flowable_task_id` (`flowable_task_id`),
+    KEY                `idx_flow_instance_task_owner_status` (`owner_id`, `status`)
 ) comment = '流程审批任务';
 
 -- 流程抄送记录（「抄送我的」）

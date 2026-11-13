@@ -287,6 +287,45 @@ describe('compiler', () => {
     expect(warnings).toEqual([]);
   });
 
+  it('审批策略写入 approvalPolicy 扩展字段，默认值不写', async () => {
+    const xml = compileSimpleModel(
+      {
+        nodes: [
+          {
+            assignee: '1',
+            id: 'n_policy',
+            name: '会签审批',
+            needSign: true,
+            noUserHandler: { assigned: '9', type: 'TO_USER' },
+            sameRoot: { type: 'TO_SKIP' },
+            taskMode: { type: 'AND' },
+            timeout: { enable: true, time: 2, timeUnit: 'D', type: 'TO_REFUSE' },
+            type: 'approval',
+          },
+          { assignee: '2', id: 'n_plain', name: '或签审批', type: 'approval' },
+        ],
+        version: 1,
+      },
+      { processId: 'p_policy', processName: '策略流程' },
+    );
+
+    expect(xml).toContain('flowable:field name="approvalPolicy"');
+    expect(xml).toContain('&quot;taskMode&quot;:{&quot;type&quot;:&quot;AND&quot;}');
+    expect(xml).toContain('&quot;noUserHandler&quot;:{&quot;assigned&quot;:&quot;9&quot;');
+    expect(xml).toContain('&quot;timeUnit&quot;:&quot;D&quot;');
+
+    // 默认策略（或签 / 无需签字 / 自动通过 / 本人审批 / 不限时）不产生扩展元素
+    const doc = parseXml(xml);
+    const plain = [...doc.getElementsByTagName('userTask')].find(
+      (el) => el.getAttribute('id') === 'n_plain',
+    );
+    expect(plain).toBeTruthy();
+    expect(plain?.getElementsByTagName('extensionElements').length).toBe(0);
+
+    const { warnings } = await parseWithModdle(xml);
+    expect(warnings).toEqual([]);
+  });
+
   it('条件组随模型内嵌到 BPMN，还原后仍可回填设计器', () => {
     const conditionGroups = [
       {

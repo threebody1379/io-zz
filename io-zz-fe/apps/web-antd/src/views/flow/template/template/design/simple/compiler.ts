@@ -90,6 +90,39 @@ function delayTimerOf(node: SimpleFlowNode): { tag: string; value: string } {
   };
 }
 
+/**
+ * 审批策略 → approvalPolicy 扩展字段值
+ * @description 只序列化非默认项（或签 / 无需签字 / 自动通过 / 本人审批 / 不限时都不写），
+ * 后端按节点读取后决定会签计数、无人处理、限时等运行时行为；空串表示无策略
+ */
+function approvalPolicyOf(node: SimpleFlowNode): string {
+  const policy: Record<string, unknown> = {};
+  if (node.taskMode && node.taskMode.type !== 'OR') {
+    policy.taskMode = { type: node.taskMode.type };
+  }
+  if (node.needSign === true) {
+    policy.needSign = true;
+  }
+  if (node.noUserHandler) {
+    policy.noUserHandler = {
+      assigned: node.noUserHandler.assigned ?? '',
+      type: node.noUserHandler.type,
+    };
+  }
+  if (node.sameRoot) {
+    policy.sameRoot = { type: node.sameRoot.type };
+  }
+  if (node.timeout?.enable === true) {
+    policy.timeout = {
+      enable: true,
+      time: node.timeout.time ?? 1,
+      timeUnit: node.timeout.timeUnit ?? 'M',
+      type: node.timeout.type ?? 'TO_PASS',
+    };
+  }
+  return Object.keys(policy).length > 0 ? JSON.stringify(policy) : '';
+}
+
 /** 条件表达式：用户未写 ${} 时自动包裹 */
 function normalizeExpression(raw?: string): string {
   const value = (raw ?? '').trim();
@@ -251,13 +284,26 @@ export function compileSimpleModel(
             : ` flowable:assignee="${escapeXml(rootSelectVar)}"`
           : '',
       ].join('');
-      // 办理人节点：字段权限写入 flowable:field（JSON），后端据此渲染/校验可编辑字段
+      // 扩展字段：办理人的字段权限 + 审批策略（会签 / 无人处理 / 同人处理 / 限时 / 签字），
+      // 都挂在 flowable:field 上，后端按 activityId 从 BpmnModel 读取
+      const extensions: string[] = [];
       const permissions = node.formPermissions ?? {};
       if (node.handler && Object.keys(permissions).length > 0) {
+        extensions.push(
+          `        <flowable:field name="formPermissions" stringValue="${escapeXml(JSON.stringify(permissions))}" />`,
+        );
+      }
+      const policy = approvalPolicyOf(node);
+      if (policy) {
+        extensions.push(
+          `        <flowable:field name="approvalPolicy" stringValue="${escapeXml(policy)}" />`,
+        );
+      }
+      if (extensions.length > 0) {
         body.push(
           `    <userTask id="${id}" name="${escapeXml(node.name || '审批人')}"${attrs}>`,
           `      <extensionElements>`,
-          `        <flowable:field name="formPermissions" stringValue="${escapeXml(JSON.stringify(permissions))}" />`,
+          ...extensions,
           `      </extensionElements>`,
           `    </userTask>`,
         );

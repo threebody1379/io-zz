@@ -32,6 +32,36 @@ const types = [
   {label: '系统角色', type: 'ASSIGN_ROLE'}
 ]
 
+/**
+ * 是否存在多个审批人
+ * @description 会签/或签只对多人生效：部门主管、发起人自己固定单人，
+ * 与 model-adapter 的归一化规则保持一致（单人时保存会被归一化为或签）
+ */
+const multipleApprovers = computed(() => {
+  const p = _value.value.props ?? {}
+  switch (p.ruleType) {
+    case 'ASSIGN_DEPT':
+    case 'ASSIGN_ROLE':
+    case 'LEADER_TOP':
+    case 'ROOT_SELECT':
+      return true
+    case 'ASSIGN_USER':
+      return (p.assignUser ?? []).length > 1
+    default:
+      return false
+  }
+})
+
+/**
+ * 同人处理 / 签字：运行时尚未接入
+ * @description 默认值状态下置灰，避免配了也保存不了；存量模板已是非默认值时保持可编辑，
+ * 否则用户无法改回默认值（保存会被编译告警拦截）
+ */
+const sameRootLocked = computed(
+  () => (_value.value.props.sameRoot?.type ?? 'TO_SELF') === 'TO_SELF',
+)
+const needSignLocked = computed(() => _value.value.props.needSign !== true)
+
 function showOrgPicker(orgs, type) {
   orgPickerType.value = type
   selectedOrg.value = orgs
@@ -131,14 +161,14 @@ function selectOk(orgs) {
           </div>
         </div>
         <el-form-item label="👩‍👦‍👦节点存在多个审批人时审批方式">
-          <el-radio-group v-model="_value.props.taskMode.type">
+          <el-radio-group :disabled="!multipleApprovers" v-model="_value.props.taskMode.type">
             <el-radio value="NEXT" label="顺序会签，按匹配顺序依次审批（需所有人同意）"></el-radio>
             <el-radio value="AND" label="并行会签，可同时处理（需所有人同意）"></el-radio>
             <el-radio style="width: 100%;" value="OR" label="或签（有一人同意即可）"></el-radio>
-            <el-radio value="CUSTOM" label="自定义通过比例 %"></el-radio>
-            <el-input-number v-if="_value.props.taskMode.type === 'CUSTOM'" size="small" :precision="0"
-                             v-model="_value.props.taskMode.percentage" :max="100" :min="1"/>
           </el-radio-group>
+          <el-text v-if="!multipleApprovers" size="small" type="info">
+            当前节点只有一个审批人，按或签执行
+          </el-text>
         </el-form-item>
         <el-form-item label="👤当审批人为空时">
           <el-radio-group v-model="_value.props.noUserHandler.type">
@@ -154,18 +184,20 @@ function selectOk(orgs) {
             <w-org-tags v-model="_value.props.noUserHandler.assigned"/>
           </template>
         </el-form-item>
-        <el-form-item label="🤫当审批人与提交人为同一人时">
-          <el-radio-group v-model="_value.props.sameRoot.type">
+        <el-form-item label="🤫当审批人与提交人为同一人时（暂未支持）">
+          <el-radio-group v-model="_value.props.sameRoot.type" :disabled="sameRootLocked">
             <el-radio value="TO_SELF" label="自己审批"></el-radio>
             <el-radio value="TO_LEADER" label="转给直属主管"></el-radio>
             <el-radio value="TO_SKIP" label="跳过任务"></el-radio>
           </el-radio-group>
+          <el-text size="small" type="info">运行时尚未接入，仅支持默认的自己审批</el-text>
         </el-form-item>
-        <el-form-item label="✍ 审批同意时是否需要签字">
-          <el-radio-group v-model="_value.props.needSign">
+        <el-form-item label="✍ 审批同意时是否需要签字（暂未支持）">
+          <el-radio-group v-model="_value.props.needSign" :disabled="needSignLocked">
             <el-radio :value="true" label="需要签字"></el-radio>
             <el-radio :value="false" label="无需签字"></el-radio>
           </el-radio-group>
+          <el-text size="small" type="info">运行时尚未接入，仅支持默认的无需签字</el-text>
         </el-form-item>
         <el-divider>扩展设置</el-divider>
         <el-form-item label="⏱ 审批限时处理">

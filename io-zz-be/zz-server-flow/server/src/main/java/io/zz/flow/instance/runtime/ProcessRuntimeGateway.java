@@ -3,6 +3,7 @@ package io.zz.flow.instance.runtime;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.json.JsonUtil;
+import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -20,16 +21,19 @@ import org.flowable.engine.history.HistoricActivityInstance;
 import org.flowable.engine.runtime.ProcessInstance;
 import org.flowable.identitylink.api.IdentityLink;
 import org.flowable.identitylink.api.IdentityLinkType;
+import org.flowable.task.api.DelegationState;
 import org.flowable.task.api.Task;
 import org.flowable.variable.api.history.HistoricVariableInstance;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -40,7 +44,7 @@ import java.util.stream.Collectors;
  * 1. 发起人注入：{@code flowable:initiator="initiator"} 的 BPMN 依赖已认证用户ID，
  *    启动前设置 authenticatedUserId，并显式写入 initiator 变量兜底（${initiator} 表达式可用）；
  * 2. 任务办理：候选用户 / 公共任务在 Flowable 中未指定受理人，办理前先签收（claim）再办结，
- *    使历史任务带上实际办理人；
+ *    使历史任务带上实际办理人；委托（代办）中的任务先解除委托（resolveTask）再办结；
  * 3. 异常转换：引擎对象不存在（任务被处理、流程已结束）统一转为业务异常码。
  */
 @Slf4j
@@ -62,6 +66,15 @@ public class ProcessRuntimeGateway {
 
     /** 表单字段权限扩展字段名（compiler 中办理人节点生成的 flowable:field name） */
     private static final String FORM_PERMISSIONS_FIELD = "formPermissions";
+
+    /** 审批策略扩展字段名（compiler 中审批节点生成的 flowable:field name，值为 JSON） */
+    private static final String APPROVAL_POLICY_FIELD = "approvalPolicy";
+
+    /** 审批策略缓存上限（超出后整体清空，避免无界增长） */
+    private static final int POLICY_CACHE_LIMIT = 5000;
+
+    /** 节点审批策略缓存：key = 流程定义ID:节点ID（部署产物不可变，无需失效） */
+    private final Map<String, TaskPolicy> policyCache = new ConcurrentHashMap<>();
 
     /** 扩展元素本地名（flowable:field） */
     private static final String FIELD_ELEMENT = "field";
@@ -138,10 +151,147 @@ public class ProcessRuntimeGateway {
     public void completeTask(String flowableTaskId, Long operatorId) {
         Task task = taskService.createTaskQuery().taskId(flowableTaskId).singleResult();
         Zssert.checkNonNull(task, ResultCode.ENTITY_NOT_FOUND, "审批任务不存在或流程已结束，请刷新后重试");
-        if (task.getAssignee() == null && operatorId != null) {
+        if (DelegationState.PENDING.equals(task.getDelegationState())) {
+            // 委托（代办）中的任务引擎不允许直接办结，必须先解除委托（assignee 回到委托人）；
+            // 解除后再签收给实际办理人，引擎历史的受理人仍是真正办理的人，owner 保留委托人
+            taskService.resolveTask(flowableTaskId);
+            if (operatorId != null) {
+                taskService.setAssignee(flowableTaskId, String.valueOf(operatorId));
+            }
+        } else if (task.getAssignee() == null && operatorId != null) {
             taskService.claim(flowableTaskId, String.valueOf(operatorId));
         }
         taskService.complete(flowableTaskId);
+    }
+
+    /**
+     * 委托（代办）：把任务委托给他人办理。
+     * <p>
+     * 引擎语义：owner 记录委托人，assignee 改为代办人，delegationState 置为 PENDING；
+     * 代办人办结前需 {@code resolveTask}（见 {@link #completeTask}）。链式委托保留最初的委托人，
+     * 公共待办（无受理人）也能委托——此时显式写 owner，避免 Flowable 把 owner 置空。
+     *
+     * @param flowableTaskId Flowable 任务ID
+     * @param fromUserId     委托人ID
+     * @param toUserId       代办人ID
+     * @return 任务已不存在（并发办结 / 流程结束）时返回 false
+     */
+    public boolean delegateTask(String flowableTaskId, Long fromUserId, Long toUserId) {
+        if (StringUtils.isBlank(flowableTaskId) || toUserId == null) {
+            return false;
+        }
+        Task task = taskService.createTaskQuery().taskId(flowableTaskId).singleResult();
+        if (task == null) {
+            log.warn("委托待办失败：任务不存在或流程已结束，flowableTaskId={}", flowableTaskId);
+            return false;
+        }
+        String owner = StringUtils.isNotBlank(task.getOwner())
+                ? task.getOwner()
+                : (fromUserId == null ? null : String.valueOf(fromUserId));
+        if (StringUtils.isNotBlank(owner)) {
+            taskService.setOwner(flowableTaskId, owner);
+        }
+        taskService.delegateTask(flowableTaskId, String.valueOf(toUserId));
+        return true;
+    }
+
+    /**
+     * 解除委托（代办人退回 / 委托人收回）：assignee 回到委托人，任务重新由委托人办理。
+     *
+     * @param flowableTaskId Flowable 任务ID
+     * @param ownerId        业务侧记录的委托人ID（引擎 owner 缺失时兜底回填受理人）
+     * @return 任务不存在或当前不在委托状态时返回 false
+     */
+    public boolean resolveDelegation(String flowableTaskId, Long ownerId) {
+        if (StringUtils.isBlank(flowableTaskId)) {
+            return false;
+        }
+        Task task = taskService.createTaskQuery().taskId(flowableTaskId).singleResult();
+        if (task == null || !DelegationState.PENDING.equals(task.getDelegationState())) {
+            return false;
+        }
+        taskService.resolveTask(flowableTaskId);
+        // 引擎 owner 缺失（历史数据）时按业务侧委托人回填，避免任务变成无人负责的公共待办
+        if (StringUtils.isBlank(task.getOwner()) && ownerId != null) {
+            taskService.setAssignee(flowableTaskId, String.valueOf(ownerId));
+        }
+        return true;
+    }
+
+    /**
+     * 待办当前是否处于委托（代办）状态。
+     *
+     * @param flowableTaskId Flowable 任务ID
+     */
+    public boolean isDelegated(String flowableTaskId) {
+        if (StringUtils.isBlank(flowableTaskId)) {
+            return false;
+        }
+        Task task = taskService.createTaskQuery().taskId(flowableTaskId).singleResult();
+        return task != null && DelegationState.PENDING.equals(task.getDelegationState());
+    }
+
+    /**
+     * 转交待办受理人（审批人主动转交）
+     * <p>
+     * 指定人任务直接改受理人；候选任务（会签 / 角色成员）替换候选人身份链接，
+     * 保证「按候选人重新对齐待办」不会把目标人当成非候选人取消。
+     *
+     * @param flowableTaskId Flowable 任务ID
+     * @param fromUserId     转出人ID（候选任务用于移除原候选人）
+     * @param toUserId       目标受理人ID
+     * @return 任务已不存在（并发办结 / 流程结束）时返回 false
+     */
+    public boolean transferTask(String flowableTaskId, Long fromUserId, Long toUserId) {
+        if (StringUtils.isBlank(flowableTaskId) || toUserId == null) {
+            return false;
+        }
+        Task task = taskService.createTaskQuery().taskId(flowableTaskId).singleResult();
+        if (task == null) {
+            log.warn("转交待办失败：任务不存在或流程已结束，flowableTaskId={}", flowableTaskId);
+            return false;
+        }
+        String target = String.valueOf(toUserId);
+        if (StringUtils.isNotBlank(task.getAssignee())) {
+            taskService.setAssignee(flowableTaskId, target);
+            return true;
+        }
+        if (fromUserId != null) {
+            taskService.deleteCandidateUser(flowableTaskId, String.valueOf(fromUserId));
+        }
+        taskService.addCandidateUser(flowableTaskId, target);
+        return true;
+    }
+
+    /**
+     * 引擎任务是否仍可办理
+     *
+     * @param flowableTaskId Flowable 任务ID
+     * @return 任务已办结 / 流程已结束时返回 false（用于并发场景的友好提示）
+     */
+    public boolean isTaskActive(String flowableTaskId) {
+        return StringUtils.isNotBlank(flowableTaskId)
+                && taskService.createTaskQuery().taskId(flowableTaskId).count() > 0;
+    }
+
+    /**
+     * 转派任务受理人（审批人为空时按策略转交指定人员）。
+     *
+     * @param flowableTaskId Flowable 任务ID
+     * @param userId         目标受理人ID
+     * @return 任务已不存在（并发办结 / 流程已结束）时返回 false，调用方不应再回填待办受理人
+     */
+    public boolean assignTask(String flowableTaskId, Long userId) {
+        if (StringUtils.isBlank(flowableTaskId) || userId == null) {
+            return false;
+        }
+        Task task = taskService.createTaskQuery().taskId(flowableTaskId).singleResult();
+        if (task == null) {
+            log.warn("转派任务失败：任务不存在或流程已结束，flowableTaskId={}", flowableTaskId);
+            return false;
+        }
+        taskService.setAssignee(flowableTaskId, String.valueOf(userId));
+        return true;
     }
 
     /**
@@ -232,28 +382,81 @@ public class ProcessRuntimeGateway {
      * 因此这里按扩展元素读取，而不是 {@code getFieldExtensions()}。
      */
     static Map<String, String> formPermissionsOf(FlowElement element) {
-        if (element == null) {
+        String json = extensionFieldValue(element, FORM_PERMISSIONS_FIELD);
+        if (json == null) {
             return Map.of();
+        }
+        Map<String, String> permissions = new LinkedHashMap<>();
+        JsonUtil.toMap(json).forEach((code, permission) -> {
+            if (StringUtils.isNotBlank(code) && permission != null) {
+                permissions.put(code, String.valueOf(permission));
+            }
+        });
+        return permissions;
+    }
+
+    /**
+     * 节点审批策略（userTask 的 {@code flowable:field name="approvalPolicy"}，值为 JSON）。
+     * <p>
+     * 会签方式 / 审批签字 / 审批人为空 / 同人处理 / 审批限时，由设计器按「非默认项才落库」写入，
+     * 运行期缺省按 或签 / 无需签字 / 自动通过 / 本人审批 / 不限时 执行。
+     *
+     * @param processDefinitionId 流程定义ID（实例的 flowableDefId）
+     * @param activityId          节点ID（InstanceTask.nodeId，即 TaskDefinitionKey）
+     * @return 节点策略；未配置或解析失败返回空策略（各项按默认值）
+     */
+    public TaskPolicy taskPolicy(String processDefinitionId, String activityId) {
+        if (StringUtils.isBlank(processDefinitionId) || StringUtils.isBlank(activityId)) {
+            return TaskPolicy.empty();
+        }
+        String cacheKey = processDefinitionId + ':' + activityId;
+        TaskPolicy cached = policyCache.get(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
+        BpmnModel model = repositoryService.getBpmnModel(processDefinitionId);
+        if (model == null) {
+            return TaskPolicy.empty();
+        }
+        TaskPolicy policy = taskPolicyOf(model.getFlowElement(activityId));
+        // 部署产物不可变（重新发布会生成新的定义ID），缓存无需失效；仅在超量时整体清空兜底
+        if (policyCache.size() >= POLICY_CACHE_LIMIT) {
+            policyCache.clear();
+        }
+        policyCache.put(cacheKey, policy);
+        return policy;
+    }
+
+    /** 从节点扩展元素解析审批策略（未配置 / 解析失败按默认策略，避免坏配置阻断流程） */
+    static TaskPolicy taskPolicyOf(FlowElement element) {
+        String json = extensionFieldValue(element, APPROVAL_POLICY_FIELD);
+        if (json == null) {
+            return TaskPolicy.empty();
+        }
+        try {
+            TaskPolicy policy = JsonUtil.toObject(json, TaskPolicy.class);
+            return policy == null ? TaskPolicy.empty() : policy;
+        } catch (Exception e) {
+            log.warn("节点审批策略解析失败，按默认策略执行：{}", json, e);
+            return TaskPolicy.empty();
+        }
+    }
+
+    /** 读取节点扩展元素中指定名称的 flowable:field 值（不存在返回 null） */
+    private static String extensionFieldValue(FlowElement element, String fieldName) {
+        if (element == null) {
+            return null;
         }
         List<ExtensionElement> fields = element.getExtensionElements().get(FIELD_ELEMENT);
         if (CollectionUtils.isEmpty(fields)) {
-            return Map.of();
+            return null;
         }
         return fields.stream()
-                .filter(field -> FORM_PERMISSIONS_FIELD.equals(field.getAttributeValue(null, "name")))
+                .filter(field -> fieldName.equals(field.getAttributeValue(null, "name")))
                 .map(field -> field.getAttributeValue(null, "stringValue"))
                 .filter(StringUtils::isNotBlank)
                 .findFirst()
-                .map(json -> {
-                    Map<String, String> permissions = new LinkedHashMap<>();
-                    JsonUtil.toMap(json).forEach((code, permission) -> {
-                        if (StringUtils.isNotBlank(code) && permission != null) {
-                            permissions.put(code, String.valueOf(permission));
-                        }
-                    });
-                    return permissions;
-                })
-                .orElseGet(Map::of);
+                .orElse(null);
     }
 
     /**
@@ -290,5 +493,164 @@ public class ProcessRuntimeGateway {
      * @param ccUsers  抄送人ID串（逗号分隔）
      */
     public record CcNode(String nodeId, String nodeName, String ccUsers) {
+    }
+
+    /**
+     * 节点审批策略（userTask 的 {@code flowable:field name="approvalPolicy"}，JSON）。
+     * <p>
+     * 只包含非默认项，缺省值即当前执行语义：或签 / 无需签字 / 审批人为空自动通过 / 本人审批 / 不限时。
+     * 各配置项的运行时行为：
+     * <ul>
+     * <li>taskMode：AND 并行会签 / NEXT 顺序会签（按审批记录累计通过人数，全部同意才办结；驳回一票否决）</li>
+     * <li>noUserHandler：TO_NEXT 自动通过 / TO_REFUSE 自动驳回 / TO_ADMIN 公共待办 / TO_USER 转交</li>
+     * <li>timeout：TO_PASS 超时自动通过 / TO_REFUSE 超时自动驳回 / NOTIFY 催办（暂不发送）</li>
+     * </ul>
+     */
+    @Data
+    public static class TaskPolicy {
+
+        public static final String OR = "OR";
+        public static final String AND = "AND";
+        public static final String NEXT = "NEXT";
+
+        public static final String TO_NEXT = "TO_NEXT";
+        public static final String TO_REFUSE = "TO_REFUSE";
+        public static final String TO_ADMIN = "TO_ADMIN";
+        public static final String TO_USER = "TO_USER";
+
+        public static final String TO_PASS = "TO_PASS";
+        public static final String NOTIFY = "NOTIFY";
+
+        public static final String TO_SELF = "TO_SELF";
+        public static final String TO_LEADER = "TO_LEADER";
+        public static final String TO_SKIP = "TO_SKIP";
+
+        /** 会签方式（与设计器一致，JSON 为对象：{type}） */
+        private TaskMode taskMode;
+
+        /** 审批同意是否需要签字（当前仅落库，不做强制校验） */
+        private Boolean needSign;
+
+        /** 审批人为空时的处理 */
+        private NoUserHandler noUserHandler;
+
+        /** 审批人与发起人相同时的处理 */
+        private SameRoot sameRoot;
+
+        /** 审批限时 */
+        private Timeout timeout;
+
+        /** 空策略：各项按默认值执行 */
+        public static TaskPolicy empty() {
+            return new TaskPolicy();
+        }
+
+        /** 会签方式（缺省或签） */
+        public String taskMode() {
+            return taskMode == null || StringUtils.isBlank(taskMode.getType()) ? OR : taskMode.getType();
+        }
+
+        /** 审批同意是否需要签字（缺省不需要；当前仅落库，不做强制校验） */
+        public boolean needSign() {
+            return Boolean.TRUE.equals(needSign);
+        }
+
+        /** 是否需要会签累计（或签一人办结即推进） */
+        public boolean multiApprove() {
+            String mode = taskMode();
+            return AND.equals(mode) || NEXT.equals(mode);
+        }
+
+        /**
+         * 会签通过阈值：total 个审批人中需要同意的人数
+         * <p>
+         * 会签为「全部同意」，不提供比例阈值；任一审批人驳回即终止流程（一票否决）。
+         */
+        public int threshold(int total) {
+            if (total <= 0) {
+                return 1;
+            }
+            return switch (taskMode()) {
+                case AND, NEXT -> total;
+                default -> 1;
+            };
+        }
+
+        /** 审批人为空时的处理方式（缺省自动通过） */
+        public String noUserType() {
+            return noUserHandler == null || StringUtils.isBlank(noUserHandler.getType())
+                    ? TO_NEXT : noUserHandler.getType();
+        }
+
+        /** 审批人为空时转交的人ID串（TO_USER） */
+        public String noUserAssigned() {
+            return noUserHandler == null ? null : noUserHandler.getAssigned();
+        }
+
+        /** 审批人与发起人相同时的处理（缺省本人审批） */
+        public String sameRootType() {
+            return sameRoot == null || StringUtils.isBlank(sameRoot.getType())
+                    ? TO_SELF : sameRoot.getType();
+        }
+
+        /** 审批限时（未开启返回 null） */
+        public Timeout effectiveTimeout() {
+            return timeout != null && Boolean.TRUE.equals(timeout.getEnable()) ? timeout : null;
+        }
+
+        /** 会签方式配置 */
+        @Data
+        public static class TaskMode {
+            /** AND 并行会签 / NEXT 顺序会签 / OR 或签 */
+            private String type;
+        }
+
+        /** 审批人为空时的处理配置 */
+        @Data
+        public static class NoUserHandler {
+            /** 转交人ID串（type=TO_USER，逗号分隔） */
+            private String assigned;
+            /** TO_NEXT / TO_REFUSE / TO_ADMIN / TO_USER */
+            private String type;
+        }
+
+        /** 审批人与发起人相同时的处理配置 */
+        @Data
+        public static class SameRoot {
+            /** TO_SELF / TO_LEADER / TO_SKIP */
+            private String type;
+        }
+
+        /** 审批限时配置 */
+        @Data
+        public static class Timeout {
+            /** 是否开启 */
+            private Boolean enable;
+            /** 时长数值 */
+            private Integer time;
+            /** 时长单位：M 分钟 / H 小时 / D 天 */
+            private String timeUnit;
+            /** 超时动作：TO_PASS / TO_REFUSE / NOTIFY */
+            private String type;
+
+            /**
+             * 超时截止时间
+             *
+             * @param start 起算时间（待办创建时间）
+             * @return 截止时间；起算时间为空返回 null
+             */
+            public LocalDateTime deadlineOf(LocalDateTime start) {
+                if (start == null) {
+                    return null;
+                }
+                int amount = time == null || time <= 0 ? 1 : time;
+                String unit = StringUtils.defaultIfBlank(timeUnit, "M");
+                return switch (unit) {
+                    case "D" -> start.plusDays(amount);
+                    case "H" -> start.plusHours(amount);
+                    default -> start.plusMinutes(amount);
+                };
+            }
+        }
     }
 }

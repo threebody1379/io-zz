@@ -68,6 +68,67 @@ Content-Type: application/json
   "comment": "材料不全，驳回"
 }
 
+### 转交：把本人未办理的待办转给指定人员（原地改派，转出人不再看到）
+POST http://127.0.0.1:8094/instance-task/transfer
+Content-Type: application/json
+
+{
+  "id": 1,
+  "targetUserId": 2,
+  "comment": "出差，请代为处理"
+}
+
+### 委托（代办）：代办人办完即可，委托人仍可按 ownerId 追溯 / 收回
+POST http://127.0.0.1:8094/instance-task/delegate
+Content-Type: application/json
+
+{
+  "id": 1,
+  "targetUserId": 2,
+  "comment": "出差期间请代为审批"
+}
+
+### 解除委托：代办人退回 / 委托人收回（待办回到委托人）
+POST http://127.0.0.1:8094/instance-task/undelegate
+Content-Type: application/json
+
+{
+  "id": 1,
+  "comment": "行程取消，收回待办"
+}
+
+### 加签：前加签（加签人先审）/ 后加签（本人先审）/ 并行加签，全员同意后节点才办结
+POST http://127.0.0.1:8094/instance-task/add-sign
+Content-Type: application/json
+
+{
+  "id": 1,
+  "userIds": [3, 4],
+  "type": "PARALLEL",
+  "comment": "请帮忙把关合同条款"
+}
+
+### 撤回加签：只撤未办理的加签待办（加签发起人或加签人本人可撤），userIds 可只撤指定人
+POST http://127.0.0.1:8094/instance-task/cancel-sign
+Content-Type: application/json
+
+{
+  "id": 1,
+  "comment": "合同已线下确认，撤销加签"
+}
+
+### 我委托出去的待办（ownerId=当前登录用户ID）
+POST http://127.0.0.1:8094/instance-task/page
+Content-Type: application/json
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "ownerId": 1,
+  "status": "PENDING",
+  "needInstance": true
+}
+
 ### 统计（按状态分组）
 POST http://127.0.0.1:8094/instance-task/stat
 Content-Type: application/json

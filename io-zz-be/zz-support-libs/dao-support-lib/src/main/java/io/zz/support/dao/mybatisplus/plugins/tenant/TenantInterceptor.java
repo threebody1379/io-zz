@@ -1,5 +1,6 @@
 package io.zz.support.dao.mybatisplus.plugins.tenant;
 
+import com.baomidou.mybatisplus.core.plugins.InterceptorIgnoreHelper;
 import com.baomidou.mybatisplus.core.toolkit.PluginUtils;
 import com.baomidou.mybatisplus.extension.plugins.inner.TenantLineInnerInterceptor;
 import lombok.extern.slf4j.Slf4j;
@@ -49,9 +50,14 @@ public class TenantInterceptor extends TenantLineInnerInterceptor {
     /**
      * 判断当前执行的 mapper 方法是否标注 @IgnoreTenantSelect, 标注则跳过租户隔离
      */
-    private boolean isIgnoreTenantMethod(MappedStatement ms) {
+    boolean isIgnoreTenantMethod(MappedStatement ms) {
         if (ms == null) {
             return false;
+        }
+        // 兼容 MyBatis-Plus 原生的 ThreadLocal 忽略机制（如 CrossTenantQuery 临时跨租户查询）：该策略对所有
+        // statement 生效，命中即跳过租户过滤，与下面的 @IgnoreTenantSelect 注解并存、互不冲突
+        if (InterceptorIgnoreHelper.willIgnoreTenantLine(ms.getId())) {
+            return true;
         }
         String statementId = ms.getId();
         return ignoreTenantCache.computeIfAbsent(statementId, this::resolveIgnoreTenantSelect);
