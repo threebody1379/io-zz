@@ -71,14 +71,26 @@ const designRef = ref<InstanceType<typeof FlowFormDesign>>();
 /** 列表列定义 */
 const columns: TableColumnsType = [
   { dataIndex: 'code', key: 'code', title: '表单编码', width: 160 },
-  { dataIndex: 'name', key: 'name', title: '表单名称', minWidth: 160 },
-  { dataIndex: 'description', key: 'description', title: '说明', minWidth: 160 },
+  {
+    dataIndex: 'name',
+    key: 'name',
+    title: '表单名称',
+    width: 200,
+    ellipsis: true,
+  },
+  {
+    dataIndex: 'description',
+    key: 'description',
+    title: '说明',
+    width: 200,
+    ellipsis: true,
+  },
   { dataIndex: 'version', key: 'version', title: '版本', width: 80 },
   { dataIndex: 'status', key: 'status', title: '状态', width: 100 },
   { dataIndex: 'creator', key: 'creator', title: '创建人', width: 110 },
   { dataIndex: 'createTime', key: 'createTime', title: '创建时间', width: 180 },
   { dataIndex: 'modifyTime', key: 'modifyTime', title: '修改时间', width: 180 },
-  { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 160 },
+  { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 190 },
 ];
 
 /** 表单状态 → 文本 */
@@ -279,6 +291,7 @@ onMounted(() => {
           showTotal: (t: number) => `共 ${t} 条`,
           total,
         }"
+        :scroll="{ x: 1400 }"
         row-key="id"
         @change="handleTableChange"
       >

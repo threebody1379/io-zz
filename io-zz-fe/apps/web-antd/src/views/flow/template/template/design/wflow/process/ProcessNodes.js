@@ -188,13 +188,54 @@ const Cc = {
 }
 
 
+//办理人节点：与审批人同样的人工任务，额外允许按字段配置表单权限（只读/可编辑/必填/隐藏）
+const Handler = {
+  name: '办理人',
+  icon: 'Edit',
+  color: '#ec4899',
+  create() {
+    const node = Approval.create()
+    node.name = '办理人'
+    node.props.isHandler = true
+    node.props.fieldPermissions = {} //字段编码 → READONLY/EDIT/REQUIRED/HIDDEN（缺省只读）
+    return node
+  }
+}
+
+//延迟节点：固定时长（分钟/小时/天）/ 固定时间（到点后自动流转）
+const Delay = {
+  name: '延迟器',
+  icon: 'Clock',
+  color: '#0ea5e9',
+  create() {
+    return {
+      id: getRandNodeId(),
+      type: 'Delay',
+      name: '延迟器',
+      parentId: null,
+      childId: null,
+      props: {
+        mode: 'DURATION', //DURATION 固定时长 / DATETIME 固定时间
+        duration: 1, //固定时长数值
+        timeUnit: 'H', //时长单位：M 分钟、H 小时、D 天
+        dateTime: '', //固定时间（yyyy-MM-ddTHH:mm:ss）
+      },
+    }
+  }
+}
+
+
 export default {
   //审批节点
   Approval: Approval,
   Cc: Cc,
+  //办理人节点（人工任务 + 表单字段权限）
+  Handler: Handler,
   Start: Start,
   //注入分支节点定义
   ...branchNode,
+  //延迟节点（放在最后，保持插入面板原有 2x2 布局）
+  Delay: Delay,
 }
 
 

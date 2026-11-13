@@ -6,6 +6,11 @@ spring:
     password: zz@2026
     driver-class-name: com.mysql.cj.jdbc.Driver
 
+  # @JobWatcher 分布式锁依赖 Redisson（与 ecs-server / infra-server 共用本地实例）
+  data:
+    redis:
+      password: zz@2026
+
 server:
   port: 8094
 

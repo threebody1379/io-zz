@@ -119,6 +119,12 @@ public interface InstanceTaskService {
         InstanceTask.Action action;
         /** 审批意见（驳回时建议填写） */
         String comment;
+        /**
+         * 办理人节点允许修改的表单字段值（字段编码 → 值）
+         * @description 仅节点配置了 EDIT / REQUIRED 权限的字段生效，其余忽略；
+         * 修改值合并进实例表单快照并写入流程变量，供后续条件分支使用
+         */
+        Map<String, Object> formData;
         WebOperator operator;
     }
 
@@ -141,6 +147,12 @@ public interface InstanceTaskService {
          * 所属流程实例摘要（needInstance=true 时装配，供列表/详情展示申请信息）
          */
         private InstanceService.InstanceDTO instance;
+
+        /**
+         * 当前节点的表单字段权限（仅待审批任务装配；办理人节点才有值）
+         * @description 字段编码 → EDIT / REQUIRED / HIDDEN，未出现的字段为只读
+         */
+        private Map<String, String> formPermissions;
 
         public Set<InstanceTask.Feature> getFeatures() {
             return BitMask.getEnabledBitMasks(InstanceTask.Feature.values(), getFeature());

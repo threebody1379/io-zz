@@ -67,6 +67,13 @@ public interface InstanceService {
     void finish(Long instanceId, Instance.Status status, WebOperator operator);
 
     /**
+     * 更新实例表单快照（内部编排）：办理人节点按字段权限修改表单后调用。
+     *
+     * @param formData 合并后的完整表单数据
+     */
+    void updateFormData(Long instanceId, Map<String, Object> formData, WebOperator operator);
+
+    /**
      * 同步流程实例的活跃任务为待办记录（内部编排，按 flowableTaskId 幂等）。
      * <p>
      * 发起时与每次审批推进后调用，保证新节点立即生成对应待办。
@@ -102,6 +109,12 @@ public interface InstanceService {
         Instance.Status status;
         /** 发起人ID */
         Long applicantId;
+        /**
+         * 实例ID游标：查询 id 大于该值的记录
+         * @description 供运行时补偿任务分批轮转扫描使用
+         */
+        @CriteriaField(field = "id", operator = Operator.GT)
+        Long idGt;
 
         // 非数据库字段必须 ignore，否则会被拼进 SQL
         /** 是否装配审批任务流水（详情页传 true） */

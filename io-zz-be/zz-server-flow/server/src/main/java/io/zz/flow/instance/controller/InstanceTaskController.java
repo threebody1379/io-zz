@@ -86,12 +86,15 @@ public class InstanceTaskController {
         InstanceTask.Action action;
         /** 审批意见（驳回时建议填写） */
         String comment;
+        /** 办理人节点修改的表单字段（字段编码 → 值），仅 EDIT / REQUIRED 字段生效 */
+        Map<String, Object> formData;
 
         public InstanceTaskService.ApproveReq toReq(WebOperator operator) {
             return InstanceTaskService.ApproveReq.builder()
                     .id(id)
                     .action(action)
                     .comment(comment)
+                    .formData(formData)
                     .operator(operator)
                     .build();
         }

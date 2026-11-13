@@ -29,10 +29,18 @@ export type InstanceTaskStatus = 'CANCELLED' | 'DONE' | 'PENDING';
 /** 办理动作（对应后端 InstanceTask.Action） */
 export type InstanceTaskAction = 'APPROVED' | 'REJECTED';
 
+/** 表单字段权限（办理人节点） */
+export type FormFieldPermission = 'EDIT' | 'HIDDEN' | 'READONLY' | 'REQUIRED';
+
 /** 审批任务（办理记录） */
 export interface InstanceTaskDTO extends BaseDTO {
   /** 办理动作 */
   action?: InstanceTaskAction;
+  /**
+   * 当前节点的表单字段权限（仅待办任务返回，办理人节点才有值）
+   * @description 字段编码 → EDIT / REQUIRED / HIDDEN，未出现的字段为只读
+   */
+  formPermissions?: Record<string, FormFieldPermission>;
   /** 审批人ID（公共待办为空；办理后回填实际办理人） */
   assigneeId?: null | number;
   /** 审批人姓名 */
@@ -104,6 +112,11 @@ export interface ApproveInstanceTaskParams {
   action: InstanceTaskAction;
   /** 审批意见（驳回时建议填写） */
   comment?: string;
+  /**
+   * 办理人节点修改的表单字段（字段编码 → 值）
+   * @description 仅节点配置了可编辑/必填权限的字段生效，其余由后端忽略
+   */
+  formData?: Record<string, unknown>;
 }
 
 /**

@@ -56,7 +56,7 @@ const presetParentId = ref<number>();
 
 /** 列表列定义（树形表格，首列为分类名称） */
 const columns: TableColumnsType = [
-  { dataIndex: 'name', key: 'name', title: '分类名称', minWidth: 200 },
+  { dataIndex: 'name', key: 'name', title: '分类名称', width: 240 },
   { dataIndex: 'code', key: 'code', title: '分类编码', width: 160 },
   { dataIndex: 'priority', key: 'priority', title: '排序', width: 80 },
   { dataIndex: 'status', key: 'status', title: '状态', width: 100 },
@@ -248,6 +248,7 @@ onMounted(async () => {
         :expanded-row-keys="expandedRowKeys"
         :loading="loading"
         :pagination="false"
+        :scroll="{ x: 800 }"
         row-key="id"
         @expanded-rows-change="handleExpandedRowsChange"
       >

@@ -2,10 +2,12 @@ package io.zz.flow.instance.runtime;
 
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
+import io.zz.support.common.json.JsonUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.flowable.bpmn.model.BpmnModel;
+import org.flowable.bpmn.model.ExtensionElement;
 import org.flowable.bpmn.model.FieldExtension;
 import org.flowable.bpmn.model.FlowElement;
 import org.flowable.bpmn.model.TaskWithFieldExtensions;
@@ -25,6 +27,7 @@ import org.springframework.util.CollectionUtils;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -56,6 +59,12 @@ public class ProcessRuntimeGateway {
 
     /** 抄送人扩展字段名（compiler 中 cc 节点生成的 flowable:field name） */
     private static final String CC_USERS_FIELD = "ccUsers";
+
+    /** 表单字段权限扩展字段名（compiler 中办理人节点生成的 flowable:field name） */
+    private static final String FORM_PERMISSIONS_FIELD = "formPermissions";
+
+    /** 扩展元素本地名（flowable:field） */
+    private static final String FIELD_ELEMENT = "field";
 
     private final RuntimeService runtimeService;
     private final TaskService taskService;
@@ -195,6 +204,66 @@ public class ProcessRuntimeGateway {
                     .ifPresent(ccUsers -> nodes.add(new CcNode(element.getId(), element.getName(), ccUsers)));
         }
         return nodes;
+    }
+
+    /**
+     * 节点表单字段权限（办理人节点：BPMN userTask 的 flowable:field name=formPermissions，值为 JSON）。
+     *
+     * @param processDefinitionId 流程定义ID（实例的 flowableDefId）
+     * @param activityId          节点ID（InstanceTask.nodeId，即 TaskDefinitionKey）
+     * @return 字段编码 → EDIT/REQUIRED/HIDDEN（READONLY 为默认值，BPMN 中不落）；未配置返回空 Map
+     */
+    public Map<String, String> formPermissions(String processDefinitionId, String activityId) {
+        if (StringUtils.isBlank(processDefinitionId) || StringUtils.isBlank(activityId)) {
+            return Map.of();
+        }
+        BpmnModel model = repositoryService.getBpmnModel(processDefinitionId);
+        if (model == null) {
+            return Map.of();
+        }
+        return formPermissionsOf(model.getFlowElement(activityId));
+    }
+
+    /**
+     * 从节点扩展元素解析字段权限。
+     * <p>
+     * 注意：UserTask 不是 {@link TaskWithFieldExtensions}，其 {@code flowable:field} 会被解析为
+     * 通用扩展元素（{@code <extensionElements><flowable:field name="formPermissions" stringValue="..."/>}），
+     * 因此这里按扩展元素读取，而不是 {@code getFieldExtensions()}。
+     */
+    static Map<String, String> formPermissionsOf(FlowElement element) {
+        if (element == null) {
+            return Map.of();
+        }
+        List<ExtensionElement> fields = element.getExtensionElements().get(FIELD_ELEMENT);
+        if (CollectionUtils.isEmpty(fields)) {
+            return Map.of();
+        }
+        return fields.stream()
+                .filter(field -> FORM_PERMISSIONS_FIELD.equals(field.getAttributeValue(null, "name")))
+                .map(field -> field.getAttributeValue(null, "stringValue"))
+                .filter(StringUtils::isNotBlank)
+                .findFirst()
+                .map(json -> {
+                    Map<String, String> permissions = new LinkedHashMap<>();
+                    JsonUtil.toMap(json).forEach((code, permission) -> {
+                        if (StringUtils.isNotBlank(code) && permission != null) {
+                            permissions.put(code, String.valueOf(permission));
+                        }
+                    });
+                    return permissions;
+                })
+                .orElseGet(Map::of);
+    }
+
+    /**
+     * 写入流程变量（办理人修改后的表单字段，供后续条件分支表达式使用）。
+     */
+    public void setVariables(String processInstanceId, Map<String, Object> variables) {
+        if (StringUtils.isBlank(processInstanceId) || CollectionUtils.isEmpty(variables)) {
+            return;
+        }
+        runtimeService.setVariables(processInstanceId, variables);
     }
 
     /**

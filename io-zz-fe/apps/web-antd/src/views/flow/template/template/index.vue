@@ -90,7 +90,13 @@ const designRef = ref<InstanceType<typeof TemplateDesign>>();
 
 /** 列表列定义 */
 const columns: TableColumnsType = [
-  { dataIndex: 'name', key: 'name', title: '流程名称', minWidth: 160 },
+  {
+    dataIndex: 'name',
+    key: 'name',
+    title: '流程名称',
+    width: 200,
+    ellipsis: true,
+  },
   { dataIndex: 'code', key: 'code', title: '流程编码', width: 160 },
   { dataIndex: 'categoryId', key: 'categoryId', title: '所属分类', width: 140 },
   { dataIndex: 'formId', key: 'formId', title: '关联表单', width: 140 },
@@ -106,7 +112,7 @@ const columns: TableColumnsType = [
     key: 'operation',
     title: '操作',
     fixed: 'right',
-    width: 140,
+    width: 190,
   },
 ];
 
@@ -378,6 +384,7 @@ onMounted(async () => {
           showTotal: (t: number) => `共 ${t} 条`,
           total,
         }"
+        :scroll="{ x: 1660 }"
         row-key="id"
         @change="handleTableChange"
       >

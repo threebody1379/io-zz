@@ -102,6 +102,23 @@ describe('model-adapter', () => {
         {
           branches: [
             {
+              // 条件组随模型落库，重新打开时可还原可视化条件
+              conditionGroups: [
+                {
+                  conditions: [
+                    {
+                      compare: 'GT',
+                      compareVal: [100],
+                      group: 'FORM',
+                      name: [],
+                      symbol: 'amount',
+                      type: 'NumberInput',
+                    },
+                  ],
+                  logic: true,
+                },
+              ],
+              conditionLogic: true,
               expression: 'amount > 100',
               id: 'b_1',
               name: '金额大于100',
@@ -115,6 +132,7 @@ describe('model-adapter', () => {
               ],
             },
             {
+              conditionLogic: true,
               expression: undefined,
               id: 'b_2',
               name: '默认条件',
@@ -344,6 +362,310 @@ describe('model-adapter', () => {
         type: 'parallel',
       },
     ]);
+  });
+
+  it('单选类表单字段按字符串等值编译条件', () => {
+    const { model, warnings } = wflowToSimple([
+      { id: 'node_root', name: '发起人', props: {}, type: 'Start' },
+      {
+        branch: [[], []],
+        id: 'n_gateway',
+        name: '条件分支',
+        props: {
+          branch: [
+            {
+              id: 'b_1',
+              name: '类型为甲',
+              props: {
+                groups: [
+                  {
+                    conditions: [
+                      {
+                        compare: 'EQ',
+                        compareVal: ['A'],
+                        group: 'FORM',
+                        symbol: 'kind',
+                        type: 'SelectInput',
+                      },
+                    ],
+                    logic: true,
+                  },
+                ],
+                logic: true,
+              },
+              type: 'Exclusive',
+            },
+            {
+              id: 'b_2',
+              name: '默认条件',
+              props: { groups: [{ conditions: [], logic: true }], logic: true },
+              type: 'Exclusive',
+            },
+          ],
+          type: 'Exclusive',
+        },
+        type: 'Gateway',
+      },
+    ]);
+
+    expect(warnings).toEqual([]);
+    expect(model.nodes[0]).toMatchObject({
+      branches: [{ expression: "kind == 'A'" }, { expression: undefined }],
+      type: 'condition',
+    });
+  });
+
+  it('办理人节点携带字段权限（只读为默认值不落库）', () => {
+    const { model, warnings } = wflowToSimple([
+      { id: 'node_root', name: '发起人', props: {}, type: 'Start' },
+      {
+        id: 'n_handler',
+        name: '办理人',
+        props: {
+          assignUser: [{ id: '1', name: '张三', type: 'user' }],
+          fieldPermissions: {
+            amount: 'EDIT',
+            other: 'READONLY',
+            remark: 'REQUIRED',
+            secret: 'HIDDEN',
+          },
+          isHandler: true,
+          mode: 'USER',
+          ruleType: 'ASSIGN_USER',
+        },
+        type: 'Approval',
+      },
+    ]);
+
+    expect(warnings).toEqual([]);
+    expect(model.nodes[0]).toMatchObject({
+      assignee: '1',
+      formPermissions: { amount: 'EDIT', remark: 'REQUIRED', secret: 'HIDDEN' },
+      handler: true,
+    });
+
+    const nodes = simpleToWflow(model);
+    expect(nodes[1]?.props).toMatchObject({
+      fieldPermissions: { amount: 'EDIT', remark: 'REQUIRED', secret: 'HIDDEN' },
+      isHandler: true,
+    });
+  });
+
+  it('条件分支的条件组随模型落库，并在再次打开时回填', () => {
+    const groups = [
+      {
+        conditions: [
+          {
+            compare: 'GT',
+            compareVal: ['100'],
+            group: 'FORM',
+            name: ['表单', '金额'],
+            symbol: 'amount',
+            type: 'NumberInput',
+          },
+        ],
+        logic: true,
+      },
+      {
+        conditions: [
+          {
+            compare: 'EQ',
+            compareVal: ['A'],
+            group: 'FORM',
+            name: ['表单', '单选框'],
+            symbol: 'kind',
+            type: 'SelectInput',
+          },
+        ],
+        logic: false,
+      },
+    ];
+    const gateway = {
+      branch: [[], []],
+      id: 'n_gate',
+      name: '条件分支',
+      props: {
+        branch: [
+          {
+            id: 'b_1',
+            name: '条件1',
+            props: { expression: '', groups, logic: false },
+            type: 'Exclusive',
+          },
+          {
+            id: 'b_2',
+            name: '默认条件',
+            props: {
+              expression: '',
+              groups: [{ conditions: [], logic: true }],
+              logic: true,
+            },
+            type: 'Exclusive',
+          },
+        ],
+        type: 'Exclusive',
+      },
+      type: 'Gateway',
+    };
+
+    const { model, warnings } = wflowToSimple([
+      { id: 'node_root', name: '发起人', props: {}, type: 'Start' },
+      gateway,
+    ]);
+    expect(warnings).toEqual([]);
+
+    const branch = model.nodes[0]?.branches?.[0];
+    // 结构化条件落库 + 编译产物保留（供 BPMN 编译与流程摘要）
+    expect(branch?.conditionGroups).toEqual(groups);
+    expect(branch?.conditionLogic).toBe(false);
+    expect(branch?.expression).toBe(`amount > 100 || kind == 'A'`);
+    expect(branch?.rawExpression).toBeUndefined();
+
+    // 再次打开：条件组回填，直接表达式清空（否则编辑条件组不会生效）
+    const nodes = simpleToWflow(model);
+    const head = (nodes[1]?.props as any).branch[0];
+    expect(head.props.groups).toEqual(groups);
+    expect(head.props.expression).toBe('');
+    expect(head.props.logic).toBe(false);
+  });
+
+  it('手工填写的直接表达式优先于条件组，并随模型往返', () => {
+    const { model } = wflowToSimple([
+      { id: 'node_root', name: '发起人', props: {}, type: 'Start' },
+      {
+        branch: [[], []],
+        id: 'n_gate',
+        name: '条件分支',
+        props: {
+          branch: [
+            {
+              id: 'b_1',
+              name: '条件1',
+              props: {
+                expression: 'amount > 500',
+                groups: [{ conditions: [], logic: true }],
+                logic: true,
+              },
+              type: 'Exclusive',
+            },
+            {
+              id: 'b_2',
+              name: '默认条件',
+              props: {
+                expression: '',
+                groups: [{ conditions: [], logic: true }],
+                logic: true,
+              },
+              type: 'Exclusive',
+            },
+          ],
+          type: 'Exclusive',
+        },
+        type: 'Gateway',
+      },
+    ]);
+
+    expect(model.nodes[0]?.branches?.[0]?.rawExpression).toBe('amount > 500');
+    expect(model.nodes[0]?.branches?.[0]?.conditionGroups).toBeUndefined();
+
+    const nodes = simpleToWflow(model);
+    const head = (nodes[1]?.props as any).branch[0];
+    expect(head.props.expression).toBe('amount > 500');
+  });
+
+  it('旧模型（只有 expression）回填到直接表达式', () => {
+    const nodes = simpleToWflow({
+      nodes: [
+        {
+          branches: [
+            { expression: 'amount > 100', id: 'b_1', name: '条件1', nodes: [] },
+            { id: 'b_2', name: '默认条件', nodes: [] },
+          ],
+          id: 'n_gate',
+          name: '条件分支',
+          type: 'condition',
+        },
+      ],
+      version: 1,
+    });
+
+    const head = (nodes[1]?.props as any).branch[0];
+    expect(head.props.expression).toBe('amount > 100');
+    expect(head.props.groups).toEqual([{ conditions: [], logic: true }]);
+  });
+
+  it('延迟器按固定时长 / 固定时间编译到简易模型', () => {
+    const { model, warnings } = wflowToSimple([
+      { id: 'node_root', name: '发起人', props: {}, type: 'Start' },
+      {
+        id: 'n_delay',
+        name: '等待2小时',
+        props: { duration: 2, mode: 'DURATION', timeUnit: 'H' },
+        type: 'Delay',
+      },
+      {
+        id: 'n_delay_at',
+        name: '等到指定时间',
+        props: { dateTime: '2026-12-01T09:00:00', mode: 'DATETIME' },
+        type: 'Delay',
+      },
+    ]);
+
+    expect(warnings).toEqual([]);
+    expect(model.nodes).toEqual([
+      {
+        delay: { duration: 2, mode: 'DURATION', timeUnit: 'H' },
+        id: 'n_delay',
+        name: '等待2小时',
+        type: 'delay',
+      },
+      {
+        delay: { dateTime: '2026-12-01T09:00:00', mode: 'DATETIME' },
+        id: 'n_delay_at',
+        name: '等到指定时间',
+        type: 'delay',
+      },
+    ]);
+  });
+
+  it('延迟器未设置时间时告警并按 1 小时兜底', () => {
+    const { model, warnings } = wflowToSimple([
+      { id: 'node_root', name: '发起人', props: {}, type: 'Start' },
+      {
+        id: 'n_delay',
+        name: '延迟器',
+        props: { mode: 'DATETIME' },
+        type: 'Delay',
+      },
+    ]);
+
+    expect(warnings).toHaveLength(1);
+    expect(model.nodes[0]?.delay).toEqual({
+      duration: 1,
+      mode: 'DURATION',
+      timeUnit: 'H',
+    });
+  });
+
+  it('简易模型的延迟节点能回填为设计器 Delay 节点', () => {
+    const nodes = simpleToWflow({
+      nodes: [
+        {
+          delay: { duration: 3, mode: 'DURATION', timeUnit: 'D' },
+          id: 'n1',
+          name: '延迟器',
+          type: 'delay',
+        },
+      ],
+      version: 1,
+    });
+
+    expect(nodes[1]?.type).toBe('Delay');
+    expect(nodes[1]?.props).toMatchObject({
+      duration: 3,
+      mode: 'DURATION',
+      timeUnit: 'D',
+    });
   });
 
   it('简易模型可以回填成 wflow 节点串', () => {

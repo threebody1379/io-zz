@@ -4,8 +4,10 @@
  * 网关节点用 props.branch（分支头节点）与 branch（分支内的节点数组）成对表达；
  * 本项目的 SimpleFlowModel 用嵌套数组表达同一件事，二者语义一一对应：
  * - Start         → 不进入模型（发起人由 compiler 固定生成）
- * - Approval      → approval（assignee / candidateUsers / candidateGroups）
+ * - Approval      → approval（assignee / candidateUsers / candidateGroups）；
+ *   props.isHandler 的「办理人」节点额外带 handler + formPermissions（字段权限）
  * - Cc            → cc（ccUsers）
+ * - Delay         → delay（固定时长 / 固定时间，编译为定时器中间事件）
  * - Gateway(Exclusive) → condition（branches 的 expression 由条件组编译）
  * - Gateway(Parallel)  → parallel
  * 审批人规则：指定人员 / 部门主管 / 逐级部门主管 / 指定部门主管 / 系统角色 / 发起人自己
@@ -13,11 +15,22 @@
  * 由 flow-server 的 WflowAssigneeExpression 结合 uc 组织数据解析；无法映射的规则以 warnings 返回，
  * 由调用方拦截保存
  */
-import type { SimpleBranch, SimpleFlowModel, SimpleFlowNode } from '../simple/model';
+import type {
+  FormFieldPermission,
+  SimpleBranch,
+  SimpleCondition,
+  SimpleConditionGroup,
+  SimpleFlowModel,
+  SimpleFlowNode,
+} from '../simple/model';
+
+import { toDelayTimeUnit } from '../simple/model';
 
 /** 条件配置里的表单字段类型 → 比较语义（与 utils/ConditionCompare.js 的 ProcessCondition.FORM 一致） */
 const FORM_FIELD_VALUE_TYPES: Record<string, string> = {
   NumberInput: 'number',
+  // 单选/下拉的取值是选项编码，按字符串做等值比较
+  SelectInput: 'string',
   TextInput: 'string',
 };
 
@@ -130,11 +143,13 @@ function conditionToExpression(cd: WflowCondition): null | string {
   }
 
   if (valueType === 'string') {
-    if (cd.compare === 'HAS') {
+    if (cd.compare === 'HAS' || cd.compare === 'NHAS') {
       const value = values[0];
-      return value === undefined || value === null || value === ''
-        ? null
-        : `${fieldKey}.indexOf(${renderString(value)}) >= 0`;
+      if (value === undefined || value === null || value === '') {
+        return null;
+      }
+      const operator = cd.compare === 'HAS' ? '>=' : '<';
+      return `${fieldKey}.indexOf(${renderString(value)}) ${operator} 0`;
     }
     if (cd.compare === 'IN') {
       const list = values
@@ -232,6 +247,15 @@ function convertApproval(node: WflowNode, warnings: string[]): SimpleFlowNode {
     type: 'approval',
   };
 
+  // 办理人节点：记录字段权限（只读为默认值，不落库）
+  if (props.isHandler === true) {
+    flowNode.handler = true;
+    const permissions = normalizeFormPermissions(props.fieldPermissions);
+    if (Object.keys(permissions).length > 0) {
+      flowNode.formPermissions = permissions;
+    }
+  }
+
   // 自动通过 / 自动驳回：无需审批人，编译为服务任务交给后端 Bean
   if (props.mode === 'AUTO_PASS' || props.mode === 'AUTO_REFUSE') {
     flowNode.autoMode = props.mode === 'AUTO_REFUSE' ? 'refuse' : 'pass';
@@ -325,6 +349,86 @@ function convertCc(node: WflowNode, warnings: string[]): SimpleFlowNode {
   return flowNode;
 }
 
+/** 字段权限枚举（与前端 FormFieldPermission、后端 FormFieldPermission 一致） */
+const FIELD_PERMISSIONS = new Set<FormFieldPermission>([
+  'EDIT',
+  'HIDDEN',
+  'READONLY',
+  'REQUIRED',
+]);
+
+/** 字段权限归一化：仅保留合法非默认（非只读）项 */
+function normalizeFormPermissions(
+  raw: unknown,
+): Record<string, FormFieldPermission> {
+  if (!raw || typeof raw !== 'object') {
+    return {};
+  }
+  const result: Record<string, FormFieldPermission> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    const permission = String(value) as FormFieldPermission;
+    if (key && permission !== 'READONLY' && FIELD_PERMISSIONS.has(permission)) {
+      result[key] = permission;
+    }
+  }
+  return result;
+}
+
+/** ISO-8601 本地时间（yyyy-MM-ddTHH:mm[:ss]，与 el-date-picker 的 value-format 一致） */
+function isIsoLocalDateTime(value: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(value);
+}
+
+/** 延迟节点 → SimpleFlowNode */
+function convertDelay(node: WflowNode, warnings: string[]): SimpleFlowNode {
+  const props = node.props ?? {};
+  const flowNode: SimpleFlowNode = {
+    id: node.id,
+    name: node.name,
+    type: 'delay',
+  };
+  if (props.mode === 'DATETIME') {
+    const dateTime = String(props.dateTime ?? '').trim();
+    if (isIsoLocalDateTime(dateTime)) {
+      flowNode.delay = { dateTime, mode: 'DATETIME' };
+      return flowNode;
+    }
+    warnings.push(`${node.name}：延迟时间未设置或格式不正确，已按 1 小时延迟处理`);
+    flowNode.delay = { duration: 1, mode: 'DURATION', timeUnit: 'H' };
+    return flowNode;
+  }
+  const duration = positiveInt(props.duration, 0);
+  if (duration <= 0) {
+    warnings.push(`${node.name}：延迟时长未设置，已按 1 小时延迟处理`);
+  }
+  flowNode.delay = {
+    duration: duration || 1,
+    mode: 'DURATION',
+    timeUnit: toDelayTimeUnit(props.timeUnit),
+  };
+  return flowNode;
+}
+
+/** 条件组深拷贝（只保留设计器认识的字段，避免把临时态写进模型） */
+function cloneConditionGroups(groups: unknown): SimpleConditionGroup[] {
+  if (!Array.isArray(groups)) {
+    return [];
+  }
+  return groups.map((group: any) => ({
+    conditions: (Array.isArray(group?.conditions) ? group.conditions : []).map(
+      (cd: any): SimpleCondition => ({
+        compare: cd?.compare,
+        compareVal: Array.isArray(cd?.compareVal) ? [...cd.compareVal] : [],
+        group: cd?.group,
+        name: Array.isArray(cd?.name) ? [...cd.name] : [],
+        symbol: cd?.symbol,
+        type: cd?.type,
+      }),
+    ),
+    logic: group?.logic !== false,
+  }));
+}
+
 /** 网关节点 → 条件/并行分支节点 */
 function convertGateway(node: WflowNode, warnings: string[]): SimpleFlowNode {
   const props = node.props ?? {};
@@ -334,8 +438,10 @@ function convertGateway(node: WflowNode, warnings: string[]): SimpleFlowNode {
   const chains = (node.branch ?? []) as WflowNode[][];
 
   const branches: SimpleBranch[] = chains.map((chain, index) => {
-    const head = heads[index] ?? { id: `${node.id}_b${index}`, name: '', props: {} };
-    return {
+    const head =
+      heads[index] ??
+      ({ id: `${node.id}_b${index}`, name: '', props: {} } as WflowNode);
+    const branch: SimpleBranch = {
       expression: isParallel
         ? undefined
         : buildExpression(head.props, `${node.name}-${head.name || index + 1}`, warnings) ||
@@ -344,6 +450,21 @@ function convertGateway(node: WflowNode, warnings: string[]): SimpleFlowNode {
       name: head.name || `${isParallel ? '分支' : '条件'}${index + 1}`,
       nodes: convertChain(chain, warnings),
     };
+    if (!isParallel) {
+      // 结构化条件随模型落库，重新打开时才能回填条件组（expression 仅为编译产物）
+      const conditionGroups = cloneConditionGroups(head.props?.groups).filter(
+        (group) => group.conditions.length > 0,
+      );
+      if (conditionGroups.length > 0) {
+        branch.conditionGroups = conditionGroups;
+      }
+      branch.conditionLogic = head.props?.logic !== false;
+      const rawExpression = String(head.props?.expression ?? '').trim();
+      if (rawExpression) {
+        branch.rawExpression = rawExpression;
+      }
+    }
+    return branch;
   });
 
   return {
@@ -366,6 +487,10 @@ function convertChain(nodes: WflowNode[], warnings: string[]): SimpleFlowNode[] 
       }
       case 'Cc': {
         result.push(convertCc(node, warnings));
+        break;
+      }
+      case 'Delay': {
+        result.push(convertDelay(node, warnings));
         break;
       }
       case 'Gateway': {
@@ -510,6 +635,8 @@ function toWflowApproval(node: SimpleFlowNode, names?: OrgNameMap): WflowNode {
       assignUser: parsed.assignUser ?? [],
       leader: parsed.leader ?? { emptySkip: false, level: 1 },
       leaderTop: parsed.leaderTop ?? { emptySkip: false, level: 0, toEnd: false },
+      fieldPermissions: node.formPermissions ?? {},
+      isHandler: node.handler === true,
       mode: toWflowMode(node),
       needSign: false,
       noUserHandler: { assigned: [], type: 'TO_NEXT' },
@@ -539,6 +666,23 @@ function toWflowCc(node: SimpleFlowNode, names?: OrgNameMap): WflowNode {
   };
 }
 
+/** delay 节点 → wflow Delay 节点 */
+function toWflowDelay(node: SimpleFlowNode): WflowNode {
+  const delay = node.delay ?? { mode: 'DURATION' as const };
+  return {
+    branchNodes: [],
+    id: node.id,
+    name: node.name,
+    props: {
+      dateTime: delay.mode === 'DATETIME' ? (delay.dateTime ?? '') : '',
+      duration: delay.mode === 'DURATION' ? (delay.duration ?? 1) : 1,
+      mode: delay.mode,
+      timeUnit: delay.timeUnit ?? 'H',
+    },
+    type: 'Delay',
+  };
+}
+
 /** 分支节点 → wflow Gateway 节点 */
 function toWflowGateway(node: SimpleFlowNode, names?: OrgNameMap): WflowNode {
   const isParallel = node.type === 'parallel';
@@ -557,20 +701,34 @@ function toWflowGateway(node: SimpleFlowNode, names?: OrgNameMap): WflowNode {
               type: 'Parallel',
             }
           : {
-              // 简化模型只保存最终表达式：回填到「直接表达式」，条件组留空供可视化编辑
               id: branch.id,
               name: branch.name,
-              props: {
-                expression: branch.expression ?? '',
-                groups: [{ conditions: [], logic: true }],
-                logic: true,
-              },
+              props: toWflowConditionProps(branch),
               type: 'Exclusive',
             },
       ),
       type: isParallel ? 'Parallel' : 'Exclusive',
     },
     type: 'Gateway',
+  };
+}
+
+/**
+ * 分支 → 条件配置（groups / logic / expression）
+ * @description 模型里有条件组时回填条件组（可视化编辑继续生效），
+ * 否则（旧模型 / 并行分支）回落到「直接表达式」；
+ * 手工填写的直接表达式优先于条件组，与 conditionToExpression 的编译顺序一致
+ */
+function toWflowConditionProps(branch: SimpleBranch): Record<string, any> {
+  const groups = cloneConditionGroups(branch.conditionGroups);
+  const rawExpression =
+    groups.length > 0
+      ? (branch.rawExpression ?? '')
+      : (branch.rawExpression ?? branch.expression ?? '');
+  return {
+    expression: rawExpression,
+    groups: groups.length > 0 ? groups : [{ conditions: [], logic: true }],
+    logic: branch.conditionLogic ?? true,
   };
 }
 
@@ -582,6 +740,8 @@ function toWflowChain(nodes: SimpleFlowNode[], names?: OrgNameMap): WflowNode[] 
       result.push(toWflowCc(node, names));
     } else if (node.type === 'approval') {
       result.push(toWflowApproval(node, names));
+    } else if (node.type === 'delay') {
+      result.push(toWflowDelay(node));
     } else {
       result.push(toWflowGateway(node, names));
     }
@@ -591,8 +751,8 @@ function toWflowChain(nodes: SimpleFlowNode[], names?: OrgNameMap): WflowNode[] 
 
 /**
  * SimpleFlowModel → wflow 设计器模型
- * @description 打开已有流程时回填；条件表达式不回填为条件组（wflow 条件组是结构化数据，
- * 表达式为编译产物），因此条件组留空，仅保留分支名称；
+ * @description 打开已有流程时回填：条件分支优先用 branch.conditionGroups 还原条件组，
+ * 仅当模型没有条件组（旧模型）时才把 expression 回填到「直接表达式」；
  * names 用于把审批人/部门/角色 id 补成名称，缺失时仍以 id 占位
  */
 export function simpleToWflow(

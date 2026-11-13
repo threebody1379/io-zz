@@ -23,6 +23,7 @@ const NODE_STYLE: Record<SimpleFlowNode['type'], { bg: string; icon: string }> =
   approval: { bg: 'bg-blue-50 text-blue-500', icon: 'lucide:user' },
   cc: { bg: 'bg-green-50 text-green-500', icon: 'lucide:send' },
   condition: { bg: 'bg-orange-50 text-orange-500', icon: 'lucide:git-branch' },
+  delay: { bg: 'bg-sky-50 text-sky-500', icon: 'lucide:timer' },
   parallel: { bg: 'bg-violet-50 text-violet-500', icon: 'lucide:git-fork' },
 };
 

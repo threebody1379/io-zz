@@ -1,14 +1,18 @@
 <script setup>
+/**
+ * 条件组配置
+ * @description 条件以行为单位直接编辑：点击「添加条件」即在组内新增一行，
+ * 行内选择发起人或表单字段并配置运算符与值，不再弹出选择框
+ */
+import {computed} from "vue";
 
-import {computed, ref, reactive} from "vue";
 import ConditionItemConfig from "./ConditionItemConfig.vue";
-import WDialog from "../../../common/WDialog.vue";
-import {_formFields} from "../../../form-interface";
-import {ElMessage} from "element-plus";
-import {ProcessCondition} from "../../../utils/ConditionCompare.js";
 
 const props = defineProps({
-  name: String,
+  name: {
+    type: String,
+    default: ''
+  },
   modelValue: {
     type: Object,
     default: () => {
@@ -17,6 +21,7 @@ const props = defineProps({
   }
 })
 
+const emit = defineEmits(['update:modelValue', 'delete'])
 const _value = computed({
   get() {
     return props.modelValue
@@ -25,39 +30,20 @@ const _value = computed({
     emit('update:modelValue', val)
   }
 })
-defineEmits(['update:modelValue', 'delete'])
-
-//构建总选项
-const cdOptions = computed(() => {
-  //提取表单字段，过滤不支持的选项
-  return _formFields.value.filter(v => ProcessCondition.FORM[v.type])
-})
-
-const addCdVisible = ref(false)
-const baseCd = ref({})
-
+/** 直接新增一行，类别/字段/运算符/值均在行内选择 */
 function addCondition() {
-  addCdVisible.value = true
-  baseCd.value = {
+  if (!Array.isArray(_value.value.conditions)) {
+    _value.value.conditions = []
+  }
+  _value.value.conditions.push({
+    id: `cd_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`,
     group: null,
     type: null,
     symbol: null,
     name: [],
-    valueType: null
-  }
-}
-
-function addConditionConfirm() {
-  if (baseCd.value.type && baseCd.value.symbol) {
-    addCdVisible.value = false
-    _value.value.conditions.push({
-      ...baseCd.value,
-      compare: null, //比较关系
-      compareVal: [] //比较值集合
-    })
-  } else {
-    ElMessage.warning('请选择条件类别')
-  }
+    compare: null,
+    compareVal: []
+  })
 }
 
 </script>
@@ -68,46 +54,26 @@ function addConditionConfirm() {
       <el-text>{{ name }}</el-text>
       <div>
         <el-text style="margin-right: 10px">组内条件关系:</el-text>
-        <el-switch v-model="_value.logic" active-text="且" inactive-text="或"></el-switch>
+        <el-switch v-model="_value.logic" active-text="且" inactive-text="或" />
       </div>
       <div>
-        <el-button link icon="Plus" type="primary" @click="addCondition">添加条件</el-button>
-        <el-button link icon="Delete" type="danger" @click="$emit('delete')">删除</el-button>
+        <el-button icon="Plus" link type="primary" @click="addCondition">添加条件</el-button>
+        <el-button icon="Delete" link type="danger" @click="$emit('delete')">删除</el-button>
       </div>
     </div>
     <div>
-      <div class="w-cd-group-tip" v-if="_value.conditions.length === 0">
-        <el-text>请点击上方 + 添加条件选项</el-text>
+      <div v-if="!_value.conditions || _value.conditions.length === 0" class="w-cd-group-tip">
+        <el-text>点击上方「添加条件」新增一行，选择发起人或表单字段</el-text>
       </div>
-      <el-form label-position="top" label-width="100" class="w-cd-group-item">
-        <el-form-item v-for="(cd, i) in _value.conditions" :key="cd.id">
-          <template #label>
-            <el-text truncated>{{ (cd.name || []).join('-') }}</el-text>
-          </template>
-          <condition-item-config v-model="_value.conditions[i]" :type="ProcessCondition[cd.group][cd.type]?.type"
-                                 style="display: inline-block; width: calc(100% - 20px)"/>
+      <div class="w-cd-list">
+        <div v-for="(cd, i) in _value.conditions || []" :key="cd.id || i" class="w-cd-item">
+          <ConditionItemConfig v-model="_value.conditions[i]" />
           <el-icon class="w-cd-del" @click="_value.conditions.splice(i, 1)">
-            <Delete/>
+            <Delete />
           </el-icon>
-        </el-form-item>
-      </el-form>
+        </div>
+      </div>
     </div>
-    <w-dialog :border="false" title="选择条件类别" width="500" v-model="addCdVisible" @ok="addConditionConfirm">
-      <el-select style="width: 45%;" v-model="baseCd.group" @change="baseCd.symbol = null">
-        <el-option label="发起人" value="INITIATOR" @click="baseCd.name[0] = '发起人'"></el-option>
-        <el-option label="表单" value="FORM" @click="baseCd.name[0] = '表单'"></el-option>
-      </el-select>
-      <el-text style="margin: 0 10px">的</el-text>
-      <el-select style="width: 45%;" v-model="baseCd.type" @change="v => baseCd.symbol = v" v-if="baseCd.group === 'INITIATOR'">
-        <el-option label="本人/部门" value="Org" @click="baseCd.name[1] = '本人/部门'"/>
-        <el-option label="角色" value="Role" @click="baseCd.name[1] = '角色'"/>
-      </el-select>
-      <el-select style="width: 45%;" v-model="baseCd.type" v-else-if="baseCd.group === 'FORM'">
-        <el-option v-for="item in cdOptions" :label="item.name" :value="item.type" :key="item.key"
-                   @click="baseCd.symbol = item.key; baseCd.name[1] = item.name"/>
-      </el-select>
-      <el-text type="warning" v-else>👀请选择左侧类别</el-text>
-    </w-dialog>
   </div>
 </template>
 
@@ -146,15 +112,31 @@ function addConditionConfirm() {
   }
 }
 
-:deep(.w-cd-group-item) {
-  .w-cd-del {
-    color: var(--el-color-danger);
-    padding: 3px;
-    cursor: pointer;
+.w-cd-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.w-cd-item {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  padding: 8px;
+  background: var(--el-fill-color-lighter);
+  border-radius: 6px;
+
+  & > :first-child {
+    flex: 1;
+    min-width: 0;
   }
 
-  .el-form-item__label {
-    margin-bottom: 0 !important;
+  .w-cd-del {
+    flex-shrink: 0;
+    padding: 3px;
+    margin-top: 8px;
+    color: var(--el-color-danger);
+    cursor: pointer;
   }
 }
 </style>

@@ -3,6 +3,7 @@ import {computed, ref} from "vue";
 import nodeMixin from "../NodeMixin.js";
 import WOrgPicker from "../../common/WOrgPicker.vue";
 import WOrgTags from "../../common/WOrgTags.vue";
+import FieldPermissionConfig from "./common/FieldPermissionConfig.vue";
 
 const props = defineProps({
   ...nodeMixin.props
@@ -47,7 +48,7 @@ function selectOk(orgs) {
 
 <template>
   <el-tabs>
-    <el-tab-pane label="审批人设置">
+    <el-tab-pane :label="_value.props.isHandler ? '办理人设置' : '审批人设置'">
       <div style="margin-bottom: 15px">
         <el-radio-group v-model="_value.props.mode">
           <template v-for="mode in modes">
@@ -196,7 +197,12 @@ function selectOk(orgs) {
       </el-form>
 
     </el-tab-pane>
-    <!-- 表单权限设置依赖 wflow 自研表单字段结构；本项目表单走 FcDesigner，暂不提供该页签 -->
+    <!-- 办理人节点：表单字段权限（字段来自 FcDesigner 表单，见 form-interface） -->
+    <el-tab-pane v-if="_value.props.isHandler" label="表单字段权限">
+      <el-form label-position="top">
+        <field-permission-config v-model="_value.props.fieldPermissions"/>
+      </el-form>
+    </el-tab-pane>
     <w-org-picker ref="orgPicker" :type="orgPickerType" :selected="selectedOrg" multiple @ok="selectOk"/>
   </el-tabs>
 </template>

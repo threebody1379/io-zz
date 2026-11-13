@@ -185,6 +185,16 @@ public class InstanceServiceImpl extends ServiceImpl<InstanceMapper, Instance> i
     }
 
     @Override
+    public void updateFormData(Long instanceId, Map<String, Object> formData, WebOperator operator) {
+        lambdaUpdate()
+                .eq(Instance::getId, instanceId)
+                .set(Instance::getFormData, formData)
+                .set(Instance::getModifier, operator.getOperatorName())
+                .set(Instance::getModifierId, operator.getOperatorId())
+                .update();
+    }
+
+    @Override
     public void syncTasks(Long instanceId, WebOperator operator) {
         Instance instance = Optional.ofNullable(getById(instanceId))
                 .orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);

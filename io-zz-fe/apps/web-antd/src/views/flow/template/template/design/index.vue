@@ -12,6 +12,8 @@ import { IconifyIcon } from '@vben/icons';
 
 import {
   deployTemplateApi,
+  formItemToRule,
+  getFormDetailApi,
   getOrgTreeApi,
   getRoleListApi,
   getTemplateDetailApi,
@@ -21,8 +23,9 @@ import {
 
 import { compileSimpleModel, parseSimpleModel } from './simple/compiler';
 import { createEmptyModel } from './simple/model';
-import ProcessDesigner from './wflow/ProcessDesigner.vue';
+import { setFormRules } from './wflow/form-interface';
 import { simpleToWflow, wflowToSimple } from './wflow/model-adapter';
+import ProcessDesigner from './wflow/ProcessDesigner.vue';
 
 /**
  * 流程设计器（简易节点串）
@@ -130,6 +133,25 @@ async function syncToWflow(model: SimpleFlowModel): Promise<void> {
   wflowWarnings.value = [];
 }
 
+/**
+ * 同步条件分支可用的表单字段
+ * @description 条件配置的「表单」类别取自 wflow 的 form-interface 字段列表，
+ * 未同步时下拉为空；字段按设计器 rule 还原后拍平，仅文本/数字类可用于条件比较
+ */
+async function syncFormFields(formId?: number): Promise<void> {
+  if (!formId) {
+    setFormRules([]);
+    return;
+  }
+  try {
+    const form = await getFormDetailApi(formId);
+    setFormRules((form.items ?? []).map(formItemToRule));
+  } catch {
+    // 表单字段加载失败不阻塞设计器，条件配置下拉为空
+    setFormRules([]);
+  }
+}
+
 watch(wflowNodes, (nodes) => syncFromWflow(nodes), { deep: true });
 
 /**
@@ -167,6 +189,8 @@ watch(
     try {
       const detail = await getTemplateDetailApi(id as number);
       templateDetail.value = detail;
+      // 表单字段与流程模型并行加载，条件配置面板打开时字段已就绪
+      const formFieldsTask = syncFormFields(detail.formId);
 
       const parsedModel = parseSimpleModel(detail.bpmnXml);
       if (parsedModel) {
@@ -180,6 +204,7 @@ watch(
           message.warning('该流程为旧版 BPMN 设计，无法还原为节点串，请重新设计后保存');
         }
       }
+      await formFieldsTask;
     } catch {
       message.error('流程详情加载失败');
     } finally {

@@ -36,48 +36,67 @@ watch(enableEdit, () => {
 
 <template>
   <div class="w-p-node">
-    <el-tooltip v-if="showError" effect="dark" :content="errorInfo || '设置错误'" placement="top-start">
-      <el-icon size="20" class="w-node-err-tip">
-        <WarningFilled/>
+    <el-tooltip
+      v-if="showError"
+      effect="dark"
+      :content="errorInfo || '设置错误'"
+      placement="top-start"
+    >
+      <el-icon class="w-node-err-tip" size="20">
+        <WarningFilled />
       </el-icon>
     </el-tooltip>
-    <div :class="{'w-p-node-body': true, 'w-node-err': showError}" :style="{'---shadowColor': color}">
-      <div class="w-p-node-move" @click="emit('moveL')">
-        <el-icon v-show="!readonly && moveLn && !isDefault">
-          <ArrowLeft/>
-        </el-icon>
-      </div>
-      <div style="flex: 1">
-        <div class="w-p-node-header">
-          <div :style="{'color': isDefault ? '#898989' : color}">
-            <el-icon size="15" v-if="!enableEdit">
-              <component :is="headerIcon"/>
-            </el-icon>
-            <input ref="nodeNameInput" v-if="enableEdit" autofocus @blur="enableEdit = false" v-model="_value.name"/>
-            <div class="w-row-text" v-else @click="() => {if(!readonly) enableEdit = true}">{{ _value.name }}</div>
+    <div
+      class="w-p-node-body"
+      :class="{ 'w-node-editable': !readonly && !isDefault, 'w-node-err': showError }"
+      :style="{ '---shadowColor': color }"
+    >
+      <div
+        class="w-p-node-header"
+        :style="{ 'background-color': isDefault ? '#a8abb2' : color }"
+      >
+        <div class="w-p-node-title">
+          <el-icon v-if="!enableEdit" size="15">
+            <component :is="headerIcon" />
+          </el-icon>
+          <input
+            v-if="enableEdit"
+            ref="nodeNameInput"
+            v-model="_value.name"
+            autofocus
+            @blur="enableEdit = false"
+          />
+          <div v-else class="w-row-text" @click="() => { if (!readonly) enableEdit = true }">
+            {{ _value.name }}
           </div>
-          <div class="w-node-action" v-if="!readonly && !isDefault">
-            <el-icon @click="emit('copy')">
-              <CopyDocument/>
+        </div>
+        <div class="w-p-node-extra">
+          <el-text class="w-node-desc">{{ desc }}</el-text>
+          <div v-if="!readonly && !isDefault" class="w-node-action">
+            <el-icon v-if="moveLn" @click.stop="emit('moveL')">
+              <ArrowLeft />
             </el-icon>
-            <el-icon @click="emit('delete')">
-              <Close/>
+            <el-icon v-if="moveRn" @click.stop="emit('moveR')">
+              <ArrowRight />
+            </el-icon>
+            <el-icon @click.stop="emit('copy')">
+              <CopyDocument />
+            </el-icon>
+            <el-icon @click.stop="emit('delete')">
+              <Close />
             </el-icon>
           </div>
-          <el-text class="w-node-desc" type="info" size="small">{{ desc }}</el-text>
-        </div>
-        <div class="w-p-node-content" @click="$emit('select')">
-          <el-text line-clamp="4">{{ content || placeholder }}</el-text>
         </div>
       </div>
-      <div class="w-p-node-move" @click="emit('moveR')">
-        <el-icon v-show="!readonly && moveRn && !isDefault">
-          <ArrowRight/>
+      <div class="w-p-node-content" @click="$emit('select')">
+        <el-text line-clamp="4">{{ content || placeholder }}</el-text>
+        <el-icon class="w-p-node-click">
+          <ArrowRight />
         </el-icon>
       </div>
     </div>
     <div class="w-p-node-add">
-      <insert-btn v-if="!readonly" @insertNode="nd => emit('insertNode', nd)"/>
+      <insert-btn v-if="!readonly" @insertNode="nd => emit('insertNode', nd)" />
     </div>
   </div>
 </template>
@@ -85,6 +104,7 @@ watch(enableEdit, () => {
 <style scoped lang="less">
 @import (reference) '../../../theme.less';
 
+/* 分支头卡片：结构与普通节点（base/Node.vue）保持一致，额外保留复制与左右移动操作 */
 .w-p-node {
   position: relative;
   width: @node-width;
@@ -98,9 +118,6 @@ watch(enableEdit, () => {
   }
 
   .w-p-node-body {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
     overflow: hidden;
     cursor: pointer;
     background: var(--el-bg-color);
@@ -112,73 +129,78 @@ watch(enableEdit, () => {
       box-shadow 0.15s ease,
       transform 0.15s ease;
 
-    .w-p-node-move {
-      display: flex;
-      flex: 0 0 16px;
-      align-items: center;
-      align-self: stretch;
-      justify-content: center;
-      color: var(--el-text-color-placeholder);
-      transition: color 0.15s ease, background-color 0.15s ease;
-
-      &:hover {
-        color: var(--el-color-primary);
-        background: var(--el-fill-color-light);
-      }
-    }
-
     .w-p-node-header {
       display: flex;
       gap: 6px;
       align-items: center;
       justify-content: space-between;
-      height: 28px;
-      padding: 0 6px;
+      height: 30px;
+      padding: 0 10px;
       font-size: 12px;
       font-weight: 500;
+      color: #fff;
 
-      .w-row-text:hover {
-        text-decoration: underline;
-      }
-
-      .w-node-action {
-        display: none;
-        color: var(--el-text-color-secondary);
-
-        & > * {
-          margin: 2px;
-        }
-      }
-
-      .w-node-desc {
-        position: absolute;
-        right: 10px;
-      }
-
-      & > div {
+      .w-p-node-title {
         display: flex;
+        flex: 1;
         align-items: center;
         min-width: 0;
 
-        & > div {
-          width: calc(@node-width - 85px);
+        .w-row-text {
           margin-left: 4px;
           overflow: hidden;
           text-overflow: ellipsis;
           white-space: nowrap;
+
+          &:hover {
+            text-decoration: underline;
+          }
         }
       }
 
       input {
-        width: calc(@node-width - 85px);
+        width: calc(@node-width - 122px);
+        margin-left: 4px;
         padding: 1px 6px;
         font-size: 12px;
-        border: 1px solid var(--el-border-color);
+        color: #fff;
+        background: rgba(255, 255, 255, 0.18);
+        border: none;
         border-radius: 6px;
 
         &:focus {
-          border-color: var(--el-color-primary);
           outline: none;
+        }
+      }
+
+      .w-p-node-extra {
+        display: flex;
+        flex: 0 0 auto;
+        gap: 4px;
+        align-items: center;
+        justify-content: flex-end;
+        min-width: 76px;
+      }
+
+      .w-node-desc {
+        font-size: 12px;
+        color: rgba(255, 255, 255, 0.76);
+        white-space: nowrap;
+      }
+
+      .w-node-action {
+        display: none;
+        gap: 2px;
+        align-items: center;
+        color: #fff;
+
+        & > .el-icon {
+          cursor: pointer;
+          transition: opacity 0.15s ease;
+
+          &:hover {
+            opacity: 0.75;
+          }
         }
       }
     }
@@ -187,13 +209,33 @@ watch(enableEdit, () => {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      min-height: 48px;
-      padding: 8px 10px;
+      min-height: 52px;
+      padding: 10px 12px;
       font-size: 13px;
       color: var(--el-text-color-regular);
 
       & > div {
+        width: 92%;
         word-wrap: break-word;
+      }
+    }
+
+    .w-p-node-click {
+      flex-shrink: 0;
+      color: var(--el-text-color-placeholder);
+      transition:
+        color 0.15s ease,
+        transform 0.15s ease;
+    }
+
+    /* 可编辑分支头：悬停时把描述让位给复制/删除/移动操作 */
+    &.w-node-editable:hover {
+      .w-node-desc {
+        display: none;
+      }
+
+      .w-node-action {
+        display: flex;
       }
     }
 
@@ -202,12 +244,9 @@ watch(enableEdit, () => {
       box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
       transform: translateY(-1px);
 
-      .w-node-action {
-        display: inline;
-      }
-
-      .w-node-desc {
-        display: none;
+      .w-p-node-click {
+        color: var(--el-color-primary);
+        transform: translateX(2px);
       }
     }
   }

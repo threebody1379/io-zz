@@ -8,7 +8,7 @@
 
 import type { SimpleBranch, SimpleFlowModel, SimpleFlowNode } from './model';
 
-import { isGatewayNode } from './model';
+import { isGatewayNode, toDelayTimeUnit } from './model';
 
 /** 内嵌模型标记（documentation 前缀） */
 export const SIMPLE_MODEL_MARKER = 'ZZ_SIMPLE_MODEL:';
@@ -63,6 +63,31 @@ function decodeBase64(encoded: string): string {
   const binary = atob(encoded);
   const bytes = Uint8Array.from(binary, (char) => char.codePointAt(0) ?? 0);
   return new TextDecoder().decode(bytes);
+}
+
+/**
+ * 延迟器配置 → 定时器定义
+ * @description 固定时长编译为 timeDuration（PT2H / P1D），固定时间编译为 timeDate（ISO-8601）；
+ * 配置缺失/非法时兜底 1 小时，避免产出无法部署的 XML（设计器已做必填校验）
+ */
+function delayTimerOf(node: SimpleFlowNode): { tag: string; value: string } {
+  const delay = node.delay;
+  if (delay?.mode === 'DATETIME') {
+    const dateTime = (delay.dateTime ?? '').trim();
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(dateTime)) {
+      return { tag: 'timeDate', value: dateTime };
+    }
+    return { tag: 'timeDuration', value: 'PT1H' };
+  }
+  const duration = Math.trunc(Number(delay?.duration));
+  if (!Number.isFinite(duration) || duration <= 0) {
+    return { tag: 'timeDuration', value: 'PT1H' };
+  }
+  const unit = toDelayTimeUnit(delay?.timeUnit);
+  return {
+    tag: 'timeDuration',
+    value: unit === 'D' ? `P${duration}D` : `PT${duration}${unit}`,
+  };
 }
 
 /** 条件表达式：用户未写 ${} 时自动包裹 */
@@ -160,14 +185,24 @@ export function compileSimpleModel(
     return id;
   };
 
-  /** 普通节点（审批人 / 抄送人） */
+  /** 普通节点（审批人 / 抄送人 / 延迟器） */
   const createTaskEl = (
     node: SimpleFlowNode,
     cx: number,
     y: number,
   ): LayoutEl => {
     const id = toElementId(node.id, 'task');
-    if (node.type === 'cc') {
+    if (node.type === 'delay') {
+      // 延迟器：定时器中间捕获事件，引擎到点后自动向后流转（无需人工处理）
+      const timer = delayTimerOf(node);
+      body.push(
+        `    <intermediateCatchEvent id="${id}" name="${escapeXml(node.name || '延迟器')}">`,
+        `      <timerEventDefinition>`,
+        `        <${timer.tag}>${escapeXml(timer.value)}</${timer.tag}>`,
+        `      </timerEventDefinition>`,
+        `    </intermediateCatchEvent>`,
+      );
+    } else if (node.type === 'cc') {
       // 抄送不产生人工任务：无副作用表达式服务任务，引擎执行后自动流转。
       // 抄送人写入 Flowable field 扩展（本节点流经后即生效），后端据此生成「抄送我的」记录；
       // 同一份抄送人也随模型保存在 documentation 中，供设计态还原
@@ -216,9 +251,21 @@ export function compileSimpleModel(
             : ` flowable:assignee="${escapeXml(rootSelectVar)}"`
           : '',
       ].join('');
-      body.push(
-        `    <userTask id="${id}" name="${escapeXml(node.name || '审批人')}"${attrs} />`,
-      );
+      // 办理人节点：字段权限写入 flowable:field（JSON），后端据此渲染/校验可编辑字段
+      const permissions = node.formPermissions ?? {};
+      if (node.handler && Object.keys(permissions).length > 0) {
+        body.push(
+          `    <userTask id="${id}" name="${escapeXml(node.name || '审批人')}"${attrs}>`,
+          `      <extensionElements>`,
+          `        <flowable:field name="formPermissions" stringValue="${escapeXml(JSON.stringify(permissions))}" />`,
+          `      </extensionElements>`,
+          `    </userTask>`,
+        );
+      } else {
+        body.push(
+          `    <userTask id="${id}" name="${escapeXml(node.name || '审批人')}"${attrs} />`,
+        );
+      }
     }
     const element: LayoutEl = { h: NODE_H, id, w: NODE_W, x: cx - NODE_W / 2, y };
     addShape(element);

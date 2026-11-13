@@ -71,7 +71,13 @@ const detailId = ref<number>();
 /** 列表列定义 */
 const columns: TableColumnsType = [
   { dataIndex: 'code', key: 'code', title: '申请单号', width: 180 },
-  { dataIndex: 'title', key: 'title', title: '申请标题', minWidth: 180 },
+  {
+    dataIndex: 'title',
+    key: 'title',
+    title: '申请标题',
+    width: 220,
+    ellipsis: true,
+  },
   { dataIndex: 'templateName', key: 'templateName', title: '所属流程', width: 150 },
   { dataIndex: 'applicantName', key: 'applicantName', title: '发起人', width: 110 },
   { dataIndex: 'nodeName', key: 'nodeName', title: '抄送节点', width: 140 },
@@ -222,6 +228,7 @@ onMounted(async () => {
           showTotal: (t: number) => `共 ${t} 条`,
           total,
         }"
+        :scroll="{ x: 1350 }"
         row-key="id"
         @change="handleTableChange"
       >

@@ -50,7 +50,8 @@ const columns: TableColumnsType = [
     dataIndex: 'instanceTitle',
     key: 'instanceTitle',
     title: '申请标题',
-    minWidth: 180,
+    width: 220,
+    ellipsis: true,
   },
   {
     dataIndex: 'templateName',
@@ -160,6 +161,7 @@ onMounted(() => {
           showTotal: (t: number) => `共 ${t} 条`,
           total,
         }"
+        :scroll="{ x: 1200 }"
         row-key="id"
         @change="handleTableChange"
       >

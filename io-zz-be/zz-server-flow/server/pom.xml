@@ -42,6 +42,12 @@
             <artifactId>dao-support-lib</artifactId>
             <version>${revision}</version>
         </dependency>
+        <!-- @JobWatcher 任务调度（运行时补偿任务）+ 分布式锁 -->
+        <dependency>
+            <groupId>io.zz</groupId>
+            <artifactId>redis-support-lib</artifactId>
+            <version>${revision}</version>
+        </dependency>
 
         <dependency>
             <groupId>com.mysql</groupId>

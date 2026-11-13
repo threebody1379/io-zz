@@ -83,7 +83,13 @@ const taskColumns: TableColumnsType = [
   { dataIndex: 'assignee', key: 'assignee', title: '审批人', width: 120 },
   { dataIndex: 'result', key: 'result', title: '办理结果', width: 100 },
   { dataIndex: 'dealTime', key: 'dealTime', title: '办理时间', width: 170 },
-  { dataIndex: 'comment', key: 'comment', title: '审批意见', minWidth: 160 },
+  {
+    dataIndex: 'comment',
+    key: 'comment',
+    title: '审批意见',
+    width: 200,
+    ellipsis: true,
+  },
 ];
 
 /** 状态 → 标签色 */
@@ -389,6 +395,7 @@ getInstanceStatusOptions().then((options) => {
           :columns="taskColumns"
           :data-source="instance.tasks ?? []"
           :pagination="false"
+          :scroll="{ x: 730 }"
           row-key="id"
           size="small"
         >

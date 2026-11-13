@@ -6,6 +6,7 @@
  * 成功后由父级关闭抽屉并刷新列表。
  */
 import type {
+  FormItem,
   InstanceDTO,
   InstanceTaskAction,
   InstanceTaskDTO,
@@ -17,12 +18,14 @@ import { Button, Form, Input, message, Space, Spin, Tag } from 'ant-design-vue';
 
 import {
   approveInstanceTaskApi,
+  getFormDetailApi,
   getInstanceDetailApi,
   getInstanceTaskDetailApi,
   getUserPageApi,
 } from '#/api';
 import { formatDateTime } from '#/utils/time';
 
+import FlowForm from '../components/flow-form.vue';
 import InstanceDetail from '../components/instance-detail.vue';
 
 const props = defineProps<{
@@ -52,6 +55,44 @@ const assigneeNameMap = ref<Map<number, string>>(new Map());
 
 /** 是否待办（展示审批操作） */
 const isPending = computed(() => detailData.value?.status === 'PENDING');
+
+/** 办理人节点允许修改的字段权限（仅 EDIT / REQUIRED） */
+const editablePermissions = computed(() => {
+  const permissions = detailData.value?.formPermissions ?? {};
+  return Object.fromEntries(
+    Object.entries(permissions).filter(
+      ([, permission]) => permission === 'EDIT' || permission === 'REQUIRED',
+    ),
+  );
+});
+
+/** 是否存在可编辑字段（办理人节点） */
+const hasEditableFields = computed(
+  () => Object.keys(editablePermissions.value).length > 0,
+);
+
+/** 表单条目（办理人节点按实例表单加载） */
+const formItems = ref<FormItem[]>([]);
+const flowFormRef = ref<InstanceType<typeof FlowForm>>();
+
+/** 是否展示可编辑表单（有权限且表单条目加载成功） */
+const canEditForm = computed(
+  () => hasEditableFields.value && formItems.value.length > 0,
+);
+
+/** 加载实例对应表单条目（失败不阻塞审批） */
+async function loadFormItems(formId?: null | number) {
+  formItems.value = [];
+  if (!formId) {
+    return;
+  }
+  try {
+    const detail = await getFormDetailApi(formId);
+    formItems.value = detail.items ?? [];
+  } catch {
+    formItems.value = [];
+  }
+}
 
 /** 当前任务审批人展示 */
 function assigneeText(assigneeId?: null | number) {
@@ -90,6 +131,7 @@ watch(
     loading.value = true;
     detailData.value = null;
     instanceData.value = null;
+    formItems.value = [];
     comment.value = '';
     try {
       if (id === undefined || !Number.isInteger(id) || id <= 0) {
@@ -101,6 +143,10 @@ watch(
       // 申请单详情（审批流水）直接 await：后续展示都依赖它
       const instanceDetail = instanceId ? await getInstanceDetailApi(instanceId) : null;
       instanceData.value = instanceDetail;
+      // 办理人节点：按实例表单加载可编辑字段
+      if (detail.status === 'PENDING' && hasEditableFields.value) {
+        await loadFormItems(instanceDetail?.formId);
+      }
       // 审批人姓名反查失败不阻塞主流程
       await loadAssigneeNames([
         ...(detail.assigneeId ? [detail] : []),
@@ -127,11 +173,22 @@ async function handleApprove(action: InstanceTaskAction) {
     message.error('驳回请填写审批意见');
     return;
   }
+  // 办理人节点：先校验必填字段，再随同意提交修改值
+  if (canEditForm.value) {
+    const valid = await flowFormRef.value?.validate();
+    if (!valid) {
+      message.error('请检查表单必填项');
+      return;
+    }
+  }
   saving.value = true;
   try {
     await approveInstanceTaskApi({
       action,
       comment: comment.value.trim() || undefined,
+      formData: canEditForm.value
+        ? flowFormRef.value?.getEditableValues()
+        : undefined,
       id: detailData.value.id,
     });
     message.success(action === 'APPROVED' ? '已同意' : '已驳回');
@@ -155,6 +212,16 @@ async function handleApprove(action: InstanceTaskAction) {
         <div class="mb-3 flex items-center gap-2">
           <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
           <span class="text-sm font-semibold">审批操作</span>
+        </div>
+        <!-- 办理人节点：按字段权限编辑表单 -->
+        <div v-if="canEditForm" class="mb-4">
+          <div class="mb-2 text-sm font-medium">表单字段（本节点可修改）</div>
+          <FlowForm
+            ref="flowFormRef"
+            :items="formItems"
+            :permissions="detailData.formPermissions"
+            :value="instanceData?.formData"
+          />
         </div>
         <Form :label-col="{ span: 4 }" :wrapper-col="{ span: 20 }">
           <Form.Item label="审批节点">

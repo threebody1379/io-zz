@@ -57,8 +57,17 @@ const content = computed(() => {
       }
       break;
   }
+  // 办理人节点：补充字段权限摘要（默认只读，不额外展示）
+  if (prop.isHandler) {
+    const count = Object.keys(prop.fieldPermissions || {}).length
+    desc = `${desc} · 字段权限 ${count} 项`
+  }
   return desc
 })
+
+/** 办理人节点使用独立配色与图标，便于与审批人区分 */
+const headerColor = computed(() => (_value.value.props?.isHandler ? '#EC4899' : '#EC8151'))
+const headerIcon = computed(() => (_value.value.props?.isHandler ? 'Edit' : 'stamp'))
 
 /**
  * 节点规则校验函数
@@ -104,7 +113,7 @@ function validate(errs){
 
 <template>
 <node v-model="_value" :readonly="readonly" :show-error="showErr"
-      :error-info="errInfo" header-color="#EC8151" header-icon="stamp"
+      :error-info="errInfo" :header-color="headerColor" :header-icon="headerIcon"
       :content="content" @select="emit('select', modelValue)"
       @insertNode="type => emit('insertNode', branch, index, type)"
       @delete="emit('delete', branch, index)"

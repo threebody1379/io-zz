@@ -25,6 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -79,6 +81,8 @@ public class InstanceTaskServiceImpl extends ServiceImpl<InstanceTaskMapper, Ins
                 ResultCode.INVALID_PARAMS, "该任务不由您审批");
 
         if (req.getAction() == InstanceTask.Action.APPROVED) {
+            // 办理人节点：先按字段权限校验并落库表单修改（非法值直接拒绝，不推进流程）
+            applyFormData(task, instance, req.getFormData(), operator);
             // 同意：签收（候选/公共任务）后办结，推进流程
             runtimeGateway.completeTask(task.getFlowableTaskId(), operatorId);
             // 同一引擎任务的其余候选待办随之失效
@@ -160,6 +164,70 @@ public class InstanceTaskServiceImpl extends ServiceImpl<InstanceTaskMapper, Ins
     }
 
     /**
+     * 办理人节点：按节点字段权限应用表单修改。
+     * <p>
+     * 1. 仅 EDIT / REQUIRED 字段可写，只读 / 隐藏 / 未配置字段一律忽略；
+     * 2. REQUIRED 字段（本次提交值或原值）不能为空；
+     * 3. 修改值合并进实例表单快照，并写入流程变量，供后续条件分支表达式使用。
+     */
+    private void applyFormData(InstanceTask task, InstanceService.InstanceDTO instance,
+                               Map<String, Object> formData, WebOperator operator) {
+        Map<String, String> permissions = runtimeGateway.formPermissions(
+                instance.getFlowableDefId(), task.getNodeId());
+        // 非办理人节点（未配置字段权限）：不允许修改表单
+        if (permissions.isEmpty()) {
+            return;
+        }
+        Map<String, Object> current = Optional.ofNullable(instance.getFormData())
+                .map(HashMap::new)
+                .orElseGet(HashMap::new);
+
+        Map<String, Object> changed = new HashMap<>();
+        if (formData != null) {
+            formData.forEach((code, value) -> {
+                String permission = permissions.get(code);
+                if ("EDIT".equals(permission) || "REQUIRED".equals(permission)) {
+                    changed.put(code, value);
+                }
+            });
+        }
+
+        // 必填校验：本次未提交的字段取原值
+        permissions.forEach((code, permission) -> {
+            if (!"REQUIRED".equals(permission)) {
+                return;
+            }
+            Object value = changed.containsKey(code) ? changed.get(code) : current.get(code);
+            Zssert.check(!isEmptyFormValue(value), ResultCode.INVALID_PARAMS,
+                    "表单字段「" + code + "」为必填项");
+        });
+
+        if (changed.isEmpty()) {
+            return;
+        }
+        current.putAll(changed);
+        instanceService.updateFormData(instance.getId(), current, operator);
+        runtimeGateway.setVariables(instance.getFlowableProcessInstanceId(), changed);
+    }
+
+    /** 表单值是否为空（null / 空白字符串 / 空集合 / 空对象） */
+    private boolean isEmptyFormValue(Object value) {
+        if (value == null) {
+            return true;
+        }
+        if (value instanceof CharSequence text) {
+            return StringUtils.isBlank(text);
+        }
+        if (value instanceof Collection<?> collection) {
+            return collection.isEmpty();
+        }
+        if (value instanceof Map<?, ?> map) {
+            return map.isEmpty();
+        }
+        return false;
+    }
+
+    /**
      * 记录本次办理：状态置为已办理并回填动作/意见/办理时间。
      * <p>
      * 公共待办办理时同步回填实际办理人（引擎签收后历史任务也指向该用户）。
@@ -198,6 +266,14 @@ public class InstanceTaskServiceImpl extends ServiceImpl<InstanceTaskMapper, Ins
                         InstanceService.ListReq.builder().ids(instanceIds).limitSize(10_000).build())
                 .stream()
                 .collect(Collectors.toMap(InstanceService.InstanceDTO::getId, e -> e, (a, b) -> a));
-        records.forEach(e -> e.setInstance(instanceMap.get(e.getInstanceId())));
+        records.forEach(e -> {
+            InstanceService.InstanceDTO instance = instanceMap.get(e.getInstanceId());
+            e.setInstance(instance);
+            // 待办任务装配当前节点的表单字段权限（办理人节点才有值）
+            if (instance != null && e.getStatus() == InstanceTask.Status.PENDING) {
+                e.setFormPermissions(runtimeGateway.formPermissions(
+                        instance.getFlowableDefId(), e.getNodeId()));
+            }
+        });
     }
 }

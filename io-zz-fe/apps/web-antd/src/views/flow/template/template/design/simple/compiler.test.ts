@@ -167,6 +167,116 @@ describe('compiler', () => {
     expect(warnings).toEqual([]);
   });
 
+  it('办理人节点的字段权限写入 flowable:field', async () => {
+    const xml = compileSimpleModel(
+      {
+        nodes: [
+          {
+            assignee: '1',
+            formPermissions: { amount: 'EDIT', remark: 'REQUIRED' },
+            handler: true,
+            id: 'n_handler',
+            name: '办理人',
+            type: 'approval',
+          },
+        ],
+        version: 1,
+      },
+      { processId: 'p_handler', processName: '办理流程' },
+    );
+
+    expect(xml).toContain('flowable:field name="formPermissions"');
+    expect(xml).toContain('&quot;amount&quot;:&quot;EDIT&quot;');
+
+    const { warnings } = await parseWithModdle(xml);
+    expect(warnings).toEqual([]);
+  });
+
+  it('条件组随模型内嵌到 BPMN，还原后仍可回填设计器', () => {
+    const conditionGroups = [
+      {
+        conditions: [
+          {
+            compare: 'GT',
+            compareVal: ['100'],
+            group: 'FORM',
+            name: ['表单', '金额'],
+            symbol: 'amount',
+            type: 'NumberInput',
+          },
+        ],
+        logic: true,
+      },
+    ];
+    const model: SimpleFlowModel = {
+      nodes: [
+        {
+          branches: [
+            {
+              conditionGroups,
+              conditionLogic: true,
+              expression: 'amount > 100',
+              id: 'b_1',
+              name: '条件1',
+              nodes: [],
+            },
+            { id: 'b_2', name: '默认条件', nodes: [] },
+          ],
+          id: 'n_gate',
+          name: '条件分支',
+          type: 'condition',
+        },
+      ],
+      version: 1,
+    };
+
+    const xml = compileSimpleModel(model, {
+      processId: 'p_cond',
+      processName: '条件流程',
+    });
+    // 条件表达式进 BPMN，结构化条件进 documentation 内嵌模型
+    expect(xml).toContain('amount > 100');
+    expect(
+      parseSimpleModel(xml)?.nodes[0]?.branches?.[0]?.conditionGroups,
+    ).toEqual(conditionGroups);
+  });
+
+  it('延迟器编译为定时器中间捕获事件（固定时长 / 固定时间）', async () => {
+    const delayModel: SimpleFlowModel = {
+      nodes: [
+        {
+          delay: { duration: 2, mode: 'DURATION', timeUnit: 'H' },
+          id: 'n_wait',
+          name: '等待2小时',
+          type: 'delay',
+        },
+        {
+          delay: { dateTime: '2026-12-01T09:00:00', mode: 'DATETIME' },
+          id: 'n_wait_at',
+          name: '等指定时间',
+          type: 'delay',
+        },
+      ],
+      version: 1,
+    };
+    const xml = compileSimpleModel(delayModel, {
+      processId: 'p_delay',
+      processName: '延迟流程',
+    });
+
+    expect(xml).toContain(
+      '<intermediateCatchEvent id="n_wait" name="等待2小时">',
+    );
+    expect(xml).toContain('<timeDuration>PT2H</timeDuration>');
+    expect(xml).toContain('<timeDate>2026-12-01T09:00:00</timeDate>');
+    // 延迟节点不产生人工任务
+    const doc = parseXml(xml);
+    expect(doc.querySelectorAll('userTask').length).toBe(0);
+
+    const { warnings } = await parseWithModdle(xml);
+    expect(warnings).toEqual([]);
+  });
+
   it('空模型也能编译出合法流程', () => {
     const xml = compileSimpleModel(
       { nodes: [], version: 1 },
