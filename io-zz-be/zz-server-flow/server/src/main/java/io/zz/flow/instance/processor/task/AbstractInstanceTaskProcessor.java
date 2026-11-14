@@ -3,6 +3,7 @@ package io.zz.flow.instance.processor.task;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import io.zz.flow.instance.dao.InstanceTaskMapper;
+import io.zz.flow.instance.entity.Instance;
 import io.zz.flow.instance.entity.InstanceTask;
 import io.zz.flow.instance.runtime.InstanceTaskSynchronizer;
 import io.zz.flow.instance.runtime.ProcessRuntimeGateway;
@@ -30,8 +31,11 @@ import java.util.stream.Collectors;
 /**
  * 审批任务动作处理器基类：统一任务表写入、办理留痕、会签口径与用户查询。
  * <p>
- * 任务表没有通用 upsert，所有写操作收敛到本类的 {@link #insertTask} / {@link #updateTask}，
- * 子类只声明本次要回写的字段；实例侧写入一律走 {@link InstanceService} 的内部编排方法。
+ * 任务表所有写操作收敛到本类的 {@link #insertTask} / {@link #updateTask}，二者统一调用
+ * {@link InstanceTaskService#upsert}：子类只声明本次要回写的字段，操作人 / 修改人 / 事件发送
+ * 都由服务的标准 upsert 负责，任何任务变更都会在数据落库后发出变更事件。
+ * 实例侧写入一律走 {@link InstanceService} 的内部编排方法（表单回写用 {@code upsert} 做局部更新，
+ * 只传 id + 合并后的完整快照）。
  * 会签阈值、加签顺序、字段权限等审批口径也只在这里维护，避免各动作各写一套。
  */
 public abstract class AbstractInstanceTaskProcessor implements InstanceTaskProcessor {
@@ -65,20 +69,28 @@ public abstract class AbstractInstanceTaskProcessor implements InstanceTaskProce
 
     // ===== 统一写入口 =====
 
-    protected InstanceTask insertTask(InstanceTask record) {
-        instanceTaskMapper.insert(record);
+    /** 新增待办：走标准 upsert，由服务补创建 / 修改人并发事件，返回带自增 id 的记录。 */
+    protected InstanceTask insertTask(InstanceTask record, WebOperator operator) {
+        instanceTaskService.upsert(InstanceTaskService.UpsertReq.builder()
+                .task(record)
+                .operator(operator)
+                .build());
         return record;
     }
 
     /**
      * 按 ID 回写任务字段：patch 里可带额外的 CAS 条件（如 status = PENDING），
-     * 返回是否命中记录，避免并发下把已办理的记录改回待办。
+     * 返回是否命中记录，避免并发下把已办理的记录改回待办；写入与事件发送都由 upsert 统一负责，
+     * 修改人由服务补齐，patch 不需要再 set modifier / modifierId。
      */
-    protected boolean updateTask(Long id, Consumer<LambdaUpdateWrapper<InstanceTask>> patch) {
-        LambdaUpdateWrapper<InstanceTask> wrapper = Wrappers.<InstanceTask>lambdaUpdate()
-                .eq(InstanceTask::getId, id);
-        patch.accept(wrapper);
-        return instanceTaskMapper.update(null, wrapper) > 0;
+    protected boolean updateTask(Long id, WebOperator operator,
+                                 Consumer<LambdaUpdateWrapper<InstanceTask>> patch) {
+        return instanceTaskService.upsert(InstanceTaskService.UpsertReq.builder()
+                        .task(InstanceTask.builder().id(id).build())
+                        .operator(operator)
+                        .patch(patch)
+                        .build())
+                .isChanged();
     }
 
     // ===== 查询 =====
@@ -234,7 +246,7 @@ public abstract class AbstractInstanceTaskProcessor implements InstanceTaskProce
      * 公共待办办理时同步回填实际办理人（引擎签收后历史任务也指向该用户）。
      */
     protected void markDone(InstanceTask task, InstanceTask.Action action, String comment, WebOperator operator) {
-        updateTask(task.getId(), w -> w
+        updateTask(task.getId(), operator, w -> w
                 .set(InstanceTask::getStatus, InstanceTask.Status.DONE)
                 .set(InstanceTask::getAction, action)
                 .set(InstanceTask::getComment, StringUtils.defaultString(comment))
@@ -242,9 +254,7 @@ public abstract class AbstractInstanceTaskProcessor implements InstanceTaskProce
                 .set(InstanceTask::getAssigneeId,
                         task.getAssigneeId() != null ? task.getAssigneeId() : operator.getOperatorId())
                 .set(InstanceTask::getAssigneeName,
-                        task.getAssigneeName() != null ? task.getAssigneeName() : operator.getOperatorName())
-                .set(InstanceTask::getModifier, operator.getOperatorName())
-                .set(InstanceTask::getModifierId, operator.getOperatorId()));
+                        task.getAssigneeName() != null ? task.getAssigneeName() : operator.getOperatorName()));
     }
 
     /**
@@ -254,12 +264,10 @@ public abstract class AbstractInstanceTaskProcessor implements InstanceTaskProce
      */
     protected void applyTransfer(InstanceTask task, Long targetUserId, String targetName,
                                  String comment, WebOperator operator) {
-        updateTask(task.getId(), w -> w
+        updateTask(task.getId(), operator, w -> w
                 .set(InstanceTask::getAssigneeId, targetUserId)
                 .set(InstanceTask::getAssigneeName, targetName)
-                .set(InstanceTask::getComment, handoverComment("转交给", targetName, comment))
-                .set(InstanceTask::getModifier, operator.getOperatorName())
-                .set(InstanceTask::getModifierId, operator.getOperatorId()));
+                .set(InstanceTask::getComment, handoverComment("转交给", targetName, comment)));
     }
 
     /** 归属变更留痕：动作 + 目标人 + 说明（转交 / 委托 / 解除委托共用） */
@@ -319,7 +327,15 @@ public abstract class AbstractInstanceTaskProcessor implements InstanceTaskProce
             return;
         }
         current.putAll(changed);
-        instanceService.updateFormData(instance.getId(), current, operator);
+        // 表单快照是 JSON 列，必须写合并后的完整 current（只写 changed 会冲掉其余字段）；
+        // upsert 只带 id + formData，做局部更新，流程变量仍只写本次变更的字段
+        instanceService.upsert(InstanceService.UpsertReq.builder()
+                .instance(Instance.builder()
+                        .id(instance.getId())
+                        .formData(current)
+                        .build())
+                .operator(operator)
+                .build());
         runtimeGateway.setVariables(instance.getFlowableProcessInstanceId(), changed);
     }
 

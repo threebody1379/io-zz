@@ -73,6 +73,25 @@ class FlowableInstanceEventListenerTest {
         assertEquals(0, listener.drain().size());
     }
 
+    @Test
+    void registerShouldRequeueFailedPublication() {
+        FlowableInstanceEventListener listener = new FlowableInstanceEventListener();
+        listener.onEvent(event(FlowableEngineEventType.TASK_CREATED, "p1"));
+        assertEquals(1, listener.drain().size());
+
+        // 发布失败回灌后，下一轮还能取到
+        listener.register("p1");
+        assertEquals(1, listener.drain().size());
+    }
+
+    @Test
+    void registerShouldIgnoreBlankProcessInstanceId() {
+        FlowableInstanceEventListener listener = new FlowableInstanceEventListener();
+        listener.register(null);
+        listener.register("  ");
+        assertEquals(0, listener.pendingSize());
+    }
+
     private static FlowableEngineEvent event(FlowableEngineEventType type, String processInstanceId) {
         FlowableEngineEvent event = mock(FlowableEngineEvent.class);
         when(event.getType()).thenReturn(type);

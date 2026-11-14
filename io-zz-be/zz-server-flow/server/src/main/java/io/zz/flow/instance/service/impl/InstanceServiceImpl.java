@@ -8,6 +8,8 @@ import io.zz.flow.instance.dao.InstanceMapper;
 import io.zz.flow.instance.dao.InstanceTaskMapper;
 import io.zz.flow.instance.entity.Instance;
 import io.zz.flow.instance.entity.InstanceTask;
+import io.zz.flow.instance.event.inner.FlowEventCode;
+import io.zz.flow.instance.event.inner.payload.InstanceUpsertedPayload;
 import io.zz.flow.instance.processor.instance.InstanceProcessor;
 import io.zz.flow.instance.runtime.InstanceCcSynchronizer;
 import io.zz.flow.instance.runtime.InstanceTaskSynchronizer;
@@ -18,7 +20,9 @@ import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.dao.support.converter.PageConverter;
+import io.zz.support.dao.support.mysql.MybatisPlusHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
+import io.zz.support.event.producer.EventProducer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationContext;
@@ -52,6 +56,7 @@ public class InstanceServiceImpl extends ServiceImpl<InstanceMapper, Instance> i
     /** 无人节点自动通过的连续推进上限（防止配置异常的流程无限推进） */
     private static final int MAX_AUTO_ROUNDS = 5;
 
+    private final EventProducer eventProducer;
     private final InstanceBeanConverter beanConverter;
     private final InstanceTaskMapper instanceTaskMapper;
     private final ProcessRuntimeGateway runtimeGateway;
@@ -103,13 +108,68 @@ public class InstanceServiceImpl extends ServiceImpl<InstanceMapper, Instance> i
     }
 
     @Override
-    public void updateFormData(Long instanceId, Map<String, Object> formData, WebOperator operator) {
-        lambdaUpdate()
-                .eq(Instance::getId, instanceId)
-                .set(Instance::getFormData, formData)
-                .set(Instance::getModifier, operator.getOperatorName())
-                .set(Instance::getModifierId, operator.getOperatorId())
-                .update();
+    @Transactional(rollbackFor = Throwable.class)
+    public UpsertDTO upsert(UpsertReq req) {
+        Zssert.checkNonNull(req, "更新请求不能为空");
+        Instance instance = req.getInstance();
+        Zssert.checkNonNull(instance, "流程实例不能为空");
+        Zssert.checkNonNull(req.getOperator(), "操作人不能为空");
+
+        // 旧值：走 list 而不是 getById，与查询口径（租户隔离 + DTO 装配）保持一致
+        InstanceDTO exist = Optional.ofNullable(instance.getId())
+                .map(e -> list(ListReq.builder().id(e).limitSize(1).build())
+                        .stream().findFirst().orElse(null))
+                .orElse(null);
+        if (instance.getId() != null) {
+            Zssert.checkNonNull(exist, ResultCode.ENTITY_NOT_FOUND, "流程实例不存在");
+        }
+
+        WebOperator operator = req.getOperator();
+        boolean isChanged;
+        if (exist == null) {
+            // 新建：申请单号 / 标题 / 模板 / 状态属于必填业务上下文，避免落下半成品实例；
+            // 引擎流程实例ID仍由发起动作在启动 Flowable 后回填
+            Zssert.checkStringNotEmpty(instance.getCode(), "申请单号不能为空");
+            Zssert.checkStringNotEmpty(instance.getTitle(), "申请标题不能为空");
+            Zssert.checkNonNull(instance.getTemplateId(), "流程模板ID不能为空");
+            Zssert.checkNonNull(instance.getStatus(), "实例状态不能为空");
+            instance.setCreator(operator.getOperatorName());
+            instance.setCreatorId(operator.getOperatorId());
+            instance.setModifier(operator.getOperatorName());
+            instance.setModifierId(operator.getOperatorId());
+            if (instance.getOrgId() == null) {
+                instance.setOrgId(operator.getOperatorOrgId());
+                instance.setOrgName(operator.getOperatorOrgName());
+            }
+            if (instance.getApplicantId() == null) {
+                instance.setApplicantId(operator.getOperatorId());
+                instance.setApplicantName(operator.getOperatorName());
+            }
+            if (instance.getStartTime() == null) {
+                instance.setStartTime(LocalDateTime.now());
+            }
+            isChanged = save(instance);
+        } else {
+            // 局部更新：先判断除 id 外是否有非 null 字段，再补修改人，避免只有 id 时生成非法 SQL；
+            // updateById 默认忽略 null，只落本次传入的字段（表单回写不会冲掉模板快照 / 状态）
+            boolean nonNullContent = MybatisPlusHelper.nonNullContent(instance, "id");
+            instance.setModifier(operator.getOperatorName());
+            instance.setModifierId(operator.getOperatorId());
+            isChanged = nonNullContent && updateById(instance);
+        }
+
+        InstanceDTO upserted = list(ListReq.builder().id(instance.getId()).limitSize(1).build())
+                .stream().findFirst()
+                .orElseThrow(ResultCode.INVALID_PARAMS::toException);
+        // 只在实际写入时发事件；事件默认走 TransactionUtils.afterCommit，事务回滚不会误发
+        if (isChanged) {
+            eventProducer.send(FlowEventCode.INSTANCE_UPSERTED,
+                    InstanceUpsertedPayload.builder()
+                            .newValue(upserted)
+                            .oldValue(exist)
+                            .build());
+        }
+        return UpsertDTO.builder().instance(upserted).build();
     }
 
     @Override

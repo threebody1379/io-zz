@@ -5,11 +5,14 @@ import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import io.zz.flow.instance.dao.InstanceTaskMapper;
 import io.zz.flow.instance.entity.Instance;
 import io.zz.flow.instance.entity.InstanceTask;
+import io.zz.flow.instance.service.InstanceTaskService;
 import io.zz.support.common.web.WebOperator;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.flowable.task.api.Task;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -25,8 +28,12 @@ import static org.mockito.Mockito.when;
 
 /**
  * 「审批人为空」策略单测：按节点 approvalPolicy.noUserHandler 决定自动通过 / 驳回 / 转交 / 公共待办。
+ * <p>
+ * 任务写入统一走 {@link InstanceTaskService#upsert}，Mapper 只用于查询。
  */
 class InstanceTaskSynchronizerTest {
+
+    private InstanceTaskService instanceTaskService;
 
     @BeforeAll
     static void initTableInfo() {
@@ -35,19 +42,27 @@ class InstanceTaskSynchronizerTest {
         TableInfoHelper.initTableInfo(new MapperBuilderAssistant(configuration, "test"), InstanceTask.class);
     }
 
+    @BeforeEach
+    void setUp() {
+        instanceTaskService = mock(InstanceTaskService.class);
+        when(instanceTaskService.upsert(any(InstanceTaskService.UpsertReq.class)))
+                .thenReturn(InstanceTaskService.UpsertDTO.builder().changed(true).build());
+    }
+
     @Test
     void shouldAutoApproveWhenNoUserHandlerIsNext() {
         InstanceTaskMapper mapper = mock(InstanceTaskMapper.class);
         when(mapper.selectList(any())).thenReturn(List.of(pending("t1")));
         RecordingGateway gateway = new RecordingGateway(policy(ProcessRuntimeGateway.TaskPolicy.TO_NEXT, null));
 
-        InstanceTaskSynchronizer.NoUserOutcome outcome =
-                new InstanceTaskSynchronizer(gateway, mapper).applyNoUserPolicy(instance(), WebOperator.SYS);
+        InstanceTaskSynchronizer.NoUserOutcome outcome = synchronizer(gateway, mapper)
+                .applyNoUserPolicy(instance(), WebOperator.SYS);
 
         assertEquals(InstanceTaskSynchronizer.NoUserOutcome.PROGRESSED, outcome);
         assertEquals(List.of("t1"), gateway.completed);
-        // 自动通过需留痕（待办置为已办理）
-        verify(mapper).update(any(), any());
+        // 自动通过需留痕（待办置为已办理），写入由 upsert 负责
+        verify(instanceTaskService).upsert(any(InstanceTaskService.UpsertReq.class));
+        verify(mapper, never()).update(any(), any());
     }
 
     @Test
@@ -56,14 +71,14 @@ class InstanceTaskSynchronizerTest {
         when(mapper.selectList(any())).thenReturn(List.of(pending("t1")));
         RecordingGateway gateway = new RecordingGateway(policy(ProcessRuntimeGateway.TaskPolicy.TO_ADMIN, null));
 
-        InstanceTaskSynchronizer.NoUserOutcome outcome =
-                new InstanceTaskSynchronizer(gateway, mapper).applyNoUserPolicy(instance(), WebOperator.SYS);
+        InstanceTaskSynchronizer.NoUserOutcome outcome = synchronizer(gateway, mapper)
+                .applyNoUserPolicy(instance(), WebOperator.SYS);
 
         // 公共待办：不办结、不改派、不改记录，任一登录用户可签收
         assertEquals(InstanceTaskSynchronizer.NoUserOutcome.NONE, outcome);
         assertTrue(gateway.completed.isEmpty());
         assertTrue(gateway.assigned.isEmpty());
-        verify(mapper, never()).update(any(), any());
+        verify(instanceTaskService, never()).upsert(any(InstanceTaskService.UpsertReq.class));
     }
 
     @Test
@@ -72,13 +87,13 @@ class InstanceTaskSynchronizerTest {
         when(mapper.selectList(any())).thenReturn(List.of(pending("t1")));
         RecordingGateway gateway = new RecordingGateway(policy(ProcessRuntimeGateway.TaskPolicy.TO_REFUSE, null));
 
-        InstanceTaskSynchronizer.NoUserOutcome outcome =
-                new InstanceTaskSynchronizer(gateway, mapper).applyNoUserPolicy(instance(), WebOperator.SYS);
+        InstanceTaskSynchronizer.NoUserOutcome outcome = synchronizer(gateway, mapper)
+                .applyNoUserPolicy(instance(), WebOperator.SYS);
 
         // 引擎实例由同步器终止，实例终态由调用方回填
         assertEquals(InstanceTaskSynchronizer.NoUserOutcome.REFUSED, outcome);
         assertEquals(List.of("pid-1"), gateway.deleted);
-        verify(mapper).update(any(), any());
+        verify(instanceTaskService).upsert(any(InstanceTaskService.UpsertReq.class));
     }
 
     @Test
@@ -87,13 +102,13 @@ class InstanceTaskSynchronizerTest {
         when(mapper.selectList(any())).thenReturn(List.of(pending("t1")));
         RecordingGateway gateway = new RecordingGateway(policy(ProcessRuntimeGateway.TaskPolicy.TO_USER, "7"));
 
-        InstanceTaskSynchronizer.NoUserOutcome outcome =
-                new InstanceTaskSynchronizer(gateway, mapper).applyNoUserPolicy(instance(), WebOperator.SYS);
+        InstanceTaskSynchronizer.NoUserOutcome outcome = synchronizer(gateway, mapper)
+                .applyNoUserPolicy(instance(), WebOperator.SYS);
 
         // 转交不推进流程，故不需要再同步下一轮
         assertEquals(InstanceTaskSynchronizer.NoUserOutcome.NONE, outcome);
         assertEquals(List.of(7L), gateway.assigned);
-        verify(mapper).update(any(), any());
+        verify(instanceTaskService).upsert(any(InstanceTaskService.UpsertReq.class));
     }
 
     @Test
@@ -103,12 +118,12 @@ class InstanceTaskSynchronizerTest {
         RecordingGateway gateway = new RecordingGateway(policy(ProcessRuntimeGateway.TaskPolicy.TO_USER, "7"));
         gateway.assignSucceeds = false;
 
-        InstanceTaskSynchronizer.NoUserOutcome outcome =
-                new InstanceTaskSynchronizer(gateway, mapper).applyNoUserPolicy(instance(), WebOperator.SYS);
+        InstanceTaskSynchronizer.NoUserOutcome outcome = synchronizer(gateway, mapper)
+                .applyNoUserPolicy(instance(), WebOperator.SYS);
 
         // 引擎任务已消失：不回填受理人，避免指向已不存在任务的待办
         assertEquals(InstanceTaskSynchronizer.NoUserOutcome.NONE, outcome);
-        verify(mapper, never()).update(any(), any());
+        verify(instanceTaskService, never()).upsert(any(InstanceTaskService.UpsertReq.class));
     }
 
     @Test
@@ -128,12 +143,16 @@ class InstanceTaskSynchronizerTest {
         // 8 已不在候选人中（取消），9 新增（补建），6 已办结（保持）
         gateway.candidateUserIds = List.of("7", "9");
 
-        int changed = new InstanceTaskSynchronizer(gateway, mapper)
-                .reconcilePendingAssignees(instance(), WebOperator.SYS);
+        int changed = synchronizer(gateway, mapper).reconcilePendingAssignees(instance(), WebOperator.SYS);
 
         assertEquals(2, changed);
-        verify(mapper, times(1)).insert(any(InstanceTask.class));
-        verify(mapper, times(1)).update(any(), any());
+        ArgumentCaptor<InstanceTaskService.UpsertReq> reqs =
+                ArgumentCaptor.forClass(InstanceTaskService.UpsertReq.class);
+        verify(instanceTaskService, times(2)).upsert(reqs.capture());
+        assertEquals(1, reqs.getAllValues().stream().filter(r -> r.getTask().getId() == null).count());
+        assertEquals(1, reqs.getAllValues().stream().filter(r -> r.getTask().getId() != null).count());
+        verify(mapper, never()).insert(any(InstanceTask.class));
+        verify(mapper, never()).update(any(), any());
     }
 
     @Test
@@ -152,12 +171,10 @@ class InstanceTaskSynchronizerTest {
         RecordingGateway gateway = new RecordingGateway(ProcessRuntimeGateway.TaskPolicy.empty());
         gateway.tasks = List.of(task);
 
-        int changed = new InstanceTaskSynchronizer(gateway, mapper)
-                .reconcilePendingAssignees(instance(), WebOperator.SYS);
+        int changed = synchronizer(gateway, mapper).reconcilePendingAssignees(instance(), WebOperator.SYS);
 
         assertEquals(0, changed);
-        verify(mapper, never()).update(any(), any());
-        verify(mapper, never()).insert(any(InstanceTask.class));
+        verify(instanceTaskService, never()).upsert(any(InstanceTaskService.UpsertReq.class));
     }
 
     @Test
@@ -166,12 +183,32 @@ class InstanceTaskSynchronizerTest {
         when(mapper.selectList(any())).thenReturn(List.of());
         RecordingGateway gateway = new RecordingGateway(policy(ProcessRuntimeGateway.TaskPolicy.TO_NEXT, null));
 
-        InstanceTaskSynchronizer.NoUserOutcome outcome =
-                new InstanceTaskSynchronizer(gateway, mapper).applyNoUserPolicy(instance(), WebOperator.SYS);
+        InstanceTaskSynchronizer.NoUserOutcome outcome = synchronizer(gateway, mapper)
+                .applyNoUserPolicy(instance(), WebOperator.SYS);
 
         assertEquals(InstanceTaskSynchronizer.NoUserOutcome.NONE, outcome);
         assertTrue(gateway.completed.isEmpty());
+        verify(instanceTaskService, never()).upsert(any(InstanceTaskService.UpsertReq.class));
+    }
+
+    @Test
+    void shouldCancelPendingOneByOneThroughUpsertWithCas() {
+        InstanceTaskMapper mapper = mock(InstanceTaskMapper.class);
+        when(mapper.selectList(any())).thenReturn(List.of(pending("t1"), pending("t2")));
+        RecordingGateway gateway = new RecordingGateway(policy(ProcessRuntimeGateway.TaskPolicy.TO_NEXT, null));
+
+        synchronizer(gateway, mapper).cancelPending(9L, null, WebOperator.SYS);
+
+        ArgumentCaptor<InstanceTaskService.UpsertReq> reqs =
+                ArgumentCaptor.forClass(InstanceTaskService.UpsertReq.class);
+        verify(instanceTaskService, times(2)).upsert(reqs.capture());
+        // 每条都带 CAS patch（只取消仍为 PENDING 的记录），不再直连 Mapper 批量 update
+        assertTrue(reqs.getAllValues().stream().allMatch(req -> req.getPatch() != null));
         verify(mapper, never()).update(any(), any());
+    }
+
+    private InstanceTaskSynchronizer synchronizer(RecordingGateway gateway, InstanceTaskMapper mapper) {
+        return new InstanceTaskSynchronizer(gateway, mapper, instanceTaskService);
     }
 
     private static Instance instance() {

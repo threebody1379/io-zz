@@ -23,9 +23,10 @@ import java.util.concurrent.TimeUnit;
  * 流程运行时补偿任务（兜底）：延迟器（定时器）到点、异步节点推进后的待办与终态补齐。
  * <p>
  * 延迟器编译为 BPMN 定时器中间捕获事件，到点由 Flowable 异步执行器推进流程；该推进不经过业务接口，
- * 因此不会触发待办/抄送同步，流程走完也不会回填实例终态。实时链路见
- * {@link FlowableInstanceEventListener}（引擎事件后 ~1s 定点同步），本任务负责兜底
- * （事件丢失、服务重启、跨天的长延迟、组织变动后的候选人重对齐）。
+ * 因此不会触发待办/抄送同步，流程走完也不会回填实例终态。实时链路为
+ * {@link FlowableInstanceEventListener} 登记 → {@link FlowableInstanceEventPublisher} 发布事件 →
+ * {@link FlowableInstanceEventConsumer} 消费（事件后 ~1s 定点同步），本任务负责兜底
+ * （事件丢失、服务重启、消费失败、跨天的长延迟、组织变动后的候选人重对齐）。
  * <p>
  * 多租户：定时任务没有登录上下文，直接查询会被租户隔离过滤成 {@code tenant_id = -1}，
  * 因此先跨租户取出「存在审批中实例」的租户，再逐个租户切换上下文（{@link DataIsolationContext#init(Long)}）

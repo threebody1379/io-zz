@@ -1,6 +1,7 @@
 package io.zz.flow.instance.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import io.zz.flow.instance.entity.InstanceTask;
@@ -22,12 +23,14 @@ import lombok.experimental.SuperBuilder;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
- * 流程审批任务（办理记录）服务：动作统一分发、待办/已办查询。
+ * 流程审批任务（办理记录）服务：动作统一分发、待办/已办查询与任务表统一写入。
  * <p>
  * 审批办理 / 转交 / 委托 / 加签 / 超时处理等动作由 {@link #process(ProcessReq)} 按
- * {@link InstanceTaskProcessor.Action} 分发到对应 processor；本接口只保留查询与动作分发入口。
+ * {@link InstanceTaskProcessor.Action} 分发到对应 processor；任务表的所有写入（processor 与
+ * 运行时同步器）一律收敛到 {@link #upsert(UpsertReq)}，由它在事务提交后发送数据变更事件。
  * 请求/返回模型一律定义在接口内部，Controller 只定义自己的 HTTP 请求体并 toProcessReq() 转换。
  */
 public interface InstanceTaskService {
@@ -40,6 +43,20 @@ public interface InstanceTaskService {
      * 聚合统计：条件与列表一致，另带 SimpleStatHelper.StatReq 描述统计项/分组
      */
     List<Map<String, Object>> stat(StatReq statReq);
+
+    /**
+     * 新增 / 局部更新审批任务（内部编排，标准 upsert）。
+     * <p>
+     * 所有 processor 与运行时同步器对 {@code flow_instance_task} 的写入都走本方法：
+     * 只在真的写入成功时发送 {@code INSTANCE_TASK_UPSERTED} 事件（事务提交后），
+     * 事件体携带变更前后快照；并发下 CAS 条件未命中时不写库也不发事件。
+     * <p>
+     * 新增传完整任务快照（id 为空，创建 / 修改人由本方法按 operator 补齐）；更新传 id +
+     * {@link UpsertReq#getTask()} 中非 null 的字段做局部更新（{@code updateById} 忽略 null，
+     * 不能靠它把已有字段显式置空）。需要 CAS 条件或显式置空时改传 {@link UpsertReq#getPatch()}：
+     * patch 里声明 set / eq，服务统一补 id 条件与修改人。
+     */
+    UpsertDTO upsert(UpsertReq req);
 
     /**
      * 动作统一入口：按 Action 加载待办后取对应处理器，处理器共用同一个 ProcessContext。
@@ -131,6 +148,37 @@ public interface InstanceTaskService {
         /** 动作参数：处理器按需解析 */
         Map<String, Object> params;
         WebOperator operator;
+    }
+
+    /**
+     * upsert 请求（内部编排，不暴露 HTTP 端点，故可携带进程内的 patch 回调）。
+     */
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class UpsertReq {
+        /** 待写入任务：id 为空=新增（完整快照），非空=局部更新 */
+        InstanceTask task;
+        WebOperator operator;
+        /**
+         * 带条件 / 显式置空的局部更新：在「id = task.id」之外追加 set 与 CAS 条件。
+         * <p>
+         * 非空时更新内容完全由 patch 声明（task 只用于定位），服务统一补修改人；
+         * 用于「仅 PENDING 才能撤回加签」「解除委托要把 owner 置回 null」等场景。
+         */
+        Consumer<LambdaUpdateWrapper<InstanceTask>> patch;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class UpsertDTO {
+        /** 变更后的任务快照（CAS 未命中时为库中现值） */
+        InstanceTaskDTO task;
+        /** 本次是否真的写入（决定要不要发事件，也供调用方做并发判断） */
+        boolean changed;
     }
 
     @Data

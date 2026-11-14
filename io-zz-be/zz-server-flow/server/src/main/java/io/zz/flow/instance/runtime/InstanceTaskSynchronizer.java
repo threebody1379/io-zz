@@ -4,11 +4,12 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import io.zz.flow.instance.dao.InstanceTaskMapper;
 import io.zz.flow.instance.entity.Instance;
 import io.zz.flow.instance.entity.InstanceTask;
+import io.zz.flow.instance.service.InstanceTaskService;
 import io.zz.support.common.web.WebOperator;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.flowable.task.api.Task;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
@@ -34,14 +35,29 @@ import java.util.stream.Collectors;
  * <p>
  * 未指定审批人的待办随后由 {@link #applyNoUserPolicy} 按节点 approvalPolicy.noUserHandler 处理
  * （自动通过 / 自动驳回 / 转交 / 保留公共待办），避免无人可办导致流程停留。
+ * <p>
+ * 所有写操作走 {@link InstanceTaskService#upsert}（含批量取消：先查出待取消记录再逐条 upsert），
+ * 与 processor 共用同一套操作人填充与变更事件发送口径；Mapper 只用于查询。
  */
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class InstanceTaskSynchronizer {
 
     private final ProcessRuntimeGateway runtimeGateway;
     private final InstanceTaskMapper instanceTaskMapper;
+    private final InstanceTaskService instanceTaskService;
+
+    /**
+     * {@code InstanceServiceImpl} 依赖本同步器，而 {@code InstanceTaskServiceImpl} 又依赖
+     * {@code InstanceService}；这里用 {@link Lazy} 延迟解析任务服务，避免构造期循环依赖。
+     */
+    public InstanceTaskSynchronizer(ProcessRuntimeGateway runtimeGateway,
+                                    InstanceTaskMapper instanceTaskMapper,
+                                    @Lazy InstanceTaskService instanceTaskService) {
+        this.runtimeGateway = runtimeGateway;
+        this.instanceTaskMapper = instanceTaskMapper;
+        this.instanceTaskService = instanceTaskService;
+    }
 
     /**
      * 同步流程实例的活跃任务为待办记录。
@@ -110,7 +126,7 @@ public class InstanceTaskSynchronizer {
         }
     }
 
-    /** 生成一条待办记录（assigneeId 为空表示公共待办） */
+    /** 生成一条待办记录（assigneeId 为空表示公共待办）；创建 / 修改人与事件由 upsert 统一负责 */
     private void insert(Instance instance, Task task, Long assigneeId, WebOperator operator) {
         InstanceTask record = InstanceTask.builder()
                 .instanceId(instance.getId())
@@ -119,12 +135,11 @@ public class InstanceTaskSynchronizer {
                 .flowableTaskId(task.getId())
                 .assigneeId(assigneeId)
                 .status(InstanceTask.Status.PENDING)
-                .creator(operator.getOperatorName())
-                .creatorId(operator.getOperatorId())
-                .modifier(operator.getOperatorName())
-                .modifierId(operator.getOperatorId())
                 .build();
-        instanceTaskMapper.insert(record);
+        instanceTaskService.upsert(InstanceTaskService.UpsertReq.builder()
+                .task(record)
+                .operator(operator)
+                .build());
         log.info("待办记录已生成：instanceId={}, node={}, assignee={}",
                 instance.getId(), record.getNodeName(), assigneeId);
     }
@@ -136,13 +151,16 @@ public class InstanceTaskSynchronizer {
      * @param operator 操作人
      */
     public void cancelSiblings(InstanceTask task, WebOperator operator) {
-        int updated = instanceTaskMapper.update(null, Wrappers.<InstanceTask>lambdaUpdate()
+        List<InstanceTask> siblings = instanceTaskMapper.selectList(Wrappers.<InstanceTask>lambdaQuery()
                 .eq(InstanceTask::getFlowableTaskId, task.getFlowableTaskId())
                 .eq(InstanceTask::getStatus, InstanceTask.Status.PENDING)
-                .ne(InstanceTask::getId, task.getId())
-                .set(InstanceTask::getStatus, InstanceTask.Status.CANCELLED)
-                .set(InstanceTask::getModifier, operator.getOperatorName())
-                .set(InstanceTask::getModifierId, operator.getOperatorId()));
+                .ne(InstanceTask::getId, task.getId()));
+        int updated = 0;
+        for (InstanceTask sibling : siblings) {
+            if (cancelOne(sibling.getId(), operator)) {
+                updated++;
+            }
+        }
         if (updated > 0) {
             log.info("同任务的其余候选待办已取消：flowableTaskId={}, count={}", task.getFlowableTaskId(), updated);
         }
@@ -156,13 +174,22 @@ public class InstanceTaskSynchronizer {
      * @param operator      操作人
      */
     public void cancelPending(Long instanceId, Long excludeTaskId, WebOperator operator) {
-        instanceTaskMapper.update(null, Wrappers.<InstanceTask>lambdaUpdate()
+        List<InstanceTask> pendings = instanceTaskMapper.selectList(Wrappers.<InstanceTask>lambdaQuery()
                 .eq(InstanceTask::getInstanceId, instanceId)
                 .eq(InstanceTask::getStatus, InstanceTask.Status.PENDING)
-                .ne(excludeTaskId != null, InstanceTask::getId, excludeTaskId)
-                .set(InstanceTask::getStatus, InstanceTask.Status.CANCELLED)
-                .set(InstanceTask::getModifier, operator.getOperatorName())
-                .set(InstanceTask::getModifierId, operator.getOperatorId()));
+                .ne(excludeTaskId != null, InstanceTask::getId, excludeTaskId));
+        pendings.forEach(record -> cancelOne(record.getId(), operator));
+    }
+
+    /** 逐条取消：带 status=PENDING 的 CAS 条件，并发办理过的记录不会被覆盖 */
+    private boolean cancelOne(Long taskId, WebOperator operator) {
+        return instanceTaskService.upsert(InstanceTaskService.UpsertReq.builder()
+                        .task(InstanceTask.builder().id(taskId).build())
+                        .operator(operator)
+                        .patch(w -> w.eq(InstanceTask::getStatus, InstanceTask.Status.PENDING)
+                                .set(InstanceTask::getStatus, InstanceTask.Status.CANCELLED))
+                        .build())
+                .isChanged();
     }
 
     /**
@@ -245,11 +272,10 @@ public class InstanceTaskSynchronizer {
 
     /** 变更待办状态（对齐 / 取消） */
     private void updateStatus(Long taskId, InstanceTask.Status status, WebOperator operator) {
-        instanceTaskMapper.update(null, Wrappers.<InstanceTask>lambdaUpdate()
-                .eq(InstanceTask::getId, taskId)
-                .set(InstanceTask::getStatus, status)
-                .set(InstanceTask::getModifier, operator.getOperatorName())
-                .set(InstanceTask::getModifierId, operator.getOperatorId()));
+        instanceTaskService.upsert(InstanceTaskService.UpsertReq.builder()
+                .task(InstanceTask.builder().id(taskId).status(status).build())
+                .operator(operator)
+                .build());
     }
 
     /**
@@ -321,11 +347,10 @@ public class InstanceTaskSynchronizer {
         if (!runtimeGateway.assignTask(pending.getFlowableTaskId(), userId)) {
             return;
         }
-        instanceTaskMapper.update(null, Wrappers.<InstanceTask>lambdaUpdate()
-                .eq(InstanceTask::getId, pending.getId())
-                .set(InstanceTask::getAssigneeId, userId)
-                .set(InstanceTask::getModifier, operator.getOperatorName())
-                .set(InstanceTask::getModifierId, operator.getOperatorId()));
+        instanceTaskService.upsert(InstanceTaskService.UpsertReq.builder()
+                .task(InstanceTask.builder().id(pending.getId()).assigneeId(userId).build())
+                .operator(operator)
+                .build());
     }
 
     /** 逗号串中的第一个合法用户ID */
@@ -356,14 +381,16 @@ public class InstanceTaskSynchronizer {
 
     /** 待办记录置为已办理（自动通过 / 自动驳回留痕） */
     private void markDone(InstanceTask task, InstanceTask.Action action, String comment, WebOperator operator) {
-        instanceTaskMapper.update(null, Wrappers.<InstanceTask>lambdaUpdate()
-                .eq(InstanceTask::getId, task.getId())
-                .set(InstanceTask::getStatus, InstanceTask.Status.DONE)
-                .set(InstanceTask::getAction, action)
-                .set(InstanceTask::getComment, comment)
-                .set(InstanceTask::getDealTime, LocalDateTime.now())
-                .set(InstanceTask::getModifier, operator.getOperatorName())
-                .set(InstanceTask::getModifierId, operator.getOperatorId()));
+        instanceTaskService.upsert(InstanceTaskService.UpsertReq.builder()
+                .task(InstanceTask.builder()
+                        .id(task.getId())
+                        .status(InstanceTask.Status.DONE)
+                        .action(action)
+                        .comment(comment)
+                        .dealTime(LocalDateTime.now())
+                        .build())
+                .operator(operator)
+                .build());
     }
 
     /** 「审批人为空」策略的执行结果 */

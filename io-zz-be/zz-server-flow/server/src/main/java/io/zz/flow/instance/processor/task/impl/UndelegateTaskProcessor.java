@@ -59,15 +59,13 @@ public class UndelegateTaskProcessor extends AbstractInstanceTaskProcessor {
                 ResultCode.INVALID_PARAMS, "该任务已不在委托中，请刷新后重试");
 
         String ownerName = StringUtils.defaultIfBlank(task.getOwnerName(), operator.getOperatorName());
-        updateTask(task.getId(), w -> w
+        updateTask(task.getId(), operator, w -> w
                 .set(InstanceTask::getAssigneeId, task.getOwnerId())
                 .set(InstanceTask::getAssigneeName, ownerName)
                 .set(InstanceTask::getOwnerId, null)
                 .set(InstanceTask::getOwnerName, null)
                 .set(InstanceTask::getDelegateTime, null)
-                .set(InstanceTask::getComment, handoverComment("解除委托，回到", ownerName, param.getComment()))
-                .set(InstanceTask::getModifier, operator.getOperatorName())
-                .set(InstanceTask::getModifierId, operator.getOperatorId()));
+                .set(InstanceTask::getComment, handoverComment("解除委托，回到", ownerName, param.getComment())));
         log.info("委托已解除：instanceId={}, node={}, owner={}",
                 task.getInstanceId(), task.getNodeName(), ownerName);
 

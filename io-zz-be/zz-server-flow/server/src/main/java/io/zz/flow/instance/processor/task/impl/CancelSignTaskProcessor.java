@@ -65,13 +65,11 @@ public class CancelSignTaskProcessor extends AbstractInstanceTaskProcessor {
         List<Long> cancelledIds = new ArrayList<>();
         for (InstanceTask sign : signs) {
             // 加签人同时点同意时以先到者为准：带 status 条件更新，避免把已办理的记录改成已取消
-            boolean cancelled = updateTask(sign.getId(), w -> w
+            boolean cancelled = updateTask(sign.getId(), operator, w -> w
                     .eq(InstanceTask::getStatus, InstanceTask.Status.PENDING)
                     .set(InstanceTask::getStatus, InstanceTask.Status.CANCELLED)
                     .set(InstanceTask::getComment,
-                            cancelSignComment(sign.getAssigneeName(), param.getComment()))
-                    .set(InstanceTask::getModifier, operator.getOperatorName())
-                    .set(InstanceTask::getModifierId, operator.getOperatorId()));
+                            cancelSignComment(sign.getAssigneeName(), param.getComment())));
             if (cancelled) {
                 cancelledIds.add(sign.getId());
             }

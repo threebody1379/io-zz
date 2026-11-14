@@ -15,8 +15,8 @@ import org.springframework.stereotype.Component;
  * <p>
  * 由两个入口复用（都保证幂等，可重复调用）：
  * 1. {@link InstanceRuntimeSyncJob}：30s 全量补偿（兜底，覆盖事件丢失 / 服务重启）；
- * 2. {@link FlowableInstanceEventConsumer}：引擎事件后 ~1s 内定点补偿（实时性），
- *    由 {@link FlowableInstanceEventListener} 监听事件后通过 {@link FlowableInstanceEventListener#drain()} 交其消费。
+ * 2. 引擎事件链路：{@link FlowableInstanceEventListener} 登记 → {@link FlowableInstanceEventPublisher} 发布事件
+ *    → {@link FlowableInstanceEventConsumer} 消费，引擎事件后 ~1s 内定点补偿（实时性）。
  * <p>
  * 调用方必须已经设置好租户上下文（{@code DataIsolationContext.init(tenantId)}），
  * 本类只做业务同步，不做租户切换。

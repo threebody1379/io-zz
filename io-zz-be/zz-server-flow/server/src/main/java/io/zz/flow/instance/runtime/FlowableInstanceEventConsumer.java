@@ -3,47 +3,56 @@ package io.zz.flow.instance.runtime;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import io.zz.flow.instance.dao.InstanceMapper;
 import io.zz.flow.instance.entity.Instance;
+import io.zz.flow.instance.event.inner.FlowEventCode;
+import io.zz.flow.instance.event.inner.payload.FlowInstanceChangedPayload;
 import io.zz.flow.instance.service.InstanceService;
 import io.zz.support.common.isolation.DataIsolationContext;
 import io.zz.support.dao.mybatisplus.plugins.tenant.CrossTenantQuery;
+import io.zz.support.event.Event;
+import io.zz.support.event.consumer.EventConsumer;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.util.Objects;
 
 /**
- * 引擎事件消费端：把 {@link FlowableInstanceEventListener} 登记的引擎实例在本地调度线程上同步。
+ * 流程运行时事件消费端：订阅 {@link FlowEventCode#FLOW_INSTANCE_CHANGED}，按引擎实例同步待办 / 抄送 / 终态。
  * <p>
  * 与 {@link FlowableInstanceEventListener} 分离的原因：监听器在引擎构建阶段就要注册，不能依赖任何业务
  * bean（否则与 {@code ProcessEngine} 形成循环依赖）；本消费端是普通 {@code @Component}，在引擎就绪后
- * 才由调度线程调用，可以安全依赖 {@code InstanceMapper} / {@code InstanceService} / {@link RuntimeSyncExecutor}。
+ * 才注册 handler，可以安全依赖 {@code InstanceMapper} / {@code InstanceService} / {@link RuntimeSyncExecutor}。
  * <p>
  * 设计要点：
- * 1. 消费在独立调度线程（{@code flowRuntimeScheduler}，见 {@link FlowableEventListenerConfig}）进行，
- *    与 30s 全量补偿（默认单线程调度）隔离，不会被长扫描堵住；
- * 2. 消费时引擎事务早已提交，可安全读写；按引擎实例反查租户 → 切上下文 → 复用幂等的运行时同步逻辑；
- * 3. 多节点部署时各节点只处理自己收到的事件，无需分布式锁；事件丢失由 30s 全量补偿兜底。
+ * 1. 事件由 {@link FlowableInstanceEventPublisher} 在引擎事务提交后发出，消费时可安全读写引擎与业务表；
+ * 2. 消息只带引擎实例ID，租户按该 ID 跨租户反查后再切上下文；具体变更由引擎权威状态决定，
+ *    因此重复投递 / 乱序都可幂等重放（切 ROCKETMQ 后建议以 processInstanceId 作 shardingKey）；
+ * 3. 失败只告警，30s 全量补偿（{@link InstanceRuntimeSyncJob}）覆盖消息丢失、服务重启、消费失败；
+ *    当前 {@code event-supplier=ROCKETMQ}，消息由 broker 持久化，兜底仍作为最后防线。
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class FlowableInstanceEventConsumer {
 
-    private final FlowableInstanceEventListener listener;
+    private final EventConsumer eventConsumer;
     private final InstanceService instanceService;
     private final InstanceMapper instanceMapper;
     private final RuntimeSyncExecutor syncExecutor;
 
-    /**
-     * 每 1s 消费一次登记：按引擎实例反查租户 → 切租户上下文 → 复用运行时同步逻辑（幂等）
-     */
-    @Scheduled(fixedDelay = 1000, scheduler = "flowRuntimeScheduler")
-    public void flush() {
-        for (String processInstanceId : listener.drain()) {
-            syncOne(processInstanceId);
+    @PostConstruct
+    public void register() {
+        eventConsumer.registerHandler(FlowEventCode.FLOW_INSTANCE_CHANGED,
+                this::onEvent, "onEvent@FlowableInstanceEventConsumer");
+    }
+
+    /** 单个同步信号：解析事件体后复用原有同步逻辑（幂等）。 */
+    public void onEvent(Event event, EventConsumer.Context context) {
+        FlowInstanceChangedPayload payload = event.normalize(FlowInstanceChangedPayload.class);
+        if (payload != null) {
+            syncOne(payload.getProcessInstanceId());
         }
     }
 

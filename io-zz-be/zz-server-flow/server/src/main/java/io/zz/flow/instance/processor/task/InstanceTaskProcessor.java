@@ -32,8 +32,9 @@ import java.util.Optional;
  *     <li>入口（process）负责校验请求、按 {@link Action#isLoadTask()} 预加载待办与操作人，处理器只关心自己的动作；</li>
  *     <li>所有处理器共用 {@link ProcessContext}，整体运行在 process 的事务内；</li>
  *     <li>动作参数由处理器自己声明并解析（{@link ProcessContext#params(Class)}），新增参数不需要改公共请求模型；</li>
- *     <li>任务表写入一律走 {@code AbstractInstanceTaskProcessor} 的统一写入口，实例侧写入走
- *         {@code InstanceService} 的内部编排方法。</li>
+ *     <li>任务表写入一律走 {@code AbstractInstanceTaskProcessor} 的统一写入口，最终收敛到
+ *         {@code InstanceTaskService#upsert}（统一补操作人并在事务提交后发变更事件）；
+ *         实例侧写入走 {@code InstanceService} 的内部编排方法。</li>
  * </ul>
  */
 public interface InstanceTaskProcessor {

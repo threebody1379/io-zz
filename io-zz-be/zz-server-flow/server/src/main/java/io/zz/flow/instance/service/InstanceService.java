@@ -61,11 +61,16 @@ public interface InstanceService {
     void finish(Long instanceId, Instance.Status status, WebOperator operator);
 
     /**
-     * 更新实例表单快照（内部编排）：办理人节点按字段权限修改表单后调用。
-     *
-     * @param formData 合并后的完整表单数据
+     * 新增 / 局部更新流程实例（内部编排，标准 upsert）。
+     * <p>
+     * 只写 {@link UpsertReq#getInstance()} 中非 null 的字段：表单回写只需传 id + formData，
+     * 模板快照、状态等字段保持不变；updateById 忽略 null，不能靠本方法把已有字段显式置空。
+     * 实例通常由发起动作（START）创建，经本方法新增时需自带申请单号 / 标题 / 模板 / 状态等必填快照。
+     * <p>
+     * 实际写入成功后在事务提交后发送 {@code INSTANCE_UPSERTED} 事件（携带变更前后快照）；
+     * 只有 id、没有可写字段时不写库也不发事件。
      */
-    void updateFormData(Long instanceId, Map<String, Object> formData, WebOperator operator);
+    UpsertDTO upsert(UpsertReq req);
 
     /**
      * 同步流程实例的活跃任务为待办记录（内部编排，按 flowableTaskId 幂等）。
@@ -171,6 +176,24 @@ public interface InstanceService {
         /** 动作参数：处理器按需解析 */
         Map<String, Object> params;
         WebOperator operator;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class UpsertReq {
+        /** 待写入实例：id 为空=新增，非空=局部更新（只落非 null 字段） */
+        Instance instance;
+        WebOperator operator;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class UpsertDTO {
+        InstanceDTO instance;
     }
 
     @Data

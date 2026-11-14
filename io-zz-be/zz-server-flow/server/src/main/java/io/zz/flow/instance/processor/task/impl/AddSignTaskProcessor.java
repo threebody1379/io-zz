@@ -108,7 +108,7 @@ public class AddSignTaskProcessor extends AbstractInstanceTaskProcessor {
                     .modifier(operator.getOperatorName())
                     .modifierId(operator.getOperatorId())
                     .build();
-            insertTask(record);
+            insertTask(record, operator);
             addedIds.add(record.getId());
         }
         log.info("待办已加签：instanceId={}, node={}, type={}, users={}",

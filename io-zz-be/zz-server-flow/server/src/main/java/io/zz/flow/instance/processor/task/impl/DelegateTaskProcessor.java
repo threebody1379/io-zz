@@ -79,15 +79,13 @@ public class DelegateTaskProcessor extends AbstractInstanceTaskProcessor {
         // 不新增记录，会签阈值与顺序轮次都不变；委托人仍可按 ownerId 查到「委托出去」的待办
         Long ownerId = task.getOwnerId() != null ? task.getOwnerId() : task.getAssigneeId();
         String ownerName = StringUtils.defaultIfBlank(task.getOwnerName(), operator.getOperatorName());
-        updateTask(task.getId(), w -> w
+        updateTask(task.getId(), operator, w -> w
                 .set(InstanceTask::getOwnerId, ownerId)
                 .set(InstanceTask::getOwnerName, ownerName)
                 .set(InstanceTask::getAssigneeId, targetUserId)
                 .set(InstanceTask::getAssigneeName, targetName)
                 .set(InstanceTask::getDelegateTime, LocalDateTime.now())
-                .set(InstanceTask::getComment, handoverComment("委托给", targetName, param.getComment()))
-                .set(InstanceTask::getModifier, operator.getOperatorName())
-                .set(InstanceTask::getModifierId, operator.getOperatorId()));
+                .set(InstanceTask::getComment, handoverComment("委托给", targetName, param.getComment())));
         log.info("待办已委托：instanceId={}, node={}, owner={}, assignee={}",
                 task.getInstanceId(), task.getNodeName(), ownerId, targetUserId);
 
