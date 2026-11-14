@@ -17,9 +17,9 @@ import io.zz.support.common.web.WebOperator;
 import io.zz.support.dao.support.converter.PageConverter;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import io.zz.support.event.producer.EventProducer;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,7 +42,6 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class InstanceCcServiceImpl extends ServiceImpl<InstanceCcMapper, InstanceCc> implements InstanceCcService {
 
     /** 按实例条件预过滤时的最大实例数（防止 IN 过大） */
@@ -51,6 +50,19 @@ public class InstanceCcServiceImpl extends ServiceImpl<InstanceCcMapper, Instanc
     private final InstanceBeanConverter beanConverter;
     private final InstanceService instanceService;
     private final EventProducer eventProducer;
+
+    /**
+     * 显式构造器：{@code instanceService} 标 {@link Lazy} 以打破
+     * {@code InstanceCcServiceImpl → InstanceServiceImpl → InstanceCcSynchronizer → InstanceCcServiceImpl}
+     * 的循环依赖；instanceService 仅用于查询装配（resolveInstanceIds / assemble），首次调用时才解析，无副作用。
+     */
+    public InstanceCcServiceImpl(InstanceBeanConverter beanConverter,
+                                 @Lazy InstanceService instanceService,
+                                 EventProducer eventProducer) {
+        this.beanConverter = beanConverter;
+        this.instanceService = instanceService;
+        this.eventProducer = eventProducer;
+    }
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
