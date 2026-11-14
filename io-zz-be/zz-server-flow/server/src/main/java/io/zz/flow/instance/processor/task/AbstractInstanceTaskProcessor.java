@@ -241,12 +241,36 @@ public abstract class AbstractInstanceTaskProcessor implements InstanceTaskProce
     // ===== 办理留痕 =====
 
     /**
+     * 预校验「本人未办结待办」：统一「已登录 + 任务 PENDING + 本人受理 + 实例运行中」四件套，
+     * 避免各动作重复书写且口径不一致（例如漏掉实例 RUNNING 校验）。
+     *
+     * @param task       待校验的待办（调用方已通过 {@code context.requireTask()} 取得）
+     * @param operator   当前操作人
+     * @param actionName 动作中文名（用于拼装提示语，如「转交」「委托」「加签」）
+     */
+    protected void assertOwnedPendingTask(InstanceTask task, WebOperator operator, String actionName) {
+        requireOperatorId(operator, "请先登录后再" + actionName);
+        Zssert.check(task.getStatus() == InstanceTask.Status.PENDING,
+                ResultCode.INVALID_PARAMS, "该任务已办结，无法" + actionName);
+        Zssert.check(task.getAssigneeId() != null,
+                ResultCode.INVALID_PARAMS, "公共待办请先签收后再" + actionName);
+        Zssert.check(task.getAssigneeId().equals(operator.getOperatorId()),
+                ResultCode.INVALID_PARAMS, "只能" + actionName + "自己的待办");
+        InstanceService.InstanceDTO instance = instanceOf(task.getInstanceId());
+        Zssert.check(instance != null && instance.getStatus() == Instance.Status.RUNNING,
+                ResultCode.INVALID_PARAMS, "流程已结束，无法" + actionName);
+    }
+
+    /**
      * 记录本次办理：状态置为已办理并回填动作/意见/办理时间。
      * <p>
      * 公共待办办理时同步回填实际办理人（引擎签收后历史任务也指向该用户）。
+     * 带 {@code eq(status, PENDING)} 的 CAS 条件：并发下若记录已被他人取消/办结，
+     * 不会把它错误地改回 DONE，破坏状态机（与 cancelOne 同口径）。
      */
     protected void markDone(InstanceTask task, InstanceTask.Action action, String comment, WebOperator operator) {
         updateTask(task.getId(), operator, w -> w
+                .eq(InstanceTask::getStatus, InstanceTask.Status.PENDING)
                 .set(InstanceTask::getStatus, InstanceTask.Status.DONE)
                 .set(InstanceTask::getAction, action)
                 .set(InstanceTask::getComment, StringUtils.defaultString(comment))

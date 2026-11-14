@@ -127,6 +127,38 @@ class InstanceTaskSynchronizerTest {
     }
 
     @Test
+    void shouldInsertOneRecordPerAssigneeForNewTask() {
+        InstanceTaskMapper mapper = mock(InstanceTaskMapper.class);
+        when(mapper.selectList(any())).thenReturn(List.of());
+        Task task = mock(Task.class);
+        when(task.getId()).thenReturn("t1");
+        when(task.getAssignee()).thenReturn(null);
+        RecordingGateway gateway = new RecordingGateway(ProcessRuntimeGateway.TaskPolicy.empty());
+        gateway.tasks = List.of(task);
+        gateway.candidateUserIds = List.of("7", "9", "9");
+
+        synchronizer(gateway, mapper).syncPendingTasks(instance(), WebOperator.SYS);
+
+        // 同一引擎任务下每个候选人一条，候选人去重
+        verify(instanceTaskService, times(2)).upsert(any(InstanceTaskService.UpsertReq.class));
+    }
+
+    @Test
+    void shouldSkipTaskHavingAnyRecord() {
+        InstanceTaskMapper mapper = mock(InstanceTaskMapper.class);
+        when(mapper.selectList(any())).thenReturn(List.of(record(11L, "t1", 7L, InstanceTask.Status.PENDING)));
+        Task task = mock(Task.class);
+        when(task.getId()).thenReturn("t1");
+        RecordingGateway gateway = new RecordingGateway(ProcessRuntimeGateway.TaskPolicy.empty());
+        gateway.tasks = List.of(task);
+
+        synchronizer(gateway, mapper).syncPendingTasks(instance(), WebOperator.SYS);
+
+        // 已记录过的引擎任务整体跳过，避免并发重放时补出重复待办
+        verify(instanceTaskService, never()).upsert(any(InstanceTaskService.UpsertReq.class));
+    }
+
+    @Test
     void shouldRealignPendingAssigneesWhenCandidatesChange() {
         InstanceTaskMapper mapper = mock(InstanceTaskMapper.class);
         Task task = mock(Task.class);

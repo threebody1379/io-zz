@@ -16,11 +16,13 @@ import io.zz.support.event.consumer.EventConsumer;
 import io.zz.support.event.consumer.EventHandlerRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -32,7 +34,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * 运行时事件消费端：handler 注册、按事件体反查租户同步（含终态跳过、未知实例忽略、上下文清理）。
+ * 运行时事件消费端：handler 注册、按事件体反查租户同步（含终态跳过、未知实例忽略、上下文清理）、
+ * 租户提示与事件类型提示的裁剪。
  */
 class FlowableInstanceEventConsumerTest {
 
@@ -61,17 +64,38 @@ class FlowableInstanceEventConsumerTest {
         AtomicReference<Long> tenantAtSync = new AtomicReference<>();
         when(instanceMapper.selectList(any())).thenReturn(List.of(tenantRow(9L)));
         when(instanceService.list(any(InstanceService.ListReq.class))).thenAnswer(invocation -> {
-            // 同步前必须已切到实例所属租户（放在引用里断言，避免被消费端 catch 吞掉）
             tenantAtSync.set(DataIsolationContext.getTenant().getTenantId());
             return List.of(runningInstance(1L, 9L, "p1"));
         });
 
-        consumer(eventConsumer, instanceService, instanceMapper, executor).onEvent(event("p1"), null);
+        consumer(eventConsumer, instanceService, instanceMapper, executor).onEvent(event("p1", null, null), null);
 
         assertEquals(Long.valueOf(9L), tenantAtSync.get());
         verify(instanceMapper, times(1)).selectList(any());
-        verify(executor, times(1)).sync(any(Instance.class));
+        verify(executor, times(1)).sync(any(Instance.class), any(RuntimeSyncExecutor.SyncHint.class));
         verify(instanceService).list(any(InstanceService.ListReq.class));
+        assertNull(DataIsolationContext.getTenant());
+    }
+
+    @Test
+    void shouldUseTenantHintWithoutCrossTenantQuery() {
+        EventConsumer eventConsumer = mock(EventConsumer.class);
+        InstanceService instanceService = mock(InstanceService.class);
+        InstanceMapper instanceMapper = mock(InstanceMapper.class);
+        RuntimeSyncExecutor executor = mock(RuntimeSyncExecutor.class);
+        when(instanceService.list(any(InstanceService.ListReq.class)))
+                .thenReturn(List.of(runningInstance(1L, 9L, "p1")));
+
+        consumer(eventConsumer, instanceService, instanceMapper, executor)
+                .onEvent(event("p1", 9L, List.of("TASK_CREATED")), null);
+
+        verify(instanceMapper, never()).selectList(any());
+        ArgumentCaptor<RuntimeSyncExecutor.SyncHint> hint =
+                ArgumentCaptor.forClass(RuntimeSyncExecutor.SyncHint.class);
+        verify(executor).sync(any(Instance.class), hint.capture());
+        assertFalse(hint.getValue().isReconcile());
+        assertFalse(hint.getValue().isTimeout());
+        assertTrue(hint.getValue().isTasks());
         assertNull(DataIsolationContext.getTenant());
     }
 
@@ -88,10 +112,10 @@ class FlowableInstanceEventConsumerTest {
             return List.of(dto);
         });
 
-        consumer(eventConsumer, instanceService, instanceMapper, executor).onEvent(event("p3"), null);
+        consumer(eventConsumer, instanceService, instanceMapper, executor)
+                .onEvent(event("p3", null, null), null);
 
-        // 已终态：业务路径已收尾，不再重复同步
-        verify(executor, never()).sync(any());
+        verify(executor, never()).sync(any(), any());
         assertNull(DataIsolationContext.getTenant());
     }
 
@@ -103,9 +127,10 @@ class FlowableInstanceEventConsumerTest {
         RuntimeSyncExecutor executor = mock(RuntimeSyncExecutor.class);
         when(instanceMapper.selectList(any())).thenReturn(List.of());
 
-        consumer(eventConsumer, instanceService, instanceMapper, executor).onEvent(event("p2"), null);
+        consumer(eventConsumer, instanceService, instanceMapper, executor)
+                .onEvent(event("p2", null, null), null);
 
-        verify(executor, never()).sync(any());
+        verify(executor, never()).sync(any(), any());
         verify(instanceService, never()).list(any(InstanceService.ListReq.class));
         assertNull(DataIsolationContext.getTenant());
     }
@@ -125,16 +150,15 @@ class FlowableInstanceEventConsumerTest {
 
         FlowableInstanceEventConsumer consumer =
                 consumer(eventConsumer, instanceService, instanceMapper, executor);
-        consumer.onEvent(event("p1"), null);
-        consumer.onEvent(event("p2"), null);
+        consumer.onEvent(event("p1", null, null), null);
+        consumer.onEvent(event("p2", null, null), null);
 
-        verify(executor, times(2)).sync(any());
+        verify(executor, times(2)).sync(any(Instance.class), any(RuntimeSyncExecutor.SyncHint.class));
         assertNull(DataIsolationContext.getTenant());
     }
 
     @Test
     void shouldConsumeEventThroughLocalEventConsumer() {
-        // 不依赖 Spring 手工装配 LOCAL 链路：验证事件码匹配（serverName 补齐）+ 消息往返 + handler 同步
         AppRuntime appRuntime = AppRuntime.builder()
                 .servername("flow-server")
                 .profiles(new String[0])
@@ -157,32 +181,40 @@ class FlowableInstanceEventConsumerTest {
                         .version(FlowEventCode.FLOW_INSTANCE_CHANGED.getVersion())
                         .build())
                 .build();
-        boolean handled = eventConsumer.onEvent(event("p1").toJsonString(), context);
+        boolean handled = eventConsumer.onEvent(event("p1", null, null).toJsonString(), context);
 
         assertTrue(handled);
-        verify(executor, times(1)).sync(any(Instance.class));
+        verify(executor, times(1)).sync(any(Instance.class), any(RuntimeSyncExecutor.SyncHint.class));
         assertNull(DataIsolationContext.getTenant());
     }
 
     @Test
     void shouldSurviveLocalDeliveryJsonRoundTrip() {
-        // LOCAL 直投：Event.toJsonString() → DefaultEventConsumer 反序列化，事件体必须能还原
-        Event delivered = JsonUtil.toObject(event("p1").toJsonString(), Event.class);
+        Event delivered = JsonUtil.toObject(event("p1", 9L, List.of("TASK_CREATED")).toJsonString(), Event.class);
 
-        assertEquals("p1", delivered.normalize(FlowInstanceChangedPayload.class).getProcessInstanceId());
+        FlowInstanceChangedPayload payload = delivered.normalize(FlowInstanceChangedPayload.class);
+        assertEquals("p1", payload.getProcessInstanceId());
+        assertEquals(Long.valueOf(9L), payload.getTenantId());
+        assertEquals(List.of("TASK_CREATED"), payload.getEventTypes());
     }
 
     private static FlowableInstanceEventConsumer consumer(EventConsumer eventConsumer,
                                                           InstanceService instanceService,
                                                           InstanceMapper instanceMapper,
                                                           RuntimeSyncExecutor executor) {
-        return new FlowableInstanceEventConsumer(eventConsumer, instanceService, instanceMapper, executor);
+        return new FlowableInstanceEventConsumer(eventConsumer, instanceService, instanceMapper,
+                executor, new FlowRuntimeMetrics());
     }
 
-    private static Event event(String processInstanceId) {
+    private static Event event(String processInstanceId, Long tenantId, List<String> eventTypes) {
         return Event.builder()
                 .eventCode(FlowEventCode.FLOW_INSTANCE_CHANGED.getEventCodeName())
-                .data(FlowInstanceChangedPayload.builder().processInstanceId(processInstanceId).build())
+                .data(FlowInstanceChangedPayload.builder()
+                        .processInstanceId(processInstanceId)
+                        .tenantId(tenantId)
+                        .eventTypes(eventTypes)
+                        .occurredAt(System.currentTimeMillis())
+                        .build())
                 .build();
     }
 

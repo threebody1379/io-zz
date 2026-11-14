@@ -50,7 +50,7 @@ class InstanceRuntimeSyncJobTest {
             return false;
         });
 
-        JobResult result = new InstanceRuntimeSyncJob(instanceService, instanceMapper, executor)
+        JobResult result = new InstanceRuntimeSyncJob(instanceService, instanceMapper, executor, new FlowRuntimeMetrics())
                 .syncRunningInstances();
 
         verify(executor, times(2)).sync(any(Instance.class));
@@ -67,7 +67,7 @@ class InstanceRuntimeSyncJobTest {
         RuntimeSyncExecutor executor = mock(RuntimeSyncExecutor.class);
         when(instanceMapper.selectList(any())).thenReturn(List.of());
 
-        JobResult result = new InstanceRuntimeSyncJob(instanceService, instanceMapper, executor)
+        JobResult result = new InstanceRuntimeSyncJob(instanceService, instanceMapper, executor, new FlowRuntimeMetrics())
                 .syncRunningInstances();
 
         verify(executor, times(0)).sync(any());
@@ -83,7 +83,7 @@ class InstanceRuntimeSyncJobTest {
         when(instanceMapper.selectList(any())).thenReturn(List.of(tenantRow(7L)));
         when(instanceService.list(any(InstanceService.ListReq.class))).thenReturn(List.of());
 
-        InstanceRuntimeSyncJob job = new InstanceRuntimeSyncJob(instanceService, instanceMapper, executor);
+        InstanceRuntimeSyncJob job = new InstanceRuntimeSyncJob(instanceService, instanceMapper, executor, new FlowRuntimeMetrics());
         job.syncRunningInstances();
         job.syncRunningInstances();
 

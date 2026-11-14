@@ -22,15 +22,13 @@ import java.util.Objects;
  * 流程运行时事件消费端：订阅 {@link FlowEventCode#FLOW_INSTANCE_CHANGED}，按引擎实例同步待办 / 抄送 / 终态。
  * <p>
  * 与 {@link FlowableInstanceEventListener} 分离的原因：监听器在引擎构建阶段就要注册，不能依赖任何业务
- * bean（否则与 {@code ProcessEngine} 形成循环依赖）；本消费端是普通 {@code @Component}，在引擎就绪后
- * 才注册 handler，可以安全依赖 {@code InstanceMapper} / {@code InstanceService} / {@link RuntimeSyncExecutor}。
+ * bean（否则与 {@code ProcessEngine} 形成循环依赖）；本消费端是普通 {@code @Component}。
  * <p>
  * 设计要点：
- * 1. 事件由 {@link FlowableInstanceEventPublisher} 在引擎事务提交后发出，消费时可安全读写引擎与业务表；
- * 2. 消息只带引擎实例ID，租户按该 ID 跨租户反查后再切上下文；具体变更由引擎权威状态决定，
- *    因此重复投递 / 乱序都可幂等重放（切 ROCKETMQ 后建议以 processInstanceId 作 shardingKey）；
- * 3. 失败只告警，30s 全量补偿（{@link InstanceRuntimeSyncJob}）覆盖消息丢失、服务重启、消费失败；
- *    当前 {@code event-supplier=ROCKETMQ}，消息由 broker 持久化，兜底仍作为最后防线。
+ * 1. 事件体带租户时直接切上下文，省掉跨租户反查；异步执行器产生的事件没有租户上下文才回退反查；
+ * 2. 事件体里的事件类型只作为「同步范围提示」，具体变更仍由引擎权威状态决定，因此重复投递 / 乱序
+ *    都可幂等重放；提示缺失或无法识别时退化为全量重放；
+ * 3. 失败只告警并计入指标，低频全量补偿（{@link InstanceRuntimeSyncJob}）覆盖消息丢失 / 消费失败。
  */
 @Slf4j
 @Component
@@ -41,6 +39,7 @@ public class FlowableInstanceEventConsumer {
     private final InstanceService instanceService;
     private final InstanceMapper instanceMapper;
     private final RuntimeSyncExecutor syncExecutor;
+    private final FlowRuntimeMetrics metrics;
 
     @PostConstruct
     public void register() {
@@ -50,31 +49,33 @@ public class FlowableInstanceEventConsumer {
 
     /** 单个同步信号：解析事件体后复用原有同步逻辑（幂等）。 */
     public void onEvent(Event event, EventConsumer.Context context) {
-        FlowInstanceChangedPayload payload = event.normalize(FlowInstanceChangedPayload.class);
-        if (payload != null) {
-            syncOne(payload.getProcessInstanceId());
+        long start = System.currentTimeMillis();
+        try {
+            FlowInstanceChangedPayload payload = event.normalize(FlowInstanceChangedPayload.class);
+            if (payload != null) {
+                RuntimeSyncExecutor.SyncHint hint =
+                        RuntimeSyncExecutor.SyncHint.fromEventTypes(payload.getEventTypes());
+                syncOne(payload, hint);
+            }
+            metrics.recordConsumed(System.currentTimeMillis() - start);
+        } catch (Exception e) {
+            metrics.recordConsumeFailed();
+            log.warn("[flow] 运行时变更事件消费失败", e);
         }
     }
 
-    /**
-     * 单个引擎实例的同步（失败只告警，30s 全量补偿兜底）
-     */
-    private void syncOne(String processInstanceId) {
-        Long tenantId = null;
+    /** 单个引擎实例的同步（失败只告警，全量补偿兜底） */
+    private void syncOne(FlowInstanceChangedPayload payload, RuntimeSyncExecutor.SyncHint hint) {
+        String processInstanceId = payload.getProcessInstanceId();
+        Long tenantId = payload.getTenantId();
         try {
             if (StringUtils.isBlank(processInstanceId)) {
                 return;
             }
-            // 引擎线程没有租户上下文：先跨租户按引擎实例ID反查租户，再切上下文读写业务表
-            tenantId = CrossTenantQuery.call(() -> instanceMapper.selectList(new QueryWrapper<Instance>()
-                            .select("tenant_id")
-                            .eq("flowable_process_instance_id", processInstanceId)
-                            .last("limit 1"))
-                    .stream()
-                    .map(Instance::getTenantId)
-                    .filter(Objects::nonNull)
-                    .findFirst()
-                    .orElse(null));
+            if (tenantId == null) {
+                // 引擎异步线程没有租户上下文：跨租户按引擎实例ID反查后切上下文
+                tenantId = resolveTenant(processInstanceId);
+            }
             if (tenantId == null) {
                 // 非本服务的引擎实例（同库多应用共用 ACT_* 时可能出现），忽略
                 return;
@@ -87,11 +88,21 @@ public class FlowableInstanceEventConsumer {
                     // 已终态的实例由业务路径收尾，事件补偿只处理仍在审批中的
                     .filter(instance -> instance.getStatus() == Instance.Status.RUNNING)
                     .findFirst()
-                    .ifPresent(syncExecutor::sync);
-        } catch (Exception e) {
-            log.warn("[flow] 引擎实例 {}（租户 {}）事件补偿失败", processInstanceId, tenantId, e);
+                    .ifPresent(instance -> syncExecutor.sync(instance, hint));
         } finally {
             DataIsolationContext.clear();
         }
+    }
+
+    private Long resolveTenant(String processInstanceId) {
+        return CrossTenantQuery.call(() -> instanceMapper.selectList(new QueryWrapper<Instance>()
+                        .select("tenant_id")
+                        .eq("flowable_process_instance_id", processInstanceId)
+                        .last("limit 1"))
+                .stream()
+                .map(Instance::getTenantId)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null));
     }
 }

@@ -76,24 +76,27 @@ public interface InstanceService {
      * 同步流程实例的活跃任务为待办记录（内部编排，按 flowableTaskId 幂等）。
      * <p>
      * 发起时与每次审批推进后调用，保证新节点立即生成对应待办。
+     * 调用方传入已加载的实例实体（含 id 与 flowableProcessInstanceId），避免按 id 重复查询；
+     * 仅持有 id 的场景（如发起）可复用 upsert 返回的完整实体或自行 getById 构造。
      */
-    void syncTasks(Long instanceId, WebOperator operator);
+    void syncTasks(Instance instance, WebOperator operator);
 
     /**
      * 按引擎当前候选人重新对齐未办理的待办（内部编排，组织变动补偿）。
      * <p>
      * 会签节点到达时一次性生成待办，之后主管/角色成员变化不会自动跟随：
-     * 由运行时补偿任务定期调用，补建新增候选人、取消已不在候选人中的未办理待办。
+     * 由运行时补偿任务 / uc 组织变更事件按租户定点调用，补建新增候选人、取消已不在候选人中的未办理待办。
+     * 同 {@link #syncTasks(Instance, WebOperator)}，传入已加载实体避免重复查询。
      */
-    void reconcileTasks(Long instanceId, WebOperator operator);
+    void reconcileTasks(Instance instance, WebOperator operator);
 
     /**
      * 同步流程实例的抄送记录（内部编排，按「已流经的抄送节点 + 抄送人」幂等）。
      * <p>
      * 发起时与每次审批推进后调用，保证「抄送我的」随流程推进即时可见；
-     * 未到达的（未执行）抄送节点不产生记录。
+     * 未到达的（未执行）抄送节点不产生记录。同 {@link #syncTasks(Instance, WebOperator)}，传入已加载实体。
      */
-    void syncCcs(Long instanceId, WebOperator operator);
+    void syncCcs(Instance instance, WebOperator operator);
 
     @Data
     @Builder

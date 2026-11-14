@@ -24,9 +24,10 @@ import java.util.concurrent.TimeUnit;
  * <p>
  * 延迟器编译为 BPMN 定时器中间捕获事件，到点由 Flowable 异步执行器推进流程；该推进不经过业务接口，
  * 因此不会触发待办/抄送同步，流程走完也不会回填实例终态。实时链路为
- * {@link FlowableInstanceEventListener} 登记 → {@link FlowableInstanceEventPublisher} 发布事件 →
- * {@link FlowableInstanceEventConsumer} 消费（事件后 ~1s 定点同步），本任务负责兜底
+ * {@link FlowableInstanceEventListener} 登记并按 1s 窗口合并发布事件 →
+ * {@link FlowableInstanceEventConsumer} 消费（事件后 ~1s 定点同步），本任务退化为低频对账兜底
  * （事件丢失、服务重启、消费失败、跨天的长延迟、组织变动后的候选人重对齐）。
+ * 审批超时由 {@link InstanceTimeoutJob} 每 30s 定点驱动，不依赖本任务的全量扫描。
  * <p>
  * 多租户：定时任务没有登录上下文，直接查询会被租户隔离过滤成 {@code tenant_id = -1}，
  * 因此先跨租户取出「存在审批中实例」的租户，再逐个租户切换上下文（{@link DataIsolationContext#init(Long)}）
@@ -46,15 +47,19 @@ public class InstanceRuntimeSyncJob {
     private final InstanceService instanceService;
     private final InstanceMapper instanceMapper;
     private final RuntimeSyncExecutor syncExecutor;
+    private final FlowRuntimeMetrics metrics;
 
     /** 每个租户的扫描游标：上次处理到的实例 id（0 表示从头开始） */
     private final Map<Long, Long> cursors = new ConcurrentHashMap<>();
 
     /**
-     * 每 30 秒补偿一次（首次延迟 30 秒避开启动期）；锁等待 1 秒拿不到即跳过本轮
+     * 每 5 分钟对账一次（首次延迟 60 秒避开启动期）；锁等待 1 秒拿不到即跳过本轮。
+     * <p>
+     * 实时性由事件链路（~1s）与 {@link InstanceTimeoutJob}（30s）承担，这里只负责最终一致性，
+     * 降频后可把「全量扫一遍所有审批中实例」的库/引擎开销降一个数量级。
      */
-    @JobWatcher(name = "flow-runtime-sync", fixedDelay = 30, initialDelay = 30,
-            lockWaitTime = 1, lockLeaseTime = 300, timeUnit = TimeUnit.SECONDS)
+    @JobWatcher(name = "flow-runtime-sync", fixedDelay = 300, initialDelay = 60,
+            lockWaitTime = 1, lockLeaseTime = 600, timeUnit = TimeUnit.SECONDS)
     public JobResult syncRunningInstances() {
         // 定时任务无登录上下文：跨租户取「存在审批中实例」的租户，避免被隔离过滤成 tenant_id = -1
         List<Long> tenantIds = CrossTenantQuery.call(() -> instanceMapper.selectList(
@@ -70,6 +75,8 @@ public class InstanceRuntimeSyncJob {
             cursors.clear();
             return result(0, 0, 0);
         }
+        // 已无审批中实例的租户不再保留游标，避免长期运行后无界残留
+        cursors.keySet().removeIf(id -> !tenantIds.contains(id));
         int scanned = 0;
         int finished = 0;
         int failed = 0;
@@ -129,8 +136,9 @@ public class InstanceRuntimeSyncJob {
     private record TenantStat(int scanned, int finished, int failed) {
     }
 
-    /** 任务执行结果（写入 job_log.result） */
+    /** 任务执行结果（写入 job_log.result）+ 指标上报 */
     private JobResult result(int scanned, int finished, int failed) {
+        metrics.recordJob(scanned, finished, failed);
         return JobResult.builder()
                 .status(JobLogVO.Status.SUCCESS)
                 .results(Map.of("scanned", scanned, "finished", finished, "failed", failed))

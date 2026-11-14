@@ -20,6 +20,7 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -87,6 +88,9 @@ public interface InstanceTaskService {
         Long assigneeId;
         /** 委托人ID（查「我委托出去的」待办） */
         Long ownerId;
+        /** 创建时间早于（超时任务按最小限时窗口预筛 PENDING 待办） */
+        @CriteriaField(field = "create_time", operator = Operator.LT)
+        LocalDateTime createTimeLt;
         /**
          * 是否只看“我的”：assignee = 当前用户，或公共待办（assignee 为空，任一用户可签收）。
          * <p>

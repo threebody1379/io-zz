@@ -44,6 +44,7 @@ class InstanceServiceImplUpsertTest {
 
     private InstanceServiceImpl service;
     private EventProducer eventProducer;
+    private InstanceBeanConverter beanConverter;
     private InstanceService.InstanceDTO exist;
 
     @BeforeAll
@@ -55,9 +56,10 @@ class InstanceServiceImplUpsertTest {
     @BeforeEach
     void setUp() {
         eventProducer = mock(EventProducer.class);
+        beanConverter = mock(InstanceBeanConverter.class);
         service = spy(new InstanceServiceImpl(
                 eventProducer,
-                mock(InstanceBeanConverter.class),
+                beanConverter,
                 mock(InstanceTaskMapper.class),
                 mock(ProcessRuntimeGateway.class),
                 mock(InstanceTaskSynchronizer.class),
@@ -67,7 +69,9 @@ class InstanceServiceImplUpsertTest {
         exist.setId(42L);
         exist.setTitle("原标题");
         exist.setStatus(Instance.Status.RUNNING);
-        doReturn(List.of(exist)).when(service).list(any(InstanceService.ListReq.class));
+        // upsert / finish 统一走 getById 口径读取；fromInstance 透传返回入参，便于断言 same
+        doReturn(exist).when(service).getById(any());
+        doAnswer(invocation -> invocation.getArgument(0)).when(beanConverter).fromInstance(any());
         doReturn(true).when(service).updateById(any(Instance.class));
     }
 
@@ -123,7 +127,7 @@ class InstanceServiceImplUpsertTest {
 
     @Test
     void shouldRejectUnknownInstance() {
-        doReturn(List.of()).when(service).list(any(InstanceService.ListReq.class));
+        doReturn(null).when(service).getById(any());
         InstanceService.UpsertReq req = InstanceService.UpsertReq.builder()
                 .instance(Instance.builder().id(42L).formData(Map.of("a", 1)).build())
                 .operator(operator())
@@ -138,7 +142,7 @@ class InstanceServiceImplUpsertTest {
     void shouldFillOperatorFieldsOnCreate() {
         InstanceService.InstanceDTO created = new InstanceService.InstanceDTO();
         created.setId(99L);
-        doReturn(List.of(created)).when(service).list(any(InstanceService.ListReq.class));
+        doReturn(created).when(service).getById(any());
         doAnswer(invocation -> {
             Instance saved = invocation.getArgument(0);
             saved.setId(99L);

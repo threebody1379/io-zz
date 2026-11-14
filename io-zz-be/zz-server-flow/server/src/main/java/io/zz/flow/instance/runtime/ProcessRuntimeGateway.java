@@ -1,5 +1,7 @@
 package io.zz.flow.instance.runtime;
 
+import com.google.common.cache.Cache;
+import com.google.common.cache.CacheBuilder;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.json.JsonUtil;
@@ -33,7 +35,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -70,11 +71,30 @@ public class ProcessRuntimeGateway {
     /** 审批策略扩展字段名（compiler 中审批节点生成的 flowable:field name，值为 JSON） */
     private static final String APPROVAL_POLICY_FIELD = "approvalPolicy";
 
-    /** 审批策略缓存上限（超出后整体清空，避免无界增长） */
-    private static final int POLICY_CACHE_LIMIT = 5000;
+    /** 流程定义解析缓存上限（LRU 淘汰，避免无界增长与整体清空时的缓存击穿） */
+    private static final int DEFINITION_CACHE_LIMIT = 5000;
 
-    /** 节点审批策略缓存：key = 流程定义ID:节点ID（部署产物不可变，无需失效） */
-    private final Map<String, TaskPolicy> policyCache = new ConcurrentHashMap<>();
+    /** BPMN 模型缓存：key = 流程定义ID（部署产物不可变，无需失效）。
+     * 取模型含 XML 解析较贵，ccNodes / taskPolicy / formPermissions 三类解析统一收口到此，
+     * 避免同一定义被反复拉取解析（如「我的待办」列表逐条待办都解析一次）。 */
+    private final Cache<String, BpmnModel> bpmnModelCache = CacheBuilder.newBuilder()
+            .maximumSize(DEFINITION_CACHE_LIMIT).build();
+
+    /** 取流程定义 BPMN 模型（带缓存；部署产物不可变，缓存无需失效，解析 XML 的代价只付一次） */
+    private BpmnModel cachedBpmnModel(String processDefinitionId) {
+        if (StringUtils.isBlank(processDefinitionId)) {
+            return null;
+        }
+        BpmnModel cached = bpmnModelCache.getIfPresent(processDefinitionId);
+        if (cached != null) {
+            return cached;
+        }
+        BpmnModel model = repositoryService.getBpmnModel(processDefinitionId);
+        if (model != null) {
+            bpmnModelCache.put(processDefinitionId, model);
+        }
+        return model;
+    }
 
     /** 扩展元素本地名（flowable:field） */
     private static final String FIELD_ELEMENT = "field";
@@ -336,7 +356,7 @@ public class ProcessRuntimeGateway {
         if (StringUtils.isBlank(processDefinitionId)) {
             return List.of();
         }
-        BpmnModel model = repositoryService.getBpmnModel(processDefinitionId);
+        BpmnModel model = cachedBpmnModel(processDefinitionId);
         if (model == null || model.getMainProcess() == null) {
             return List.of();
         }
@@ -353,7 +373,7 @@ public class ProcessRuntimeGateway {
                     .findFirst()
                     .ifPresent(ccUsers -> nodes.add(new CcNode(element.getId(), element.getName(), ccUsers)));
         }
-        return nodes;
+        return List.copyOf(nodes);
     }
 
     /**
@@ -367,7 +387,7 @@ public class ProcessRuntimeGateway {
         if (StringUtils.isBlank(processDefinitionId) || StringUtils.isBlank(activityId)) {
             return Map.of();
         }
-        BpmnModel model = repositoryService.getBpmnModel(processDefinitionId);
+        BpmnModel model = cachedBpmnModel(processDefinitionId);
         if (model == null) {
             return Map.of();
         }
@@ -409,22 +429,11 @@ public class ProcessRuntimeGateway {
         if (StringUtils.isBlank(processDefinitionId) || StringUtils.isBlank(activityId)) {
             return TaskPolicy.empty();
         }
-        String cacheKey = processDefinitionId + ':' + activityId;
-        TaskPolicy cached = policyCache.get(cacheKey);
-        if (cached != null) {
-            return cached;
-        }
-        BpmnModel model = repositoryService.getBpmnModel(processDefinitionId);
+        BpmnModel model = cachedBpmnModel(processDefinitionId);
         if (model == null) {
             return TaskPolicy.empty();
         }
-        TaskPolicy policy = taskPolicyOf(model.getFlowElement(activityId));
-        // 部署产物不可变（重新发布会生成新的定义ID），缓存无需失效；仅在超量时整体清空兜底
-        if (policyCache.size() >= POLICY_CACHE_LIMIT) {
-            policyCache.clear();
-        }
-        policyCache.put(cacheKey, policy);
-        return policy;
+        return taskPolicyOf(model.getFlowElement(activityId));
     }
 
     /** 从节点扩展元素解析审批策略（未配置 / 解析失败按默认策略，避免坏配置阻断流程） */
@@ -444,7 +453,8 @@ public class ProcessRuntimeGateway {
 
     /** 读取节点扩展元素中指定名称的 flowable:field 值（不存在返回 null） */
     private static String extensionFieldValue(FlowElement element, String fieldName) {
-        if (element == null) {
+        // 没有扩展元素的普通节点 getExtensionElements() 可能为 null（如未配置任何 flowable:field 的 userTask）
+        if (element == null || element.getExtensionElements() == null) {
             return null;
         }
         List<ExtensionElement> fields = element.getExtensionElements().get(FIELD_ELEMENT);
@@ -478,6 +488,8 @@ public class ProcessRuntimeGateway {
         }
         return historyService.createHistoricActivityInstanceQuery()
                 .processInstanceId(processInstanceId)
+                // 引擎侧先过滤未完成活动，避免把整条历史拉回 JVM 再筛
+                .finished()
                 .list().stream()
                 .filter(activity -> activity.getEndTime() != null)
                 .map(HistoricActivityInstance::getActivityId)

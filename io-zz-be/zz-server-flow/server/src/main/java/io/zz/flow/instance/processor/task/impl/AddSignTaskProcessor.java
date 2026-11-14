@@ -1,7 +1,6 @@
 package io.zz.flow.instance.processor.task.impl;
 
 import io.zz.flow.instance.dao.InstanceTaskMapper;
-import io.zz.flow.instance.entity.Instance;
 import io.zz.flow.instance.entity.InstanceTask;
 import io.zz.flow.instance.processor.task.AbstractInstanceTaskProcessor;
 import io.zz.flow.instance.runtime.InstanceTaskSynchronizer;
@@ -51,23 +50,14 @@ public class AddSignTaskProcessor extends AbstractInstanceTaskProcessor {
         context.check();
         Param param = context.params(Param.class);
         WebOperator operator = context.getOperator();
-        requireOperatorId(operator, "请先登录后再加签");
         Zssert.check(!CollectionUtils.isEmpty(param.getUserIds()),
                 ResultCode.INVALID_PARAMS, "请选择加签人");
         InstanceTask.SignType signType = param.getType() == null
                 ? InstanceTask.SignType.PARALLEL : param.getType();
 
         InstanceTask task = context.requireTask();
-        Zssert.check(task.getStatus() == InstanceTask.Status.PENDING,
-                ResultCode.INVALID_PARAMS, "该任务已办结，无法加签");
-        Zssert.check(task.getAssigneeId() != null,
-                ResultCode.INVALID_PARAMS, "公共待办请先签收后再加签");
-        Zssert.check(task.getAssigneeId().equals(operator.getOperatorId()),
-                ResultCode.INVALID_PARAMS, "只能给自己的待办加签");
+        assertOwnedPendingTask(task, operator, "加签");
 
-        InstanceService.InstanceDTO instance = instanceOf(task.getInstanceId());
-        Zssert.check(instance != null && instance.getStatus() == Instance.Status.RUNNING,
-                ResultCode.INVALID_PARAMS, "流程已结束，无法加签");
         Zssert.check(runtimeGateway.isTaskActive(task.getFlowableTaskId()),
                 ResultCode.INVALID_PARAMS,
                 "该审批任务已办结（可能由其他审批人处理），请刷新后查看最新进度");

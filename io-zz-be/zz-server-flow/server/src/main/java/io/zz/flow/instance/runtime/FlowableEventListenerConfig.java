@@ -37,8 +37,8 @@ public class FlowableEventListenerConfig {
     }
 
     /**
-     * 事件发布专用调度线程（{@link FlowableInstanceEventPublisher#flush()}）：与默认单线程
-     * {@code TaskScheduler}（{@code @JobWatcher} 全量补偿在用）隔离，避免 30s 的全量扫描把 1s 的发布堵住。
+     * 事件发布专用调度线程（{@link FlowableInstanceEventListener#flush()} 与指标周期日志）：与默认单线程
+     * {@code TaskScheduler}（{@code @JobWatcher} 任务在用）隔离，避免低频全量扫描把 1s 的发布堵住。
      */
     @Bean(name = "flowRuntimeScheduler")
     public TaskScheduler flowRuntimeScheduler() {

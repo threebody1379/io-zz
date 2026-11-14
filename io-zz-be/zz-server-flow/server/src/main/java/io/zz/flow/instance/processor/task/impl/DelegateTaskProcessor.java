@@ -1,7 +1,6 @@
 package io.zz.flow.instance.processor.task.impl;
 
 import io.zz.flow.instance.dao.InstanceTaskMapper;
-import io.zz.flow.instance.entity.Instance;
 import io.zz.flow.instance.entity.InstanceTask;
 import io.zz.flow.instance.processor.task.AbstractInstanceTaskProcessor;
 import io.zz.flow.instance.runtime.InstanceTaskSynchronizer;
@@ -45,16 +44,10 @@ public class DelegateTaskProcessor extends AbstractInstanceTaskProcessor {
         context.check();
         Param param = context.params(Param.class);
         WebOperator operator = context.getOperator();
-        requireOperatorId(operator, "请先登录后再委托");
         Zssert.checkNonNull(param.getTargetUserId(), ResultCode.INVALID_PARAMS, "请选择代办人");
 
         InstanceTask task = context.requireTask();
-        Zssert.check(task.getStatus() == InstanceTask.Status.PENDING,
-                ResultCode.INVALID_PARAMS, "该任务已办结，无法委托");
-        Zssert.check(task.getAssigneeId() != null,
-                ResultCode.INVALID_PARAMS, "公共待办请先签收后再委托");
-        Zssert.check(task.getAssigneeId().equals(operator.getOperatorId()),
-                ResultCode.INVALID_PARAMS, "只能委托自己的待办");
+        assertOwnedPendingTask(task, operator, "委托");
 
         Long targetUserId = param.getTargetUserId();
         Zssert.check(!targetUserId.equals(task.getAssigneeId()),
@@ -62,10 +55,6 @@ public class DelegateTaskProcessor extends AbstractInstanceTaskProcessor {
         // 会签 / 加签：目标人已在当前节点中时无需再委托
         Zssert.check(!hasApprovalRecord(task.getFlowableTaskId(), targetUserId),
                 ResultCode.INVALID_PARAMS, "该人员已在当前节点中，无需委托");
-
-        InstanceService.InstanceDTO instance = instanceOf(task.getInstanceId());
-        Zssert.check(instance != null && instance.getStatus() == Instance.Status.RUNNING,
-                ResultCode.INVALID_PARAMS, "流程已结束，无法委托");
 
         UserApi.UserVO target = fetchUser(targetUserId);
         Zssert.checkNonNull(target, ResultCode.INVALID_PARAMS, "代办人不存在");

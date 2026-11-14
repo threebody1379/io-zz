@@ -75,7 +75,7 @@ public class ApproveTaskProcessor extends AbstractInstanceTaskProcessor {
                 assertSignOrder(task);
                 if (!reachThreshold(task, policy)) {
                     markDone(task, InstanceTask.Action.APPROVED, param.getComment(), operator);
-                    instanceService.syncCcs(instance.getId(), operator);
+                    instanceService.syncCcs(instance, operator);
                     log.info("会签 / 加签未达通过阈值，暂不推进流程：instanceId={}, node={}, flowableTaskId={}",
                             instance.getId(), task.getNodeName(), task.getFlowableTaskId());
                     return approveResult(task);
@@ -93,7 +93,7 @@ public class ApproveTaskProcessor extends AbstractInstanceTaskProcessor {
             // 推进到新节点：生成下一批待办（无人节点会自动通过，可能一次走完整个流程）
             boolean alive = runtimeGateway.isAlive(instance.getFlowableProcessInstanceId());
             if (alive) {
-                instanceService.syncTasks(instance.getId(), operator);
+                instanceService.syncTasks(instance, operator);
                 alive = runtimeGateway.isAlive(instance.getFlowableProcessInstanceId());
             }
             if (!alive) {
@@ -113,7 +113,7 @@ public class ApproveTaskProcessor extends AbstractInstanceTaskProcessor {
         }
 
         // 流程推进 / 结束后补同步已流经抄送节点的抄送记录（幂等）
-        instanceService.syncCcs(instance.getId(), operator);
+        instanceService.syncCcs(instance, operator);
         return approveResult(task);
     }
 

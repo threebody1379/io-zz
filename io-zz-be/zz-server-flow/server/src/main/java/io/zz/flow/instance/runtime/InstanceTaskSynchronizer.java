@@ -64,33 +64,55 @@ public class InstanceTaskSynchronizer {
      *
      * @param instance 流程实例（需带 id 与 flowableProcessInstanceId）
      * @param operator 操作人（待办记录的创建人）
+     * @return 是否实际新增了待办记录（供调用方判断本轮是否有进展、做空转早停）
      */
-    public void syncPendingTasks(Instance instance, WebOperator operator) {
+    public boolean syncPendingTasks(Instance instance, WebOperator operator) {
         List<Task> tasks = runtimeGateway.activeTasks(instance.getFlowableProcessInstanceId());
         if (CollectionUtils.isEmpty(tasks)) {
-            return;
+            return false;
         }
-        Set<String> recordedTaskIds = instanceTaskMapper.selectList(Wrappers.<InstanceTask>lambdaQuery()
-                        .eq(InstanceTask::getInstanceId, instance.getId())
-                        .select(InstanceTask::getFlowableTaskId))
-                .stream()
+        Set<String> activeTaskIds = tasks.stream()
+                .map(Task::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (activeTaskIds.isEmpty()) {
+            return false;
+        }
+        // 只回查本轮活跃任务涉及的历史记录：流程节点多时不再把整条实例的待办全量拉回 JVM
+        List<InstanceTask> recorded = instanceTaskMapper.selectList(Wrappers.<InstanceTask>lambdaQuery()
+                .eq(InstanceTask::getInstanceId, instance.getId())
+                .in(InstanceTask::getFlowableTaskId, activeTaskIds)
+                .select(InstanceTask::getFlowableTaskId, InstanceTask::getAssigneeId));
+        Set<String> recordedTaskIds = recorded.stream()
                 .map(InstanceTask::getFlowableTaskId)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
+        // (引擎任务, 受理人) 精确键：并发重放时防止同一个人被重复插入
+        Set<String> recordedKeys = recorded.stream()
+                .map(record -> assigneeKey(record.getFlowableTaskId(), record.getAssigneeId()))
+                .collect(Collectors.toCollection(HashSet::new));
 
+        boolean inserted = false;
         for (Task task : tasks) {
             if (recordedTaskIds.contains(task.getId())) {
                 continue;
             }
             List<Long> assignees = resolveAssignees(task);
             if (assignees.isEmpty()) {
-                insert(instance, task, null, operator);
+                if (recordedKeys.add(assigneeKey(task.getId(), null))) {
+                    insert(instance, task, null, operator);
+                    inserted = true;
+                }
                 continue;
             }
             for (Long assigneeId : assignees) {
-                insert(instance, task, assigneeId, operator);
+                if (recordedKeys.add(assigneeKey(task.getId(), assigneeId))) {
+                    insert(instance, task, assigneeId, operator);
+                    inserted = true;
+                }
             }
         }
+        return inserted;
     }
 
     /**

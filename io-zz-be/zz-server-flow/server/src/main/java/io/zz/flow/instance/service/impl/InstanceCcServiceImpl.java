@@ -2,19 +2,27 @@ package io.zz.flow.instance.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import io.zz.flow.instance.dao.InstanceCcMapper;
 import io.zz.flow.instance.entity.Instance;
 import io.zz.flow.instance.entity.InstanceCc;
+import io.zz.flow.instance.event.inner.FlowEventCode;
+import io.zz.flow.instance.event.inner.payload.InstanceCcUpsertedPayload;
 import io.zz.flow.instance.service.InstanceBeanConverter;
 import io.zz.flow.instance.service.InstanceCcService;
 import io.zz.flow.instance.service.InstanceService;
+import io.zz.support.common.exception.Zssert;
+import io.zz.support.common.web.WebOperator;
 import io.zz.support.dao.support.converter.PageConverter;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
+import io.zz.support.event.producer.EventProducer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 
 import java.util.List;
@@ -42,6 +50,47 @@ public class InstanceCcServiceImpl extends ServiceImpl<InstanceCcMapper, Instanc
 
     private final InstanceBeanConverter beanConverter;
     private final InstanceService instanceService;
+    private final EventProducer eventProducer;
+
+    @Override
+    @Transactional(rollbackFor = Throwable.class)
+    public UpsertDTO upsert(UpsertReq req) {
+        Zssert.checkNonNull(req, "更新请求不能为空");
+        InstanceCc cc = req.getCc();
+        Zssert.checkNonNull(cc, "抄送记录不能为空");
+        WebOperator op = req.getOperator() == null ? WebOperator.SYS : req.getOperator();
+
+        // 抄送只新增不修改：先按业务幂等键查，避免每条同步都吃一次唯一键冲突
+        InstanceCc exist = baseMapper.selectList(Wrappers.<InstanceCc>lambdaQuery()
+                        .eq(InstanceCc::getInstanceId, cc.getInstanceId())
+                        .eq(InstanceCc::getNodeId, cc.getNodeId())
+                        .eq(InstanceCc::getCcUserId, cc.getCcUserId())
+                        .last("limit 1"))
+                .stream()
+                .findFirst()
+                .orElse(null);
+        if (exist != null) {
+            return UpsertDTO.builder().cc(beanConverter.fromInstanceCc(exist)).changed(false).build();
+        }
+
+        cc.setCreator(StringUtils.defaultString(op.getOperatorName()));
+        cc.setCreatorId(op.getOperatorId());
+        cc.setModifier(StringUtils.defaultString(op.getOperatorName()));
+        cc.setModifierId(op.getOperatorId());
+        try {
+            save(cc);
+        } catch (DuplicateKeyException e) {
+            // 并行分支同时推进 / 多节点同时同步：唯一键已存在，按已存在处理且不发事件
+            log.debug("抄送记录已存在：instanceId={}, node={}, ccUserId={}",
+                    cc.getInstanceId(), cc.getNodeId(), cc.getCcUserId());
+            return UpsertDTO.builder().changed(false).build();
+        }
+        InstanceCcDTO upserted = beanConverter.fromInstanceCc(cc);
+        // 只在实际写入时发事件；事件默认走 TransactionUtils.afterCommit，事务回滚不会误发
+        eventProducer.send(FlowEventCode.INSTANCE_CC_UPSERTED,
+                InstanceCcUpsertedPayload.builder().newValue(upserted).build());
+        return UpsertDTO.builder().cc(upserted).changed(true).build();
+    }
 
     @Override
     public IPage<InstanceCcDTO> page(PageReq req) {

@@ -25,16 +25,17 @@ import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import io.zz.support.event.producer.EventProducer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.BeanUtils;
 import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -95,16 +96,41 @@ public class InstanceServiceImpl extends ServiceImpl<InstanceMapper, Instance> i
 
     @Override
     public void finish(Long instanceId, Instance.Status status, WebOperator operator) {
+        InstanceDTO exist = one(instanceId);
+        LocalDateTime endTime = LocalDateTime.now();
         // 仅「审批中」可回填终态：多个收尾入口（审批 / 运行时补偿 / 无人自动驳回）可能重复调用，
         // 加上状态条件可避免后到的 APPROVED 覆盖已确定的 REJECTED
-        lambdaUpdate()
+        boolean changed = lambdaUpdate()
                 .eq(Instance::getId, instanceId)
                 .eq(Instance::getStatus, Instance.Status.RUNNING)
                 .set(Instance::getStatus, status)
-                .set(Instance::getEndTime, LocalDateTime.now())
+                .set(Instance::getEndTime, endTime)
                 .set(Instance::getModifier, operator.getOperatorName())
                 .set(Instance::getModifierId, operator.getOperatorId())
                 .update();
+        // 终态回填也是一次真实数据变更：与 upsert 同口径发事件，订阅方才能看到完整状态流。
+        // 新值由旧值套用本次 set 的字段拼出，省一次回读；changed 为真时 exist 必然非 null
+        if (changed) {
+            InstanceDTO newValue = new InstanceDTO();
+            if (exist != null) {
+                BeanUtils.copyProperties(exist, newValue);
+            }
+            newValue.setStatus(status);
+            newValue.setEndTime(endTime);
+            newValue.setModifier(operator.getOperatorName());
+            newValue.setModifierId(operator.getOperatorId());
+            eventProducer.send(FlowEventCode.INSTANCE_UPSERTED,
+                    InstanceUpsertedPayload.builder()
+                            .newValue(newValue)
+                            .oldValue(exist)
+                            .build());
+        }
+    }
+
+    /** 单实例回查：走 getById（同样受租户隔离拦截），比 list+QueryWrapper 更轻。 */
+    private InstanceDTO one(Long instanceId) {
+        Instance entity = getById(instanceId);
+        return entity == null ? null : beanConverter.fromInstance(entity);
     }
 
     @Override
@@ -115,10 +141,9 @@ public class InstanceServiceImpl extends ServiceImpl<InstanceMapper, Instance> i
         Zssert.checkNonNull(instance, "流程实例不能为空");
         Zssert.checkNonNull(req.getOperator(), "操作人不能为空");
 
-        // 旧值：走 list 而不是 getById，与查询口径（租户隔离 + DTO 装配）保持一致
+        // 旧值：统一走 getById 口径（租户隔离 + DTO 装配），与 finish / 写后重读一致
         InstanceDTO exist = Optional.ofNullable(instance.getId())
-                .map(e -> list(ListReq.builder().id(e).limitSize(1).build())
-                        .stream().findFirst().orElse(null))
+                .map(this::one)
                 .orElse(null);
         if (instance.getId() != null) {
             Zssert.checkNonNull(exist, ResultCode.ENTITY_NOT_FOUND, "流程实例不存在");
@@ -158,9 +183,7 @@ public class InstanceServiceImpl extends ServiceImpl<InstanceMapper, Instance> i
             isChanged = nonNullContent && updateById(instance);
         }
 
-        InstanceDTO upserted = list(ListReq.builder().id(instance.getId()).limitSize(1).build())
-                .stream().findFirst()
-                .orElseThrow(ResultCode.INVALID_PARAMS::toException);
+        InstanceDTO upserted = beanConverter.fromInstance(getById(instance.getId()));
         // 只在实际写入时发事件；事件默认走 TransactionUtils.afterCommit，事务回滚不会误发
         if (isChanged) {
             eventProducer.send(FlowEventCode.INSTANCE_UPSERTED,
@@ -173,12 +196,14 @@ public class InstanceServiceImpl extends ServiceImpl<InstanceMapper, Instance> i
     }
 
     @Override
-    public void syncTasks(Long instanceId, WebOperator operator) {
-        Instance instance = Optional.ofNullable(getById(instanceId))
-                .orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);
-        // 「审批人为空 → 自动通过」会推进流程到新的节点，可能又是无人节点，循环同步直到稳定
+    public void syncTasks(Instance instance, WebOperator operator) {
+        Long instanceId = instance.getId();
+        // 「审批人为空 → 自动通过」会推进流程到新的节点，可能又是无人节点，循环同步直到稳定。
+        // 连续两轮都未实际新增待办却仍判定 PROGRESSED（异常配置 / 并发已被他人推进）即停止，
+        // 避免空转反复打引擎查询
+        int noInsertRounds = 0;
         for (int round = 0; round < MAX_AUTO_ROUNDS; round++) {
-            taskSynchronizer.syncPendingTasks(instance, operator);
+            boolean inserted = taskSynchronizer.syncPendingTasks(instance, operator);
             InstanceTaskSynchronizer.NoUserOutcome outcome = taskSynchronizer.applyNoUserPolicy(instance, operator);
             if (outcome == InstanceTaskSynchronizer.NoUserOutcome.REFUSED) {
                 // 无人节点按策略驳回：引擎实例已终止，这里回填终态并取消其余待办
@@ -189,21 +214,23 @@ public class InstanceServiceImpl extends ServiceImpl<InstanceMapper, Instance> i
             if (outcome != InstanceTaskSynchronizer.NoUserOutcome.PROGRESSED) {
                 return;
             }
+            if (inserted) {
+                noInsertRounds = 0;
+            } else if (++noInsertRounds >= 2) {
+                log.warn("[flow] 实例 {} 无人节点未实际推进，停止自动同步", instanceId);
+                return;
+            }
         }
         log.warn("[flow] 实例 {} 无人节点自动通过连续推进超过 {} 轮，停止同步", instanceId, MAX_AUTO_ROUNDS);
     }
 
     @Override
-    public void reconcileTasks(Long instanceId, WebOperator operator) {
-        Instance instance = Optional.ofNullable(getById(instanceId))
-                .orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);
+    public void reconcileTasks(Instance instance, WebOperator operator) {
         taskSynchronizer.reconcilePendingAssignees(instance, operator);
     }
 
     @Override
-    public void syncCcs(Long instanceId, WebOperator operator) {
-        Instance instance = Optional.ofNullable(getById(instanceId))
-                .orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);
+    public void syncCcs(Instance instance, WebOperator operator) {
         ccSynchronizer.syncCcRecords(instance, operator);
     }
 
@@ -243,21 +270,26 @@ public class InstanceServiceImpl extends ServiceImpl<InstanceMapper, Instance> i
     }
 
     /**
-     * 审批流水一次性批量查（limit 10000），按实例分组挂到 DTO。
+     * 审批流水按实例批量查询后分组挂到 DTO：一次 {@code in(instanceIds)} 取回全部，
+     * 内存按 instanceId 分组挂载，避免逐实例 N+1 查询（原来每页 10~20 条实例即 10~20 次 SQL）。
      */
     private void assemble(List<InstanceDTO> records, ListReq req) {
         if (CollectionUtils.isEmpty(records) || !Boolean.TRUE.equals(req.getNeedTasks())) {
             return;
         }
-        Set<Long> instanceIds = records.stream().map(Instance::getId).collect(Collectors.toSet());
-        Map<Long, List<InstanceTask>> tasksMap = instanceTaskMapper.selectList(Wrappers.<InstanceTask>lambdaQuery()
-                        .in(InstanceTask::getInstanceId, instanceIds)
-                        .last("limit 10000")
-                        .orderByAsc(InstanceTask::getId))
+        List<Long> instanceIds = records.stream().map(InstanceDTO::getId).toList();
+        Map<Long, List<InstanceTask>> tasksByInstance = instanceTaskMapper.selectList(
+                        Wrappers.<InstanceTask>lambdaQuery()
+                                .in(InstanceTask::getInstanceId, instanceIds)
+                                .orderByAsc(InstanceTask::getId))
                 .stream()
-                .collect(Collectors.groupingBy(InstanceTask::getInstanceId));
-        records.forEach(e -> e.setTasks(tasksMap.getOrDefault(e.getId(), List.of()).stream()
-                .map(beanConverter::fromInstanceTask)
-                .collect(Collectors.toList())));
+                .collect(Collectors.groupingBy(InstanceTask::getInstanceId,
+                        LinkedHashMap::new, Collectors.toList()));
+        for (InstanceDTO rec : records) {
+            List<InstanceTask> tasks = tasksByInstance.getOrDefault(rec.getId(), List.of());
+            rec.setTasks(tasks.stream()
+                    .map(beanConverter::fromInstanceTask)
+                    .collect(Collectors.toList()));
+        }
     }
 }
