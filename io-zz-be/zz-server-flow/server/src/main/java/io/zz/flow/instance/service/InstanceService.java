@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import io.zz.flow.instance.entity.Instance;
-import io.zz.flow.template.service.TemplateService;
+import io.zz.flow.instance.processor.instance.InstanceProcessor;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.req.IPageReq;
 import io.zz.support.dao.support.mysql.QueryWrapperHelper;
@@ -24,11 +24,13 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 流程实例（申请单）服务：发起、查询、撤销。
+ * 流程实例（申请单）服务：动作统一分发、查询与运行期编排。
  * <p>
- * 流程状态以 Flowable 引擎为准：发起时启动流程实例并落库申请单，审批推进/驳回/撤销时
- * 由 {@link InstanceTaskService} 与本服务同步 status。请求/返回模型一律定义在接口内部，
- * Controller 只定义自己的 HTTP 请求体并 toReq() 转换。
+ * 流程状态以 Flowable 引擎为准：发起 / 撤销等「外部主动发起」的动作由
+ * {@link #process(ProcessReq)} 按 {@link InstanceProcessor.Action} 分发到对应 processor，
+ * 本接口只保留查询、动作分发入口与供 processor / 运行时补偿任务复用的内部编排方法
+ * （终态回填、表单回写、待办与抄送同步）。请求/返回模型一律定义在接口内部，
+ * Controller 只定义自己的 HTTP 请求体并 toProcessReq() 转换。
  */
 public interface InstanceService {
 
@@ -42,19 +44,11 @@ public interface InstanceService {
     List<Map<String, Object>> stat(StatReq statReq);
 
     /**
-     * 可发起的流程列表：已启用、已发布（flowableDefId 存在）、非“只能系统发起”的模板。
+     * 动作统一入口：按 Action 加载实例后取对应处理器，处理器共用同一个 ProcessContext。
+     * <p>
+     * 所有动作在同一个事务内执行，处理器抛错整体回滚；发起（START）尚无实例可加载。
      */
-    List<TemplateService.TemplateDTO> startable();
-
-    /**
-     * 发起流程：校验模板 → 启动 Flowable 流程实例 → 落库申请单 → 同步首个节点待办。
-     */
-    StartDTO start(StartReq startReq);
-
-    /**
-     * 撤销申请：仅发起人本人、审批中的实例可撤销，终止 Flowable 流程实例并取消全部待办。
-     */
-    CancelDTO cancel(CancelReq cancelReq);
+    InstanceProcessor.ProcessResult process(ProcessReq req);
 
     /**
      * 结束流程实例（内部编排）：回填终态与结束时间。
@@ -95,24 +89,6 @@ public interface InstanceService {
      * 未到达的（未执行）抄送节点不产生记录。
      */
     void syncCcs(Long instanceId, WebOperator operator);
-
-    /**
-     * 运行中实例涉及的租户ID（跨租户查询，供定时补偿任务按租户轮转）
-     * <p>
-     * 定时任务没有登录上下文，直接查会被租户隔离过滤成 {@code tenant_id = -1}，
-     * 因此先跨租户取出「存在审批中实例」的租户，再逐个租户切换上下文处理。
-     *
-     * @return 租户ID去重列表（无审批中实例时返回空列表）
-     */
-    List<Long> runningTenantIds();
-
-    /**
-     * 按引擎流程实例ID反查所属租户（跨租户查询，供引擎事件补偿定位租户）
-     *
-     * @param flowableProcessInstanceId Flowable 流程实例ID
-     * @return 租户ID；找不到（非本服务实例或已清理）返回 null
-     */
-    Long tenantIdOfProcessInstance(String flowableProcessInstanceId);
 
     @Data
     @Builder
@@ -177,17 +153,23 @@ public interface InstanceService {
         SimpleStatHelper.StatReq stat;
     }
 
+    /**
+     * 实例动作请求：所有动作共用一套入参。
+     * <p>
+     * 只有定位实例与分发动作需要的字段放在这里，各动作自己的业务参数统一放 {@link #params}，
+     * 由处理器自行解析（新增动作不需要改请求模型）。
+     */
     @Data
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
-    class StartReq {
-        /** 流程模板ID（必须已启用且已发布） */
-        Long templateId;
-        /** 申请标题 */
-        String title;
-        /** 表单数据（同时作为流程变量，供条件分支表达式使用） */
-        Map<String, Object> formData;
+    class ProcessReq {
+        /** 动作（必填） */
+        InstanceProcessor.Action action;
+        /** 流程实例ID（发起时无需传） */
+        Long id;
+        /** 动作参数：处理器按需解析 */
+        Map<String, Object> params;
         WebOperator operator;
     }
 
@@ -197,16 +179,6 @@ public interface InstanceService {
     @AllArgsConstructor
     class StartDTO {
         InstanceDTO instance;
-    }
-
-    @Data
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
-    class CancelReq {
-        /** 流程实例ID */
-        Long id;
-        WebOperator operator;
     }
 
     @Data

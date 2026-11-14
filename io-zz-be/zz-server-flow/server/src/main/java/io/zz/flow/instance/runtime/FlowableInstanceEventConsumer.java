@@ -1,19 +1,25 @@
 package io.zz.flow.instance.runtime;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import io.zz.flow.instance.dao.InstanceMapper;
 import io.zz.flow.instance.entity.Instance;
 import io.zz.flow.instance.service.InstanceService;
 import io.zz.support.common.isolation.DataIsolationContext;
+import io.zz.support.dao.mybatisplus.plugins.tenant.CrossTenantQuery;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+
+import java.util.Objects;
 
 /**
  * 引擎事件消费端：把 {@link FlowableInstanceEventListener} 登记的引擎实例在本地调度线程上同步。
  * <p>
  * 与 {@link FlowableInstanceEventListener} 分离的原因：监听器在引擎构建阶段就要注册，不能依赖任何业务
  * bean（否则与 {@code ProcessEngine} 形成循环依赖）；本消费端是普通 {@code @Component}，在引擎就绪后
- * 才由调度线程调用，可以安全依赖 {@code InstanceService} / {@link RuntimeSyncExecutor}。
+ * 才由调度线程调用，可以安全依赖 {@code InstanceMapper} / {@code InstanceService} / {@link RuntimeSyncExecutor}。
  * <p>
  * 设计要点：
  * 1. 消费在独立调度线程（{@code flowRuntimeScheduler}，见 {@link FlowableEventListenerConfig}）进行，
@@ -28,6 +34,7 @@ public class FlowableInstanceEventConsumer {
 
     private final FlowableInstanceEventListener listener;
     private final InstanceService instanceService;
+    private final InstanceMapper instanceMapper;
     private final RuntimeSyncExecutor syncExecutor;
 
     /**
@@ -46,8 +53,19 @@ public class FlowableInstanceEventConsumer {
     private void syncOne(String processInstanceId) {
         Long tenantId = null;
         try {
-            // 引擎线程没有租户上下文，先跨租户定位租户，再切上下文读写业务表
-            tenantId = instanceService.tenantIdOfProcessInstance(processInstanceId);
+            if (StringUtils.isBlank(processInstanceId)) {
+                return;
+            }
+            // 引擎线程没有租户上下文：先跨租户按引擎实例ID反查租户，再切上下文读写业务表
+            tenantId = CrossTenantQuery.call(() -> instanceMapper.selectList(new QueryWrapper<Instance>()
+                            .select("tenant_id")
+                            .eq("flowable_process_instance_id", processInstanceId)
+                            .last("limit 1"))
+                    .stream()
+                    .map(Instance::getTenantId)
+                    .filter(Objects::nonNull)
+                    .findFirst()
+                    .orElse(null));
             if (tenantId == null) {
                 // 非本服务的引擎实例（同库多应用共用 ACT_* 时可能出现），忽略
                 return;

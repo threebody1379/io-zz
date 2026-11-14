@@ -1,6 +1,7 @@
 package io.zz.flow.instance.runtime;
 
 import io.zz.flow.instance.entity.Instance;
+import io.zz.flow.instance.processor.task.InstanceTaskProcessor;
 import io.zz.flow.instance.service.InstanceService;
 import io.zz.flow.instance.service.InstanceTaskService;
 import io.zz.support.common.web.WebOperator;
@@ -47,7 +48,12 @@ public class RuntimeSyncExecutor {
         if (alive) {
             // 先按当前候选人对齐待办（组织变动补偿），再处理超时，最后同步新节点待办
             instanceService.reconcileTasks(instanceId, WebOperator.SYS);
-            instanceTaskService.applyTimeouts(instanceId, WebOperator.SYS);
+            // 超时处理同样走任务动作分发，与人工办理共用会签阈值 / 办理留痕口径
+            instanceTaskService.process(InstanceTaskService.ProcessReq.builder()
+                    .action(InstanceTaskProcessor.Action.TIMEOUT)
+                    .instanceId(instanceId)
+                    .operator(WebOperator.SYS)
+                    .build());
             instanceService.syncTasks(instanceId, WebOperator.SYS);
         }
         // 抄送按「已流经节点」幂等生成，引擎已结束也要补（终止前流经的抄送节点仍需可见）

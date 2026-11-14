@@ -124,6 +124,26 @@ zz-server-flow/
 | `POST /instance-task/cancel-sign` | 撤回加签：`{id, userIds?: [], comment}`，只撤未办理的加签待办 |
 | `POST /instance-cc/page` / `list` / `detail` / `stat` | 抄送我的查询：`ccUserId` 传当前用户，`needInstance=true` 返回申请单摘要，可按申请标题 / 状态过滤 |
 
+### 动作层（processor）
+
+动作不再堆在 `InstanceServiceImpl` / `InstanceTaskServiceImpl`，与 `io.zz.ecs.order.processor` 同构：
+
+`Action 枚举（持有处理器 Class）` → `Service#process(ProcessReq)`（统一入口、`@Transactional`）→
+`ApplicationContext.getBean(action.getProcessor())` → `XxxProcessor#process(ProcessContext)` → `ProcessResult`。
+
+| 契约 | Action | 处理器包 |
+|---|---|---|
+| `InstanceProcessor` | `START` / `CANCEL` | `processor/instance/impl` |
+| `InstanceTaskProcessor` | `APPROVE` / `TRANSFER` / `DELEGATE` / `UNDELEGATE` / `ADD_SIGN` / `CANCEL_SIGN` / `TIMEOUT` | `processor/task/impl` |
+
+- 入口按 `Action.loadInstance` / `loadTask` 预加载单据，动作业务参数放 `ProcessReq.params`，由处理器私有
+  `Param` 用 `ProcessContext#params(Class)` 解析，新增参数不改公共请求模型；返回模型统一放 `ProcessResult.data`。
+- `AbstractInstanceTaskProcessor` 是任务表统一写入口，并集中维护会签阈值、加签顺序、字段权限与办理留痕；
+  实例侧写入走 `InstanceService` 的内部编排方法（`finish` / `updateFormData` / `syncTasks` / `syncCcs`）。
+- 既有 HTTP 端点与请求/返回结构不变，Controller 只做 `toProcessReq()` 适配；新增动作 = 加一个 `@Component`
+  处理器 + 一个 Action 枚举项 + 一个端点。
+- `TIMEOUT` 是运行时补偿驱动的内部动作，由 `RuntimeSyncExecutor` 走 `process` 分发，与人工办理共用审批口径。
+
 ### 运行约定（`io.zz.flow.instance`）
 
 - **发起**：按模板当前 `flowableDefId`（指定版本）启动，申请单号作 businessKey；表单数据既落库快照、
@@ -187,9 +207,9 @@ zz-server-flow/
 | `needSign` | `true` | `false` | 仅落库，尚未强制校验签字 |
 | `noUserHandler` | `{type: TO_NEXT/TO_REFUSE/TO_ADMIN/TO_USER, assigned}` | `TO_NEXT` | 审批人解析为空时：自动通过 / 自动驳回 / 保留公共待办 / 转交 `assigned` |
 | `sameRoot` | `{type: TO_SELF/TO_LEADER/TO_SKIP}` | `TO_SELF` | 尚未接入，非默认值在设计器侧会被拦截保存 |
-| `timeout` | `{enable, time, timeUnit: M/H/D, type: TO_PASS/TO_REFUSE/NOTIFY}` | 关闭 | `InstanceTaskService.applyTimeouts` 超时自动通过 / 驳回；由 `FlowableInstanceEventListener`（事件后 ~1s）与 `InstanceRuntimeSyncJob`（30s 兜底）驱动扫描；`NOTIFY` 无消息通道，暂不处理 |
+| `timeout` | `{enable, time, timeUnit: M/H/D, type: TO_PASS/TO_REFUSE/NOTIFY}` | 关闭 | `TimeoutTaskProcessor`（`InstanceTaskProcessor.Action.TIMEOUT`）超时自动通过 / 驳回；由 `FlowableInstanceEventListener`（事件后 ~1s）与 `InstanceRuntimeSyncJob`（30s 兜底）驱动扫描；`NOTIFY` 无消息通道，暂不处理 |
 
-消费方：`InstanceTaskServiceImpl.approve`（会签阈值）、`InstanceTaskServiceImpl.applyTimeouts`（限时）、
+消费方：`ApproveTaskProcessor`（会签阈值）、`TimeoutTaskProcessor`（限时）、
 `InstanceTaskSynchronizer.applyNoUserPolicy`（无人处理）、`InstanceRuntimeSyncJob`（30s 补偿）。
 
 > 会签统计口径为「同一 `flowableTaskId` 且非 `CANCELLED` 的审批记录」，因此只有候选用户（多审批人）节点才会生效；

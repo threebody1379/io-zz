@@ -1,9 +1,12 @@
 package io.zz.flow.instance.runtime;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import io.zz.flow.instance.dao.InstanceMapper;
 import io.zz.flow.instance.entity.Instance;
 import io.zz.flow.instance.service.InstanceService;
 import io.zz.support.common.cloud.vo.JobLogVO;
 import io.zz.support.common.isolation.DataIsolationContext;
+import io.zz.support.dao.mybatisplus.plugins.tenant.CrossTenantQuery;
 import io.zz.support.redis.job.JobResult;
 import io.zz.support.redis.job.JobWatcher;
 import lombok.RequiredArgsConstructor;
@@ -12,6 +15,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
@@ -39,6 +43,7 @@ public class InstanceRuntimeSyncJob {
     private static final int BATCH_SIZE = 200;
 
     private final InstanceService instanceService;
+    private final InstanceMapper instanceMapper;
     private final RuntimeSyncExecutor syncExecutor;
 
     /** 每个租户的扫描游标：上次处理到的实例 id（0 表示从头开始） */
@@ -50,8 +55,16 @@ public class InstanceRuntimeSyncJob {
     @JobWatcher(name = "flow-runtime-sync", fixedDelay = 30, initialDelay = 30,
             lockWaitTime = 1, lockLeaseTime = 300, timeUnit = TimeUnit.SECONDS)
     public JobResult syncRunningInstances() {
-        // 跨租户取租户列表：定时任务无登录上下文，不这么做只能扫到 tenant_id = -1
-        List<Long> tenantIds = instanceService.runningTenantIds();
+        // 定时任务无登录上下文：跨租户取「存在审批中实例」的租户，避免被隔离过滤成 tenant_id = -1
+        List<Long> tenantIds = CrossTenantQuery.call(() -> instanceMapper.selectList(
+                        new QueryWrapper<Instance>()
+                                .select("DISTINCT tenant_id")
+                                .eq("status", Instance.Status.RUNNING.name()))
+                .stream()
+                .map(Instance::getTenantId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList());
         if (tenantIds.isEmpty()) {
             cursors.clear();
             return result(0, 0, 0);

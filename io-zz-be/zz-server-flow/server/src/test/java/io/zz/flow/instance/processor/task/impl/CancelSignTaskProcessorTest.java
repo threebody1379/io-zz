@@ -1,4 +1,4 @@
-package io.zz.flow.instance.service.impl;
+package io.zz.flow.instance.processor.task.impl;
 
 import io.zz.flow.instance.entity.InstanceTask;
 import org.junit.jupiter.api.Test;
@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * 撤回加签的筛选规则单测：谁能撤、能撤哪些。
  */
-class InstanceTaskServiceImplCancelSignTest {
+class CancelSignTaskProcessorTest {
 
     private static final Long SIGN_FROM = 1L;
     private static final Long SIGNER = 2L;
@@ -20,7 +20,7 @@ class InstanceTaskServiceImplCancelSignTest {
     void shouldAllowSignFromToCancelPendingSign() {
         List<InstanceTask> records = List.of(sign(SIGNER, InstanceTask.Status.PENDING));
 
-        List<InstanceTask> cancellable = InstanceTaskServiceImpl
+        List<InstanceTask> cancellable = CancelSignTaskProcessor
                 .filterCancellableSigns(records, SIGN_FROM, List.of());
 
         assertEquals(1, cancellable.size());
@@ -30,7 +30,7 @@ class InstanceTaskServiceImplCancelSignTest {
     void shouldAllowSignerToCancelOwnSign() {
         List<InstanceTask> records = List.of(sign(SIGNER, InstanceTask.Status.PENDING));
 
-        List<InstanceTask> cancellable = InstanceTaskServiceImpl
+        List<InstanceTask> cancellable = CancelSignTaskProcessor
                 .filterCancellableSigns(records, SIGNER, List.of());
 
         assertEquals(1, cancellable.size());
@@ -40,7 +40,7 @@ class InstanceTaskServiceImplCancelSignTest {
     void shouldIgnoreOtherUsers() {
         List<InstanceTask> records = List.of(sign(SIGNER, InstanceTask.Status.PENDING));
 
-        List<InstanceTask> cancellable = InstanceTaskServiceImpl
+        List<InstanceTask> cancellable = CancelSignTaskProcessor
                 .filterCancellableSigns(records, 99L, List.of());
 
         assertTrue(cancellable.isEmpty());
@@ -50,7 +50,7 @@ class InstanceTaskServiceImplCancelSignTest {
     void shouldIgnoreHandledSign() {
         List<InstanceTask> records = List.of(sign(SIGNER, InstanceTask.Status.DONE));
 
-        List<InstanceTask> cancellable = InstanceTaskServiceImpl
+        List<InstanceTask> cancellable = CancelSignTaskProcessor
                 .filterCancellableSigns(records, SIGN_FROM, List.of());
 
         assertTrue(cancellable.isEmpty());
@@ -64,7 +64,7 @@ class InstanceTaskServiceImplCancelSignTest {
                 .status(InstanceTask.Status.PENDING)
                 .build();
 
-        List<InstanceTask> cancellable = InstanceTaskServiceImpl
+        List<InstanceTask> cancellable = CancelSignTaskProcessor
                 .filterCancellableSigns(List.of(origin), SIGN_FROM, List.of());
 
         assertTrue(cancellable.isEmpty());
@@ -76,7 +76,7 @@ class InstanceTaskServiceImplCancelSignTest {
                 sign(SIGNER, InstanceTask.Status.PENDING),
                 sign(3L, InstanceTask.Status.PENDING));
 
-        List<InstanceTask> cancellable = InstanceTaskServiceImpl
+        List<InstanceTask> cancellable = CancelSignTaskProcessor
                 .filterCancellableSigns(records, SIGN_FROM, List.of(3L));
 
         assertEquals(1, cancellable.size());

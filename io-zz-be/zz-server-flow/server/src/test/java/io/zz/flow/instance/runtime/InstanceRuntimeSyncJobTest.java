@@ -1,5 +1,6 @@
 package io.zz.flow.instance.runtime;
 
+import io.zz.flow.instance.dao.InstanceMapper;
 import io.zz.flow.instance.entity.Instance;
 import io.zz.flow.instance.service.InstanceService;
 import io.zz.support.common.cloud.vo.JobLogVO;
@@ -31,8 +32,9 @@ class InstanceRuntimeSyncJobTest {
     @Test
     void shouldSyncEachTenantWithIsolatedContext() {
         InstanceService instanceService = mock(InstanceService.class);
+        InstanceMapper instanceMapper = mock(InstanceMapper.class);
         RuntimeSyncExecutor executor = mock(RuntimeSyncExecutor.class);
-        when(instanceService.runningTenantIds()).thenReturn(List.of(1L, 2L));
+        when(instanceMapper.selectList(any())).thenReturn(List.of(tenantRow(1L), tenantRow(2L)));
         // 查询可用的租户上下文必须与实例租户一致，否则多租户下读写会串租户
         when(instanceService.list(any(InstanceService.ListReq.class))).thenAnswer(invocation -> {
             Long tenantId = DataIsolationContext.getTenant().getTenantId();
@@ -48,7 +50,8 @@ class InstanceRuntimeSyncJobTest {
             return false;
         });
 
-        JobResult result = new InstanceRuntimeSyncJob(instanceService, executor).syncRunningInstances();
+        JobResult result = new InstanceRuntimeSyncJob(instanceService, instanceMapper, executor)
+                .syncRunningInstances();
 
         verify(executor, times(2)).sync(any(Instance.class));
         assertEquals(JobLogVO.Status.SUCCESS, result.getStatus());
@@ -60,10 +63,12 @@ class InstanceRuntimeSyncJobTest {
     @Test
     void shouldDoNothingWithoutRunningInstance() {
         InstanceService instanceService = mock(InstanceService.class);
+        InstanceMapper instanceMapper = mock(InstanceMapper.class);
         RuntimeSyncExecutor executor = mock(RuntimeSyncExecutor.class);
-        when(instanceService.runningTenantIds()).thenReturn(List.of());
+        when(instanceMapper.selectList(any())).thenReturn(List.of());
 
-        JobResult result = new InstanceRuntimeSyncJob(instanceService, executor).syncRunningInstances();
+        JobResult result = new InstanceRuntimeSyncJob(instanceService, instanceMapper, executor)
+                .syncRunningInstances();
 
         verify(executor, times(0)).sync(any());
         assertEquals(0, ((Number) result.getResults().get("scanned")).intValue());
@@ -73,16 +78,24 @@ class InstanceRuntimeSyncJobTest {
     @Test
     void shouldResetCursorWhenTenantBatchIsEmpty() {
         InstanceService instanceService = mock(InstanceService.class);
+        InstanceMapper instanceMapper = mock(InstanceMapper.class);
         RuntimeSyncExecutor executor = mock(RuntimeSyncExecutor.class);
-        when(instanceService.runningTenantIds()).thenReturn(List.of(7L));
+        when(instanceMapper.selectList(any())).thenReturn(List.of(tenantRow(7L)));
         when(instanceService.list(any(InstanceService.ListReq.class))).thenReturn(List.of());
 
-        InstanceRuntimeSyncJob job = new InstanceRuntimeSyncJob(instanceService, executor);
+        InstanceRuntimeSyncJob job = new InstanceRuntimeSyncJob(instanceService, instanceMapper, executor);
         job.syncRunningInstances();
         job.syncRunningInstances();
 
         // 空批次时游标归零，第二轮仍从 id > 0 开始扫描
         verify(instanceService, times(2)).list(any(InstanceService.ListReq.class));
         verify(executor, times(0)).sync(any());
+    }
+
+    /** 跨租户定位查询只带回 tenant_id 的行 */
+    private static Instance tenantRow(Long tenantId) {
+        Instance instance = new Instance();
+        instance.setTenantId(tenantId);
+        return instance;
     }
 }

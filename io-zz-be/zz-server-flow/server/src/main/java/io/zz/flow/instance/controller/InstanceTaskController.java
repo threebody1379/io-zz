@@ -2,6 +2,7 @@ package io.zz.flow.instance.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import io.zz.flow.instance.entity.InstanceTask;
+import io.zz.flow.instance.processor.task.InstanceTaskProcessor;
 import io.zz.flow.instance.service.InstanceTaskService;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
@@ -16,15 +17,18 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
  * 流程审批任务接口：待办/已办查询与审批办理。
  * <p>
+ * 既有 HTTP 端点与请求/返回结构保持不变，这里只做适配：把请求体转成
+ * {@link InstanceTaskService.ProcessReq} 交给 {@code InstanceTaskService#process} 按 Action 分发，
+ * 再从统一的 ProcessResult 中取回该端点的返回模型。新增动作只需加一个端点 + Action 枚举项 + processor。
  * 查询一律 POST + JSON body；「我的」通过 mine=true + assigneeId（当前登录用户）表达，
- * 语义为 assignee = 我 或 公共待办（未指定审批人）。办理（/approve）为写操作，
- * 操作人由登录上下文注入，用于权限校验与签收。
+ * 语义为 assignee = 我 或 公共待办（未指定审批人）。写操作的操作人由登录上下文注入。
  */
 @RestController
 @RequestMapping("/instance-task")
@@ -74,7 +78,8 @@ public class InstanceTaskController {
     @PostMapping("/approve")
     public InstanceTaskService.ApproveDTO approve(
             @RequestBody @Validated ApproveReq req, WebOperator operator) {
-        return instanceTaskService.approve(req.toReq(operator));
+        return instanceTaskService.process(req.toProcessReq(operator))
+                .data(InstanceTaskService.ApproveDTO.class);
     }
 
     /**
@@ -83,7 +88,8 @@ public class InstanceTaskController {
     @PostMapping("/transfer")
     public InstanceTaskService.TransferDTO transfer(
             @RequestBody @Validated TransferReq req, WebOperator operator) {
-        return instanceTaskService.transfer(req.toReq(), operator);
+        return instanceTaskService.process(req.toProcessReq(operator))
+                .data(InstanceTaskService.TransferDTO.class);
     }
 
     /**
@@ -92,7 +98,8 @@ public class InstanceTaskController {
     @PostMapping("/delegate")
     public InstanceTaskService.DelegateDTO delegate(
             @RequestBody @Validated DelegateReq req, WebOperator operator) {
-        return instanceTaskService.delegate(req.toReq(), operator);
+        return instanceTaskService.process(req.toProcessReq(operator))
+                .data(InstanceTaskService.DelegateDTO.class);
     }
 
     /**
@@ -101,7 +108,8 @@ public class InstanceTaskController {
     @PostMapping("/undelegate")
     public InstanceTaskService.DelegateDTO undelegate(
             @RequestBody @Validated UndelegateReq req, WebOperator operator) {
-        return instanceTaskService.undelegate(req.toReq(), operator);
+        return instanceTaskService.process(req.toProcessReq(operator))
+                .data(InstanceTaskService.DelegateDTO.class);
     }
 
     /**
@@ -110,7 +118,8 @@ public class InstanceTaskController {
     @PostMapping("/add-sign")
     public InstanceTaskService.AddSignDTO addSign(
             @RequestBody @Validated AddSignReq req, WebOperator operator) {
-        return instanceTaskService.addSign(req.toReq(), operator);
+        return instanceTaskService.process(req.toProcessReq(operator))
+                .data(InstanceTaskService.AddSignDTO.class);
     }
 
     /**
@@ -119,11 +128,12 @@ public class InstanceTaskController {
     @PostMapping("/cancel-sign")
     public InstanceTaskService.CancelSignDTO cancelSign(
             @RequestBody @Validated CancelSignReq req, WebOperator operator) {
-        return instanceTaskService.cancelSign(req.toReq(), operator);
+        return instanceTaskService.process(req.toProcessReq(operator))
+                .data(InstanceTaskService.CancelSignDTO.class);
     }
 
     /**
-     * HTTP 层请求体：字段命名对前端友好，toReq() 转成 Service 领域模型。
+     * HTTP 层请求体：字段命名对前端友好，toProcessReq() 转成动作请求。
      */
     @Data
     static class ApproveReq {
@@ -136,14 +146,12 @@ public class InstanceTaskController {
         /** 办理人节点修改的表单字段（字段编码 → 值），仅 EDIT / REQUIRED 字段生效 */
         Map<String, Object> formData;
 
-        public InstanceTaskService.ApproveReq toReq(WebOperator operator) {
-            return InstanceTaskService.ApproveReq.builder()
-                    .id(id)
-                    .action(action)
-                    .comment(comment)
-                    .formData(formData)
-                    .operator(operator)
-                    .build();
+        public InstanceTaskService.ProcessReq toProcessReq(WebOperator operator) {
+            Map<String, Object> params = new HashMap<>();
+            params.put("action", action == null ? null : action.name());
+            params.put("comment", comment);
+            params.put("formData", formData);
+            return processReq(InstanceTaskProcessor.Action.APPROVE, id, params, operator);
         }
     }
 
@@ -159,12 +167,11 @@ public class InstanceTaskController {
         /** 转交原因 */
         String comment;
 
-        public InstanceTaskService.TransferReq toReq() {
-            return InstanceTaskService.TransferReq.builder()
-                    .id(id)
-                    .targetUserId(targetUserId)
-                    .comment(comment)
-                    .build();
+        public InstanceTaskService.ProcessReq toProcessReq(WebOperator operator) {
+            Map<String, Object> params = new HashMap<>();
+            params.put("targetUserId", targetUserId);
+            params.put("comment", comment);
+            return processReq(InstanceTaskProcessor.Action.TRANSFER, id, params, operator);
         }
     }
 
@@ -180,12 +187,11 @@ public class InstanceTaskController {
         /** 委托说明 */
         String comment;
 
-        public InstanceTaskService.DelegateReq toReq() {
-            return InstanceTaskService.DelegateReq.builder()
-                    .id(id)
-                    .targetUserId(targetUserId)
-                    .comment(comment)
-                    .build();
+        public InstanceTaskService.ProcessReq toProcessReq(WebOperator operator) {
+            Map<String, Object> params = new HashMap<>();
+            params.put("targetUserId", targetUserId);
+            params.put("comment", comment);
+            return processReq(InstanceTaskProcessor.Action.DELEGATE, id, params, operator);
         }
     }
 
@@ -199,11 +205,10 @@ public class InstanceTaskController {
         /** 解除原因 */
         String comment;
 
-        public InstanceTaskService.UndelegateReq toReq() {
-            return InstanceTaskService.UndelegateReq.builder()
-                    .id(id)
-                    .comment(comment)
-                    .build();
+        public InstanceTaskService.ProcessReq toProcessReq(WebOperator operator) {
+            Map<String, Object> params = new HashMap<>();
+            params.put("comment", comment);
+            return processReq(InstanceTaskProcessor.Action.UNDELEGATE, id, params, operator);
         }
     }
 
@@ -221,13 +226,12 @@ public class InstanceTaskController {
         /** 加签说明 */
         String comment;
 
-        public InstanceTaskService.AddSignReq toReq() {
-            return InstanceTaskService.AddSignReq.builder()
-                    .id(id)
-                    .userIds(userIds)
-                    .type(type)
-                    .comment(comment)
-                    .build();
+        public InstanceTaskService.ProcessReq toProcessReq(WebOperator operator) {
+            Map<String, Object> params = new HashMap<>();
+            params.put("userIds", userIds);
+            params.put("type", type == null ? null : type.name());
+            params.put("comment", comment);
+            return processReq(InstanceTaskProcessor.Action.ADD_SIGN, id, params, operator);
         }
     }
 
@@ -243,12 +247,23 @@ public class InstanceTaskController {
         /** 撤回原因 */
         String comment;
 
-        public InstanceTaskService.CancelSignReq toReq() {
-            return InstanceTaskService.CancelSignReq.builder()
-                    .id(id)
-                    .userIds(userIds)
-                    .comment(comment)
-                    .build();
+        public InstanceTaskService.ProcessReq toProcessReq(WebOperator operator) {
+            Map<String, Object> params = new HashMap<>();
+            params.put("userIds", userIds);
+            params.put("comment", comment);
+            return processReq(InstanceTaskProcessor.Action.CANCEL_SIGN, id, params, operator);
         }
+    }
+
+    /** 组装动作请求：id 定位待办，其余业务字段放 params 由处理器自行解析。 */
+    private static InstanceTaskService.ProcessReq processReq(InstanceTaskProcessor.Action action,
+                                                             Long id, Map<String, Object> params,
+                                                             WebOperator operator) {
+        return InstanceTaskService.ProcessReq.builder()
+                .action(action)
+                .id(id)
+                .params(params)
+                .operator(operator)
+                .build();
     }
 }

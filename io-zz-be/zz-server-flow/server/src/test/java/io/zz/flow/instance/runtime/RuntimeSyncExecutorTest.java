@@ -1,11 +1,14 @@
 package io.zz.flow.instance.runtime;
 
 import io.zz.flow.instance.entity.Instance;
+import io.zz.flow.instance.processor.task.InstanceTaskProcessor;
 import io.zz.flow.instance.service.InstanceService;
 import io.zz.flow.instance.service.InstanceTaskService;
 import io.zz.support.common.web.WebOperator;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -32,7 +35,12 @@ class RuntimeSyncExecutorTest {
 
         assertFalse(finished);
         verify(instanceService).reconcileTasks(1L, WebOperator.SYS);
-        verify(taskService).applyTimeouts(1L, WebOperator.SYS);
+        ArgumentCaptor<InstanceTaskService.ProcessReq> timeoutReq =
+                ArgumentCaptor.forClass(InstanceTaskService.ProcessReq.class);
+        verify(taskService).process(timeoutReq.capture());
+        assertEquals(InstanceTaskProcessor.Action.TIMEOUT, timeoutReq.getValue().getAction());
+        assertEquals(Long.valueOf(1L), timeoutReq.getValue().getInstanceId());
+        assertEquals(WebOperator.SYS, timeoutReq.getValue().getOperator());
         verify(instanceService).syncTasks(1L, WebOperator.SYS);
         verify(instanceService).syncCcs(1L, WebOperator.SYS);
         verify(instanceService, never()).finish(any(), any(), any());

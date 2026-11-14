@@ -1,5 +1,6 @@
 package io.zz.flow.instance.runtime;
 
+import io.zz.flow.instance.dao.InstanceMapper;
 import io.zz.flow.instance.entity.Instance;
 import io.zz.flow.instance.service.InstanceService;
 import io.zz.support.common.isolation.DataIsolationContext;
@@ -32,8 +33,9 @@ class FlowableInstanceEventConsumerTest {
         FlowableInstanceEventListener listener = mock(FlowableInstanceEventListener.class);
         when(listener.drain()).thenReturn(List.of("p1"));
         InstanceService instanceService = mock(InstanceService.class);
+        InstanceMapper instanceMapper = mock(InstanceMapper.class);
         RuntimeSyncExecutor executor = mock(RuntimeSyncExecutor.class);
-        when(instanceService.tenantIdOfProcessInstance("p1")).thenReturn(9L);
+        when(instanceMapper.selectList(any())).thenReturn(List.of(tenantRow(9L)));
         when(instanceService.list(any(InstanceService.ListReq.class))).thenAnswer(invocation -> {
             // 同步前必须已切到实例所属租户
             assertEquals(9L, DataIsolationContext.getTenant().getTenantId());
@@ -45,9 +47,9 @@ class FlowableInstanceEventConsumerTest {
             return List.of(dto);
         });
 
-        new FlowableInstanceEventConsumer(listener, instanceService, executor).flush();
+        new FlowableInstanceEventConsumer(listener, instanceService, instanceMapper, executor).flush();
 
-        verify(instanceService, times(1)).tenantIdOfProcessInstance("p1");
+        verify(instanceMapper, times(1)).selectList(any());
         verify(executor, times(1)).sync(any(Instance.class));
         verify(instanceService).list(any(InstanceService.ListReq.class));
         assertNull(DataIsolationContext.getTenant());
@@ -58,8 +60,9 @@ class FlowableInstanceEventConsumerTest {
         FlowableInstanceEventListener listener = mock(FlowableInstanceEventListener.class);
         when(listener.drain()).thenReturn(List.of("p3"));
         InstanceService instanceService = mock(InstanceService.class);
+        InstanceMapper instanceMapper = mock(InstanceMapper.class);
         RuntimeSyncExecutor executor = mock(RuntimeSyncExecutor.class);
-        when(instanceService.tenantIdOfProcessInstance("p3")).thenReturn(9L);
+        when(instanceMapper.selectList(any())).thenReturn(List.of(tenantRow(9L)));
         when(instanceService.list(any(InstanceService.ListReq.class))).thenAnswer(invocation -> {
             InstanceService.InstanceDTO dto = new InstanceService.InstanceDTO();
             dto.setId(3L);
@@ -69,7 +72,7 @@ class FlowableInstanceEventConsumerTest {
             return List.of(dto);
         });
 
-        new FlowableInstanceEventConsumer(listener, instanceService, executor).flush();
+        new FlowableInstanceEventConsumer(listener, instanceService, instanceMapper, executor).flush();
 
         // 已终态：业务路径已收尾，不再重复同步
         verify(executor, never()).sync(any());
@@ -81,12 +84,14 @@ class FlowableInstanceEventConsumerTest {
         FlowableInstanceEventListener listener = mock(FlowableInstanceEventListener.class);
         when(listener.drain()).thenReturn(List.of("p2"));
         InstanceService instanceService = mock(InstanceService.class);
+        InstanceMapper instanceMapper = mock(InstanceMapper.class);
         RuntimeSyncExecutor executor = mock(RuntimeSyncExecutor.class);
-        when(instanceService.tenantIdOfProcessInstance("p2")).thenReturn(null);
+        when(instanceMapper.selectList(any())).thenReturn(List.of());
 
-        new FlowableInstanceEventConsumer(listener, instanceService, executor).flush();
+        new FlowableInstanceEventConsumer(listener, instanceService, instanceMapper, executor).flush();
 
         verify(executor, never()).sync(any());
+        verify(instanceService, never()).list(any(InstanceService.ListReq.class));
         assertNull(DataIsolationContext.getTenant());
     }
 
@@ -95,8 +100,10 @@ class FlowableInstanceEventConsumerTest {
         FlowableInstanceEventListener listener = mock(FlowableInstanceEventListener.class);
         when(listener.drain()).thenReturn(List.of("p1", "p2"));
         InstanceService instanceService = mock(InstanceService.class);
+        InstanceMapper instanceMapper = mock(InstanceMapper.class);
         RuntimeSyncExecutor executor = mock(RuntimeSyncExecutor.class);
-        when(instanceService.tenantIdOfProcessInstance(any())).thenReturn(9L, 10L);
+        when(instanceMapper.selectList(any()))
+                .thenReturn(List.of(tenantRow(9L)), List.of(tenantRow(10L)));
         when(instanceService.list(any(InstanceService.ListReq.class))).thenAnswer(invocation -> {
             long tenantId = DataIsolationContext.getTenant().getTenantId();
             InstanceService.InstanceDTO dto = new InstanceService.InstanceDTO();
@@ -106,9 +113,16 @@ class FlowableInstanceEventConsumerTest {
             return List.of(dto);
         });
 
-        new FlowableInstanceEventConsumer(listener, instanceService, executor).flush();
+        new FlowableInstanceEventConsumer(listener, instanceService, instanceMapper, executor).flush();
 
         verify(executor, times(2)).sync(any());
         assertNull(DataIsolationContext.getTenant());
+    }
+
+    /** 跨租户定位查询只带回 tenant_id 的行 */
+    private static Instance tenantRow(Long tenantId) {
+        Instance instance = new Instance();
+        instance.setTenantId(tenantId);
+        return instance;
     }
 }
