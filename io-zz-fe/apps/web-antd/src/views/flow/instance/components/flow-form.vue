@@ -5,8 +5,9 @@
  * - 编辑模式：渲染表单控件，暴露 validate()/getValues() 供父级提交；
  * - 只读模式：渲染为信息展示网格（详情页用），不渲染控件；
  * - 条目类型覆盖设计器白名单（input/textarea/number/amount/password/date/datetime/time/
- *   select/radio/checkbox/switch/rate/slider/cascader/user-picker/org-picker），
+ *   select/radio/checkbox/switch/rate/slider/cascader/region/map/user-picker/org-picker），
  *   divider 等非输入项跳过绑定，其余未知类型兜底为单行文本。
+ * - region 复用通用组件 RegionPicker（Cascader 级联）、map 复用通用组件 MapPicker（高德选点）。
  */
 import type { RuleObject } from 'ant-design-vue/es/form';
 
@@ -33,6 +34,9 @@ import {
 } from 'ant-design-vue';
 
 import { getOrgTreeApi, getUserPageApi } from '#/api';
+import MapPicker from '#/components/map-picker/MapPicker.vue';
+import RegionPicker from '#/components/region-picker/RegionPicker.vue';
+import type { MapPoint, RegionValue } from '#/components/region-picker/RegionPicker.vue';
 
 /** 下拉选项（统一 label/value 结构） */
 interface OptionItem {
@@ -221,6 +225,30 @@ function toRegExp(pattern: unknown): RegExp | undefined {
 function displayValue(item: FormItem, value: unknown): string {
   if (value === undefined || value === null || value === '') {
     return '-';
+  }
+  // 省市区：省/市/区(县)/镇 名称拼接
+  if (item.type === 'region') {
+    const region = value as RegionValue;
+    const parts = [
+      region.province,
+      region.city,
+      region.district,
+      region.town,
+    ].filter((part): part is string => !!part);
+    return parts.length ? parts.join(' / ') : '-';
+  }
+  // 地图：POI 名称/地址 + 经纬度
+  if (item.type === 'map') {
+    const point = value as MapPoint;
+    const label = point.poiName || point.address || '';
+    const coordinate =
+      point.longitude != null && point.latitude != null
+        ? `${point.longitude}, ${point.latitude}`
+        : '';
+    if (!label && !coordinate) {
+      return '-';
+    }
+    return [label, coordinate].filter(Boolean).join(' ');
   }
   if (Array.isArray(value)) {
     if (value.length === 0) {
@@ -487,6 +515,20 @@ defineExpose({ getEditableValues, getValues, validate });
         :disabled="fieldReadonly(item)"
         :options="optionsOf(item)"
         :placeholder="placeholderOf(item)"
+      />
+      <RegionPicker
+        v-else-if="item.type === 'region'"
+        v-model="model[item.code as string]"
+        class="w-full"
+        :disabled="fieldReadonly(item)"
+        :placeholder="placeholderOf(item)"
+        :with-town="propsOf(item).withTown ?? true"
+      />
+      <MapPicker
+        v-else-if="item.type === 'map'"
+        v-model="model[item.code as string]"
+        :disabled="fieldReadonly(item)"
+        :city="propsOf(item).city"
       />
       <Select
         v-else-if="item.type === 'user-picker'"

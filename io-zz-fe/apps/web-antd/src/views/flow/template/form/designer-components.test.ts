@@ -15,6 +15,16 @@ describe('designer-components（金额输入框）', () => {
     expect(formCreateAntd.component('amount')).toBeTruthy();
   });
 
+  it('注册省市区(region)与地图(map)通用组件到设计器与预览引擎', () => {
+    registerFlowFormDesignerComponents();
+    // 省市区选择器（复用通用组件 RegionPicker）
+    expect(FcDesigner.designerForm.component('region')).toBeTruthy();
+    expect(formCreateAntd.component('region')).toBeTruthy();
+    // 地图选择器（复用通用组件 MapPicker）
+    expect(FcDesigner.designerForm.component('map')).toBeTruthy();
+    expect(formCreateAntd.component('map')).toBeTruthy();
+  });
+
   it('重复注册保持幂等', () => {
     expect(() => registerFlowFormDesignerComponents()).not.toThrow();
   });

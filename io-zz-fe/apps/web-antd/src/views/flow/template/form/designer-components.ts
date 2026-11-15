@@ -7,6 +7,11 @@
  * - 保存后条目 type=amount，命中后端 FormItem.Type.AMOUNT 白名单；
  * - 发起流程/审批填写时由 views/flow/instance/components/flow-form.vue 渲染为金额控件；
  * - 条件分支配置按 wflow/form-interface.ts 的映射识别为数字字段。
+ *
+ * 省市区选择器（type=region，复用通用组件 RegionPicker）与地图选择器（type=map，复用通用组件
+ * MapPicker）同样在此注册：设计器画布（ElementPlus 引擎）与表单详情预览（Ant Design Vue 引擎）各注册
+ * 一份实现；渲染时命中后端 FormItem.Type.REGION / FormItem.Type.MAP 白名单；发起/审批填写时由
+ * views/flow/instance/components/flow-form.vue 渲染为对应通用组件。
  */
 import type { Component } from 'vue';
 
@@ -16,8 +21,15 @@ import { InputNumber } from 'ant-design-vue';
 import { ElInputNumber } from 'element-plus';
 import { defineComponent, h } from 'vue';
 
+import MapPicker from '#/components/map-picker/MapPicker.vue';
+import RegionPicker from '#/components/region-picker/RegionPicker.vue';
+
 /** 金额控件类型码（与后端 FormItem.Type.AMOUNT 取值保持一致） */
 const AMOUNT_TYPE = 'amount';
+/** 省市区选择器类型码（与后端 FormItem.Type.REGION 取值保持一致） */
+const REGION_TYPE = 'region';
+/** 地图选择器类型码（与后端 FormItem.Type.MAP 取值保持一致） */
+const MAP_TYPE = 'map';
 
 /** 生成设计器字段编码（风格与 form-create 内置 uniqueId 一致，避免与内置规则冲突） */
 let fieldSeq = 0;
@@ -121,5 +133,70 @@ export function registerFlowFormDesignerComponents(): void {
       };
     },
     validate: ['number'],
+  } as never);
+
+  // 设计器画布（ElementPlus 引擎）与表单详情预览（Ant Design Vue 引擎）均注册通用组件，
+  // RegionPicker / MapPicker 自带 v-model（modelValue / update:modelValue），两类引擎均兼容
+  FcDesigner.component(REGION_TYPE, RegionPicker);
+  formCreateAntd.component(REGION_TYPE, RegionPicker);
+  FcDesigner.component(MAP_TYPE, MapPicker);
+  formCreateAntd.component(MAP_TYPE, MapPicker);
+
+  // 左侧组件面板新增「省市区」（Cascader 级联，复用通用组件 RegionPicker）
+  FcDesigner.addDragRule({
+    event: ['change'],
+    icon: 'icon-cascader',
+    input: true,
+    label: '省市区',
+    menu: 'main',
+    name: REGION_TYPE,
+    props() {
+      return [
+        { field: 'disabled', title: '禁用', type: 'switch' },
+        { field: 'withTown', title: '含镇/街道', type: 'switch' },
+        { field: 'placeholder', title: '占位提示', type: 'input' },
+      ];
+    },
+    rule() {
+      return {
+        field: uniqueField(),
+        info: '',
+        props: {
+          disabled: false,
+          placeholder: '请选择省 / 市 / 区(县)',
+          withTown: true,
+        },
+        title: '省市区',
+        type: REGION_TYPE,
+        $required: false,
+      };
+    },
+  } as never);
+
+  // 左侧组件面板新增「地图」（高德选点，复用通用组件 MapPicker）
+  FcDesigner.addDragRule({
+    event: ['change'],
+    icon: 'icon-location',
+    input: true,
+    label: '地图',
+    menu: 'main',
+    name: MAP_TYPE,
+    props() {
+      return [
+        { field: 'disabled', title: '禁用', type: 'switch' },
+        { field: 'city', title: '默认搜索城市', type: 'input' },
+        { field: 'height', title: '弹窗地图高度(px)', type: 'inputNumber' },
+      ];
+    },
+    rule() {
+      return {
+        field: uniqueField(),
+        info: '',
+        props: { city: '全国', disabled: false, height: 560 },
+        title: '地图',
+        type: MAP_TYPE,
+        $required: false,
+      };
+    },
   } as never);
 }
