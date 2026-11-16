@@ -16,6 +16,7 @@
         <module>zz-server-flow</module>
         <module>zz-server-agent</module>
         <module>zz-server-ecs</module>
+        <module>zz-server-ticket</module>
         <module>zz-server-report</module>
     </modules>
 

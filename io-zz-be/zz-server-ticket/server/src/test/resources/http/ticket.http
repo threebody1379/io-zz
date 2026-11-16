@@ -1,0 +1,147 @@
+@host = http://localhost:8097
+
+### 字典（分类/优先级/状态/特性位）
+POST {{host}}/ticket/ticket/web-options
+Accept: application/json
+Content-Type: application/json
+
+{}
+
+### 分页
+POST {{host}}/ticket/ticket/page
+Accept: application/json
+Content-Type: application/json
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 列表
+POST {{host}}/ticket/ticket/list
+Accept: application/json
+Content-Type: application/json
+
+{
+  "limitSize": 200
+}
+
+### 详情
+POST {{host}}/ticket/ticket/detail
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": 1
+}
+
+### 新增
+POST {{host}}/ticket/ticket/upsert
+Accept: application/json
+Content-Type: application/json
+
+{
+  "code": "T20261115001",
+  "title": "无法登录后台",
+  "content": "点击登录无响应",
+  "category": "FAULT",
+  "priority": "HIGH",
+  "status": "PENDING",
+  "contact": "张三",
+  "phone": "13800000000"
+}
+
+### 更新
+POST {{host}}/ticket/ticket/upsert
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": 1,
+  "status": "PROCESSING",
+  "assigneeName": "李四"
+}
+
+### 统计（按状态分组统计数量）
+POST {{host}}/ticket/ticket/stat
+Accept: application/json
+Content-Type: application/json
+
+{
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "id", "distinct": true}
+    ],
+    "groupByFields": ["status"],
+    "limit": 200
+  }
+}
+
+### 提交结单审批（发起 flow 流程实例；仅 PROCESSING 且未挂接流程的工单）
+POST {{host}}/ticket/ticket/submit-approval
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": 1,
+  "templateId": 1
+}
+
+### 审批流进度（含审批任务流水）
+POST {{host}}/ticket/ticket/flow-progress
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": 1
+}
+
+### 同步审批状态（LOCAL 无 MQ 时的手动回写入口）
+POST {{host}}/ticket/ticket/sync-flow-status
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": 1
+}
+
+### 撤销审批（取消 flow 实例并恢复工单为 PROCESSING）
+POST {{host}}/ticket/ticket/cancel-approval
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": 1
+}
+
+### 分派到班组（待认领，assignee 为空）
+POST {{host}}/ticket/ticket/assign
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": 1,
+  "handleGroupId": 1,
+  "handleGroupName": "运维一组"
+}
+
+### 直接指派到人
+POST {{host}}/ticket/ticket/assign
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": 1,
+  "assigneeId": 2,
+  "assigneeName": "李四"
+}
+
+### 认领（班组成员认领，回填处理人）
+POST {{host}}/ticket/ticket/claim
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": 1
+}

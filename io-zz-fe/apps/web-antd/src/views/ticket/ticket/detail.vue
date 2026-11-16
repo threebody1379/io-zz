@@ -1,0 +1,323 @@
+<script setup lang="ts">
+import type { FlowInstanceResult, TicketDTO, WebOption } from '#/api';
+
+import { ref, watch } from 'vue';
+
+import { Button, Empty, InputNumber, message, Modal, Space, Spin, Tag } from 'ant-design-vue';
+
+import {
+  cancelTicketApprovalApi,
+  getTicketCategoryOptions,
+  getTicketDetailApi,
+  getTicketFlowProgressApi,
+  getTicketPriorityOptions,
+  getTicketStatusOptions,
+  submitTicketApprovalApi,
+  syncTicketFlowStatusApi,
+} from '#/api';
+import { formatDateTime } from '#/utils/time';
+
+const props = defineProps<{
+  id?: number;
+}>();
+
+const detailData = ref<null | TicketDTO>(null);
+const loading = ref(false);
+
+const categoryOptions = ref<WebOption[]>([]);
+const priorityOptions = ref<WebOption[]>([]);
+const statusOptions = ref<WebOption[]>([]);
+
+/** 关联的流程实例与审批任务流水 */
+const flowInstance = ref<null | FlowInstanceResult>(null);
+const flowLoading = ref(false);
+const submitOpen = ref(false);
+const templateId = ref<number>();
+const submitting = ref(false);
+
+function optText(options: WebOption[], code?: string) {
+  return options.find((item) => item.code === code)?.name ?? code ?? '-';
+}
+
+function statusColor(status?: string) {
+  if (status === 'RESOLVED') return 'success';
+  if (status === 'PROCESSING' || status === 'APPROVING') return 'processing';
+  return 'default';
+}
+
+function flowStatusColor(status?: string) {
+  if (status === 'APPROVED') return 'success';
+  if (status === 'RUNNING') return 'processing';
+  if (status === 'REJECTED') return 'error';
+  return 'default';
+}
+
+function taskStatusColor(status?: string) {
+  if (status === 'DONE') return 'success';
+  if (status === 'PENDING') return 'processing';
+  return 'default';
+}
+
+async function loadFlow(id: number) {
+  flowLoading.value = true;
+  try {
+    flowInstance.value = await getTicketFlowProgressApi(id);
+  } catch {
+    flowInstance.value = null;
+  } finally {
+    flowLoading.value = false;
+  }
+}
+
+watch(
+  () => props.id,
+  async (id) => {
+    if (id === undefined || !Number.isInteger(id) || id <= 0) {
+      detailData.value = null;
+      flowInstance.value = null;
+      return;
+    }
+    loading.value = true;
+    try {
+      detailData.value = await getTicketDetailApi(id);
+      if (detailData.value?.flowInstanceId) {
+        await loadFlow(id);
+      } else {
+        flowInstance.value = null;
+      }
+    } catch {
+      detailData.value = null;
+      message.error('详情加载失败');
+    } finally {
+      loading.value = false;
+    }
+  },
+  { immediate: true },
+);
+
+getTicketCategoryOptions().then((options) => {
+  categoryOptions.value = options;
+});
+getTicketPriorityOptions().then((options) => {
+  priorityOptions.value = options;
+});
+getTicketStatusOptions().then((options) => {
+  statusOptions.value = options;
+});
+
+async function onSubmitApproval() {
+  if (!props.id || !templateId.value) {
+    message.warning('请填写流程模板ID');
+    return;
+  }
+  submitting.value = true;
+  try {
+    const res = await submitTicketApprovalApi(props.id, { templateId: templateId.value });
+    detailData.value = res.ticket;
+    flowInstance.value = res.instance;
+    submitOpen.value = false;
+    templateId.value = undefined;
+    message.success('已提交审批');
+  } finally {
+    submitting.value = false;
+  }
+}
+
+async function onCancelApproval() {
+  if (!props.id) return;
+  try {
+    const res = await cancelTicketApprovalApi(props.id);
+    detailData.value = res.ticket;
+    flowInstance.value = null;
+    message.success('已撤销审批');
+  } catch {
+    /* 接口已提示 */
+  }
+}
+
+async function onSyncFlowStatus() {
+  if (!props.id) return;
+  try {
+    const res = await syncTicketFlowStatusApi(props.id);
+    detailData.value = res.ticket;
+    await loadFlow(props.id);
+    message.success('已同步审批状态');
+  } catch {
+    /* 接口已提示 */
+  }
+}
+</script>
+
+<template>
+  <Spin :spinning="loading">
+    <div v-if="detailData" class="mb-4 flex flex-wrap items-center gap-2">
+      <Button
+        v-if="detailData.status === 'PROCESSING' && !detailData.flowInstanceId"
+        size="small"
+        type="primary"
+        @click="submitOpen = true"
+      >
+        提交结单审批
+      </Button>
+      <Button v-if="detailData.flowInstanceId" size="small" @click="onSyncFlowStatus">
+        刷新审批状态
+      </Button>
+      <Button v-if="detailData.flowInstanceId" size="small" danger @click="onCancelApproval">
+        撤销审批
+      </Button>
+    </div>
+
+    <section v-if="detailData">
+      <div class="mb-3 flex items-center gap-2">
+        <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
+        <span class="text-sm font-semibold">工单信息</span>
+      </div>
+      <div class="grid grid-cols-2 gap-x-6 gap-y-4">
+        <div>
+          <div class="text-xs text-muted-foreground">工单编号</div>
+          <div class="mt-1 break-all text-sm">{{ detailData.code || '-' }}</div>
+        </div>
+        <div>
+          <div class="text-xs text-muted-foreground">标题</div>
+          <div class="mt-1 break-all text-sm">{{ detailData.title || '-' }}</div>
+        </div>
+        <div>
+          <div class="text-xs text-muted-foreground">分类</div>
+          <div class="mt-1 break-all text-sm">
+            {{ optText(categoryOptions, detailData.category) }}
+          </div>
+        </div>
+        <div>
+          <div class="text-xs text-muted-foreground">优先级</div>
+          <div class="mt-1 break-all text-sm">
+            {{ optText(priorityOptions, detailData.priority) }}
+          </div>
+        </div>
+        <div>
+          <div class="text-xs text-muted-foreground">状态</div>
+          <div class="mt-1">
+            <Tag :color="statusColor(detailData.status)">
+              {{ optText(statusOptions, detailData.status) }}
+            </Tag>
+          </div>
+        </div>
+        <div>
+          <div class="text-xs text-muted-foreground">处理人</div>
+          <div class="mt-1 break-all text-sm">{{ detailData.assigneeName || '-' }}</div>
+        </div>
+        <div>
+          <div class="text-xs text-muted-foreground">联系人</div>
+          <div class="mt-1 break-all text-sm">{{ detailData.contact || '-' }}</div>
+        </div>
+        <div>
+          <div class="text-xs text-muted-foreground">联系电话</div>
+          <div class="mt-1 break-all text-sm">{{ detailData.phone || '-' }}</div>
+        </div>
+        <div v-if="detailData.flowStatus" class="col-span-2">
+          <div class="text-xs text-muted-foreground">审批流</div>
+          <div class="mt-1">
+            <Tag :color="flowStatusColor(detailData.flowStatus)">
+              {{ detailData.flowStatus }}
+            </Tag>
+            <span class="ml-2 text-xs text-muted-foreground">
+              流程实例 #{{ detailData.flowInstanceId }}
+            </span>
+          </div>
+        </div>
+        <div class="col-span-2">
+          <div class="text-xs text-muted-foreground">内容/描述</div>
+          <div class="mt-1 break-all text-sm">{{ detailData.content || '-' }}</div>
+        </div>
+      </div>
+    </section>
+
+    <div v-if="detailData" class="my-5 border-t border-dashed border-border"></div>
+
+    <section v-if="detailData">
+      <div class="mb-3 flex items-center gap-2">
+        <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
+        <span class="text-sm font-semibold">审批流进度</span>
+      </div>
+      <Spin :spinning="flowLoading">
+        <Empty v-if="!flowInstance" description="未关联审批流" />
+        <div v-else class="space-y-3">
+          <div class="flex items-center gap-2 text-sm">
+            <span>流程状态：</span>
+            <Tag :color="flowStatusColor(flowInstance.status)">{{ flowInstance.status }}</Tag>
+            <span class="text-xs text-muted-foreground">
+              {{ flowInstance.templateName || flowInstance.templateCode }}
+            </span>
+          </div>
+          <div
+            v-for="(task, idx) in flowInstance.tasks || []"
+            :key="task.id ?? idx"
+            class="rounded border border-border p-3"
+          >
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-medium">{{ task.nodeName || '-' }}</span>
+              <Space size="small">
+                <Tag :color="taskStatusColor(task.status)">{{ task.status }}</Tag>
+                <Tag v-if="task.action" :color="task.action === 'APPROVED' ? 'success' : 'error'">
+                  {{ task.action === 'APPROVED' ? '同意' : '驳回' }}
+                </Tag>
+              </Space>
+            </div>
+            <div class="mt-1 text-xs text-muted-foreground">
+              审批人：{{ task.assigneeName || '公共待办' }}
+            </div>
+            <div v-if="task.comment" class="mt-1 break-all text-sm">意见：{{ task.comment }}</div>
+            <div class="mt-1 text-xs text-muted-foreground">
+              办理时间：{{ formatDateTime(task.dealTime) }}
+            </div>
+          </div>
+        </div>
+      </Spin>
+    </section>
+
+    <div v-if="detailData" class="my-5 border-t border-dashed border-border"></div>
+
+    <section v-if="detailData">
+      <div class="mb-3 flex items-center gap-2">
+        <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
+        <span class="text-sm font-semibold">系统信息</span>
+      </div>
+      <div class="grid grid-cols-2 gap-x-6 gap-y-4">
+        <div>
+          <div class="text-xs text-muted-foreground">创建人</div>
+          <div class="mt-1 break-all text-sm">{{ detailData.creator || '-' }}</div>
+        </div>
+        <div>
+          <div class="text-xs text-muted-foreground">创建时间</div>
+          <div class="mt-1 break-all text-sm">{{ formatDateTime(detailData.createTime) }}</div>
+        </div>
+        <div>
+          <div class="text-xs text-muted-foreground">修改人</div>
+          <div class="mt-1 break-all text-sm">{{ detailData.modifier || '-' }}</div>
+        </div>
+        <div>
+          <div class="text-xs text-muted-foreground">修改时间</div>
+          <div class="mt-1 break-all text-sm">{{ formatDateTime(detailData.modifyTime) }}</div>
+        </div>
+      </div>
+    </section>
+
+    <Modal
+      v-model:open="submitOpen"
+      title="提交结单审批"
+      :confirm-loading="submitting"
+      @ok="onSubmitApproval"
+    >
+      <div class="py-2">
+        <div class="mb-2 text-xs text-muted-foreground">
+          填写流程模板ID（一般由工单分类/类型配置；本地调试可填已发布模板的ID）。
+        </div>
+        <InputNumber
+          v-model:value="templateId"
+          class="w-full"
+          :min="1"
+          placeholder="流程模板ID"
+        />
+      </div>
+    </Modal>
+  </Spin>
+</template>

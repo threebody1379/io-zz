@@ -1,0 +1,333 @@
+<script setup lang="ts">
+import type { TableColumnsType } from 'ant-design-vue';
+
+import type { WebOption, TicketDTO, TicketPageQuery } from '#/api';
+
+import { onMounted, reactive, ref } from 'vue';
+
+import { Page } from '@vben/common-ui';
+
+import {
+  Button,
+  Drawer,
+  Form,
+  Input,
+  message,
+  Select,
+  Space,
+  Table,
+  Tag,
+} from 'ant-design-vue';
+
+import {
+  claimTicketApi,
+  getTicketCategoryOptions,
+  getTicketPageApi,
+  getTicketPriorityOptions,
+  getTicketStatusOptions,
+} from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
+import { formatDateTime } from '#/utils/time';
+
+import TicketDetail from './detail.vue';
+import TicketUpsert from './upsert.vue';
+
+/** 查询表单 */
+const queryForm = reactive<{
+  code?: string;
+  title?: string;
+  category?: string;
+  priority?: string;
+  status?: string;
+}>({
+  code: undefined,
+  title: undefined,
+  category: undefined,
+  priority: undefined,
+  status: undefined,
+});
+
+/** 分页状态（手动维护） */
+const pager = reactive({ current: 1, pageSize: 10 });
+
+const loading = ref(false);
+const records = ref<TicketDTO[]>([]);
+const total = ref(0);
+
+/** 字典选项 */
+const categoryOptions = ref<WebOption[]>([]);
+const priorityOptions = ref<WebOption[]>([]);
+const statusOptions = ref<WebOption[]>([]);
+
+/** 详情抽屉 */
+const detailOpen = ref(false);
+const detailId = ref<number>();
+
+/** 新增/修改抽屉 */
+const upsertOpen = ref(false);
+const upsertId = ref<number>();
+const upsertRef = ref<InstanceType<typeof TicketUpsert>>();
+
+/** 列表列定义 */
+const columns: TableColumnsType = [
+  { dataIndex: 'code', key: 'code', title: '工单编号', width: 140 },
+  { dataIndex: 'title', key: 'title', title: '标题', minWidth: 160 },
+  { dataIndex: 'category', key: 'category', title: '分类', width: 100 },
+  { dataIndex: 'priority', key: 'priority', title: '优先级', width: 100 },
+  { dataIndex: 'status', key: 'status', title: '状态', width: 100 },
+  { dataIndex: 'handleGroupName', key: 'handleGroupName', title: '处理班组', width: 110 },
+  { dataIndex: 'assigneeName', key: 'assigneeName', title: '处理人', width: 110 },
+  { dataIndex: 'creator', key: 'creator', title: '创建人', width: 110 },
+  { dataIndex: 'createTime', key: 'createTime', title: '创建时间', width: 180 },
+  { dataIndex: 'modifyTime', key: 'modifyTime', title: '修改时间', width: 180 },
+  { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 140 },
+];
+
+function optText(options: WebOption[], code?: string) {
+  return options.find((item) => item.code === code)?.name ?? code ?? '-';
+}
+
+function statusColor(status?: string) {
+  if (status === 'RESOLVED') return 'success';
+  if (status === 'PROCESSING' || status === 'APPROVING') return 'processing';
+  return 'default';
+}
+
+/** 认领：派到班组且未指派处理人时可认领 */
+async function handleClaim(row: TicketDTO) {
+  if (!row.id) return;
+  try {
+    await claimTicketApi(row.id);
+    message.success('认领成功');
+    loadData();
+  } catch {
+    /* 接口已提示 */
+  }
+}
+
+/** 加载列表（只传有值字段） */
+async function loadData() {
+  loading.value = true;
+  try {
+    const { code, title, category, priority, status } = queryForm;
+    const params: TicketPageQuery = { page: pager.current, pageSize: pager.pageSize };
+    if (code) params.code = code;
+    if (title) params.title = title;
+    if (category) params.category = category;
+    if (priority) params.priority = priority;
+    if (status) params.status = status;
+    const pageData = await getTicketPageApi(params);
+    records.value = pageData.records ?? [];
+    total.value = pageData.total ?? 0;
+  } finally {
+    loading.value = false;
+  }
+}
+
+function handleSearch() {
+  pager.current = 1;
+  loadData();
+}
+
+function handleReset() {
+  queryForm.code = undefined;
+  queryForm.title = undefined;
+  queryForm.category = undefined;
+  queryForm.priority = undefined;
+  queryForm.status = undefined;
+  handleSearch();
+}
+
+function handleTableChange(pagination: { current?: number; pageSize?: number }) {
+  pager.current = pagination.current ?? 1;
+  pager.pageSize = pagination.pageSize ?? 10;
+  loadData();
+}
+
+function openDetail(row: TicketDTO) {
+  detailId.value = row.id;
+  detailOpen.value = true;
+}
+
+function openCreate() {
+  upsertId.value = undefined;
+  upsertOpen.value = true;
+}
+
+function openEdit(row: TicketDTO) {
+  upsertId.value = row.id;
+  upsertOpen.value = true;
+}
+
+/** 从详情发起修改 */
+function goEditFromDetail() {
+  const id = detailId.value;
+  if (id === undefined) return;
+  detailOpen.value = false;
+  upsertId.value = id;
+  upsertOpen.value = true;
+}
+
+/** 底栏保存：校验与提交由表单组件内部完成 */
+async function handleUpsertSave() {
+  await upsertRef.value?.submit();
+}
+
+function handleUpsertSuccess() {
+  upsertOpen.value = false;
+  loadData();
+}
+
+onMounted(() => {
+  loadData();
+  getTicketCategoryOptions().then((options) => {
+    categoryOptions.value = options;
+  });
+  getTicketPriorityOptions().then((options) => {
+    priorityOptions.value = options;
+  });
+  getTicketStatusOptions().then((options) => {
+    statusOptions.value = options;
+  });
+});
+</script>
+
+<template>
+  <Page>
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <template #tip>
+        <span class="text-xs text-muted-foreground">工单系统：建单、流转与统计</span>
+      </template>
+      <Form.Item label="工单编号" name="code">
+        <Input
+          v-model:value="queryForm.code"
+          allow-clear
+          class="w-48"
+          placeholder="请输入工单编号"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="标题" name="title">
+        <Input
+          v-model:value="queryForm.title"
+          allow-clear
+          class="w-48"
+          placeholder="请输入标题"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="分类" name="category">
+        <Select
+          v-model:value="queryForm.category"
+          allow-clear
+          class="w-36"
+          placeholder="请选择分类"
+          :options="categoryOptions.map((item) => ({ label: item.name, value: item.code }))"
+        />
+      </Form.Item>
+      <Form.Item label="优先级" name="priority">
+        <Select
+          v-model:value="queryForm.priority"
+          allow-clear
+          class="w-36"
+          placeholder="请选择优先级"
+          :options="priorityOptions.map((item) => ({ label: item.name, value: item.code }))"
+        />
+      </Form.Item>
+      <Form.Item label="状态" name="status">
+        <Select
+          v-model:value="queryForm.status"
+          allow-clear
+          class="w-36"
+          placeholder="请选择状态"
+          :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
+        />
+      </Form.Item>
+    </QueryCard>
+
+    <TableCard>
+      <template #actions>
+        <Button type="primary" @click="openCreate">新增工单</Button>
+      </template>
+
+      <Table
+        :columns="columns"
+        :data-source="records"
+        :loading="loading"
+        :pagination="{
+          current: pager.current,
+          pageSize: pager.pageSize,
+          showSizeChanger: true,
+          showTotal: (t: number) => `共 ${t} 条`,
+          total,
+        }"
+        row-key="id"
+        @change="handleTableChange"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'category'">
+            {{ optText(categoryOptions, (record as TicketDTO).category) }}
+          </template>
+          <template v-if="column.key === 'priority'">
+            {{ optText(priorityOptions, (record as TicketDTO).priority) }}
+          </template>
+          <template v-if="column.key === 'status'">
+            <Tag :color="statusColor((record as TicketDTO).status)">
+              {{ optText(statusOptions, (record as TicketDTO).status) }}
+            </Tag>
+          </template>
+          <template v-if="column.key === 'createTime'">
+            {{ formatDateTime((record as TicketDTO).createTime) }}
+          </template>
+          <template v-if="column.key === 'modifyTime'">
+            {{ formatDateTime((record as TicketDTO).modifyTime) }}
+          </template>
+          <template v-if="column.key === 'operation'">
+            <Space>
+              <Button size="small" type="link" @click="openDetail(record as TicketDTO)">详情</Button>
+              <Button size="small" type="link" @click="openEdit(record as TicketDTO)">修改</Button>
+              <Button
+                v-if="
+                  (record as TicketDTO).status === 'PENDING' &&
+                  (record as TicketDTO).handleGroupId &&
+                  !(record as TicketDTO).assigneeId
+                "
+                size="small"
+                type="link"
+                @click="handleClaim(record as TicketDTO)"
+              >
+                认领
+              </Button>
+            </Space>
+          </template>
+        </template>
+      </Table>
+    </TableCard>
+
+    <Drawer v-model:open="detailOpen" placement="right" title="工单详情" width="560px">
+      <TicketDetail :id="detailId" />
+      <template #footer>
+        <Space>
+          <Button @click="detailOpen = false">关闭</Button>
+          <Button type="primary" @click="goEditFromDetail">修改</Button>
+        </Space>
+      </template>
+    </Drawer>
+
+    <Drawer
+      v-model:open="upsertOpen"
+      placement="right"
+      :title="upsertId === undefined ? '新增工单' : '修改工单'"
+      width="520px"
+    >
+      <TicketUpsert v-if="upsertOpen" ref="upsertRef" :id="upsertId" @success="handleUpsertSuccess" />
+      <template #footer>
+        <Space class="flex w-full justify-end">
+          <Button @click="upsertOpen = false">取消</Button>
+          <Button type="primary" @click="handleUpsertSave">保存</Button>
+        </Space>
+      </template>
+    </Drawer>
+  </Page>
+</template>

@@ -36,7 +36,7 @@
 
 ```
 zz/
-├── io-zz-be/        # 后端：Spring Boot 多模块（网关 / 用户中心 / 基础设施 / 智能体）
+├── io-zz-be/        # 后端：Spring Boot 多模块（网关 / 用户中心 / 基础设施 / 智能体 / 工单系统）
 ├── io-zz-fe/        # 前端：Vben Admin 5 monorepo（核心应用 apps/web-antd）
 └── agent.md         # 项目导航（AI 编程工具入口）
 ```

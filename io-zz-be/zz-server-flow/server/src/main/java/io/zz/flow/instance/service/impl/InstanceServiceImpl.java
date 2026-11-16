@@ -10,6 +10,8 @@ import io.zz.flow.instance.entity.Instance;
 import io.zz.flow.instance.entity.InstanceTask;
 import io.zz.flow.instance.event.inner.FlowEventCode;
 import io.zz.flow.instance.event.inner.payload.InstanceUpsertedPayload;
+import io.zz.flow.instance.event.outer.TicketFlowEventCode;
+import io.zz.flow.instance.event.outer.payload.FlowInstanceFinishedPayload;
 import io.zz.flow.instance.processor.instance.InstanceProcessor;
 import io.zz.flow.instance.runtime.InstanceCcSynchronizer;
 import io.zz.flow.instance.runtime.InstanceTaskSynchronizer;
@@ -123,6 +125,13 @@ public class InstanceServiceImpl extends ServiceImpl<InstanceMapper, Instance> i
                     InstanceUpsertedPayload.builder()
                             .newValue(newValue)
                             .oldValue(exist)
+                            .build());
+            // 对外通知：流程实例终态（APPROVED/REJECTED/CANCELLED）广播给订阅方（如 ticket-server），
+            // 由其回写业务单据状态。LOCAL 模式不跨 JVM，仅作占位；MQ 模式才真正投递。
+            eventProducer.send(TicketFlowEventCode.FLOW_INSTANCE_FINISHED,
+                    FlowInstanceFinishedPayload.builder()
+                            .instanceId(instanceId)
+                            .status(status.name())
                             .build());
         }
     }

@@ -67,6 +67,7 @@ module_main() {
     flow)    echo "io.zz.flow.IoFlowApplication" ;;
     agent)   echo "io.zz.agent.IoAgentApplication" ;;
     ecs)     echo "io.zz.ecs.IoEcsApplication" ;;
+    ticket)  echo "io.zz.ticket.IoTicketApplication" ;;
     report)  echo "io.zz.report.IoReportApplication" ;;
     gateway) echo "io.zz.gateway.IoGatewayApplication" ;;
     *)       echo "" ;;

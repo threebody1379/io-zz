@@ -17,5 +17,8 @@ export * from './ecs';
 
 // 报表业务域模块（与 /report/** 页面一一对应，对接 report-server /api/report）
 export * from './report';
+
+// 工单系统模块（与 /ticket/** 页面一一对应，对接 ticket-server /api/ticket）
+export * from './ticket';
 // 报表对外分享（对接 report-server /share/**，含免登录公开端点）
 export * from './report/share';

@@ -111,6 +111,9 @@ export default defineConfig(async () => {
 
           // 对接本地 report-server 后端（报表业务域，前缀 /api/report）
           '/api/report': createServerProxy('/api/report', 'http://localhost:8096'),
+
+          // 对接本地 ticket-server 后端（工单系统业务域，前缀 /api/ticket）
+          '/api/ticket': createServerProxy('/api/ticket', 'http://localhost:8097'),
         },
       },
     },
