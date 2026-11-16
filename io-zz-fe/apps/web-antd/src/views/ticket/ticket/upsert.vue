@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { RuleObject } from 'ant-design-vue/es/form';
 
-import type { TicketGroupDTO, WebOption } from '#/api';
+import type { WebOption, WorkGroupDTO } from '#/api';
 
 import { reactive, ref, watch } from 'vue';
 
@@ -10,9 +10,9 @@ import { Alert, Form, Input, message, Select, Spin } from 'ant-design-vue';
 import {
   getTicketCategoryOptions,
   getTicketDetailApi,
-  getTicketGroupListApi,
   getTicketPriorityOptions,
   getTicketStatusOptions,
+  getWorkGroupListApi,
   upsertTicketApi,
 } from '#/api';
 
@@ -39,7 +39,7 @@ const editForm = reactive<{
   priority?: string;
   status?: string;
   assigneeName?: string;
-  handleGroupId?: number;
+  handleWorkGroupId?: number;
   contact?: string;
   phone?: string;
 }>({
@@ -50,7 +50,7 @@ const editForm = reactive<{
   priority: 'NORMAL',
   status: 'PENDING',
   assigneeName: '',
-  handleGroupId: undefined,
+  handleWorkGroupId: undefined,
   contact: '',
   phone: '',
 });
@@ -75,7 +75,7 @@ function resetForm() {
   editForm.priority = 'NORMAL';
   editForm.status = 'PENDING';
   editForm.assigneeName = '';
-  editForm.handleGroupId = undefined;
+  editForm.handleWorkGroupId = undefined;
   editForm.contact = '';
   editForm.phone = '';
 }
@@ -97,7 +97,7 @@ watch(
       editForm.priority = detail.priority ?? 'NORMAL';
       editForm.status = detail.status ?? 'PENDING';
       editForm.assigneeName = detail.assigneeName;
-      editForm.handleGroupId = detail.handleGroupId;
+      editForm.handleWorkGroupId = detail.handleWorkGroupId;
       editForm.contact = detail.contact;
       editForm.phone = detail.phone;
     } catch {
@@ -119,8 +119,8 @@ getTicketStatusOptions().then((options) => {
   statusOptions.value = options;
 });
 
-const groupOptions = ref<TicketGroupDTO[]>([]);
-getTicketGroupListApi({ status: 'ENABLE' })
+const groupOptions = ref<WorkGroupDTO[]>([]);
+getWorkGroupListApi({ status: 'ENABLE' })
   .then((list) => {
     groupOptions.value = list;
   })
@@ -150,8 +150,8 @@ async function submit(): Promise<boolean> {
       priority: editForm.priority as string,
       status: editForm.status as string,
       assigneeName: editForm.assigneeName,
-      handleGroupId: editForm.handleGroupId,
-      handleGroupName: groupOptions.value.find((g) => g.id === editForm.handleGroupId)?.name,
+      handleWorkGroupId: editForm.handleWorkGroupId,
+      handleWorkGroupName: groupOptions.value.find((g) => g.id === editForm.handleWorkGroupId)?.name,
       contact: editForm.contact,
       phone: editForm.phone,
     });
@@ -222,11 +222,11 @@ defineExpose({ saving, submit });
           :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
         />
       </Form.Item>
-      <Form.Item label="处理班组" name="handleGroupId">
+      <Form.Item label="处理工作组" name="handleWorkGroupId">
         <Select
-          v-model:value="editForm.handleGroupId"
+          v-model:value="editForm.handleWorkGroupId"
           allow-clear
-          placeholder="请选择处理班组（可留空直接指派处理人）"
+          placeholder="请选择处理工作组（可留空直接指派处理人）"
           :options="groupOptions.filter((g) => typeof g.id === 'number').map((g) => ({ label: g.name, value: g.id as number }))"
         />
       </Form.Item>

@@ -277,7 +277,7 @@ agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新
 
 - 前端封装位置：`apps/web-antd/src/api/flow/`（category / form / template / **work-group** / **instance** / **instance-task**）。
 - 页面位置：`apps/web-antd/src/views/flow/`：
-  - `template/`：流程分类（category）、表单管理（form，含表单设计器）、工作组（group，审批人分组）、流程定义（template，含简易流程设计器）；
+  - `template/`：流程分类（category）、表单管理（form，含表单设计器）、工作组（group，审批人分组，同时供工单派单/认领使用）、流程定义（template，含简易流程设计器）；
   - `instance/start/`：发起流程（OA 协同办公式布局：左侧全量流程分类菜单 + 右侧已发布流程宫格，「最近使用」按当前用户最近发起的实例排序；点击流程 → 抽屉填申请标题 + 动态表单 → 提交启动 Flowable 实例）；
   - `instance/mine/`：我的申请（列表 + 详情抽屉，支持撤销）；
   - `instance/task/`：待办审批 / 已办（Tabs 切换，详情抽屉内同意 / 驳回）；

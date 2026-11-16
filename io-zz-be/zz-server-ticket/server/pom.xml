@@ -40,10 +40,17 @@
             <version>${revision}</version>
         </dependency>
 
-        <!-- 跨服务调用 flow-server（复用 Flowable 流程引擎发起/查询审批流） -->
+        <!-- 跨服务调用 flow-server（复用 Flowable 流程引擎发起/查询审批流、工作组） -->
         <dependency>
             <groupId>io.zz</groupId>
             <artifactId>zz-flow-api</artifactId>
+            <version>${revision}</version>
+        </dependency>
+
+        <!-- 跨服务调用 infra-server（SLA 超时提醒 / 升级走统一消息中心） -->
+        <dependency>
+            <groupId>io.zz</groupId>
+            <artifactId>zz-infra-api</artifactId>
             <version>${revision}</version>
         </dependency>
 

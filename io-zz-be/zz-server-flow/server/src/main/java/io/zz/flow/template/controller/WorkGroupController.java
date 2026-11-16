@@ -27,6 +27,7 @@ import java.util.Set;
  * <p>
  * 工作组是流程设计器「审批人规则 = 工作组」的数据来源：/list?status=ENABLE 供设计器选择，
  * upsert 时成员为全量覆盖；运行期由 WflowAssigneeExpression 展开为候选审批人。
+ * /member-user-ids 为对外契约（见 flow api 模块 WorkGroupApi），供 ticket 等服务校验组成员。
  */
 @RestController
 @RequestMapping("/work-group")
@@ -61,6 +62,12 @@ public class WorkGroupController {
         return workGroupService.list(req);
     }
 
+    /** 按组ID批量取启用组成员，供 ticket 等服务通过 WorkGroupApi 校验认领权限 */
+    @PostMapping("/member-user-ids")
+    public List<Long> memberUserIds(@RequestBody MemberUserIdsReq req) {
+        return workGroupService.memberUserIds(req.getGroupIds());
+    }
+
     @PostMapping("/detail")
     public WorkGroupService.WorkGroupDTO detail(@RequestBody WorkGroupService.ListReq req) {
         Zssert.checkNonNull(req.getId(), "ID不能为空");
@@ -77,6 +84,11 @@ public class WorkGroupController {
     @PostMapping("/stat")
     public List<Map<String, Object>> stat(@RequestBody WorkGroupService.StatReq req) {
         return workGroupService.stat(req);
+    }
+
+    @Data
+    static class MemberUserIdsReq {
+        Set<Long> groupIds;
     }
 
     /**

@@ -58,6 +58,14 @@ function taskStatusColor(status?: string) {
   return 'default';
 }
 
+function slaLevelColor(level?: string) {
+  if (level === 'BREACH' || level === 'MISSED') return 'error';
+  if (level === 'URGENT') return 'warning';
+  if (level === 'WARN') return 'orange';
+  if (level === 'MET') return 'success';
+  return 'default';
+}
+
 async function loadFlow(id: number) {
   flowLoading.value = true;
   try {
@@ -227,6 +235,40 @@ async function onSyncFlowStatus() {
         <div class="col-span-2">
           <div class="text-xs text-muted-foreground">内容/描述</div>
           <div class="mt-1 break-all text-sm">{{ detailData.content || '-' }}</div>
+        </div>
+      </div>
+    </section>
+
+    <section v-if="detailData" class="mt-5">
+      <div class="mb-3 flex items-center gap-2">
+        <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
+        <span class="text-sm font-semibold">SLA 服务质量</span>
+      </div>
+      <div class="grid grid-cols-2 gap-x-6 gap-y-4">
+        <div>
+          <div class="text-xs text-muted-foreground">SLA 等级</div>
+          <div class="mt-1">
+            <Tag v-if="detailData.slaLevel" :color="slaLevelColor(detailData.slaLevel)">
+              {{ detailData.slaLevel }}
+            </Tag>
+            <span v-else class="text-sm">未配置</span>
+          </div>
+        </div>
+        <div>
+          <div class="text-xs text-muted-foreground">首次响应截止</div>
+          <div class="mt-1 break-all text-sm">{{ formatDateTime(detailData.respondDeadline) }}</div>
+        </div>
+        <div>
+          <div class="text-xs text-muted-foreground">首次响应</div>
+          <div class="mt-1 break-all text-sm">{{ formatDateTime(detailData.respondTime) }}</div>
+        </div>
+        <div>
+          <div class="text-xs text-muted-foreground">解决截止</div>
+          <div class="mt-1 break-all text-sm">{{ formatDateTime(detailData.resolveDeadline) }}</div>
+        </div>
+        <div>
+          <div class="text-xs text-muted-foreground">解决时间</div>
+          <div class="mt-1 break-all text-sm">{{ formatDateTime(detailData.resolveTime) }}</div>
         </div>
       </div>
     </section>

@@ -41,7 +41,11 @@ public class TicketController {
         List<WebOption> categories = Arrays.stream(Ticket.Category.values())
                 .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build())
                 .toList();
-        return Map.of("features", features, "priorities", priorities, "statuses", statuses, "categories", categories);
+        List<WebOption> slaLevels = Arrays.stream(Ticket.SlaLevel.values())
+                .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build())
+                .toList();
+        return Map.of("features", features, "priorities", priorities, "statuses", statuses,
+                "categories", categories, "slaLevels", slaLevels);
     }
 
     @PostMapping("/page")
@@ -85,8 +89,8 @@ public class TicketController {
         Ticket.Status status;
         Long assigneeId;
         String assigneeName;
-        Long handleGroupId;
-        String handleGroupName;
+        Long handleWorkGroupId;
+        String handleWorkGroupName;
         String contact;
         String phone;
         Set<Ticket.Feature> enabledFeatures;
@@ -104,8 +108,8 @@ public class TicketController {
                             .status(status)
                             .assigneeId(assigneeId)
                             .assigneeName(assigneeName)
-                            .handleGroupId(handleGroupId)
-                            .handleGroupName(handleGroupName)
+                            .handleWorkGroupId(handleWorkGroupId)
+                            .handleWorkGroupName(handleWorkGroupName)
                             .contact(contact)
                             .phone(phone)
                             .build())
@@ -157,16 +161,16 @@ public class TicketController {
         Long id;
         Long assigneeId;
         String assigneeName;
-        Long handleGroupId;
-        String handleGroupName;
+        Long handleWorkGroupId;
+        String handleWorkGroupName;
 
         public TicketService.AssignReq toReq(WebOperator operator) {
             return TicketService.AssignReq.builder()
                     .id(id)
                     .assigneeId(assigneeId)
                     .assigneeName(assigneeName)
-                    .handleGroupId(handleGroupId)
-                    .handleGroupName(handleGroupName)
+                    .handleWorkGroupId(handleWorkGroupId)
+                    .handleWorkGroupName(handleWorkGroupName)
                     .operator(operator)
                     .build();
         }

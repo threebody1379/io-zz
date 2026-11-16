@@ -115,15 +115,15 @@ Content-Type: application/json
   "id": 1
 }
 
-### 分派到班组（待认领，assignee 为空）
+### 分派到工作组（待认领，assignee 为空；组ID来自 /flow/work-group/list）
 POST {{host}}/ticket/ticket/assign
 Accept: application/json
 Content-Type: application/json
 
 {
   "id": 1,
-  "handleGroupId": 1,
-  "handleGroupName": "运维一组"
+  "handleWorkGroupId": 1,
+  "handleWorkGroupName": "运维一组"
 }
 
 ### 直接指派到人
@@ -137,11 +137,33 @@ Content-Type: application/json
   "assigneeName": "李四"
 }
 
-### 认领（班组成员认领，回填处理人）
+### 认领（启用工作组成员认领，回填处理人）
 POST {{host}}/ticket/ticket/claim
 Accept: application/json
 Content-Type: application/json
 
 {
   "id": 1
+}
+
+### SLA 配置列表
+POST {{host}}/ticket/sla-config/list
+Accept: application/json
+Content-Type: application/json
+
+{}
+
+### 新增/修改 SLA 配置（category/priority 留空为兜底；默认已按优先级插入 4 条 + 1 条全默认）
+POST {{host}}/ticket/sla-config/upsert
+Accept: application/json
+Content-Type: application/json
+
+{
+  "category": "FAULT",
+  "priority": "URGENT",
+  "responseMinutes": 30,
+  "resolveMinutes": 240,
+  "warnPercent": 70,
+  "escalatePercent": 90,
+  "status": "ENABLE"
 }

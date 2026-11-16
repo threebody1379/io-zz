@@ -24,6 +24,7 @@ import {
   getTicketCategoryOptions,
   getTicketPageApi,
   getTicketPriorityOptions,
+  getTicketSlaLevelOptions,
   getTicketStatusOptions,
 } from '#/api';
 import QueryCard from '#/components/list-page/QueryCard.vue';
@@ -40,12 +41,14 @@ const queryForm = reactive<{
   category?: string;
   priority?: string;
   status?: string;
+  slaLevel?: string;
 }>({
   code: undefined,
   title: undefined,
   category: undefined,
   priority: undefined,
   status: undefined,
+  slaLevel: undefined,
 });
 
 /** 分页状态（手动维护） */
@@ -59,6 +62,7 @@ const total = ref(0);
 const categoryOptions = ref<WebOption[]>([]);
 const priorityOptions = ref<WebOption[]>([]);
 const statusOptions = ref<WebOption[]>([]);
+const slaLevelOptions = ref<WebOption[]>([]);
 
 /** 详情抽屉 */
 const detailOpen = ref(false);
@@ -76,7 +80,9 @@ const columns: TableColumnsType = [
   { dataIndex: 'category', key: 'category', title: '分类', width: 100 },
   { dataIndex: 'priority', key: 'priority', title: '优先级', width: 100 },
   { dataIndex: 'status', key: 'status', title: '状态', width: 100 },
-  { dataIndex: 'handleGroupName', key: 'handleGroupName', title: '处理班组', width: 110 },
+  { dataIndex: 'slaLevel', key: 'slaLevel', title: 'SLA', width: 90 },
+  { dataIndex: 'resolveDeadline', key: 'resolveDeadline', title: '解决截止', width: 180 },
+  { dataIndex: 'handleWorkGroupName', key: 'handleWorkGroupName', title: '处理工作组', width: 110 },
   { dataIndex: 'assigneeName', key: 'assigneeName', title: '处理人', width: 110 },
   { dataIndex: 'creator', key: 'creator', title: '创建人', width: 110 },
   { dataIndex: 'createTime', key: 'createTime', title: '创建时间', width: 180 },
@@ -94,7 +100,15 @@ function statusColor(status?: string) {
   return 'default';
 }
 
-/** 认领：派到班组且未指派处理人时可认领 */
+function slaLevelColor(level?: string) {
+  if (level === 'BREACH' || level === 'MISSED') return 'error';
+  if (level === 'URGENT') return 'warning';
+  if (level === 'WARN') return 'orange';
+  if (level === 'MET') return 'success';
+  return 'default';
+}
+
+/** 认领：派到启用工作组且未指派处理人时可认领 */
 async function handleClaim(row: TicketDTO) {
   if (!row.id) return;
   try {
@@ -110,13 +124,14 @@ async function handleClaim(row: TicketDTO) {
 async function loadData() {
   loading.value = true;
   try {
-    const { code, title, category, priority, status } = queryForm;
+    const { code, title, category, priority, status, slaLevel } = queryForm;
     const params: TicketPageQuery = { page: pager.current, pageSize: pager.pageSize };
     if (code) params.code = code;
     if (title) params.title = title;
     if (category) params.category = category;
     if (priority) params.priority = priority;
     if (status) params.status = status;
+    if (slaLevel) params.slaLevel = slaLevel;
     const pageData = await getTicketPageApi(params);
     records.value = pageData.records ?? [];
     total.value = pageData.total ?? 0;
@@ -136,6 +151,7 @@ function handleReset() {
   queryForm.category = undefined;
   queryForm.priority = undefined;
   queryForm.status = undefined;
+  queryForm.slaLevel = undefined;
   handleSearch();
 }
 
@@ -189,6 +205,9 @@ onMounted(() => {
   });
   getTicketStatusOptions().then((options) => {
     statusOptions.value = options;
+  });
+  getTicketSlaLevelOptions().then((options) => {
+    slaLevelOptions.value = options;
   });
 });
 </script>
@@ -244,6 +263,15 @@ onMounted(() => {
           :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
         />
       </Form.Item>
+      <Form.Item label="SLA" name="slaLevel">
+        <Select
+          v-model:value="queryForm.slaLevel"
+          allow-clear
+          class="w-32"
+          placeholder="全部SLA状态"
+          :options="slaLevelOptions.map((item) => ({ label: item.name, value: item.code }))"
+        />
+      </Form.Item>
     </QueryCard>
 
     <TableCard>
@@ -277,6 +305,15 @@ onMounted(() => {
               {{ optText(statusOptions, (record as TicketDTO).status) }}
             </Tag>
           </template>
+          <template v-if="column.key === 'slaLevel'">
+            <Tag v-if="(record as TicketDTO).slaLevel" :color="slaLevelColor((record as TicketDTO).slaLevel)">
+              {{ optText(slaLevelOptions, (record as TicketDTO).slaLevel) }}
+            </Tag>
+            <span v-else>-</span>
+          </template>
+          <template v-if="column.key === 'resolveDeadline'">
+            {{ formatDateTime((record as TicketDTO).resolveDeadline) }}
+          </template>
           <template v-if="column.key === 'createTime'">
             {{ formatDateTime((record as TicketDTO).createTime) }}
           </template>
@@ -290,7 +327,7 @@ onMounted(() => {
               <Button
                 v-if="
                   (record as TicketDTO).status === 'PENDING' &&
-                  (record as TicketDTO).handleGroupId &&
+                  (record as TicketDTO).handleWorkGroupId &&
                   !(record as TicketDTO).assigneeId
                 "
                 size="small"

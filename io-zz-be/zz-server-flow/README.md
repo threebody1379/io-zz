@@ -164,6 +164,8 @@ zz-server-flow/
   `flow_work_group_member`（只取 `ENABLE` 组）解析成员并展开为 candidateUsers；
   组维护走 `/work-group/{web-options,page,list,detail,upsert,stat}`（成员全量覆盖）。
   组与 uc 组织/角色解耦：改组不影响已发布定义，也不产生 Flowable 组身份（不使用 `candidateGroups`）。
+  同一份工作组也供 ticket-server 派单/认领使用：对外契约 `WorkGroupApi#memberUserIds` →
+  `POST /work-group/member-user-ids`，复用 `WorkGroupService.memberUserIds`，只取 ENABLE 组。
 - **同意**：未签收任务先签收给办理人再办结，推进流程；会签节点按审批策略累计通过人数，
   未达阈值只记办理记录、不推进；走完所有节点后实例置为 `APPROVED`。
 - **驳回**：终止引擎流程实例（历史保留），实例置为 `REJECTED`，其余待办取消。会签下同样适用（一票否决）。

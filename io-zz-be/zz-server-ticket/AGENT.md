@@ -68,17 +68,22 @@ zz-server-ticket/
 | `feature` | Long | 特性位（如 `PINNED` 置顶），`BitMask` 枚举 | — |
 | `flowInstanceId` | Long | 关联流程实例ID（`flow_instance.id`）；空表示未挂接审批流 | 详情展示流程进度 |
 | `flowStatus` | String | 流程实例状态快照（RUNNING/APPROVED/REJECTED/CANCELLED）；跨服务快照，刻意保持 String 不依赖 flow 内部枚举 | 标签着色 |
-| `handleGroupId` | Long | 处理班组ID（`ticket_group.id`），空表示未分派到班组 | 列表/详情展示 |
-| `handleGroupName` | String | 处理班组名称快照 | 列表展示 |
+| `handleWorkGroupId` | Long | 处理工作组ID（`flow_work_group.id`，由 flow 维护），空表示未分派到工作组 | 列表/详情展示 |
+| `handleWorkGroupName` | String | 处理工作组名称快照 | 列表展示 |
+| `slaConfigId` / `slaLevel` | Long / `SlaLevel` | SLA 配置快照ID / 等级（NORMAL/WARN/URGENT/BREACH/MET/MISSED） | 列表/详情标签 |
+| `respondDeadline` / `resolveDeadline` | LocalDateTime | 首次响应 / 解决截止时间 | 列表/详情展示 |
+| `respondTime` / `resolveTime` | LocalDateTime | 首次响应 / 解决时间，用于达标判定与统计 | 详情展示 |
+| `slaPausedAt` / `slaPausedMillis` | LocalDateTime / Long | 暂停起点 / 累计暂停毫秒；恢复时顺延截止时间 | — |
 
-字典（`/ticket/ticket/web-options` 返回 `WebOptionGroup`）：`features` / `priorities` / `statuses` / `categories` 四组，前端经 `cachedWebOptions` 缓存 + 内置兜底取数。
+字典（`/ticket/ticket/web-options` 返回 `WebOptionGroup`）：`features` / `priorities` / `statuses` / `categories` / `slaLevels` 五组，前端经 `cachedWebOptions` 缓存 + 内置兜底取数。
 
 枚举代码值（大写业务码，非中文）：
 
 - `Category`：`CONSULT` 咨询 / `FAULT` 报障 / `DEMAND` 需求 / `COMPLAINT` 投诉
 - `Priority`：`LOW` 低 / `NORMAL` 普通 / `HIGH` 高 / `URGENT` 紧急
 - `Status`：`PENDING` 待处理 / `PROCESSING` 处理中 / `APPROVING` 审批中（已提交审批流、等待结果） / `RESOLVED` 已解决 / `CLOSED` 已关闭
-- `Feature`：`PINNED(1L<<0)` 置顶
+- `SlaLevel`：`NORMAL` 正常 / `WARN` 预警(70%) / `URGENT` 升级(90%) / `BREACH` 超时(100%) / `MET` 达标 / `MISSED` 未达标
+- `Feature`：`PINNED(1L<<0)` 置顶 / `SLA_PAUSED(1L<<1)` SLA暂停
 
 ## 4. 接口契约（POST + JSON body）
 
@@ -96,15 +101,17 @@ zz-server-ticket/
 | `/ticket/ticket/cancel-approval` | 撤销审批：取消 flow 实例并恢复工单为 `PROCESSING`（body `{id}`） |
 | `/ticket/ticket/flow-progress` | 查询关联流程实例进度（含审批任务流水，body `{id}`） |
 | `/ticket/ticket/sync-flow-status` | 拉取 flow 最新状态并回写工单（LOCAL 无 MQ 时的手动同步入口，body `{id}`） |
-| `/ticket/ticket/claim` | 认领：班组成员认领未指派工单，回填处理人并置 `PROCESSING`（body `{id}`） |
-| `/ticket/ticket/assign` | 分派/转派：指定处理人或处理班组（body `{id, assigneeId?, assigneeName?, handleGroupId?, handleGroupName?}`） |
+| `/ticket/ticket/claim` | 认领：启用工作组成员认领未指派工单，回填处理人并置 `PROCESSING`（body `{id}`；成员由 flow `WorkGroupApi` 校验） |
+| `/ticket/ticket/assign` | 分派/转派：指定处理人或处理工作组（body `{id, assigneeId?, assigneeName?, handleWorkGroupId?, handleWorkGroupName?}`） |
+
+SLA 配置资源（前缀 `/ticket/sla-config`）：`/page` `/list` `/detail` `/upsert` `/stat`，按 `category + priority` 配置响应/解决时限与 70%/90% 阈值。
 
 > 项目未上线，DDL 只维护 `ticket.sql` 一份全量建表脚本，不出迁移 DDL。
 
 ## 5. 前端位置
 
-- 接口封装：`apps/web-antd/src/api/ticket/ticket.ts`（类型 + 字典 + 函数），由 `apps/web-antd/src/api/ticket/index.ts` 与顶层 `src/api/index.ts` 聚合。
-- 页面：`apps/web-antd/src/views/ticket/ticket/{index,detail,upsert}.vue`（列表/详情/表单三件套，遵循 `docs/vibe/skills/fe/zz-fe-module`）。
+- 接口封装：`apps/web-antd/src/api/ticket/{ticket,sla-config}.ts`（类型 + 字典 + 函数），由 `apps/web-antd/src/api/ticket/index.ts` 与顶层 `src/api/index.ts` 聚合。
+- 页面：`apps/web-antd/src/views/ticket/ticket/{index,detail,upsert}.vue`（列表/详情/表单三件套）与 `views/ticket/sla-config/index.vue`（SLA 配置）。
 - 路由：`apps/web-antd/src/router/routes/modules/ticket.ts`（被 `routes/index.ts` 的 `import.meta.glob` 自动聚合，无需手动登记；生产菜单由后端 `/mine/resource` 动态下发）。
 - 开发代理：`apps/web-antd/vite.config.ts` 已加 `'/api/ticket'` → `http://localhost:8097`。
 
@@ -155,38 +162,37 @@ zz-server-ticket/
 - **新增审批流模板**：在 flow-server 后台发布模板后，由工单「分类/类型」配置映射到 `templateId`（当前前端弹窗手动填，生产应改为按分类自动选模板 + 可选 `startable` 列表）。
 - **多流程/复杂网关**：flow 已支持会签、或签、依次、条件分支、超时自动处理、无审批人公共待办、抄送；工单只需在 `submitApproval` 前组装好 `formData` 与 `templateId`，其余交给 flow。
 
-## 8. 班组与派单（处理班组）
+## 8. 工作组与派单（处理工作组）
 
-工单支持「处理班组」这一分派维度，与「处理人」解耦：支持一人多组、派到组再认领。
+工单与流程共用 flow-server 的「工作组（用户组）」主档，ticket 不再自建班组表。组既用于流程设计器审批人规则，也用于工单派单/认领；成员为多对多，支持一人多组。
 
 ### 8.1 数据模型
-- `ticket_group`（班组主档，租户隔离）：`code/name/orgId(可选，uc 部门归属)/orgName/status(ENABLE/DISABLE)`。
-- `ticket_group_item`（成员关联表，多对多）：`groupId/userId/userName(快照)`；不建 `tenant_id`，由父表隔离。
-- `ticket` 增加 `handle_group_id` / `handle_group_name`（快照）。
-- **为什么自建班组而非引用 uc Org**：uc 用户只有单值 `orgId`（一人一主部门），无法表达"一人多班组"；`Role` 是权限角色，不适合当班组。因此班组成员用关联表维护，天然多对多。
+- 组与成员统一由 flow 维护：`flow_work_group` / `flow_work_group_member`，管理端 `/flow/work-group/**`（`web-options / page / list / detail / upsert / stat`），成员全量覆盖。
+- `ticket.handle_work_group_id` / `handle_work_group_name` 仅存 flow 工作组 ID 与名称快照；不复制成员表，避免双写不一致。
+- 组主档沿用 flow 的设计：与 uc 组织/角色解耦（uc `orgId` 一人一主部门、`Role` 为权限角色，均不适合表达一人多组）。
 
 ### 8.2 派单 / 认领
 | 场景 | 写入 | 状态 |
 | --- | --- | --- |
 | 直接指派到人 | `assigneeId` | `PROCESSING` |
-| 派到班组待认领 | `handleGroupId`，`assigneeId` 为空 | `PENDING` |
-| 派到班组且指定人 | `handleGroupId` + `assigneeId` | `PROCESSING` |
+| 派到工作组待认领 | `handleWorkGroupId`，`assigneeId` 为空 | `PENDING` |
+| 派到工作组且指定人 | `handleWorkGroupId` + `assigneeId` | `PROCESSING` |
 
-- `claim`：校验当前用户在 `ticket_group_item` 内 → 回填处理人，`PENDING → PROCESSING`。
-- `assign`：可指定人 / 班组 / 两者；仅派到班组时用 `LambdaUpdateWrapper` 显式清空处理人并置 `PENDING`。
-- 提交审批沿用 `PROCESSING → APPROVING`，班组不进入审批链（flow 组织/角色候选组未开放）。
+- `claim`：调用 `WorkGroupApi.memberUserIds` 校验当前用户属于**启用状态**工作组 → 回填处理人，`PENDING → PROCESSING`；flow 不可用 / 组不存在 / 已禁用 / 非成员一律拒绝，不降级放行。
+- `assign`：可指定人 / 工作组 / 两者；仅派到工作组时用 `LambdaUpdateWrapper` 显式清空处理人并置 `PENDING`。
+- 提交审批沿用 `PROCESSING → APPROVING`，工作组不进入审批链（flow 组织/角色候选组未开放）。
 
-### 8.3 接口（ticket 服务域）
-- 班组资源 `/ticket/group/**`：`web-options / page / list / detail / upsert / stat`；`upsert` 的成员为**全量覆盖**（`items` 传 null 不改、空数组清空、集合替换）。
-- 工单动作 `/ticket/ticket/claim`、`/ticket/ticket/assign`。
+### 8.3 跨服务契约
+- `io.zz.flow.api.WorkGroupApi` → `POST lb://flow-server/work-group/member-user-ids`；flow 侧 `WorkGroupController#memberUserIds` 复用 `WorkGroupService.memberUserIds`（只取 ENABLE 组并去重）。
+- ticket 已通过 `FlowInstanceApi` 依赖 flow；`IoTicketApplication` 的 `@ImportHttpServices(basePackages = {"io.zz"})` 自动注册该契约，无需额外配置。
 
 ### 8.4 前端
-- `api/ticket/group.ts`；`views/ticket/group/{index,upsert}.vue`（成员多选远程搜用户，`getUserPageApi`）。
-- 工单 `upsert.vue` 选处理班组、`index.vue` 展示处理班组列 + 待认领「认领」按钮。
-- 路由 `/ticket-group`（`router/routes/modules/ticket.ts`）。
+- 工作组维护复用 flow 页面 `views/flow/template/group/{index,upsert}.vue`（路由 `/flow/template/group`）与 `api/flow/work-group.ts`。
+- 工单 `views/ticket/ticket/upsert.vue` 通过 `getWorkGroupListApi({ status: 'ENABLE' })` 取下拉；`index.vue` 展示处理工作组列 + 待认领「认领」按钮。
+- ticket 域不再有 `/ticket-group` 路由与 `api/ticket/group.ts`。
 
 ### 8.5 SQL
-- DDL 只有 `ticket.sql`：`ticket` / `ticket_group` / `ticket_group_item` 三表，含流程与班组字段及索引。
+- `ticket.sql` 维护 `ticket` 与 `ticket_sla_config` 两张表，工单有 `idx_tenant_work_group` / `idx_tenant_sla`；工作组两张表在 flow 的 `flow.sql` 中维护。
 
 ## 9. 本地验证
 
@@ -199,3 +205,24 @@ cd io-zz-be && ./run-modules.sh ticket
 ```
 
 编译基线：`mvn -o -q -pl zz-server-ticket/server -am compile` 通过；前端 `pnpm dev` 后访问 `http://localhost:5666/#/ticket`。
+
+## 10. SLA 服务质量
+
+### 10.1 口径
+- 两个时钟：**首次响应**（创建/派单 → `claim` 或 `assign` 到人）与**解决**（创建 → `RESOLVED/CLOSED`）。
+- 按 `category + priority` 匹配 `ticket_sla_config`；创建时把时限与阈值快照到工单，后续改配置不影响存量。
+- 阈值：`slaWarnPercent`(默认70) → `WARN`，`slaEscalatePercent`(默认90) → `URGENT`，到点 → `BREACH`；终态时写 `MET/MISSED`。
+- `APPROVING` 与人工挂起通过 `Feature.SLA_PAUSED` 暂停计时，恢复时顺延未完成的截止时间，不改 `Status` 状态机。
+
+### 10.2 链路
+1. `TicketSlaService.init` 在 `upsert` 创建分支初始化截止时间；`onRespond/onPause/onResume/onResolve` 挂在 `claim`/`assign`/`submitApproval`/`cancelApproval`/`applyFlowResult` 及状态型 `upsert` 上。
+2. `TicketSlaJob`（`@JobWatcher`，60 秒，Redis 分布式锁）逐租户扫描未终态工单；`evaluate` 只在等级变化时更新 `sla_level` 并发 `TICKET_SLA_LEVEL_CHANGED`。
+3. `TicketSlaHandler` 按等级发 `McsMsgApi`：WARN 通知处理人；URGENT/BREACH 额外通过 `WorkGroupApi.memberUserIds` 通知工作组全员。
+4. `SimpleStatHelper` 复用 `/ticket/ticket/stat` 做 SLA 达标统计；前端列表/详情展示等级与截止时间，`/ticket/sla-config` 维护配置。
+
+### 10.3 关键文件
+- 配置：`entity/TicketSlaConfig`、`dao/TicketSlaConfigMapper`、`service/TicketSlaConfigService`、`controller/TicketSlaConfigController`。
+- 计时：`service/TicketSlaService`、`service/impl/TicketSlaServiceImpl`。
+- 扫描：`job/TicketSlaJob`（`IoTicketApplication` 已加 `@EnableScheduling`）。
+- 事件：`event/inner/TicketSlaEventCode`、`event/inner/handler/TicketSlaHandler`。
+- 跨服务：ticket `pom.xml` 依赖 `zz-flow-api`（WorkGroupApi）与 `zz-infra-api`（McsMsgApi）。

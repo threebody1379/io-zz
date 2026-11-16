@@ -20,9 +20,21 @@ CREATE TABLE `ticket` (
     `phone`        VARCHAR(128) DEFAULT NULL COMMENT '联系电话（加密存储，预留密文长度）',
     `flow_instance_id` BIGINT   DEFAULT NULL COMMENT '关联流程实例ID（flow_instance.id），空表示未挂接审批流',
     `flow_status`  VARCHAR(32)  DEFAULT NULL COMMENT '流程实例状态快照：RUNNING/APPROVED/REJECTED/CANCELLED',
-    `handle_group_id`  BIGINT   DEFAULT NULL COMMENT '处理班组ID（ticket_group.id），空表示未分派到班组',
-    `handle_group_name` VARCHAR(128) DEFAULT NULL COMMENT '处理班组名称快照',
-    `feature`      BIGINT       NOT NULL DEFAULT '0' COMMENT '特性位（BitMask，如 PINNED=置顶）',
+    `handle_work_group_id`   BIGINT       DEFAULT NULL COMMENT '处理工作组ID（flow_work_group.id），空表示未分派到工作组',
+    `handle_work_group_name` VARCHAR(128) DEFAULT NULL COMMENT '处理工作组名称快照',
+    `sla_config_id`      BIGINT       DEFAULT NULL COMMENT 'SLA配置ID（创建时快照，后续改配置不影响存量）',
+    `sla_level`          VARCHAR(16)  DEFAULT NULL COMMENT 'SLA等级：NORMAL/WARN/URGENT/BREACH/MET/MISSED',
+    `sla_response_minutes` INT        DEFAULT NULL COMMENT '创建时快照的响应时限（分钟）',
+    `sla_resolve_minutes`  INT        DEFAULT NULL COMMENT '创建时快照的解决时限（分钟）',
+    `sla_warn_percent`     INT        DEFAULT NULL COMMENT '创建时快照的预警阈值（百分比）',
+    `sla_escalate_percent` INT        DEFAULT NULL COMMENT '创建时快照的升级阈值（百分比）',
+    `respond_deadline`   DATETIME     DEFAULT NULL COMMENT '首次响应截止时间（响应后保留用于统计）',
+    `resolve_deadline`   DATETIME     DEFAULT NULL COMMENT '解决截止时间',
+    `respond_time`       DATETIME     DEFAULT NULL COMMENT '首次响应时间',
+    `resolve_time`       DATETIME     DEFAULT NULL COMMENT '解决时间',
+    `sla_paused_at`      DATETIME     DEFAULT NULL COMMENT 'SLA暂停开始时间（审批中/人工挂起）',
+    `sla_paused_millis`  BIGINT       DEFAULT NULL COMMENT '累计暂停毫秒数',
+    `feature`      BIGINT       NOT NULL DEFAULT '0' COMMENT '特性位（BitMask，如 PINNED=置顶、SLA_PAUSED=暂停）',
     `ext`          JSON         DEFAULT NULL COMMENT '扩展字段（JSON）',
     `tenant_id`    BIGINT       NOT NULL DEFAULT '0' COMMENT '租户ID（多租户隔离，门店=租户）',
     `creator_id`   BIGINT       DEFAULT NULL COMMENT '创建人ID',
@@ -37,22 +49,25 @@ CREATE TABLE `ticket` (
     KEY `idx_tenant_category` (`tenant_id`, `category`),
     KEY `idx_tenant_assignee` (`tenant_id`, `assignee_id`),
     KEY `idx_tenant_flow` (`tenant_id`, `flow_instance_id`),
-    KEY `idx_tenant_group` (`tenant_id`, `handle_group_id`)
+    KEY `idx_tenant_work_group` (`tenant_id`, `handle_work_group_id`),
+    KEY `idx_tenant_sla` (`tenant_id`, `sla_level`, `resolve_deadline`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '工单';
 
 -- ----------------------------------------------------------------------------
--- 2. 班组主档（需租户隔离）
+-- 2. SLA 时限配置（按分类 + 优先级匹配；category/priority 为空表示兜底）
 -- ----------------------------------------------------------------------------
-CREATE TABLE `ticket_group` (
+CREATE TABLE `ticket_sla_config` (
     `id`           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    `code`         VARCHAR(64)  NOT NULL COMMENT '班组编码（按租户唯一，创建后不可修改）',
-    `name`         VARCHAR(128) NOT NULL COMMENT '班组名称',
-    `org_id`       BIGINT       DEFAULT NULL COMMENT '归属部门（uc_org.id，可选；为空表示纯自建班组）',
-    `org_name`     VARCHAR(128) DEFAULT NULL COMMENT '归属部门名称快照',
-    `status`       VARCHAR(32)  NOT NULL DEFAULT 'ENABLE' COMMENT '状态：ENABLE 启用 / DISABLE 禁用',
+    `category`     VARCHAR(64)  DEFAULT NULL COMMENT '工单分类；为空匹配所有分类',
+    `priority`     VARCHAR(32)  DEFAULT NULL COMMENT '工单优先级；为空匹配所有优先级',
+    `response_minutes` INT      NOT NULL COMMENT '首次响应时限（分钟）',
+    `resolve_minutes`  INT      NOT NULL COMMENT '解决时限（分钟）',
+    `warn_percent`     INT      NOT NULL DEFAULT 70 COMMENT '预警阈值（百分比）',
+    `escalate_percent` INT      NOT NULL DEFAULT 90 COMMENT '升级阈值（百分比）',
+    `status`       VARCHAR(32)  NOT NULL DEFAULT 'ENABLE' COMMENT '状态：ENABLE/DISABLE',
     `feature`      BIGINT       NOT NULL DEFAULT '0' COMMENT '特性位（BitMask）',
     `ext`          JSON         DEFAULT NULL COMMENT '扩展字段（JSON）',
-    `tenant_id`    BIGINT       NOT NULL DEFAULT '0' COMMENT '租户ID（多租户隔离，门店=租户）',
+    `tenant_id`    BIGINT       NOT NULL DEFAULT '0' COMMENT '租户ID（多租户隔离）',
     `creator_id`   BIGINT       DEFAULT NULL COMMENT '创建人ID',
     `creator`      VARCHAR(128) DEFAULT NULL COMMENT '创建人',
     `create_time`  DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -60,27 +75,15 @@ CREATE TABLE `ticket_group` (
     `modifier`     VARCHAR(128) DEFAULT NULL COMMENT '修改人',
     `modify_time`  DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '修改时间',
     PRIMARY KEY (`id`),
-    UNIQUE KEY `uk_tenant_code` (`tenant_id`, `code`),
+    UNIQUE KEY `uk_tenant_cat_priority` (`tenant_id`, `category`, `priority`),
     KEY `idx_tenant_status` (`tenant_id`, `status`)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '班组';
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = 'SLA时限配置';
 
--- ----------------------------------------------------------------------------
--- 3. 班组成员（关联表，用户与班组多对多；不建 tenant_id，由父表隔离）
--- ----------------------------------------------------------------------------
-CREATE TABLE `ticket_group_item` (
-    `id`           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
-    `group_id`     BIGINT       NOT NULL COMMENT '班组ID（ticket_group.id）',
-    `user_id`      BIGINT       NOT NULL COMMENT '成员用户ID（uc_user.id）',
-    `user_name`    VARCHAR(128) DEFAULT NULL COMMENT '成员姓名快照',
-    `feature`      BIGINT       NOT NULL DEFAULT '0' COMMENT '特性位（BitMask）',
-    `ext`          JSON         DEFAULT NULL COMMENT '扩展字段（JSON）',
-    `creator_id`   BIGINT       DEFAULT NULL COMMENT '创建人ID',
-    `creator`      VARCHAR(128) DEFAULT NULL COMMENT '创建人',
-    `create_time`  DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    `modifier_id`  BIGINT       DEFAULT NULL COMMENT '修改人ID',
-    `modifier`     VARCHAR(128) DEFAULT NULL COMMENT '修改人',
-    `modify_time`  DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '修改时间',
-    PRIMARY KEY (`id`),
-    UNIQUE KEY `uk_group_user` (`group_id`, `user_id`),
-    KEY `idx_user` (`user_id`)
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '班组成员';
+-- 默认时限（tenant_id=0；新租户复制后可按分类/优先级覆盖）
+INSERT INTO `ticket_sla_config` (`category`, `priority`, `response_minutes`, `resolve_minutes`, `warn_percent`, `escalate_percent`, `status`, `tenant_id`) VALUES
+(NULL, NULL, 240, 1440, 70, 90, 'ENABLE', 0),
+(NULL, 'URGENT', 30, 240, 70, 90, 'ENABLE', 0),
+(NULL, 'HIGH', 60, 480, 70, 90, 'ENABLE', 0),
+(NULL, 'NORMAL', 240, 1440, 70, 90, 'ENABLE', 0),
+(NULL, 'LOW', 480, 4320, 70, 90, 'ENABLE', 0);
+

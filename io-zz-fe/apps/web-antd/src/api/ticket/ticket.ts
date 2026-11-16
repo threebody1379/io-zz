@@ -43,10 +43,20 @@ export interface TicketDTO extends BaseDTO {
   flowInstanceId?: number;
   /** 流程实例状态快照：RUNNING / APPROVED / REJECTED / CANCELLED */
   flowStatus?: string;
-  /** 处理班组ID（ticket_group.id），空表示未分派到班组 */
-  handleGroupId?: number;
-  /** 处理班组名称快照 */
-  handleGroupName?: string;
+  /** 处理工作组ID（flow_work_group.id），空表示未分派到工作组 */
+  handleWorkGroupId?: number;
+  /** 处理工作组名称快照 */
+  handleWorkGroupName?: string;
+  /** SLA 等级：NORMAL/WARN/URGENT/BREACH/MET/MISSED */
+  slaLevel?: string;
+  /** 首次响应截止时间（响应后保留用于统计） */
+  respondDeadline?: string;
+  /** 解决截止时间 */
+  resolveDeadline?: string;
+  /** 首次响应时间 */
+  respondTime?: string;
+  /** 解决时间 */
+  resolveTime?: string;
 }
 
 /** 工单 分页查询参数 */
@@ -61,6 +71,8 @@ export interface TicketPageQuery extends PageParams {
   priority?: string;
   /** 状态代码 */
   status?: string;
+  /** SLA 等级代码 */
+  slaLevel?: string;
   /** 处理人ID */
   assigneeId?: number;
 }
@@ -75,10 +87,10 @@ export interface TicketUpsertParams extends BaseUpsertParams {
   status?: string;
   assigneeId?: number;
   assigneeName?: string;
-  /** 处理班组ID（派到组后再认领） */
-  handleGroupId?: number;
-  /** 处理班组名称快照 */
-  handleGroupName?: string;
+  /** 处理工作组ID（派到组后再认领） */
+  handleWorkGroupId?: number;
+  /** 处理工作组名称快照 */
+  handleWorkGroupName?: string;
   contact?: string;
   phone?: string;
 }
@@ -125,6 +137,15 @@ const TICKET_CATEGORY_OPTIONS: WebOption[] = [
   { code: 'COMPLAINT', name: '投诉' },
 ];
 
+const TICKET_SLA_LEVEL_OPTIONS: WebOption[] = [
+  { code: 'NORMAL', name: '正常' },
+  { code: 'WARN', name: '预警' },
+  { code: 'URGENT', name: '升级' },
+  { code: 'BREACH', name: '超时' },
+  { code: 'MET', name: '达标' },
+  { code: 'MISSED', name: '未达标' },
+];
+
 /** 优先级下拉选项（web-options 缓存，含内置兜底） */
 export function getTicketPriorityOptions(): Promise<WebOption[]> {
   return cachedWebOptions(OPTIONS_PATH, ticketWebOptionsApi)
@@ -144,6 +165,16 @@ export function getTicketCategoryOptions(): Promise<WebOption[]> {
   return cachedWebOptions(OPTIONS_PATH, ticketWebOptionsApi)
     .then((groups) => (groups.categories?.length ? groups.categories : TICKET_CATEGORY_OPTIONS))
     .catch(() => TICKET_CATEGORY_OPTIONS);
+}
+
+/** SLA 等级下拉选项（web-options 缓存，含内置兜底） */
+export function getTicketSlaLevelOptions(): Promise<WebOption[]> {
+  return cachedWebOptions(OPTIONS_PATH, ticketWebOptionsApi)
+    .then((groups) => {
+      const levels = (groups as Record<string, WebOption[] | undefined>).slaLevels;
+      return levels?.length ? levels : TICKET_SLA_LEVEL_OPTIONS;
+    })
+    .catch(() => TICKET_SLA_LEVEL_OPTIONS);
 }
 
 /** flow 流程实例（工单关联的审批流） */
@@ -224,17 +255,17 @@ export async function syncTicketFlowStatusApi(id: number) {
   return requestClient.post<{ ticket: TicketDTO }>('/ticket/ticket/sync-flow-status', { id });
 }
 
-/** 认领：派到班组后，组内成员认领并回填处理人 */
+/** 认领：派到启用工作组后，组内成员认领并回填处理人 */
 export async function claimTicketApi(id: number) {
   return requestClient.post<{ ticket: TicketDTO }>('/ticket/ticket/claim', { id });
 }
 
-/** 分派/转派参数：处理人与处理班组至少指定一个 */
+/** 分派/转派参数：处理人与处理工作组至少指定一个 */
 export interface TicketAssignParams {
   assigneeId?: number;
   assigneeName?: string;
-  handleGroupId?: number;
-  handleGroupName?: string;
+  handleWorkGroupId?: number;
+  handleWorkGroupName?: string;
 }
 
 /** 分派/转派 */

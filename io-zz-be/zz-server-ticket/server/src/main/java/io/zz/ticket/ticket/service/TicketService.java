@@ -57,13 +57,14 @@ public interface TicketService {
     void applyFlowResult(Long instanceId, String flowStatus);
 
     /**
-     * 认领：工单派到班组后，由该班组成员认领，回填处理人并把状态改为 PROCESSING。
+     * 认领：工单派到工作组后，由该组成员认领，回填处理人并把状态改为 PROCESSING。
+     * 组成员通过 flow 的 WorkGroupApi 校验，仅启用组的成员可认领。
      */
     UpsertDTO claim(Long id, WebOperator operator);
 
     /**
-     * 分派 / 转派：可指定处理人（assigneeId/assigneeName）或处理班组（handleGroupId/handleGroupName）。
-     * 指派到人 → PROCESSING；仅派到班组 → PENDING（待认领）。
+     * 分派 / 转派：可指定处理人（assigneeId/assigneeName）或处理工作组（handleWorkGroupId/handleWorkGroupName）。
+     * 指派到人 → PROCESSING；仅派到工作组 → PENDING（待认领）。
      */
     UpsertDTO assign(AssignReq req);
 
@@ -93,6 +94,9 @@ public interface TicketService {
 
         /** 状态代码（精确匹配） */
         String status;
+
+        /** SLA 等级（精确匹配） */
+        Ticket.SlaLevel slaLevel;
 
         /** 处理人ID（精确匹配） */
         Long assigneeId;
@@ -174,8 +178,8 @@ public interface TicketService {
         Long id;
         Long assigneeId;
         String assigneeName;
-        Long handleGroupId;
-        String handleGroupName;
+        Long handleWorkGroupId;
+        String handleWorkGroupName;
         WebOperator operator;
     }
 
