@@ -275,9 +275,9 @@ agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新
 
 流程域对接 flow-server（Flowable 8 引擎）。代理前缀 `/api/flow` → `http://localhost:8094`；鉴权复用 uc 登录令牌。约定与 system/uc 一致：POST + JSON body、upsert 幂等、审计字段由后端登录上下文注入、前端不传。
 
-- 前端封装位置：`apps/web-antd/src/api/flow/`（category / form / template / **instance** / **instance-task**）。
+- 前端封装位置：`apps/web-antd/src/api/flow/`（category / form / template / **work-group** / **instance** / **instance-task**）。
 - 页面位置：`apps/web-antd/src/views/flow/`：
-  - `template/`：流程分类（category）、表单管理（form，含表单设计器）、流程定义（template，含简易流程设计器）；
+  - `template/`：流程分类（category）、表单管理（form，含表单设计器）、工作组（group，审批人分组）、流程定义（template，含简易流程设计器）；
   - `instance/start/`：发起流程（OA 协同办公式布局：左侧全量流程分类菜单 + 右侧已发布流程宫格，「最近使用」按当前用户最近发起的实例排序；点击流程 → 抽屉填申请标题 + 动态表单 → 提交启动 Flowable 实例）；
   - `instance/mine/`：我的申请（列表 + 详情抽屉，支持撤销）；
   - `instance/task/`：待办审批 / 已办（Tabs 切换，详情抽屉内同意 / 驳回）；
@@ -297,7 +297,7 @@ agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新
 - 办理人节点（`ProcessNodes.js` 的 `Handler`）：复用审批人的全部指派规则（节点仍是 `Approval`，`props.isHandler=true`），额外配置「表单字段权限」——字段来自 `wflow/form-interface.ts` 的 `_allFormFields`，权限 `READONLY`（默认，不落库）/ `EDIT` / `REQUIRED` / `HIDDEN`；模型侧记为 `SimpleFlowNode.handler` + `formPermissions`，`simple/compiler.ts` 把权限 JSON 写入 userTask 的 `flowable:field name="formPermissions"`。运行期：`/instance-task/detail` 的待办返回 `formPermissions`，待办抽屉按权限渲染可编辑表单（隐藏不渲染、只读禁用、必填校验），同意时 `formData` 随 `/instance-task/approve` 提交，后端 `AbstractInstanceTaskProcessor#applyFormData`（由 `ApproveTaskProcessor` 调用）仅接受 EDIT/REQUIRED 字段、校验必填，合并进实例 `formData` 并写入流程变量（供后续条件分支使用）。
 - 审批人规则运行期解析（设计器 `wflow/model-adapter.ts` → 后端 `WflowAssigneeExpression`）：
   - 指定人员 / 发起人自己直接写入 BPMN（`flowable:assignee` / `candidateUsers` / `${initiator}`）；
-  - 部门主管 / 逐级部门主管 / 指定部门主管 / 系统角色编译为 UEL 表达式 `${wflowAssignee.deptLeader(execution, level, emptySkip)}`、`deptLeaders(...)`、`deptLeadersOf(execution, 'deptIds')`、`usersOfRoles(execution, 'roleIds')`，任务创建时经契约解析：部门主管/逐级部门主管先 `lb://uc-server/user/list` 按发起人取 `orgId`，再 `lb://uc-server/org/tree`（rootId=orgId、direction=ASCENDANT、needLeader=true）取祖先链与部门主管；指定部门主管走 `lb://uc-server/org/list`（按 ids 查部门后取 `leaderId` 并去重），系统角色走 `lb://uc-server/role/list`（`needUsers=true` 查角色成员后取用户 ID 并去重）；
+  - 部门主管 / 逐级部门主管 / 指定部门主管 / 系统角色 / 工作组编译为 UEL 表达式 `${wflowAssignee.deptLeader(execution, level, emptySkip)}`、`deptLeaders(...)`、`deptLeadersOf(execution, 'deptIds')`、`usersOfRoles(execution, 'roleIds')`、`usersOfGroups(execution, 'groupIds')`，任务创建时经契约解析：部门主管/逐级部门主管先 `lb://uc-server/user/list` 按发起人取 `orgId`，再 `lb://uc-server/org/tree`（rootId=orgId、direction=ASCENDANT、needLeader=true）取祖先链与部门主管；指定部门主管走 `lb://uc-server/org/list`（按 ids 查部门后取 `leaderId` 并去重），系统角色走 `lb://uc-server/role/list`（`needUsers=true` 查角色成员后取用户 ID 并去重），工作组由 flow-server 自行维护（`/flow/work-group/**`，`flow_work_group` + `flow_work_group_member`，只取启用组）；
   - 部门主管取 `uc_org.leader_id`：`level=1` 为发起人直属部门，层级按 `id_path` 拆解的祖先链向上（越界按顶级部门处理）；「未设置时跳过」= 继续向上找最近一个设置了主管的部门；逐级部门主管为「由近及远逐级收集」→ 多人生成 `candidateUsers`；系统角色 = 该角色的直接成员（不含子角色成员，不使用 Flowable `candidateGroups`）；
   - 解析失败 / 未配置时降级为空 → 任务按「公共待办」处理，不阻断流程流转；
 

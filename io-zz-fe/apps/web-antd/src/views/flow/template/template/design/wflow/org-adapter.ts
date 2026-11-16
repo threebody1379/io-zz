@@ -2,18 +2,24 @@
  * wflow 设计器组织架构适配层
  * @description wflow 的人员选择器按 { id, name, type, avatar } 消费组织数据，
  * 并调用 getOrgTree / getUserByName / getRole 三个方法；这里把它们映射到项目的 UC 接口，
- * 保持设计器源码不变，只替换数据源
+ * 保持设计器源码不变，只替换数据源。
+ * 「工作组（ASSIGN_GROUP）」是 flow 模块自维护的用户组，走 /flow/work-group/list（只取启用中的组）
  */
-import type { OrgTreeNode, RoleDTO, UserDTO } from '#/api';
+import type { OrgTreeNode, RoleDTO, UserDTO, WorkGroupDTO } from '#/api';
 
-import { getOrgTreeApi, getRoleListApi, getUserPageApi } from '#/api';
+import {
+  getOrgTreeApi,
+  getRoleListApi,
+  getUserPageApi,
+  getWorkGroupListApi,
+} from '#/api';
 
 /** 设计器期望的组织项 */
 export interface WflowOrgItem {
   avatar?: string;
   id: number | string;
   name: string;
-  type: 'dept' | 'org' | 'role' | 'user';
+  type: 'dept' | 'group' | 'org' | 'role' | 'user';
 }
 
 /** 单次拉取的用户上限（选择器里的部门人员） */
@@ -34,6 +40,10 @@ function toUser(user: UserDTO): WflowOrgItem {
 
 function toRole(role: RoleDTO): WflowOrgItem {
   return { id: role.id as number, name: role.name, type: 'role' };
+}
+
+function toGroup(group: WorkGroupDTO): WflowOrgItem {
+  return { id: group.id, name: group.name, type: 'group' };
 }
 
 /**
@@ -75,7 +85,7 @@ async function loadUsers(deptId?: number | string): Promise<WflowOrgItem[]> {
 
 /**
  * 组织架构列表
- * @param params deptId 当前部门；type 决定返回哪些类型（dept / user / org / role）
+ * @param params deptId 当前部门；type 决定返回哪些类型（dept / user / org / role / group）
  */
 export async function getOrgTree(params: {
   deptId?: number | string;
@@ -85,6 +95,11 @@ export async function getOrgTree(params: {
   if (type === 'role') {
     const roles = await getRoleListApi();
     return { data: (roles ?? []).map((role) => toRole(role)) };
+  }
+  if (type === 'group') {
+    // 工作组：只列启用中的组，禁用组不参与审批人解析
+    const groups = await getWorkGroupListApi({ status: 'ENABLE' });
+    return { data: (groups ?? []).map((group) => toGroup(group)) };
   }
 
   const tree = await getOrgTreeApi();

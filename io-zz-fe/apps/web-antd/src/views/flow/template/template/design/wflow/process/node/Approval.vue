@@ -54,6 +54,13 @@ const content = computed(() => {
         case 'ASSIGN_ROLE':
           desc = `具有角色[${prop.assignRole.map(v => v.name).join('、')}]的人员审批`
           break
+        case 'ASSIGN_GROUP':
+          if (!prop.assignGroup || prop.assignGroup.length === 0){
+            desc = '请选择工作组'
+          }else {
+            desc = `工作组成员[${prop.assignGroup.map(v => v.name).join('、')}]审批`
+          }
+          break
       }
       break;
   }
@@ -96,6 +103,13 @@ function validate(errs){
         if (prop.assignRole.length === 0){
           errInfo.value = '未设置审批角色'
           errs.push(`${_value.value.name} 节点未设置角色`)
+          return
+        }
+        break
+      case 'ASSIGN_GROUP':
+        if (!prop.assignGroup || prop.assignGroup.length === 0){
+          errInfo.value = '未设置工作组'
+          errs.push(`${_value.value.name} 节点未设置工作组`)
           return
         }
         break

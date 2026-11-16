@@ -3,6 +3,7 @@ package io.zz.flow.template.service;
 import io.zz.flow.template.entity.Form;
 import io.zz.flow.template.entity.Template;
 import io.zz.flow.template.entity.TemplateCategory;
+import io.zz.flow.template.entity.WorkGroup;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Builder;
 import org.mapstruct.Mapper;
@@ -30,4 +31,7 @@ public interface TemplateBeanConverter {
 
     @BeanMapping(builder = @Builder(disableBuilder = true))
     TemplateCategoryService.TemplateCategoryTreeNodeDTO categoryToTreeNode(TemplateCategory category);
+
+    @BeanMapping(builder = @Builder(disableBuilder = true))
+    WorkGroupService.WorkGroupDTO fromWorkGroup(WorkGroup workGroup);
 }

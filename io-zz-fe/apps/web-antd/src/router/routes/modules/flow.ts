@@ -25,6 +25,15 @@ const flowRoutes: RouteRecordRaw[] = [
     path: '/flow/template/form',
   },
   {
+    component: () => import('#/views/flow/template/group/index.vue'),
+    meta: {
+      icon: 'lucide:users',
+      title: '工作组',
+    },
+    name: 'FlowTemplateGroup',
+    path: '/flow/template/group',
+  },
+  {
     component: () => import('#/views/flow/template/template/index.vue'),
     meta: {
       icon: 'lucide:workflow',

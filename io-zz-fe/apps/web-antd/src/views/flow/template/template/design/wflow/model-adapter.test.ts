@@ -296,6 +296,51 @@ describe('model-adapter', () => {
     expect(nodes[1]?.props?.rootSelect).toEqual({ multiple: false });
   });
 
+  it('工作组编译为运行时表达式，并能在再次打开时回填', () => {
+    const { model, warnings } = wflowToSimple([
+      { id: 'node_root', name: '发起人', props: {}, type: 'Start' },
+      {
+        id: 'n1',
+        name: '工作组审批',
+        props: {
+          assignGroup: [{ id: '5', name: '财务审核组', type: 'group' }],
+          mode: 'USER',
+          ruleType: 'ASSIGN_GROUP',
+        },
+        type: 'Approval',
+      },
+    ]);
+
+    expect(warnings).toEqual([]);
+    expect(model.nodes[0]).toEqual({
+      candidateUsers: "${wflowAssignee.usersOfGroups(execution, '5')}",
+      id: 'n1',
+      name: '工作组审批',
+      type: 'approval',
+    });
+
+    const nodes = simpleToWflow(model);
+    expect(nodes[1]?.props).toMatchObject({
+      assignGroup: [{ id: '5', name: '5', type: 'group' }],
+      ruleType: 'ASSIGN_GROUP',
+    });
+  });
+
+  it('未选择工作组时给出告警', () => {
+    const { warnings } = wflowToSimple([
+      { id: 'node_root', name: '发起人', props: {}, type: 'Start' },
+      {
+        id: 'n1',
+        name: '工作组审批',
+        props: { assignGroup: [], mode: 'USER', ruleType: 'ASSIGN_GROUP' },
+        type: 'Approval',
+      },
+    ]);
+
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('未选择工作组');
+  });
+
   it('审批方式自动通过 / 自动驳回映射为 autoMode，不再告警', () => {
     const { model, warnings } = wflowToSimple([
       { id: 'node_root', name: '发起人', props: {}, type: 'Start' },

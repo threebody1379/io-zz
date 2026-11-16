@@ -29,7 +29,8 @@ const types = [
   {label: '部门主管', type: 'LEADER'},
   {label: '逐级部门主管', type: 'LEADER_TOP'},
   {label: '指定部门主管', type: 'ASSIGN_DEPT'},
-  {label: '系统角色', type: 'ASSIGN_ROLE'}
+  {label: '系统角色', type: 'ASSIGN_ROLE'},
+  {label: '工作组', type: 'ASSIGN_GROUP'}
 ]
 
 /**
@@ -41,6 +42,7 @@ const multipleApprovers = computed(() => {
   const p = _value.value.props ?? {}
   switch (p.ruleType) {
     case 'ASSIGN_DEPT':
+    case 'ASSIGN_GROUP':
     case 'ASSIGN_ROLE':
     case 'LEADER_TOP':
     case 'ROOT_SELECT':
@@ -157,6 +159,13 @@ function selectOk(orgs) {
                          type="primary" icon="plus" plain>选择系统角色
               </el-button>
               <w-org-tags v-model="_value.props.assignRole"/>
+            </template>
+            <template v-else-if="_value.props.ruleType === 'ASSIGN_GROUP'">
+              <el-button style="margin-bottom: 5px" @click="showOrgPicker(_value.props.assignGroup, 'group')" size="small"
+                         type="primary" icon="plus" plain>选择工作组
+              </el-button>
+              <w-org-tags v-model="_value.props.assignGroup"/>
+              <el-text size="small" type="info">工作组成员在「工作组」页面维护，运行期自动展开为候选人</el-text>
             </template>
           </div>
         </div>

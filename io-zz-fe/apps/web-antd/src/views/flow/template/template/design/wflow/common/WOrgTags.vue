@@ -27,11 +27,12 @@ const _value = computed({
 })
 
 const emit = defineEmits(['update:modelValue'])
-//用户、部门、角色信息缓存，减少访问提升性能
+//用户、部门、角色、工作组信息缓存，减少访问提升性能
 const orgCatch = reactive({
   user: {},
   dept: {},
-  role: {}
+  role: {},
+  group: {}
 })
 const orgInfos = computed(() => {
   let infos = {...orgCatch}
@@ -109,7 +110,7 @@ function getAvatar(org){
       background-color: var(--el-color-primary);
     }
 
-    .w-avatar-dept, .w-avatar-role {
+    .w-avatar-dept, .w-avatar-role, .w-avatar-group {
       background: none;
     }
 

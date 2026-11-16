@@ -1,5 +1,6 @@
 package io.zz.flow.instance.runtime;
 
+import io.zz.flow.template.service.WorkGroupService;
 import io.zz.support.common.enums.TreeDirectionEnum;
 import io.zz.support.common.utils.TreeUtils;
 import io.zz.uc.org.OrgApi;
@@ -27,9 +28,11 @@ import java.util.function.Supplier;
  *     <li>逐级部门主管：{@code ${wflowAssignee.deptLeaders(execution, level, toEnd)}} → candidateUsers</li>
  *     <li>指定部门主管：{@code ${wflowAssignee.deptLeadersOf(execution, 'deptIds')}} → candidateUsers</li>
  *     <li>系统角色：{@code ${wflowAssignee.usersOfRoles(execution, 'roleIds')}} → candidateUsers</li>
+ *     <li>工作组：{@code ${wflowAssignee.usersOfGroups(execution, 'groupIds')}} → candidateUsers</li>
  * </ul>
  * 组织与角色数据由 uc-server 维护，本服务通过 {@link UserApi} / {@link OrgApi} / {@link RoleApi} 远程解析；
- * 解析失败（含远程不可用）统一降级为空，任务按「公共待办」处理，不阻断流程流转。
+ * 工作组由本服务 {@link WorkGroupService} 自行维护。解析失败（含远程不可用）统一降级为空，
+ * 任务按「公共待办」处理，不阻断流程流转。
  */
 @Slf4j
 @Component(WflowAssigneeExpression.BEAN_NAME)
@@ -49,6 +52,7 @@ public class WflowAssigneeExpression {
     private final UserApi userApi;
     private final OrgApi orgApi;
     private final RoleApi roleApi;
+    private final WorkGroupService workGroupService;
 
     /**
      * 部门主管：发起人向上第 level 级部门的主管
@@ -159,6 +163,26 @@ public class WflowAssigneeExpression {
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
+        return join(users);
+    }
+
+    /**
+     * 工作组成员
+     * <p>
+     * 工作组由 flow 模块自行维护（flow_work_group / flow_work_group_member），
+     * 只取启用状态的组；组不存在/已禁用/无成员时降级为空（公共待办）。
+     *
+     * @param execution 流程执行实例
+     * @param groupIds  工作组ID串（逗号分隔）
+     * @return 逗号分隔的用户ID（candidateUsers）；未找到返回 null
+     */
+    public String usersOfGroups(DelegateExecution execution, String groupIds) {
+        Set<Long> ids = TreeUtils.pathToIds(groupIds);
+        if (ids.isEmpty()) {
+            log.warn("审批人规则[工作组]解析跳过：未配置工作组");
+            return null;
+        }
+        List<Long> users = resolve("工作组", () -> workGroupService.memberUserIds(ids));
         return join(users);
     }
 

@@ -212,7 +212,7 @@ function getValues(){
             <OfficeBuilding/>
           </el-icon>
           <el-scrollbar>
-            <div class="w-org-list-path" v-if="type !== 'role'">
+            <div class="w-org-list-path" v-if="type !== 'group' && type !== 'role'">
               <template v-for="(org, i) in orgPath">
                 <span v-if="i > 1"> > </span>
                 <el-text size="small" style="cursor: pointer" @click="jumpDept(org, i)"

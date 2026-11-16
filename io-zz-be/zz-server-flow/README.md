@@ -159,6 +159,11 @@ zz-server-flow/
 - **审批人解析**：指定成员（assignee）→ 候选用户（每人一条，任一人办结后其余取消）→
   候选组 / 未指定（公共待办，`assignee` 为空，任一登录用户可签收办理）。
   解析为空的待办再按节点 `noUserHandler` 策略处理（见下节「节点审批策略」）。
+- **工作组（用户组）**：设计器「审批人规则 = 工作组」编译为
+  `${wflowAssignee.usersOfGroups(execution, 'groupIds')}`，由本服务按 `flow_work_group` /
+  `flow_work_group_member`（只取 `ENABLE` 组）解析成员并展开为 candidateUsers；
+  组维护走 `/work-group/{web-options,page,list,detail,upsert,stat}`（成员全量覆盖）。
+  组与 uc 组织/角色解耦：改组不影响已发布定义，也不产生 Flowable 组身份（不使用 `candidateGroups`）。
 - **同意**：未签收任务先签收给办理人再办结，推进流程；会签节点按审批策略累计通过人数，
   未达阈值只记办理记录、不推进；走完所有节点后实例置为 `APPROVED`。
 - **驳回**：终止引擎流程实例（历史保留），实例置为 `REJECTED`，其余待办取消。会签下同样适用（一票否决）。

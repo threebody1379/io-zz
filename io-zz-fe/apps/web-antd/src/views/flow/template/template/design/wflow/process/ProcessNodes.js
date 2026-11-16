@@ -139,6 +139,7 @@ const Approval = {
           type: 'LEADER' //部门主管
         },
         assignRole: [],
+        assignGroup: [], //工作组（flow 模块自维护的用户组）
         noUserHandler: { //无人时的处理规则
           type: 'TO_NEXT',
           assigned: []

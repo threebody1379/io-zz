@@ -18,6 +18,7 @@ import {
   getRoleListApi,
   getTemplateDetailApi,
   getUserListApi,
+  getWorkGroupListApi,
   upsertTemplateApi,
 } from '#/api';
 
@@ -97,17 +98,18 @@ function collectUserIds(nodes: SimpleFlowNode[]): number[] {
 }
 
 /**
- * 回显用名称映射：用户/部门/角色 id → 名称
+ * 回显用名称映射：用户/部门/角色/工作组 id → 名称
  * @description 只查模型中实际引用的用户，避免候选人分页导致审批人回显成 id
  */
 async function loadNameMaps(model: SimpleFlowModel): Promise<OrgNameMap> {
   const userIds = collectUserIds(model.nodes ?? []);
-  const [users, orgTree, roles] = await Promise.all([
+  const [users, orgTree, roles, groups] = await Promise.all([
     userIds.length
       ? getUserListApi({ ids: userIds }).catch(() => [])
       : Promise.resolve([]),
     getOrgTreeApi().catch(() => []),
     getRoleListApi().catch(() => []),
+    getWorkGroupListApi().catch(() => []),
   ]);
   const userMap = new Map<string, string>();
   users.forEach((user) => {
@@ -123,7 +125,9 @@ async function loadNameMaps(model: SimpleFlowModel): Promise<OrgNameMap> {
   walkOrg(orgTree);
   const roleMap = new Map<string, string>();
   roles.forEach((role) => roleMap.set(String(role.id), role.name));
-  return { dept: deptMap, role: roleMap, user: userMap };
+  const groupMap = new Map<string, string>();
+  groups.forEach((group) => groupMap.set(String(group.id), group.name));
+  return { dept: deptMap, group: groupMap, role: roleMap, user: userMap };
 }
 
 /** 简易模型 → wflow 节点树（打开流程时回填，并把审批人/部门/角色 id 补成名称） */

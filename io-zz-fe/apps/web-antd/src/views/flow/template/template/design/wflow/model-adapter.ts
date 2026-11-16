@@ -10,8 +10,8 @@
  * - Delay         → delay（固定时长 / 固定时间，编译为定时器中间事件）
  * - Gateway(Exclusive) → condition（branches 的 expression 由条件组编译）
  * - Gateway(Parallel)  → parallel
- * 审批人规则：指定人员 / 部门主管 / 逐级部门主管 / 指定部门主管 / 系统角色 / 发起人自己
- * 均可编译；其中需要运行期解析的规则（部门主管、角色等）编译为 ${wflowAssignee.xxx} 表达式，
+ * 审批人规则：指定人员 / 部门主管 / 逐级部门主管 / 指定部门主管 / 系统角色 / 工作组 / 发起人自己
+ * 均可编译；其中需要运行期解析的规则（部门主管、角色、工作组成员等）编译为 ${wflowAssignee.xxx} 表达式，
  * 由 flow-server 的 WflowAssigneeExpression 结合 uc 组织数据解析；无法映射的规则以 warnings 返回，
  * 由调用方拦截保存
  */
@@ -78,6 +78,7 @@ export interface ConvertResult {
 /** 审批规则中文名（用于告警文案） */
 const RULE_LABELS: Record<string, string> = {
   ASSIGN_DEPT: '指定部门主管',
+  ASSIGN_GROUP: '工作组',
   ASSIGN_ROLE: '系统角色',
   ASSIGN_USER: '指定人员',
   LEADER: '部门主管',
@@ -232,9 +233,10 @@ function idsOf(list: any[] | undefined): string {
 
 /**
  * 审批人表达式 Bean
- * @description 「部门主管 / 逐级部门主管 / 指定部门主管 / 系统角色」在设计态拿不到具体人，
+ * @description 「部门主管 / 逐级部门主管 / 指定部门主管 / 系统角色 / 工作组」在设计态拿不到具体人，
  * 只能交给运行时解析；后端注册同名 Spring Bean（见 zz-server-flow 的 WflowAssigneeExpression），
- * Flowable 在任务创建时调用，内部经 uc 的 /user/list、/org/tree、/org/list、/role/list 契约解析主管与角色成员
+ * Flowable 在任务创建时调用，内部经 uc 的 /user/list、/org/tree、/org/list、/role/list 契约解析主管与角色成员，
+ * 工作组则查 flow 模块自维护的 flow_work_group / flow_work_group_member（只取启用组）
  */
 const ASSIGNEE_BEAN = 'wflowAssignee';
 
@@ -283,6 +285,7 @@ const SAME_ROOT_LABELS: Record<string, string> = {
 function hasMultipleApprovers(props: Record<string, any>): boolean {
   switch (props.ruleType) {
     case 'ASSIGN_DEPT':
+    case 'ASSIGN_GROUP':
     case 'ASSIGN_ROLE':
     case 'LEADER_TOP':
     case 'ROOT_SELECT': {
@@ -427,6 +430,17 @@ function convertApproval(node: WflowNode, warnings: string[]): SimpleFlowNode {
         flowNode.candidateUsers = `\${${ASSIGNEE_BEAN}.usersOfRoles(execution, '${roleIds}')}`;
       } else {
         warnings.push(`${node.name}：未选择系统角色`);
+      }
+      break;
+    }
+    case 'ASSIGN_GROUP': {
+      // 工作组：组成员由 flow-server 自维护，运行期展开为候选用户；
+      // 同样不使用 candidateGroups（组ID不是 Flowable 组身份）
+      const groupIds = idsOf(props.assignGroup);
+      if (groupIds) {
+        flowNode.candidateUsers = `\${${ASSIGNEE_BEAN}.usersOfGroups(execution, '${groupIds}')}`;
+      } else {
+        warnings.push(`${node.name}：未选择工作组`);
       }
       break;
     }
@@ -687,13 +701,13 @@ export function wflowToSimple(nodes: WflowNode[]): ConvertResult {
 
 /** 组织项 id → 名称映射（回显补名用，缺失时以 id 占位） */
 export type OrgNameMap = Partial<
-  Record<'dept' | 'role' | 'user', Map<string, string>>
+  Record<'dept' | 'group' | 'role' | 'user', Map<string, string>>
 >;
 
 /** 审批人 id 串 → assignUser 列表（name 优先取名称映射，缺失时以 id 占位） */
 function toOrgItems(
   ids?: string,
-  type: 'dept' | 'role' | 'user' = 'user',
+  type: 'dept' | 'group' | 'role' | 'user' = 'user',
   names?: OrgNameMap,
 ) {
   return (ids ?? '')
@@ -720,6 +734,7 @@ function toWflowMode(node: SimpleFlowNode): string {
  */
 function parseAssignExpr(node: SimpleFlowNode, names?: OrgNameMap): {
   assignDept?: { dept: ReturnType<typeof toOrgItems> };
+  assignGroup?: ReturnType<typeof toOrgItems>;
   assignRole?: ReturnType<typeof toOrgItems>;
   assignUser?: ReturnType<typeof toOrgItems>;
   leader?: { emptySkip: boolean; level: number };
@@ -751,6 +766,13 @@ function parseAssignExpr(node: SimpleFlowNode, names?: OrgNameMap): {
     return {
       assignRole: toOrgItems(roleExpr[1], 'role', names),
       ruleType: 'ASSIGN_ROLE',
+    };
+  }
+  const groupExpr = /usersOfGroups\(execution,\s*'([^']*)'\)/.exec(expr);
+  if (groupExpr) {
+    return {
+      assignGroup: toOrgItems(groupExpr[1], 'group', names),
+      ruleType: 'ASSIGN_GROUP',
     };
   }
   // 顺序不可调换：deptLeaders 需在 deptLeader 之前匹配（正则已区分括号，此处仅保持可读）
@@ -794,6 +816,7 @@ function toWflowApproval(node: SimpleFlowNode, names?: OrgNameMap): WflowNode {
     name: node.name,
     props: {
       assignDept: parsed.assignDept ?? { dept: [] },
+      assignGroup: parsed.assignGroup ?? [],
       assignRole: parsed.assignRole ?? [],
       assignUser: parsed.assignUser ?? [],
       leader: parsed.leader ?? { emptySkip: false, level: 1 },

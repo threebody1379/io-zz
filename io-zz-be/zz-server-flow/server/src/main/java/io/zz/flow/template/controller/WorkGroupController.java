@@ -1,0 +1,116 @@
+package io.zz.flow.template.controller;
+
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import io.zz.flow.template.entity.WorkGroup;
+import io.zz.flow.template.entity.WorkGroupMember;
+import io.zz.flow.template.service.WorkGroupService;
+import io.zz.support.common.enums.EnableEnum;
+import io.zz.support.common.exception.ResultCode;
+import io.zz.support.common.exception.Zssert;
+import io.zz.support.common.web.WebOperator;
+import io.zz.support.common.web.WebOption;
+import lombok.Data;
+import lombok.RequiredArgsConstructor;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * 工作组（用户组）管理端接口。
+ * <p>
+ * 工作组是流程设计器「审批人规则 = 工作组」的数据来源：/list?status=ENABLE 供设计器选择，
+ * upsert 时成员为全量覆盖；运行期由 WflowAssigneeExpression 展开为候选审批人。
+ */
+@RestController
+@RequestMapping("/work-group")
+@RequiredArgsConstructor
+public class WorkGroupController {
+    private final WorkGroupService workGroupService;
+
+    @PostMapping("/web-options")
+    public Map<String, Object> webOptions() {
+        List<WebOption> features = Arrays.stream(WorkGroup.Feature.values())
+                .map(e -> WebOption.builder()
+                        .code(e.name())
+                        .name(e.getDesc())
+                        .build())
+                .toList();
+        List<WebOption> statuses = Arrays.stream(EnableEnum.values())
+                .map(e -> WebOption.builder()
+                        .code(e.name())
+                        .name(e.getDesc())
+                        .build())
+                .toList();
+        return Map.of("features", features, "statuses", statuses);
+    }
+
+    @PostMapping("/page")
+    public IPage<WorkGroupService.WorkGroupDTO> page(@RequestBody WorkGroupService.PageReq req) {
+        return workGroupService.page(req);
+    }
+
+    @PostMapping("/list")
+    public List<WorkGroupService.WorkGroupDTO> list(@RequestBody WorkGroupService.ListReq req) {
+        return workGroupService.list(req);
+    }
+
+    @PostMapping("/detail")
+    public WorkGroupService.WorkGroupDTO detail(@RequestBody WorkGroupService.ListReq req) {
+        Zssert.checkNonNull(req.getId(), "ID不能为空");
+        req.setNeedMembers(true);
+        return workGroupService.list(req).stream().findFirst()
+                .orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);
+    }
+
+    @PostMapping("/upsert")
+    public WorkGroupService.UpsertDTO upsert(@RequestBody @Validated UpsertReq req, WebOperator operator) {
+        return workGroupService.upsert(req.toReq(operator));
+    }
+
+    @PostMapping("/stat")
+    public List<Map<String, Object>> stat(@RequestBody WorkGroupService.StatReq req) {
+        return workGroupService.stat(req);
+    }
+
+    /**
+     * HTTP 层请求体：字段命名对前端友好，toReq() 转成 Service 领域模型。
+     */
+    @Data
+    static class UpsertReq {
+        Long id;
+        String code;
+        String name;
+        String description;
+        Integer priority;
+        EnableEnum status;
+        /** 成员全量覆盖：传 null 不改成员；传空集合清空；传集合替换 */
+        List<WorkGroupMember> members;
+        Set<WorkGroup.Feature> enabledFeatures;
+        Set<WorkGroup.Feature> disabledFeatures;
+
+        public WorkGroupService.UpsertReq toReq(WebOperator operator) {
+            return WorkGroupService.UpsertReq.builder()
+                    .group(WorkGroup.builder()
+                            .id(id)
+                            .code(code)
+                            .name(name)
+                            .description(description)
+                            .priority(priority)
+                            .status(status)
+                            .build())
+                    .members(members)
+                    .enableFeatures(enabledFeatures)
+                    .disableFeatures(disabledFeatures)
+                    .scene("更新工作组")
+                    .operator(operator)
+                    .build();
+        }
+    }
+}

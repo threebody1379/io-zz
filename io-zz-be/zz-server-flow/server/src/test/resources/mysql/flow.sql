@@ -109,6 +109,52 @@ create table `flow_template_category`
     KEY           `idx_flow_template_category_parent_id` (`parent_id`)
 ) comment = '流程分类';
 
+-- 工作组（用户组）：设计器「审批人规则 = 工作组」的数据来源
+-- 组与成员由 flow 模块自行维护（不复用 uc 角色），运行期展开为 candidateUsers
+create table `flow_work_group`
+(
+    `id`          bigint unsigned primary key auto_increment,
+    `code`        varchar(64)   not null default '' comment '工作组编码（租户内唯一，创建后不可修改）',
+    `name`        varchar(128)  not null default '' comment '工作组名称',
+    `description` varchar(512)  not null default '' comment '工作组说明',
+    `priority`    int           not null default 0 comment '显示顺序（升序）',
+    `status`      varchar(16)   not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
+
+    `tenant_id`   bigint        not null default 0 comment '租户',
+
+    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
+    `ext`         json          null comment '额外信息, 使用json便于查询',
+    `creator_id`  bigint        not null comment '创建者id',
+    `creator`     varchar(64)   not null comment '创建者',
+    `create_time` datetime(3)   not null default current_timestamp(3),
+    `modifier_id` bigint        null comment '更新者id',
+    `modifier`    varchar(64)   null comment '更新者',
+    `modify_time` datetime(3)   not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `flow_work_group_code` (`code`, `tenant_id`)
+) comment = '工作组（审批人分组）';
+
+-- 工作组成员（用户与工作组多对多；随主表 upsert 全量覆盖）
+create table `flow_work_group_member`
+(
+    `id`          bigint unsigned primary key auto_increment,
+    `group_id`    bigint unsigned not null default 0 comment '所属工作组ID（flow_work_group.id）',
+    `user_id`     bigint          not null default 0 comment '成员用户ID（uc_user.id）',
+    `user_name`   varchar(128)    not null default '' comment '成员姓名快照',
+
+    `tenant_id`   bigint          not null default 0 comment '租户',
+
+    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
+    `ext`         json            null comment '额外信息, 使用json便于查询',
+    `creator_id`  bigint          not null comment '创建者id',
+    `creator`     varchar(64)     not null comment '创建者',
+    `create_time` datetime(3)     not null default current_timestamp(3),
+    `modifier_id` bigint          null comment '更新者id',
+    `modifier`    varchar(64)     null comment '更新者',
+    `modify_time` datetime(3)     not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `flow_work_group_member_group_user` (`group_id`, `user_id`),
+    KEY           `idx_flow_work_group_member_user_id` (`user_id`)
+) comment = '工作组成员';
+
 -- 流程实例（申请单）
 -- 发起流程时启动 Flowable 流程实例，同时落库业务上下文（标题 / 表单数据快照 / 发起人 / 状态），
 -- 供「我的申请」列表与详情查询；流程状态本身以 Flowable 引擎为准，本表 status 由服务端同步维护
