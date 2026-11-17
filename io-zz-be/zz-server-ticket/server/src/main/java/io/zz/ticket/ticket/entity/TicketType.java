@@ -16,7 +16,7 @@ import java.util.List;
 /**
  * 工单类型配置（需租户隔离）。
  * <p>
- * 类型用于维护比 {@link Ticket.Category} 更细的业务类型，并绑定分类、默认处理组、
+ * 类型用于维护比 {@link TicketCategory} 更细的业务类型，并绑定分类、默认处理组、
  * 默认优先级、默认分配策略及审批流程模板编码。创建工单时把类型名称快照到主表；
  * 提交审批时按类型绑定的流程编码解析当前环境的 templateId。
  */
@@ -42,8 +42,8 @@ public class TicketType extends UpsertTenantEntity {
     /** 类型说明 */
     private String description;
 
-    /** 归属分类 */
-    private Ticket.Category category;
+    /** 归属分类ID（ticket_category.id） */
+    private Long categoryId;
 
     /** 绑定的 flow 流程模板编码（租户内唯一） */
     private String flowTemplateCode;

@@ -33,9 +33,6 @@ public class TicketTypeController {
     @PostMapping("/web-options")
     public Map<String, Object> webOptions() {
         return Map.of(
-                "categories", Arrays.stream(Ticket.Category.values())
-                        .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build())
-                        .toList(),
                 "priorities", Arrays.stream(Ticket.Priority.values())
                         .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build())
                         .toList(),
@@ -77,7 +74,7 @@ public class TicketTypeController {
         String code;
         String name;
         String description;
-        Ticket.Category category;
+        Long categoryId;
         String flowTemplateCode;
         Ticket.Priority defaultPriority;
         Long defaultWorkGroupId;
@@ -93,7 +90,7 @@ public class TicketTypeController {
                             .code(code)
                             .name(name)
                             .description(description)
-                            .category(category)
+                            .categoryId(categoryId)
                             .flowTemplateCode(flowTemplateCode)
                             .defaultPriority(defaultPriority)
                             .defaultWorkGroupId(defaultWorkGroupId)

@@ -11,12 +11,12 @@ import { requestClient } from '#/api/request';
 /**
  * SLA 时限配置模块接口
  * @description 对接 ticket-server /ticket/sla-config/**；
- * 按分类 + 优先级匹配，category/priority 为空表示兜底配置。
+ * 按分类 + 优先级匹配，categoryId/priority 为空表示兜底配置。
  */
 
 export interface TicketSlaConfigDTO extends BaseDTO {
   /** 工单分类；为空匹配所有分类 */
-  category?: string;
+  categoryId?: number;
   /** 工单优先级；为空匹配所有优先级 */
   priority?: string;
   /** 首次响应时限（分钟） */
@@ -32,13 +32,13 @@ export interface TicketSlaConfigDTO extends BaseDTO {
 }
 
 export interface TicketSlaConfigPageQuery extends PageParams {
-  category?: string;
+  categoryId?: number;
   priority?: string;
   status?: EnableStatus;
 }
 
 export interface TicketSlaConfigUpsertParams extends BaseUpsertParams {
-  category?: string;
+  categoryId?: number;
   priority?: string;
   responseMinutes: number;
   resolveMinutes: number;

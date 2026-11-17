@@ -29,17 +29,23 @@ zz-server-ticket/
     └── src/main/java/io/zz/ticket/
         ├── IoTicketApplication.java
         └── ticket/          # 工单域（根包 io.zz.ticket.ticket）
-            ├── entity/Ticket.java        # 主档 + Feature/Priority/Status/Category 枚举
+            ├── entity/Ticket.java        # 主档 + Feature/Priority/Status 枚举（分类改引用 ticket_category）
+            ├── entity/TicketCategory.java # 工单分类（树形，运行时动态维护，参考 ReportCategory）
             ├── entity/TicketType.java    # 工单类型配置（含流程模板编码绑定）
             ├── dao/TicketMapper.java
+            ├── dao/TicketCategoryMapper.java
             ├── dao/TicketTypeMapper.java
             ├── service/TicketService.java # ListReq/PageReq/StatReq/UpsertReq/UpsertDTO/TicketDTO（静态内部类）
+            ├── service/TicketCategoryService.java
             ├── service/TicketTypeService.java
             ├── service/BeanConverter.java
+            ├── service/TicketCategoryBeanConverter.java
             ├── service/TicketTypeBeanConverter.java
             ├── service/impl/TicketServiceImpl.java
+            ├── service/impl/TicketCategoryServiceImpl.java
             ├── service/impl/TicketTypeServiceImpl.java
             ├── controller/TicketController.java
+            ├── controller/TicketCategoryController.java
             ├── controller/TicketTypeController.java
             ├── event/inner/TicketEventCode.java
             ├── event/inner/payload/TicketUpsertedPayload.java
@@ -53,13 +59,14 @@ zz-server-ticket/
         └── application-local.yaml        # 端口 8097、本地库 zz_ticket、加密密钥、静态服务列表
     └── src/test/resources/
         ├── mysql/ticket.sql              # 建表脚本（含全部基类字段）
-        └── http/ticket.http              # 接口自测
+        ├── http/ticket.http              # 接口自测
+        ├── http/ticket-category.http     # 工单分类接口自测
         └── http/ticket-type.http         # 工单类型接口自测
 ```
 
 ## 3. 领域模型：工单（Ticket）
 
-工单主档为**需租户隔离**的主表（`tenant_id` 必填），字段与后端枚举一一对应：
+工单主档为**需租户隔离**的主表（`tenant_id` 必填）；优先级 / 状态为后端枚举，分类引用动态维护的 `ticket_category` 表：
 
 | 字段 | 类型 | 说明 | 前端 |
 | --- | --- | --- | --- |
@@ -68,7 +75,7 @@ zz-server-ticket/
 | `title` | String | 标题 | 必填 |
 | `content` | String | 内容/描述 | 多行文本 |
 | `typeId` / `typeName` | Long / String | 工单类型ID与创建时名称快照；类型决定分类/优先级/默认工作组/默认分配策略/审批流程绑定 | 表单下拉 + 列表/详情展示 |
-| `category` | `Category` | 分类（枚举，枚举名即存储值，如 `FAULT`） | 下拉（web-options `categories`） |
+| `categoryId` | Long | 分类ID（`ticket_category.id`，分类为运行时动态维护的树形基础数据） | 下拉（`/ticket/category/web-options` 的 `categories`） |
 | `priority` | `Priority` | 优先级（枚举，如 `HIGH`） | 下拉（`priorities`） |
 | `status` | `Status` | 状态（枚举，如 `PENDING`） | 标签着色（`statuses`） |
 | `assigneeId` / `assigneeName` | Long / String | 处理人；未指定时默认当前登录人 | 处理人姓名 |
@@ -83,21 +90,28 @@ zz-server-ticket/
 | `respondTime` / `resolveTime` | LocalDateTime | 首次响应 / 解决时间，用于达标判定与统计 | 详情展示 |
 | `slaPausedAt` / `slaPausedMillis` | LocalDateTime / Long | 暂停起点 / 累计暂停毫秒；恢复时顺延截止时间 | — |
 
-字典（`/ticket/ticket/web-options` 返回 `WebOptionGroup`）：`features` / `priorities` / `statuses` / `categories` / `slaLevels` 五组，前端经 `cachedWebOptions` 缓存 + 内置兜底取数。
+字典：`/ticket/ticket/web-options` 返回 `features` / `priorities` / `statuses` / `slaLevels`；分类不再来自枚举字典，改由 `/ticket/category/web-options` 返回 `categories`（`code` 为分类 ID）与 `statuses`，前端经 `cachedWebOptions` 缓存。
 
 枚举代码值（大写业务码，非中文）：
 
-- `Category`：`CONSULT` 咨询 / `FAULT` 报障 / `DEMAND` 需求 / `COMPLAINT` 投诉
 - `Priority`：`LOW` 低 / `NORMAL` 普通 / `HIGH` 高 / `URGENT` 紧急
 - `Status`：`PENDING` 待处理 / `PROCESSING` 处理中 / `APPROVING` 审批中（已提交审批流、等待结果） / `RESOLVED` 已解决 / `CLOSED` 已关闭
 - `SlaLevel`：`NORMAL` 正常 / `WARN` 预警(70%) / `URGENT` 升级(90%) / `BREACH` 超时(100%) / `MET` 达标 / `MISSED` 未达标
 - `Feature`：`PINNED(1L<<0)` 置顶 / `SLA_PAUSED(1L<<1)` SLA暂停
 
+### 3.0 工单分类（TicketCategory）
+
+`ticket_category` 为租户隔离的树形基础表，结构参考 `report_category`，由管理端运行时维护，不再使用枚举：
+
+- `code` / `name` / `parentId` / `idPath` / `priority` / `status`：编码（租户内唯一）、名称、上级分类、祖先 id 链（分号包裹且含自身，如 `;1;2;`）、显示顺序、启停用；
+- `Ticket.categoryId` / `TicketType.categoryId` / `TicketSlaConfig.categoryId` 均引用本表；引用时校验分类存在且为 `ENABLE`；
+- 上级变更时后端校验防环（不能选自身或后代）并级联刷新子树 `idPath`；默认分类（`tenant_id=0`）为咨询 / 报障 / 需求 / 投诉，ID 1~4，初始化时与默认工单类型关联。
+
 ### 3.1 工单类型配置（TicketType）
 
-`ticket_type` 为租户隔离配置表，用于维护比 `Category` 更细的业务类型，关键字段：
+`ticket_type` 为租户隔离配置表，用于维护比分类更细的业务类型，关键字段：
 
-- `code` / `name` / `description` / `category`：类型编码、名称、说明、归属分类；
+- `code` / `name` / `description` / `categoryId`：类型编码、名称、说明、归属分类 ID；
 - `flowTemplateCode`：绑定的 flow 流程模板编码（优先存编码而非 ID，避免跨环境 ID 漂移）；
 - `defaultPriority` / `defaultWorkGroupId` / `defaultWorkGroupName`：建单默认值；
 - `defaultDispatchStrategy`：`MANUAL` 人工认领 / `LEAST_LOAD` 自动分配；
@@ -111,7 +125,7 @@ zz-server-ticket/
 
 | 路径 | 说明 |
 | --- | --- |
-| `/ticket/ticket/web-options` | 字典（分类/优先级/状态/特性位） |
+| `/ticket/ticket/web-options` | 字典（优先级/状态/特性位/SLA等级）；分类见 `/ticket/category/web-options` |
 | `/ticket/ticket/page` | 分页 |
 | `/ticket/ticket/list` | 列表（默认 `limit 200`，可带 `limitSize`） |
 | `/ticket/ticket/detail` | 详情（`ListReq.id` 必填） |
@@ -125,15 +139,17 @@ zz-server-ticket/
 | `/ticket/ticket/assign` | 分派/转派：指定处理人或处理工作组（body `{id, assigneeId?, assigneeName?, handleWorkGroupId?, handleWorkGroupName?}`） |
 | `/ticket/ticket/auto-assign` | 自动分派：按策略从工作组中选择处理人（body `{id, handleWorkGroupId?, handleWorkGroupName?, strategy?}`；当前支持 `LEAST_LOAD`） |
 
-工单类型资源（前缀 `/ticket/type`）：`/web-options` `/page` `/list` `/detail` `/upsert` `/stat`，维护分类、默认处理组/分配策略与流程模板绑定。
+工单分类资源（前缀 `/ticket/category`）：`/web-options` `/page` `/list` `/detail` `/tree` `/upsert` `/stat`，运行时维护分类树；`/web-options` 的 `categories[].code` 为分类 ID。
 
-SLA 配置资源（前缀 `/ticket/sla-config`）：`/page` `/list` `/detail` `/upsert` `/stat`，按 `category + priority` 配置响应/解决时限与 70%/90% 阈值。
+工单类型资源（前缀 `/ticket/type`）：`/web-options` `/page` `/list` `/detail` `/upsert` `/stat`，维护归属分类 ID、默认处理组/分配策略与流程模板绑定。
+
+SLA 配置资源（前缀 `/ticket/sla-config`）：`/page` `/list` `/detail` `/upsert` `/stat`，按 `categoryId + priority` 配置响应/解决时限与 70%/90% 阈值。
 
 > 项目未上线，DDL 只维护 `ticket.sql` 一份全量建表脚本，不出迁移 DDL。
 
 ## 5. 前端位置
 
-- 接口封装：`apps/web-antd/src/api/ticket/{ticket,type,sla-config}.ts`（类型 + 字典 + 函数），由 `apps/web-antd/src/api/ticket/index.ts` 与顶层 `src/api/index.ts` 聚合。
+- 接口封装：`apps/web-antd/src/api/ticket/{ticket,category,type,sla-config}.ts`（类型 + 字典 + 函数），由 `apps/web-antd/src/api/ticket/index.ts` 与顶层 `src/api/index.ts` 聚合；分类下拉统一走 `getTicketCategoryOptions()`（`/ticket/category/web-options`），值为分类 ID。
 - 页面：`apps/web-antd/src/views/ticket/ticket/{index,detail,upsert}.vue`（列表/详情/表单三件套）、`views/ticket/type/index.vue`（工单类型配置）与 `views/ticket/sla-config/index.vue`（SLA 配置）。新建时选择工单类型自动带出默认值；选择工作组时可选择「人工认领 / 自动分配（最少工单优先）」；列表对待认领工单提供「自动分配」按钮。
 - 路由：`apps/web-antd/src/router/routes/modules/ticket.ts`（被 `routes/index.ts` 的 `import.meta.glob` 自动聚合，无需手动登记；生产菜单由后端 `/mine/resource` 动态下发）。
 - 开发代理：`apps/web-antd/vite.config.ts` 已加 `'/api/ticket'` → `http://localhost:8097`。
@@ -236,7 +252,7 @@ cd io-zz-be && ./run-modules.sh ticket
 
 ### 10.1 口径
 - 两个时钟：**首次响应**（创建/派单 → `claim` 或 `assign` 到人）与**解决**（创建 → `RESOLVED/CLOSED`）。
-- 按 `category + priority` 匹配 `ticket_sla_config`；创建时把时限与阈值快照到工单，后续改配置不影响存量。
+- 按 `categoryId + priority` 匹配 `ticket_sla_config`；创建时把时限与阈值快照到工单，后续改配置不影响存量。
 - 阈值：`slaWarnPercent`(默认70) → `WARN`，`slaEscalatePercent`(默认90) → `URGENT`，到点 → `BREACH`；终态时写 `MET/MISSED`。
 - `APPROVING` 与人工挂起通过 `Feature.SLA_PAUSED` 暂停计时，恢复时顺延未完成的截止时间，不改 `Status` 状态机。
 

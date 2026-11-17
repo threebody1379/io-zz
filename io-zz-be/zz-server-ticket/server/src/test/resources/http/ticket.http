@@ -1,6 +1,6 @@
 @host = http://localhost:8097
 
-### 字典（分类/优先级/状态/特性位）
+### 字典（优先级/状态/特性位/SLA等级；分类见 ticket-category.http）
 POST {{host}}/ticket/ticket/web-options
 Accept: application/json
 Content-Type: application/json
@@ -46,7 +46,7 @@ Content-Type: application/json
   "title": "无法登录后台",
   "content": "点击登录无响应",
   "typeId": 2,
-  "category": "FAULT",
+  "categoryId": 2,
   "priority": "HIGH",
   "status": "PENDING",
   "contact": "张三",
@@ -175,13 +175,13 @@ Content-Type: application/json
 
 {}
 
-### 新增/修改 SLA 配置（category/priority 留空为兜底；默认已按优先级插入 4 条 + 1 条全默认）
+### 新增/修改 SLA 配置（categoryId/priority 留空为兜底；默认已按优先级插入 4 条 + 1 条全默认）
 POST {{host}}/ticket/sla-config/upsert
 Accept: application/json
 Content-Type: application/json
 
 {
-  "category": "FAULT",
+  "categoryId": 2,
   "priority": "URGENT",
   "responseMinutes": 30,
   "resolveMinutes": 240,

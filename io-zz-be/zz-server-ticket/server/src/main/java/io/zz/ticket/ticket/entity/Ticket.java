@@ -13,7 +13,8 @@ import java.time.LocalDateTime;
 
 /**
  * 工单主档实体（需租户隔离，表含 tenant_id）。
- * 分类 / 优先级 / 状态均为代码化枚举，前端通过 {@code /ticket/ticket/web-options} 取字典。
+ * 分类为动态维护的关联表（ticket_category），优先级 / 状态仍为代码化枚举，
+ * 前端通过 {@code /ticket/ticket/web-options} 取枚举字典，分类从 {@code /ticket/category/web-options} 取。
  */
 @Data
 @SuperBuilder
@@ -40,8 +41,8 @@ public class Ticket extends UpsertTenantEntity {
     /** 工单类型名称快照（创建时写入，后续改类型名称不影响存量） */
     private String typeName;
 
-    /** 分类，见 {@link Category} */
-    private Category category;
+    /** 分类ID（ticket_category.id，分类为运行时动态维护的树形基础数据） */
+    private Long categoryId;
 
     /** 优先级，见 {@link Priority} */
     private Priority priority;
@@ -168,19 +169,6 @@ public class Ticket extends UpsertTenantEntity {
         APPROVING("审批中"),
         RESOLVED("已解决"),
         CLOSED("已关闭"),
-        ;
-
-        private final String desc;
-    }
-
-    /** 分类枚举（枚举名即存储值，如 FAULT） */
-    @Getter
-    @AllArgsConstructor
-    public enum Category {
-        CONSULT("咨询"),
-        FAULT("报障"),
-        DEMAND("需求"),
-        COMPLAINT("投诉"),
         ;
 
         private final String desc;

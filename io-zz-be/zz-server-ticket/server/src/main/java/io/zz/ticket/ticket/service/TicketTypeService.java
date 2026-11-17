@@ -58,7 +58,8 @@ public interface TicketTypeService {
         @CriteriaField(field = "name", operator = Operator.LIKE)
         String nameLike;
 
-        Ticket.Category category;
+        /** 归属分类ID（精确匹配） */
+        Long categoryId;
         EnableEnum status;
 
         @CriteriaField(ignore = true)

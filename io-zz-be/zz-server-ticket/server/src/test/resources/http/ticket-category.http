@@ -1,0 +1,51 @@
+@host = http://localhost:8097
+
+### 分类字典（categories[].code 为分类 ID）
+POST {{host}}/ticket/category/web-options
+Accept: application/json
+Content-Type: application/json
+
+{}
+
+### 分类树
+POST {{host}}/ticket/category/tree
+Accept: application/json
+Content-Type: application/json
+
+{}
+
+### 分类列表（启用）
+POST {{host}}/ticket/category/list
+Accept: application/json
+Content-Type: application/json
+
+{
+  "status": "ENABLE",
+  "limitSize": 200
+}
+
+### 新增分类（不传 id 新增；parentId 不传表示顶级）
+POST {{host}}/ticket/category/upsert
+Accept: application/json
+Content-Type: application/json
+
+{
+  "code": "FAULT_NETWORK",
+  "name": "网络故障",
+  "parentId": 2,
+  "priority": 10,
+  "status": "ENABLE"
+}
+
+### 修改分类（带 id 更新；parentId 传 null 表示移回顶级）
+POST {{host}}/ticket/category/upsert
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": 5,
+  "name": "网络故障",
+  "parentId": null,
+  "priority": 10,
+  "status": "ENABLE"
+}

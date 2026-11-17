@@ -38,14 +38,11 @@ public class TicketController {
         List<WebOption> statuses = Arrays.stream(Ticket.Status.values())
                 .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build())
                 .toList();
-        List<WebOption> categories = Arrays.stream(Ticket.Category.values())
-                .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build())
-                .toList();
         List<WebOption> slaLevels = Arrays.stream(Ticket.SlaLevel.values())
                 .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build())
                 .toList();
         return Map.of("features", features, "priorities", priorities, "statuses", statuses,
-                "categories", categories, "slaLevels", slaLevels);
+                "slaLevels", slaLevels);
     }
 
     @PostMapping("/page")
@@ -85,7 +82,7 @@ public class TicketController {
         String title;
         String content;
         Long typeId;
-        Ticket.Category category;
+        Long categoryId;
         Ticket.Priority priority;
         Ticket.Status status;
         Long assigneeId;
@@ -105,7 +102,7 @@ public class TicketController {
                             .title(title)
                             .content(content)
                             .typeId(typeId)
-                            .category(category)
+                            .categoryId(categoryId)
                             .priority(priority)
                             .status(status)
                             .assigneeId(assigneeId)

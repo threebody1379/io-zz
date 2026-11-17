@@ -98,8 +98,8 @@ public interface TicketService {
         @CriteriaField(field = "title", operator = Operator.LIKE)
         String titleLike;
 
-        /** 分类代码（精确匹配） */
-        String category;
+        /** 分类ID（精确匹配） */
+        Long categoryId;
 
         /** 优先级代码（精确匹配） */
         String priority;

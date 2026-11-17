@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FlowInstanceResult, TicketDTO, WebOption } from '#/api';
+import type { FlowInstanceResult, TicketCategoryOption, TicketDTO, WebOption } from '#/api';
 
 import { ref, watch } from 'vue';
 
@@ -24,7 +24,7 @@ const props = defineProps<{
 const detailData = ref<null | TicketDTO>(null);
 const loading = ref(false);
 
-const categoryOptions = ref<WebOption[]>([]);
+const categoryOptions = ref<TicketCategoryOption[]>([]);
 const priorityOptions = ref<WebOption[]>([]);
 const statusOptions = ref<WebOption[]>([]);
 
@@ -35,8 +35,8 @@ const submitOpen = ref(false);
 const templateId = ref<number>();
 const submitting = ref(false);
 
-function optText(options: WebOption[], code?: string) {
-  return options.find((item) => item.code === code)?.name ?? code ?? '-';
+function optText(options: Array<WebOption | TicketCategoryOption>, code?: string | number) {
+  return options.find((item) => item.code === code)?.name ?? (code ?? '-');
 }
 
 function statusColor(status?: string) {
@@ -200,7 +200,7 @@ async function onSyncFlowStatus() {
         <div>
           <div class="text-xs text-muted-foreground">分类</div>
           <div class="mt-1 break-all text-sm">
-            {{ optText(categoryOptions, detailData.category) }}
+            {{ optText(categoryOptions, detailData.categoryId) }}
           </div>
         </div>
         <div>

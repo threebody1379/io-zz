@@ -57,7 +57,7 @@ public class TicketSlaConfigController {
     @Data
     static class UpsertReq {
         Long id;
-        Ticket.Category category;
+        Long categoryId;
         Ticket.Priority priority;
         Integer responseMinutes;
         Integer resolveMinutes;
@@ -69,7 +69,7 @@ public class TicketSlaConfigController {
             return TicketSlaConfigService.UpsertReq.builder()
                     .config(TicketSlaConfig.builder()
                             .id(id)
-                            .category(category)
+                            .categoryId(categoryId)
                             .priority(priority)
                             .responseMinutes(responseMinutes)
                             .resolveMinutes(resolveMinutes)

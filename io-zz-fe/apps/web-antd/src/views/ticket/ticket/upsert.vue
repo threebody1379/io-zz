@@ -3,6 +3,7 @@ import type { RuleObject } from 'ant-design-vue/es/form';
 
 import type {
   TicketAutoAssignStrategy,
+  TicketCategoryOption,
   TicketTypeDTO,
   WebOption,
   WorkGroupDTO,
@@ -43,7 +44,7 @@ const editForm = reactive<{
   title: string;
   content?: string;
   typeId?: number;
-  category?: string;
+  categoryId?: number;
   priority?: string;
   status?: string;
   assigneeName?: string;
@@ -56,7 +57,7 @@ const editForm = reactive<{
   title: '',
   content: '',
   typeId: undefined,
-  category: undefined,
+  categoryId: undefined,
   priority: 'NORMAL',
   status: 'PENDING',
   assigneeName: '',
@@ -73,7 +74,7 @@ const editRules: Record<string, RuleObject | RuleObject[]> = {
   status: [{ required: true, message: '请选择状态', trigger: 'change' }],
 };
 
-const categoryOptions = ref<WebOption[]>([]);
+const categoryOptions = ref<TicketCategoryOption[]>([]);
 const priorityOptions = ref<WebOption[]>([]);
 const statusOptions = ref<WebOption[]>([]);
 const typeOptions = ref<TicketTypeDTO[]>([]);
@@ -84,7 +85,7 @@ function resetForm() {
   editForm.title = '';
   editForm.content = '';
   editForm.typeId = undefined;
-  editForm.category = undefined;
+  editForm.categoryId = undefined;
   editForm.priority = 'NORMAL';
   editForm.status = 'PENDING';
   editForm.assigneeName = '';
@@ -108,7 +109,7 @@ watch(
       editForm.title = detail.title;
       editForm.content = detail.content;
       editForm.typeId = detail.typeId;
-      editForm.category = detail.category;
+      editForm.categoryId = detail.categoryId;
       editForm.priority = detail.priority ?? 'NORMAL';
       editForm.status = detail.status ?? 'PENDING';
       editForm.assigneeName = detail.assigneeName;
@@ -154,7 +155,7 @@ function onTicketTypeChange(value: unknown) {
   const typeId = typeof value === 'number' ? value : undefined;
   const type = typeOptions.value.find((item) => item.id === typeId);
   if (!type) return;
-  editForm.category = type.category;
+  editForm.categoryId = type.categoryId;
   editForm.priority = type.defaultPriority ?? 'NORMAL';
   if (type.defaultWorkGroupId) {
     editForm.handleWorkGroupId = type.defaultWorkGroupId;
@@ -184,7 +185,7 @@ async function submit(): Promise<boolean> {
       title: editForm.title,
       content: editForm.content,
       typeId: editForm.typeId,
-      category: editForm.category,
+      categoryId: editForm.categoryId,
       priority: editForm.priority as string,
       status: editForm.status as string,
       assigneeName: editForm.assigneeName,
@@ -278,9 +279,9 @@ defineExpose({ saving, submit });
           @change="onTicketTypeChange"
         />
       </Form.Item>
-      <Form.Item label="分类" name="category">
+      <Form.Item label="分类" name="categoryId">
         <Select
-          v-model:value="editForm.category"
+          v-model:value="editForm.categoryId"
           allow-clear
           placeholder="请选择分类"
           :options="categoryOptions.map((item) => ({ label: item.name, value: item.code }))"

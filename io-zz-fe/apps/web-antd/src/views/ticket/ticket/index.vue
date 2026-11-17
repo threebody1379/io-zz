@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { TableColumnsType } from 'ant-design-vue';
 
-import type { WebOption, TicketDTO, TicketPageQuery } from '#/api';
+import type { TicketCategoryOption, WebOption, TicketDTO, TicketPageQuery } from '#/api';
 
 import { onMounted, reactive, ref } from 'vue';
 
@@ -39,14 +39,14 @@ import TicketUpsert from './upsert.vue';
 const queryForm = reactive<{
   code?: string;
   title?: string;
-  category?: string;
+  categoryId?: number;
   priority?: string;
   status?: string;
   slaLevel?: string;
 }>({
   code: undefined,
   title: undefined,
-  category: undefined,
+  categoryId: undefined,
   priority: undefined,
   status: undefined,
   slaLevel: undefined,
@@ -60,7 +60,7 @@ const records = ref<TicketDTO[]>([]);
 const total = ref(0);
 
 /** 字典选项 */
-const categoryOptions = ref<WebOption[]>([]);
+const categoryOptions = ref<TicketCategoryOption[]>([]);
 const priorityOptions = ref<WebOption[]>([]);
 const statusOptions = ref<WebOption[]>([]);
 const slaLevelOptions = ref<WebOption[]>([]);
@@ -79,7 +79,7 @@ const columns: TableColumnsType = [
   { dataIndex: 'code', key: 'code', title: '工单编号', width: 140 },
   { dataIndex: 'title', key: 'title', title: '标题', minWidth: 160 },
   { dataIndex: 'typeName', key: 'typeName', title: '工单类型', width: 110 },
-  { dataIndex: 'category', key: 'category', title: '分类', width: 100 },
+  { dataIndex: 'categoryId', key: 'categoryId', title: '分类', width: 100 },
   { dataIndex: 'priority', key: 'priority', title: '优先级', width: 100 },
   { dataIndex: 'status', key: 'status', title: '状态', width: 100 },
   { dataIndex: 'slaLevel', key: 'slaLevel', title: 'SLA', width: 90 },
@@ -92,8 +92,8 @@ const columns: TableColumnsType = [
   { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 220 },
 ];
 
-function optText(options: WebOption[], code?: string) {
-  return options.find((item) => item.code === code)?.name ?? code ?? '-';
+function optText(options: Array<WebOption | TicketCategoryOption>, code?: string | number) {
+  return options.find((item) => item.code === code)?.name ?? (code ?? '-');
 }
 
 function statusColor(status?: string) {
@@ -140,11 +140,11 @@ async function handleAutoAssign(row: TicketDTO) {
 async function loadData() {
   loading.value = true;
   try {
-    const { code, title, category, priority, status, slaLevel } = queryForm;
+    const { code, title, categoryId, priority, status, slaLevel } = queryForm;
     const params: TicketPageQuery = { page: pager.current, pageSize: pager.pageSize };
     if (code) params.code = code;
     if (title) params.title = title;
-    if (category) params.category = category;
+    if (categoryId) params.categoryId = categoryId;
     if (priority) params.priority = priority;
     if (status) params.status = status;
     if (slaLevel) params.slaLevel = slaLevel;
@@ -164,7 +164,7 @@ function handleSearch() {
 function handleReset() {
   queryForm.code = undefined;
   queryForm.title = undefined;
-  queryForm.category = undefined;
+  queryForm.categoryId = undefined;
   queryForm.priority = undefined;
   queryForm.status = undefined;
   queryForm.slaLevel = undefined;
@@ -252,9 +252,9 @@ onMounted(() => {
           @press-enter="handleSearch"
         />
       </Form.Item>
-      <Form.Item label="分类" name="category">
+      <Form.Item label="分类" name="categoryId">
         <Select
-          v-model:value="queryForm.category"
+          v-model:value="queryForm.categoryId"
           allow-clear
           class="w-36"
           placeholder="请选择分类"
@@ -310,8 +310,8 @@ onMounted(() => {
         @change="handleTableChange"
       >
         <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'category'">
-            {{ optText(categoryOptions, (record as TicketDTO).category) }}
+          <template v-if="column.key === 'categoryId'">
+            {{ optText(categoryOptions, (record as TicketDTO).categoryId) }}
           </template>
           <template v-if="column.key === 'priority'">
             {{ optText(priorityOptions, (record as TicketDTO).priority) }}

@@ -14,7 +14,7 @@ import lombok.experimental.SuperBuilder;
  * SLA 时限配置（需租户隔离，按分类 + 优先级匹配）。
  * <p>
  * 创建工单时把命中的配置快照到 ticket，后续改配置不影响存量工单。
- * category / priority 允许为空作为兜底：精确匹配 → 仅分类 → 仅优先级 → 全默认。
+ * categoryId / priority 允许为空作为兜底：精确匹配 → 仅分类 → 仅优先级 → 全默认。
  */
 @Data
 @SuperBuilder
@@ -26,8 +26,8 @@ public class TicketSlaConfig extends UpsertTenantEntity {
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    /** 工单分类；为空表示匹配所有分类 */
-    private Ticket.Category category;
+    /** 工单分类ID（ticket_category.id）；为空表示匹配所有分类 */
+    private Long categoryId;
 
     /** 工单优先级；为空表示匹配所有优先级 */
     private Ticket.Priority priority;

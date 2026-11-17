@@ -41,7 +41,7 @@ public interface TicketSlaConfigService {
     /**
      * 按分类 + 优先级匹配启用配置：精确 → 仅分类 → 仅优先级 → 全默认；无配置返回 null。
      */
-    TicketSlaConfig match(Ticket.Category category, Ticket.Priority priority);
+    TicketSlaConfig match(Long categoryId, Ticket.Priority priority);
 
     @Data
     @Builder
@@ -53,7 +53,8 @@ public interface TicketSlaConfigService {
         @CriteriaField(field = "id", operator = Operator.IN)
         Set<Long> ids;
 
-        Ticket.Category category;
+        /** 分类ID（精确匹配）；为空表示兜底 */
+        Long categoryId;
         Ticket.Priority priority;
         EnableEnum status;
 

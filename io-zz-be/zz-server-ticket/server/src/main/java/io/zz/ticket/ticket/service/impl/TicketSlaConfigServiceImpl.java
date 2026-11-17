@@ -15,6 +15,7 @@ import io.zz.ticket.ticket.entity.Ticket;
 import io.zz.ticket.ticket.entity.TicketSlaConfig;
 import io.zz.ticket.ticket.event.inner.TicketSlaEventCode;
 import io.zz.ticket.ticket.event.inner.payload.TicketSlaConfigUpsertedPayload;
+import io.zz.ticket.ticket.service.TicketCategoryService;
 import io.zz.ticket.ticket.service.TicketSlaConfigBeanConverter;
 import io.zz.ticket.ticket.service.TicketSlaConfigService;
 import lombok.RequiredArgsConstructor;
@@ -35,6 +36,7 @@ public class TicketSlaConfigServiceImpl extends ServiceImpl<TicketSlaConfigMappe
         implements TicketSlaConfigService {
 
     private final TicketSlaConfigBeanConverter beanConverter;
+    private final TicketCategoryService ticketCategoryService;
     private final EventProducer eventProducer;
 
     @Override
@@ -67,7 +69,7 @@ public class TicketSlaConfigServiceImpl extends ServiceImpl<TicketSlaConfigMappe
     }
 
     @Override
-    public TicketSlaConfig match(Ticket.Category category, Ticket.Priority priority) {
+    public TicketSlaConfig match(Long categoryId, Ticket.Priority priority) {
         List<TicketSlaConfig> configs = list(ListReq.builder()
                 .status(EnableEnum.ENABLE)
                 .limitSize(1000)
@@ -76,17 +78,17 @@ public class TicketSlaConfigServiceImpl extends ServiceImpl<TicketSlaConfigMappe
                 .toList();
         // 精确 → 仅分类 → 仅优先级 → 全默认；同优先级按 id 升序取最先维护的一条
         return configs.stream()
-                .filter(c -> Objects.equals(c.getCategory(), category)
+                .filter(c -> Objects.equals(c.getCategoryId(), categoryId)
                         && Objects.equals(c.getPriority(), priority))
                 .min(Comparator.comparing(TicketSlaConfig::getId))
                 .or(() -> configs.stream()
-                        .filter(c -> c.getPriority() == null && Objects.equals(c.getCategory(), category))
+                        .filter(c -> c.getPriority() == null && Objects.equals(c.getCategoryId(), categoryId))
                         .min(Comparator.comparing(TicketSlaConfig::getId)))
                 .or(() -> configs.stream()
-                        .filter(c -> c.getCategory() == null && Objects.equals(c.getPriority(), priority))
+                        .filter(c -> c.getCategoryId() == null && Objects.equals(c.getPriority(), priority))
                         .min(Comparator.comparing(TicketSlaConfig::getId)))
                 .or(() -> configs.stream()
-                        .filter(c -> c.getCategory() == null && c.getPriority() == null)
+                        .filter(c -> c.getCategoryId() == null && c.getPriority() == null)
                         .min(Comparator.comparing(TicketSlaConfig::getId)))
                 .orElse(null);
     }
@@ -97,6 +99,10 @@ public class TicketSlaConfigServiceImpl extends ServiceImpl<TicketSlaConfigMappe
         TicketSlaConfig config = req.getConfig();
         Zssert.checkNonNull(config, ResultCode.INVALID_PARAMS, "SLA配置不能为空");
         Zssert.checkNonNull(req.getOperator(), ResultCode.INVALID_PARAMS, "操作人不能为空");
+        if (config.getCategoryId() != null) {
+            Zssert.check(ticketCategoryService.exists(config.getCategoryId()),
+                    ResultCode.INVALID_PARAMS, "工单分类不存在");
+        }
         Zssert.isTrue(config.getResponseMinutes() != null && config.getResponseMinutes() > 0,
                 ResultCode.INVALID_PARAMS, "响应时限必须大于0");
         Zssert.isTrue(config.getResolveMinutes() != null && config.getResolveMinutes() > 0,

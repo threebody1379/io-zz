@@ -4,6 +4,7 @@ import type { TableColumnsType } from 'ant-design-vue';
 import type {
   EnableStatus,
   TemplateDTO,
+  TicketCategoryOption,
   TicketTypeDTO,
   TicketTypePageQuery,
   TicketTypeUpsertParams,
@@ -50,11 +51,11 @@ const DISPATCH_OPTIONS: WebOption[] = [
 ];
 
 const queryForm = reactive<{
-  category?: string;
+  categoryId?: number;
   code?: string;
   status?: EnableStatus;
 }>({
-  category: undefined,
+  categoryId: undefined,
   code: undefined,
   status: undefined,
 });
@@ -64,7 +65,7 @@ const loading = ref(false);
 const records = ref<TicketTypeDTO[]>([]);
 const total = ref(0);
 
-const categoryOptions = ref<WebOption[]>([]);
+const categoryOptions = ref<TicketCategoryOption[]>([]);
 const priorityOptions = ref<WebOption[]>([]);
 const workGroupOptions = ref<WorkGroupDTO[]>([]);
 const templateOptions = ref<TemplateDTO[]>([]);
@@ -76,7 +77,7 @@ const editForm = reactive<TicketTypeUpsertParams>({
   code: '',
   name: '',
   description: undefined,
-  category: undefined,
+  categoryId: undefined,
   flowTemplateCode: undefined,
   defaultPriority: 'NORMAL',
   defaultWorkGroupId: undefined,
@@ -89,7 +90,7 @@ const editForm = reactive<TicketTypeUpsertParams>({
 const columns: TableColumnsType = [
   { dataIndex: 'code', key: 'code', title: '类型编码', width: 140 },
   { dataIndex: 'name', key: 'name', title: '类型名称', width: 140 },
-  { dataIndex: 'category', key: 'category', title: '分类', width: 100 },
+  { dataIndex: 'categoryId', key: 'categoryId', title: '分类', width: 100 },
   { dataIndex: 'flowTemplateCode', key: 'flowTemplateCode', title: '流程模板', width: 160 },
   { dataIndex: 'defaultPriority', key: 'defaultPriority', title: '默认优先级', width: 110 },
   { dataIndex: 'defaultWorkGroupName', key: 'defaultWorkGroupName', title: '默认工作组', width: 130 },
@@ -99,8 +100,12 @@ const columns: TableColumnsType = [
   { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 120 },
 ];
 
-function optText(options: WebOption[], code?: string, emptyText = '-') {
-  if (!code) return emptyText;
+function optText(
+  options: Array<WebOption | TicketCategoryOption>,
+  code?: string | number,
+  emptyText = '-',
+) {
+  if (code === undefined || code === null) return emptyText;
   return options.find((item) => item.code === code)?.name ?? code;
 }
 
@@ -113,7 +118,7 @@ async function loadData() {
   try {
     const params: TicketTypePageQuery = { page: pager.current, pageSize: pager.pageSize };
     if (queryForm.code) params.code = queryForm.code;
-    if (queryForm.category) params.category = queryForm.category;
+    if (queryForm.categoryId) params.categoryId = queryForm.categoryId;
     if (queryForm.status) params.status = queryForm.status;
     const pageData = await getTicketTypePageApi(params);
     records.value = pageData.records ?? [];
@@ -130,7 +135,7 @@ function handleSearch() {
 
 function handleReset() {
   queryForm.code = undefined;
-  queryForm.category = undefined;
+  queryForm.categoryId = undefined;
   queryForm.status = undefined;
   handleSearch();
 }
@@ -147,7 +152,7 @@ function openCreate() {
     code: '',
     name: '',
     description: undefined,
-    category: undefined,
+    categoryId: undefined,
     flowTemplateCode: undefined,
     defaultPriority: 'NORMAL',
     defaultWorkGroupId: undefined,
@@ -165,7 +170,7 @@ function openEdit(row: TicketTypeDTO) {
     code: row.code,
     name: row.name,
     description: row.description,
-    category: row.category,
+    categoryId: row.categoryId,
     flowTemplateCode: row.flowTemplateCode,
     defaultPriority: row.defaultPriority,
     defaultWorkGroupId: row.defaultWorkGroupId,
@@ -187,7 +192,7 @@ async function handleSave() {
     message.warning('请填写类型编码和类型名称');
     return;
   }
-  if (!editForm.category) {
+  if (!editForm.categoryId) {
     message.warning('请选择工单分类');
     return;
   }
@@ -238,9 +243,9 @@ onMounted(() => {
       <Form.Item label="类型编码" name="code">
         <Input v-model:value="queryForm.code" allow-clear class="w-40" placeholder="类型编码" />
       </Form.Item>
-      <Form.Item label="分类" name="category">
+      <Form.Item label="分类" name="categoryId">
         <Select
-          v-model:value="queryForm.category"
+          v-model:value="queryForm.categoryId"
           allow-clear
           class="w-36"
           placeholder="全部分类"
@@ -277,8 +282,8 @@ onMounted(() => {
         @change="handleTableChange"
       >
         <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'category'">
-            {{ optText(categoryOptions, (record as TicketTypeDTO).category) }}
+          <template v-if="column.key === 'categoryId'">
+            {{ optText(categoryOptions, (record as TicketTypeDTO).categoryId) }}
           </template>
           <template v-if="column.key === 'defaultPriority'">
             {{ optText(priorityOptions, (record as TicketTypeDTO).defaultPriority) }}
@@ -315,7 +320,7 @@ onMounted(() => {
         </Form.Item>
         <Form.Item label="归属分类" required>
           <Select
-            v-model:value="editForm.category"
+            v-model:value="editForm.categoryId"
             :options="categoryOptions.map((item) => ({ label: item.name, value: item.code }))"
           />
         </Form.Item>

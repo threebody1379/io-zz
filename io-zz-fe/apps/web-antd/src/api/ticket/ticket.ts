@@ -17,6 +17,15 @@ import { cachedWebOptions } from '../common';
 /** web-options 缓存路径（第一 /ticket 为服务路由前缀，第二 /ticket 为资源根） */
 const OPTIONS_PATH = '/ticket/ticket/web-options';
 
+/** 分类字典路径：分类为动态维护的表，由 /ticket/category/web-options 提供 */
+const CATEGORY_OPTIONS_PATH = '/ticket/category/web-options';
+
+/** 分类下拉项：code 为 ticket_category.id */
+export interface TicketCategoryOption {
+  code: number;
+  name: string;
+}
+
 /** 工单 实体 */
 export interface TicketDTO extends BaseDTO {
   /** 工单编号（按租户唯一，创建后不可修改） */
@@ -29,8 +38,8 @@ export interface TicketDTO extends BaseDTO {
   typeId?: number;
   /** 工单类型名称快照 */
   typeName?: string;
-  /** 分类代码（Category：CONSULT/FAULT/DEMAND/COMPLAINT） */
-  category?: string;
+  /** 分类ID（ticket_category.id） */
+  categoryId?: number;
   /** 优先级代码（Priority：LOW/NORMAL/HIGH/URGENT） */
   priority?: string;
   /** 状态代码（Status：PENDING/PROCESSING/APPROVING/RESOLVED/CLOSED） */
@@ -69,8 +78,8 @@ export interface TicketPageQuery extends PageParams {
   code?: string;
   /** 标题（模糊匹配） */
   title?: string;
-  /** 分类代码 */
-  category?: string;
+  /** 分类ID */
+  categoryId?: number;
   /** 优先级代码 */
   priority?: string;
   /** 状态代码 */
@@ -87,7 +96,7 @@ export interface TicketUpsertParams extends BaseUpsertParams {
   title: string;
   content?: string;
   typeId?: number;
-  category?: string;
+  categoryId?: number;
   priority?: string;
   status?: string;
   assigneeId?: number;
@@ -136,13 +145,6 @@ const TICKET_STATUS_OPTIONS: WebOption[] = [
   { code: 'CLOSED', name: '已关闭' },
 ];
 
-const TICKET_CATEGORY_OPTIONS: WebOption[] = [
-  { code: 'CONSULT', name: '咨询' },
-  { code: 'FAULT', name: '报障' },
-  { code: 'DEMAND', name: '需求' },
-  { code: 'COMPLAINT', name: '投诉' },
-];
-
 const TICKET_SLA_LEVEL_OPTIONS: WebOption[] = [
   { code: 'NORMAL', name: '正常' },
   { code: 'WARN', name: '预警' },
@@ -166,11 +168,21 @@ export function getTicketStatusOptions(): Promise<WebOption[]> {
     .catch(() => TICKET_STATUS_OPTIONS);
 }
 
-/** 分类下拉选项（web-options 缓存，含内置兜底） */
-export function getTicketCategoryOptions(): Promise<WebOption[]> {
-  return cachedWebOptions(OPTIONS_PATH, ticketWebOptionsApi)
-    .then((groups) => (groups.categories?.length ? groups.categories : TICKET_CATEGORY_OPTIONS))
-    .catch(() => TICKET_CATEGORY_OPTIONS);
+/** 分类字典（web-options） */
+async function ticketCategoryWebOptionsApi() {
+  return requestClient.post<WebOptionGroup>(CATEGORY_OPTIONS_PATH);
+}
+
+/** 分类下拉选项（动态分类表，不再使用枚举兜底） */
+export function getTicketCategoryOptions(): Promise<TicketCategoryOption[]> {
+  return cachedWebOptions(CATEGORY_OPTIONS_PATH, ticketCategoryWebOptionsApi)
+    .then((groups) =>
+      (groups.categories ?? []).map((item) => ({
+        code: Number(item.code),
+        name: item.name,
+      })),
+    )
+    .catch(() => []);
 }
 
 /** SLA 等级下拉选项（web-options 缓存，含内置兜底） */

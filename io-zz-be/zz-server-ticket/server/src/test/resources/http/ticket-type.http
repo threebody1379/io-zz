@@ -37,7 +37,7 @@ Content-Type: application/json
   "code": "FAULT_NETWORK",
   "name": "网络故障",
   "description": "网络中断、无法访问等故障",
-  "category": "FAULT",
+  "categoryId": 2,
   "flowTemplateCode": "TICKET_CLOSE_APPROVAL",
   "defaultPriority": "HIGH",
   "defaultWorkGroupId": 1,

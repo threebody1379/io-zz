@@ -20,7 +20,7 @@ public class TicketSlaServiceImpl implements TicketSlaService {
 
     @Override
     public void init(Ticket ticket) {
-        TicketSlaConfig config = ticketSlaConfigService.match(ticket.getCategory(), ticket.getPriority());
+        TicketSlaConfig config = ticketSlaConfigService.match(ticket.getCategoryId(), ticket.getPriority());
         if (config == null) {
             return;
         }

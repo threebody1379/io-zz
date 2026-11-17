@@ -3,6 +3,7 @@ import type { TableColumnsType } from 'ant-design-vue';
 
 import type {
   EnableStatus,
+  TicketCategoryOption,
   TicketSlaConfigDTO,
   TicketSlaConfigPageQuery,
   TicketSlaConfigUpsertParams,
@@ -40,11 +41,11 @@ const STATUS_OPTIONS: WebOption[] = [
 ];
 
 const queryForm = reactive<{
-  category?: string;
+  categoryId?: number;
   priority?: string;
   status?: EnableStatus;
 }>({
-  category: undefined,
+  categoryId: undefined,
   priority: undefined,
   status: undefined,
 });
@@ -54,14 +55,14 @@ const loading = ref(false);
 const records = ref<TicketSlaConfigDTO[]>([]);
 const total = ref(0);
 
-const categoryOptions = ref<WebOption[]>([]);
+const categoryOptions = ref<TicketCategoryOption[]>([]);
 const priorityOptions = ref<WebOption[]>([]);
 
 const formOpen = ref(false);
 const saving = ref(false);
 const editForm = reactive<TicketSlaConfigUpsertParams>({
   id: undefined,
-  category: undefined,
+  categoryId: undefined,
   priority: undefined,
   responseMinutes: 240,
   resolveMinutes: 1440,
@@ -71,7 +72,7 @@ const editForm = reactive<TicketSlaConfigUpsertParams>({
 });
 
 const columns: TableColumnsType = [
-  { dataIndex: 'category', key: 'category', title: '分类', width: 120 },
+  { dataIndex: 'categoryId', key: 'categoryId', title: '分类', width: 120 },
   { dataIndex: 'priority', key: 'priority', title: '优先级', width: 120 },
   { dataIndex: 'responseMinutes', key: 'responseMinutes', title: '响应时限(分钟)', width: 140 },
   { dataIndex: 'resolveMinutes', key: 'resolveMinutes', title: '解决时限(分钟)', width: 140 },
@@ -81,8 +82,12 @@ const columns: TableColumnsType = [
   { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 120 },
 ];
 
-function optText(options: WebOption[], code?: string, emptyText = '-') {
-  if (!code) return emptyText;
+function optText(
+  options: Array<WebOption | TicketCategoryOption>,
+  code?: string | number,
+  emptyText = '-',
+) {
+  if (code === undefined || code === null) return emptyText;
   return options.find((item) => item.code === code)?.name ?? code;
 }
 
@@ -97,7 +102,7 @@ async function loadData() {
       page: pager.current,
       pageSize: pager.pageSize,
     };
-    if (queryForm.category) params.category = queryForm.category;
+    if (queryForm.categoryId) params.categoryId = queryForm.categoryId;
     if (queryForm.priority) params.priority = queryForm.priority;
     if (queryForm.status) params.status = queryForm.status;
     const pageData = await getTicketSlaConfigPageApi(params);
@@ -114,7 +119,7 @@ function handleSearch() {
 }
 
 function handleReset() {
-  queryForm.category = undefined;
+  queryForm.categoryId = undefined;
   queryForm.priority = undefined;
   queryForm.status = undefined;
   handleSearch();
@@ -129,7 +134,7 @@ function handleTableChange(pagination: { current?: number; pageSize?: number }) 
 function openCreate() {
   Object.assign(editForm, {
     id: undefined,
-    category: undefined,
+    categoryId: undefined,
     priority: undefined,
     responseMinutes: 240,
     resolveMinutes: 1440,
@@ -143,7 +148,7 @@ function openCreate() {
 function openEdit(row: TicketSlaConfigDTO) {
   Object.assign(editForm, {
     id: row.id,
-    category: row.category,
+    categoryId: row.categoryId,
     priority: row.priority,
     responseMinutes: row.responseMinutes,
     resolveMinutes: row.resolveMinutes,
@@ -205,9 +210,9 @@ onMounted(() => {
           SLA 时限按分类 + 优先级匹配；留空表示兜底配置。
         </span>
       </template>
-      <Form.Item label="分类" name="category">
+      <Form.Item label="分类" name="categoryId">
         <Select
-          v-model:value="queryForm.category"
+          v-model:value="queryForm.categoryId"
           allow-clear
           class="w-36"
           placeholder="全部分类"
@@ -253,8 +258,8 @@ onMounted(() => {
         @change="handleTableChange"
       >
         <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'category'">
-            {{ optText(categoryOptions, (record as TicketSlaConfigDTO).category, '全部') }}
+          <template v-if="column.key === 'categoryId'">
+            {{ optText(categoryOptions, (record as TicketSlaConfigDTO).categoryId, '全部') }}
           </template>
           <template v-if="column.key === 'priority'">
             {{ optText(priorityOptions, (record as TicketSlaConfigDTO).priority, '全部') }}
@@ -290,7 +295,7 @@ onMounted(() => {
       <Form :model="editForm" :label-col="{ span: 7 }" :wrapper-col="{ span: 15 }">
         <Form.Item label="分类">
           <Select
-            v-model:value="editForm.category"
+            v-model:value="editForm.categoryId"
             allow-clear
             placeholder="留空匹配所有分类"
             :options="categoryOptions.map((item) => ({ label: item.name, value: item.code }))"

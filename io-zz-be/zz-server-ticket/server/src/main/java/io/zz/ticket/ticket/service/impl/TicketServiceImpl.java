@@ -18,6 +18,7 @@ import io.zz.ticket.ticket.entity.TicketType;
 import io.zz.ticket.ticket.event.inner.TicketEventCode;
 import io.zz.ticket.ticket.event.inner.payload.TicketUpsertedPayload;
 import io.zz.ticket.ticket.service.BeanConverter;
+import io.zz.ticket.ticket.service.TicketCategoryService;
 import io.zz.ticket.ticket.service.TicketSlaService;
 import io.zz.flow.api.FlowInstanceApi;
 import io.zz.flow.api.FlowTemplateApi;
@@ -52,6 +53,7 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
     private final FlowTemplateApi flowTemplateApi;
     private final WorkGroupApi workGroupApi;
     private final TicketTypeService ticketTypeService;
+    private final TicketCategoryService ticketCategoryService;
     private final TicketSlaService ticketSlaService;
     private final DistributedLock distributedLock;
 
@@ -62,6 +64,10 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
         Zssert.checkNonNull(ticket, "工单不能为空");
         Zssert.checkNonNull(req.getOperator(), "操作人不能为空");
         TicketTypeService.TicketTypeDTO ticketType = applyTypeDefaults(ticket);
+        if (ticket.getCategoryId() != null) {
+            Zssert.check(ticketCategoryService.exists(ticket.getCategoryId()),
+                    ResultCode.INVALID_PARAMS, "工单分类不存在");
+        }
 
         // 旧值：用于特性位叠加与事件 oldValue
         TicketDTO exist = Optional.ofNullable(ticket.getId())
@@ -534,8 +540,8 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
         Zssert.isTrue(type.getStatus() == io.zz.support.common.enums.EnableEnum.ENABLE,
                 ResultCode.INVALID_PARAMS, "该工单类型已禁用");
         ticket.setTypeName(type.getName());
-        if (ticket.getCategory() == null) {
-            ticket.setCategory(type.getCategory());
+        if (ticket.getCategoryId() == null) {
+            ticket.setCategoryId(type.getCategoryId());
         }
         if (ticket.getPriority() == null) {
             ticket.setPriority(type.getDefaultPriority() == null

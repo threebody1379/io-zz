@@ -12,6 +12,7 @@ import io.zz.support.dao.support.mysql.MybatisPlusHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import io.zz.ticket.ticket.dao.TicketTypeMapper;
 import io.zz.ticket.ticket.entity.TicketType;
+import io.zz.ticket.ticket.service.TicketCategoryService;
 import io.zz.ticket.ticket.service.TicketTypeBeanConverter;
 import io.zz.ticket.ticket.service.TicketTypeService;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +31,7 @@ public class TicketTypeServiceImpl extends ServiceImpl<TicketTypeMapper, TicketT
         implements TicketTypeService {
 
     private final TicketTypeBeanConverter beanConverter;
+    private final TicketCategoryService ticketCategoryService;
 
     @Override
     public IPage<TicketTypeDTO> page(PageReq req) {
@@ -81,7 +83,9 @@ public class TicketTypeServiceImpl extends ServiceImpl<TicketTypeMapper, TicketT
         Zssert.checkNonNull(req.getOperator(), ResultCode.INVALID_PARAMS, "操作人不能为空");
         Zssert.checkStringNotEmpty(type.getCode(), ResultCode.INVALID_PARAMS, "类型编码不能为空");
         Zssert.checkStringNotEmpty(type.getName(), ResultCode.INVALID_PARAMS, "类型名称不能为空");
-        Zssert.checkNonNull(type.getCategory(), ResultCode.INVALID_PARAMS, "工单分类不能为空");
+        Zssert.checkNonNull(type.getCategoryId(), ResultCode.INVALID_PARAMS, "工单分类不能为空");
+        Zssert.check(ticketCategoryService.exists(type.getCategoryId()),
+                ResultCode.INVALID_PARAMS, "工单分类不存在");
         Zssert.isTrue(type.getDefaultDispatchStrategy() == null
                         || TicketType.DISPATCH_MANUAL.equals(type.getDefaultDispatchStrategy())
                         || TicketType.DISPATCH_LEAST_LOAD.equals(type.getDefaultDispatchStrategy()),

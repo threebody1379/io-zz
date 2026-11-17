@@ -22,7 +22,7 @@ export interface TicketTypeDTO extends BaseDTO {
   /** 类型说明 */
   description?: string;
   /** 归属分类 */
-  category?: string;
+  categoryId?: number;
   /** 绑定的流程模板编码 */
   flowTemplateCode?: string;
   /** 默认优先级 */
@@ -42,7 +42,7 @@ export interface TicketTypeDTO extends BaseDTO {
 export interface TicketTypePageQuery extends PageParams {
   code?: string;
   nameLike?: string;
-  category?: string;
+  categoryId?: number;
   status?: EnableStatus;
   /** 列表查询行数上限 */
   limitSize?: number;
@@ -52,7 +52,7 @@ export interface TicketTypeUpsertParams extends BaseUpsertParams {
   code?: string;
   name?: string;
   description?: string;
-  category?: string;
+  categoryId?: number;
   flowTemplateCode?: string;
   defaultPriority?: string;
   defaultWorkGroupId?: number;
