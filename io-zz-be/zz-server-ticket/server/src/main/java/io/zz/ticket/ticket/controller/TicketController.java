@@ -7,6 +7,7 @@ import io.zz.support.common.web.WebOperator;
 import io.zz.flow.api.FlowInstanceApi;
 import io.zz.support.common.web.WebOption;
 import io.zz.ticket.ticket.entity.Ticket;
+import io.zz.ticket.ticket.entity.TicketSla;
 import io.zz.ticket.ticket.service.TicketService;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -38,7 +39,7 @@ public class TicketController {
         List<WebOption> statuses = Arrays.stream(Ticket.Status.values())
                 .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build())
                 .toList();
-        List<WebOption> slaLevels = Arrays.stream(Ticket.SlaLevel.values())
+        List<WebOption> slaLevels = Arrays.stream(TicketSla.Level.values())
                 .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build())
                 .toList();
         return Map.of("features", features, "priorities", priorities, "statuses", statuses,

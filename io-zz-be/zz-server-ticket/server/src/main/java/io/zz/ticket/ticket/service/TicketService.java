@@ -12,6 +12,7 @@ import io.zz.flow.api.FlowInstanceApi;
 import io.zz.support.dao.support.wrapper.CriteriaField;
 import io.zz.support.dao.support.wrapper.Operator;
 import io.zz.ticket.ticket.entity.Ticket;
+import io.zz.ticket.ticket.entity.TicketSla;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
@@ -113,8 +114,9 @@ public interface TicketService {
         /** 状态代码（精确匹配） */
         String status;
 
-        /** SLA 等级（精确匹配） */
-        Ticket.SlaLevel slaLevel;
+        /** SLA 等级（精确匹配）；等级已迁至 ticket_sla，走子查询过滤 */
+        @CriteriaField(ignore = true)
+        TicketSla.Level slaLevel;
 
         /** 处理人ID（精确匹配） */
         Long assigneeId;
@@ -126,7 +128,11 @@ public interface TicketService {
         List<SFunction<Ticket, Long>> orderByAsc;
 
         public QueryWrapper<Ticket> toQueryWrapper() {
-            return QueryWrapperHelper.fromBean(this, Ticket.class);
+            QueryWrapper<Ticket> wrapper = QueryWrapperHelper.fromBean(this, Ticket.class);
+            if (slaLevel != null) {
+                wrapper.apply("id in (select ticket_id from ticket_sla where level = {0})", slaLevel.name());
+            }
+            return wrapper;
         }
     }
 
@@ -231,5 +237,7 @@ public interface TicketService {
     @NoArgsConstructor
     @EqualsAndHashCode(callSuper = true)
     class TicketDTO extends Ticket {
+        /** SLA 档案（配置快照 + 截止时间 + 响应/解决时间 + 暂停）；null 表示未启用 SLA */
+        private TicketSla sla;
     }
 }

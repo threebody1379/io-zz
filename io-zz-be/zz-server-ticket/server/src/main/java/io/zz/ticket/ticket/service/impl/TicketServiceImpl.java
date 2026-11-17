@@ -14,6 +14,7 @@ import io.zz.support.dao.support.utils.BitMask;
 import io.zz.support.event.producer.EventProducer;
 import io.zz.ticket.ticket.dao.TicketMapper;
 import io.zz.ticket.ticket.entity.Ticket;
+import io.zz.ticket.ticket.entity.TicketSla;
 import io.zz.ticket.ticket.entity.TicketType;
 import io.zz.ticket.ticket.event.inner.TicketEventCode;
 import io.zz.ticket.ticket.event.inner.payload.TicketUpsertedPayload;
@@ -38,8 +39,10 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -93,9 +96,13 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
                 ticket.setAssigneeId(req.getOperator().getOperatorId());
                 ticket.setAssigneeName(req.getOperator().getOperatorName());
             }
-            ticketSlaService.init(ticket);
+            TicketSla sla = ticketSlaService.init(ticket);
             isChanged = true;
             save(ticket);
+            if (sla != null) {
+                sla.setTicketId(ticket.getId());
+                ticketSlaService.saveSla(sla);
+            }
             if (ticketType != null
                     && TicketType.DISPATCH_LEAST_LOAD.equals(ticketType.getDefaultDispatchStrategy())
                     && ticket.getHandleWorkGroupId() != null
@@ -118,20 +125,20 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
             ticket.setModifier(req.getOperator().getOperatorName());
             ticket.setModifierId(req.getOperator().getOperatorId());
             if (exist != null && ticket.getStatus() != null && ticket.getStatus() != exist.getStatus()) {
-                Ticket base = exist;
-                if (isTerminal(ticket.getStatus())) {
-                    ticketSlaService.onResolve(base);
-                } else {
+                slaAction(exist, sla -> {
+                    if (isTerminal(ticket.getStatus())) {
+                        ticketSlaService.onResolve(sla);
+                        return;
+                    }
                     if (exist.getStatus() == Ticket.Status.APPROVING
                             && ticket.getStatus() != Ticket.Status.APPROVING) {
-                        ticketSlaService.onResume(base);
+                        ticketSlaService.onResume(sla);
                     }
                     if (ticket.getStatus() == Ticket.Status.APPROVING
                             && exist.getStatus() != Ticket.Status.APPROVING) {
-                        ticketSlaService.onPause(base);
+                        ticketSlaService.onPause(sla);
                     }
-                }
-                applySla(base, ticket);
+                });
             }
             isChanged = nonNullContent && updateById(ticket);
         }
@@ -189,7 +196,7 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
         FlowInstanceApi.InstanceResult instance = startResp.getInstance();
         Zssert.checkNonNull(instance, ResultCode.NETWORK_FAILURE, "发起流程失败");
 
-        ticketSlaService.onPause(ticket);
+        slaAction(ticket, ticketSlaService::onPause);
         Ticket update = new Ticket();
         update.setId(ticket.getId());
         update.setFlowInstanceId(instance.getId());
@@ -197,7 +204,6 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
         update.setStatus(Ticket.Status.APPROVING);
         update.setModifier(req.getOperator().getOperatorName());
         update.setModifierId(req.getOperator().getOperatorId());
-        applySla(ticket, update);
         updateById(update);
 
         TicketDTO updated = list(ListReq.builder().id(ticket.getId()).build())
@@ -219,7 +225,7 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
 
         flowInstanceApi.cancel(FlowInstanceApi.CancelReq.builder().id(ticket.getFlowInstanceId()).build());
 
-        ticketSlaService.onResume(ticket);
+        slaAction(ticket, ticketSlaService::onResume);
         Ticket update = new Ticket();
         update.setId(id);
         update.setFlowInstanceId(null);
@@ -227,7 +233,6 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
         update.setStatus(Ticket.Status.PROCESSING);
         update.setModifier(operator.getOperatorName());
         update.setModifierId(operator.getOperatorId());
-        applySla(ticket, update);
         updateById(update);
 
         TicketDTO updated = list(ListReq.builder().id(id).build())
@@ -280,16 +285,19 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
                 return;
             }
         }
-        if (next == Ticket.Status.RESOLVED) {
-            ticketSlaService.onResolve(ticket);
-        } else {
-            ticketSlaService.onResume(ticket);
+        TicketSla sla = ticketSlaService.getByTicketId(ticket.getId());
+        if (sla != null) {
+            if (next == Ticket.Status.RESOLVED) {
+                ticketSlaService.onResolve(sla);
+            } else {
+                ticketSlaService.onResume(sla);
+            }
+            ticketSlaService.updateSla(sla);
         }
         Ticket update = new Ticket();
         update.setId(ticket.getId());
         update.setStatus(next);
         update.setFlowStatus(flowStatus);
-        applySla(ticket, update);
         updateById(update);
     }
 
@@ -298,7 +306,7 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
     public UpsertDTO claim(Long id, WebOperator operator) {
         Zssert.checkNonNull(id, ResultCode.INVALID_PARAMS, "工单ID不能为空");
         Zssert.checkNonNull(operator, ResultCode.INVALID_PARAMS, "操作人不能为空");
-        Ticket ticket = list(ListReq.builder().id(id).build())
+        TicketDTO ticket = list(ListReq.builder().id(id).build())
                 .stream().findFirst().orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);
         Zssert.checkNonNull(ticket.getHandleWorkGroupId(), ResultCode.INVALID_PARAMS, "该工单未分派到工作组，无法认领");
         Zssert.isTrue(ticket.getAssigneeId() == null, ResultCode.INVALID_PARAMS, "该工单已被认领或已指派处理人");
@@ -309,7 +317,7 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
         Zssert.isTrue(memberUserIds != null && memberUserIds.contains(operator.getOperatorId()),
                 ResultCode.INVALID_PARAMS, "您不属于该工作组或工作组已禁用，无法认领");
 
-        ticketSlaService.onRespond(ticket);
+        slaAction(ticket, ticketSlaService::onRespond);
         Ticket update = new Ticket();
         update.setId(id);
         update.setAssigneeId(operator.getOperatorId());
@@ -317,7 +325,6 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
         update.setStatus(Ticket.Status.PROCESSING);
         update.setModifier(operator.getOperatorName());
         update.setModifierId(operator.getOperatorId());
-        applySla(ticket, update);
         updateById(update);
 
         TicketDTO updated = list(ListReq.builder().id(id).build())
@@ -332,14 +339,16 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
         Zssert.checkNonNull(req.getOperator(), ResultCode.INVALID_PARAMS, "操作人不能为空");
         Zssert.isTrue(req.getAssigneeId() != null || req.getHandleWorkGroupId() != null,
                 ResultCode.INVALID_PARAMS, "处理人或处理工作组至少指定一个");
-        Ticket ticket = list(ListReq.builder().id(req.getId()).build())
+        TicketDTO ticket = list(ListReq.builder().id(req.getId()).build())
                 .stream().findFirst().orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);
-        if (req.getAssigneeId() != null) {
-            ticketSlaService.onRespond(ticket);
-        }
-        if (ticket.getStatus() == Ticket.Status.APPROVING) {
-            ticketSlaService.onResume(ticket);
-        }
+        slaAction(ticket, sla -> {
+            if (req.getAssigneeId() != null) {
+                ticketSlaService.onRespond(sla);
+            }
+            if (ticket.getStatus() == Ticket.Status.APPROVING) {
+                ticketSlaService.onResume(sla);
+            }
+        });
 
         // 用 UpdateWrapper 显式 set：转派到工作组时需要把处理人置空（updateById 会忽略 null）
         LambdaUpdateWrapper<Ticket> uw = Wrappers.<Ticket>lambdaUpdate()
@@ -348,11 +357,6 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
                 .set(Ticket::getHandleWorkGroupName, req.getHandleWorkGroupName())
                 .set(Ticket::getAssigneeId, req.getAssigneeId())
                 .set(Ticket::getAssigneeName, req.getAssigneeName())
-                .set(Ticket::getRespondTime, ticket.getRespondTime())
-                .set(Ticket::getRespondDeadline, ticket.getRespondDeadline())
-                .set(Ticket::getResolveDeadline, ticket.getResolveDeadline())
-                .set(Ticket::getSlaPausedAt, ticket.getSlaPausedAt())
-                .set(Ticket::getSlaPausedMillis, ticket.getSlaPausedMillis())
                 .set(Ticket::getFeature, ticket.getFeature())
                 .set(Ticket::getModifier, req.getOperator().getOperatorName())
                 .set(Ticket::getModifierId, req.getOperator().getOperatorId());
@@ -383,7 +387,7 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
         Zssert.isTrue(strategy == TicketService.AutoAssignStrategy.LEAST_LOAD,
                 ResultCode.INVALID_PARAMS, "暂不支持的分派策略");
 
-        Ticket ticket = list(ListReq.builder().id(req.getId()).build())
+        TicketDTO ticket = list(ListReq.builder().id(req.getId()).build())
                 .stream().findFirst().orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);
         Zssert.isTrue(!isTerminal(ticket.getStatus()) && ticket.getStatus() != Ticket.Status.APPROVING,
                 ResultCode.INVALID_PARAMS, "当前工单状态不允许自动分派");
@@ -419,7 +423,6 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
         String assigneeName = selected.getUserName() != null
                 ? selected.getUserName() : String.valueOf(selected.getUserId());
 
-        ticketSlaService.onRespond(ticket);
         LambdaUpdateWrapper<Ticket> uw = Wrappers.<Ticket>lambdaUpdate()
                 .eq(Ticket::getId, req.getId())
                 .isNull(Ticket::getAssigneeId)
@@ -430,20 +433,10 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
                 .set(Ticket::getStatus, Ticket.Status.PROCESSING)
                 .set(Ticket::getModifier, req.getOperator().getOperatorName())
                 .set(Ticket::getModifierId, req.getOperator().getOperatorId())
-                .set(Ticket::getFeature, ticket.getFeature())
-                .set(Ticket::getSlaConfigId, ticket.getSlaConfigId())
-                .set(Ticket::getSlaLevel, ticket.getSlaLevel())
-                .set(Ticket::getSlaResponseMinutes, ticket.getSlaResponseMinutes())
-                .set(Ticket::getSlaResolveMinutes, ticket.getSlaResolveMinutes())
-                .set(Ticket::getSlaWarnPercent, ticket.getSlaWarnPercent())
-                .set(Ticket::getSlaEscalatePercent, ticket.getSlaEscalatePercent())
-                .set(Ticket::getRespondDeadline, ticket.getRespondDeadline())
-                .set(Ticket::getResolveDeadline, ticket.getResolveDeadline())
-                .set(Ticket::getRespondTime, ticket.getRespondTime())
-                .set(Ticket::getResolveTime, ticket.getResolveTime())
-                .set(Ticket::getSlaPausedAt, ticket.getSlaPausedAt())
-                .set(Ticket::getSlaPausedMillis, ticket.getSlaPausedMillis());
+                .set(Ticket::getFeature, ticket.getFeature());
         Zssert.isTrue(update(uw), ResultCode.INVALID_PARAMS, "工单已被其他操作处理，请刷新后重试");
+        // 条件更新成功后才落响应时间，避免并发下把未真正分派成功的工单标记为已响应
+        slaAction(ticket, ticketSlaService::onRespond);
 
         TicketDTO updated = list(ListReq.builder().id(req.getId()).build())
                 .stream().findFirst().orElseThrow(ResultCode.INVALID_PARAMS::toException);
@@ -522,13 +515,18 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
     }
 
     /**
-     * 关联数据一律批量查 + groupingBy，禁止在循环里查库。
-     * 工单当前为单表结构，无子表关联；后续如有「处理记录 / 附件」子等可在此按 groupingBy 批量回填。
+     * 关联数据一律批量查 + groupingBy，禁止在循环里查库：
+     * SLA 档案（ticket_sla）按 ticket_id 一次批量回填到 DTO。
      */
     private void assemble(List<TicketDTO> records, ListReq req) {
         if (CollectionUtils.isEmpty(records)) {
             return;
         }
+        List<Long> ticketIds = records.stream().map(Ticket::getId)
+                .filter(Objects::nonNull).distinct().toList();
+        Map<Long, TicketSla> slaMap = ticketSlaService.listByTicketIds(ticketIds).stream()
+                .collect(Collectors.toMap(TicketSla::getTicketId, sla -> sla, (left, right) -> left));
+        records.forEach(record -> record.setSla(slaMap.get(record.getId())));
     }
 
     /** 按工单类型补全分类/优先级/工作组/类型名称快照；未传 typeId 时不做处理 */
@@ -558,20 +556,13 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
         return status == Ticket.Status.RESOLVED || status == Ticket.Status.CLOSED;
     }
 
-    /** 把 SLA 服务在完整实体上计算出的结果拷到只含变更字段的 update 对象 */
-    private void applySla(Ticket source, Ticket target) {
-        target.setFeature(source.getFeature());
-        target.setSlaConfigId(source.getSlaConfigId());
-        target.setSlaLevel(source.getSlaLevel());
-        target.setSlaResponseMinutes(source.getSlaResponseMinutes());
-        target.setSlaResolveMinutes(source.getSlaResolveMinutes());
-        target.setSlaWarnPercent(source.getSlaWarnPercent());
-        target.setSlaEscalatePercent(source.getSlaEscalatePercent());
-        target.setRespondDeadline(source.getRespondDeadline());
-        target.setResolveDeadline(source.getResolveDeadline());
-        target.setRespondTime(source.getRespondTime());
-        target.setResolveTime(source.getResolveTime());
-        target.setSlaPausedAt(source.getSlaPausedAt());
-        target.setSlaPausedMillis(source.getSlaPausedMillis());
+    /** 执行 SLA 计时动作并落库；工单未启用 SLA（无档案）时静默跳过 */
+    private void slaAction(TicketDTO ticket, Consumer<TicketSla> action) {
+        TicketSla sla = ticket.getSla();
+        if (sla == null) {
+            return;
+        }
+        action.accept(sla);
+        ticketSlaService.updateSla(sla);
     }
 }

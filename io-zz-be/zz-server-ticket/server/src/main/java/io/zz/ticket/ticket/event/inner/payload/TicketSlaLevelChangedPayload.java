@@ -1,6 +1,6 @@
 package io.zz.ticket.ticket.event.inner.payload;
 
-import io.zz.ticket.ticket.entity.Ticket;
+import io.zz.ticket.ticket.entity.TicketSla;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -19,8 +19,8 @@ import java.time.LocalDateTime;
 public class TicketSlaLevelChangedPayload implements Serializable {
     private Long ticketId;
     private String ticketCode;
-    private Ticket.SlaLevel oldLevel;
-    private Ticket.SlaLevel newLevel;
+    private TicketSla.Level oldLevel;
+    private TicketSla.Level newLevel;
     /** 触发本次变更的截止时间（响应或解决） */
     private LocalDateTime deadline;
     private Long assigneeId;

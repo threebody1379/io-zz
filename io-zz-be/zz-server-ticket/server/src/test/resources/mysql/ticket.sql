@@ -59,19 +59,7 @@ CREATE TABLE `ticket` (
     `flow_status`  VARCHAR(32)  DEFAULT NULL COMMENT '流程实例状态快照：RUNNING/APPROVED/REJECTED/CANCELLED',
     `handle_work_group_id`   BIGINT       DEFAULT NULL COMMENT '处理工作组ID（flow_work_group.id），空表示未分派到工作组',
     `handle_work_group_name` VARCHAR(128) DEFAULT NULL COMMENT '处理工作组名称快照',
-    `sla_config_id`      BIGINT       DEFAULT NULL COMMENT 'SLA配置ID（创建时快照，后续改配置不影响存量）',
-    `sla_level`          VARCHAR(16)  DEFAULT NULL COMMENT 'SLA等级：NORMAL/WARN/URGENT/BREACH/MET/MISSED',
-    `sla_response_minutes` INT        DEFAULT NULL COMMENT '创建时快照的响应时限（分钟）',
-    `sla_resolve_minutes`  INT        DEFAULT NULL COMMENT '创建时快照的解决时限（分钟）',
-    `sla_warn_percent`     INT        DEFAULT NULL COMMENT '创建时快照的预警阈值（百分比）',
-    `sla_escalate_percent` INT        DEFAULT NULL COMMENT '创建时快照的升级阈值（百分比）',
-    `respond_deadline`   DATETIME     DEFAULT NULL COMMENT '首次响应截止时间（响应后保留用于统计）',
-    `resolve_deadline`   DATETIME     DEFAULT NULL COMMENT '解决截止时间',
-    `respond_time`       DATETIME     DEFAULT NULL COMMENT '首次响应时间',
-    `resolve_time`       DATETIME     DEFAULT NULL COMMENT '解决时间',
-    `sla_paused_at`      DATETIME     DEFAULT NULL COMMENT 'SLA暂停开始时间（审批中/人工挂起）',
-    `sla_paused_millis`  BIGINT       DEFAULT NULL COMMENT '累计暂停毫秒数',
-    `feature`      BIGINT       NOT NULL DEFAULT '0' COMMENT '特性位（BitMask，如 PINNED=置顶、SLA_PAUSED=暂停）',
+    `feature`      BIGINT       NOT NULL DEFAULT '0' COMMENT '特性位（BitMask，如 PINNED=置顶）',
     `ext`          JSON         DEFAULT NULL COMMENT '扩展字段（JSON）',
     `tenant_id`    BIGINT       NOT NULL DEFAULT '0' COMMENT '租户ID（多租户隔离，门店=租户）',
     `creator_id`   BIGINT       DEFAULT NULL COMMENT '创建人ID',
@@ -88,9 +76,42 @@ CREATE TABLE `ticket` (
     KEY `idx_tenant_assignee` (`tenant_id`, `assignee_id`),
     KEY `idx_tenant_flow` (`tenant_id`, `flow_instance_id`),
     KEY `idx_tenant_work_group` (`tenant_id`, `handle_work_group_id`),
-    KEY `idx_tenant_biz` (`tenant_id`, `biz_type`, `biz_no`),
-    KEY `idx_tenant_sla` (`tenant_id`, `sla_level`, `resolve_deadline`)
+    KEY `idx_tenant_biz` (`tenant_id`, `biz_type`, `biz_no`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '工单';
+
+-- ----------------------------------------------------------------------------
+-- 1.1 工单 SLA 档案（与 ticket 一对一；配置快照 + 计时时钟 + 结果留痕）
+--     无档案即表示该工单未匹配到 SLA 配置，SLA 不启用
+-- ----------------------------------------------------------------------------
+CREATE TABLE `ticket_sla` (
+    `id`                   BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `ticket_id`            BIGINT       NOT NULL COMMENT '工单ID（ticket.id），一单一档',
+    `config_id`            BIGINT       DEFAULT NULL COMMENT '命中并快照的SLA配置ID（ticket_sla_config.id）',
+    `level`                VARCHAR(16)  NOT NULL DEFAULT 'NORMAL' COMMENT 'SLA等级：NORMAL/WARN/URGENT/BREACH/MET/MISSED',
+    `response_minutes`     INT          DEFAULT NULL COMMENT '创建时快照的响应时限（分钟）',
+    `resolve_minutes`      INT          DEFAULT NULL COMMENT '创建时快照的解决时限（分钟）',
+    `warn_percent`         INT          DEFAULT NULL COMMENT '创建时快照的预警阈值（百分比）',
+    `escalate_percent`     INT          DEFAULT NULL COMMENT '创建时快照的升级阈值（百分比）',
+    `start_time`           DATETIME     NOT NULL COMMENT '计时起点（工单创建时刻）',
+    `respond_deadline`     DATETIME     DEFAULT NULL COMMENT '首次响应截止时间（响应后保留用于统计）',
+    `resolve_deadline`     DATETIME     DEFAULT NULL COMMENT '解决截止时间',
+    `respond_time`         DATETIME     DEFAULT NULL COMMENT '首次响应时间（claim 或指派到人）',
+    `resolve_time`         DATETIME     DEFAULT NULL COMMENT '解决时间（状态进入 RESOLVED/CLOSED）',
+    `paused_at`            DATETIME     DEFAULT NULL COMMENT '暂停开始时间；非空表示暂停中（审批中/人工挂起）',
+    `paused_millis`        BIGINT       NOT NULL DEFAULT 0 COMMENT '累计暂停毫秒数',
+    `feature`              BIGINT       NOT NULL DEFAULT '0' COMMENT '特性位（BitMask）',
+    `ext`                  JSON         DEFAULT NULL COMMENT '扩展字段（JSON）',
+    `tenant_id`            BIGINT       NOT NULL DEFAULT '0' COMMENT '租户ID（多租户隔离）',
+    `creator_id`           BIGINT       DEFAULT NULL COMMENT '创建人ID',
+    `creator`              VARCHAR(128) DEFAULT NULL COMMENT '创建人',
+    `create_time`          DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `modifier_id`          BIGINT       DEFAULT NULL COMMENT '修改人ID',
+    `modifier`             VARCHAR(128) DEFAULT NULL COMMENT '修改人',
+    `modify_time`          DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '修改时间',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_tenant_ticket` (`tenant_id`, `ticket_id`),
+    KEY `idx_tenant_level_deadline` (`tenant_id`, `level`, `resolve_deadline`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '工单SLA档案';
 
 -- ----------------------------------------------------------------------------
 -- 2. 工单类型配置（分类细化的业务类型，绑定默认处理组/分配策略/审批流程）

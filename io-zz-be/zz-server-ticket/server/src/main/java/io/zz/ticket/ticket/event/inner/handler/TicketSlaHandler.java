@@ -4,7 +4,7 @@ import io.zz.flow.api.WorkGroupApi;
 import io.zz.infra.mcs.api.McsMsgApi;
 import io.zz.support.event.Event;
 import io.zz.support.event.consumer.EventConsumer;
-import io.zz.ticket.ticket.entity.Ticket;
+import io.zz.ticket.ticket.entity.TicketSla;
 import io.zz.ticket.ticket.event.inner.TicketSlaEventCode;
 import io.zz.ticket.ticket.event.inner.payload.TicketSlaConfigUpsertedPayload;
 import io.zz.ticket.ticket.event.inner.payload.TicketSlaLevelChangedPayload;
@@ -55,8 +55,8 @@ public class TicketSlaHandler {
         if (payload.getAssigneeId() != null) {
             userIds.add(payload.getAssigneeId());
         }
-        if ((payload.getNewLevel() == Ticket.SlaLevel.URGENT
-                || payload.getNewLevel() == Ticket.SlaLevel.BREACH)
+        if ((payload.getNewLevel() == TicketSla.Level.URGENT
+                || payload.getNewLevel() == TicketSla.Level.BREACH)
                 && payload.getHandleWorkGroupId() != null) {
             try {
                 List<Long> members = workGroupApi.memberUserIds(WorkGroupApi.MemberUserIdsReq.builder()

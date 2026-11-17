@@ -264,27 +264,27 @@ async function onSyncFlowStatus() {
         <div>
           <div class="text-xs text-muted-foreground">SLA 等级</div>
           <div class="mt-1">
-            <Tag v-if="detailData.slaLevel" :color="slaLevelColor(detailData.slaLevel)">
-              {{ detailData.slaLevel }}
+            <Tag v-if="detailData.sla?.level" :color="slaLevelColor(detailData.sla.level)">
+              {{ detailData.sla.level }}
             </Tag>
             <span v-else class="text-sm">未配置</span>
           </div>
         </div>
         <div>
           <div class="text-xs text-muted-foreground">首次响应截止</div>
-          <div class="mt-1 break-all text-sm">{{ formatDateTime(detailData.respondDeadline) }}</div>
+          <div class="mt-1 break-all text-sm">{{ formatDateTime(detailData.sla?.respondDeadline) }}</div>
         </div>
         <div>
           <div class="text-xs text-muted-foreground">首次响应</div>
-          <div class="mt-1 break-all text-sm">{{ formatDateTime(detailData.respondTime) }}</div>
+          <div class="mt-1 break-all text-sm">{{ formatDateTime(detailData.sla?.respondTime) }}</div>
         </div>
         <div>
           <div class="text-xs text-muted-foreground">解决截止</div>
-          <div class="mt-1 break-all text-sm">{{ formatDateTime(detailData.resolveDeadline) }}</div>
+          <div class="mt-1 break-all text-sm">{{ formatDateTime(detailData.sla?.resolveDeadline) }}</div>
         </div>
         <div>
           <div class="text-xs text-muted-foreground">解决时间</div>
-          <div class="mt-1 break-all text-sm">{{ formatDateTime(detailData.resolveTime) }}</div>
+          <div class="mt-1 break-all text-sm">{{ formatDateTime(detailData.sla?.resolveTime) }}</div>
         </div>
       </div>
     </section>

@@ -64,8 +64,28 @@ export interface TicketDTO extends BaseDTO {
   handleWorkGroupId?: number;
   /** 处理工作组名称快照 */
   handleWorkGroupName?: string;
-  /** SLA 等级：NORMAL/WARN/URGENT/BREACH/MET/MISSED */
-  slaLevel?: string;
+  /** SLA 档案；null/undefined 表示该工单未匹配到 SLA 配置 */
+  sla?: TicketSlaInfo;
+}
+
+/** 工单 SLA 档案（ticket_sla，与工单一对一） */
+export interface TicketSlaInfo {
+  id: number;
+  ticketId: number;
+  /** 命中并快照的 SLA 配置ID */
+  configId?: number;
+  /** 等级：NORMAL/WARN/URGENT/BREACH/MET/MISSED */
+  level?: string;
+  /** 创建时快照的响应时限（分钟） */
+  responseMinutes?: number;
+  /** 创建时快照的解决时限（分钟） */
+  resolveMinutes?: number;
+  /** 创建时快照的预警阈值（百分比） */
+  warnPercent?: number;
+  /** 创建时快照的升级阈值（百分比） */
+  escalatePercent?: number;
+  /** 计时起点（工单创建时刻） */
+  startTime?: string;
   /** 首次响应截止时间（响应后保留用于统计） */
   respondDeadline?: string;
   /** 解决截止时间 */
@@ -74,6 +94,10 @@ export interface TicketDTO extends BaseDTO {
   respondTime?: string;
   /** 解决时间 */
   resolveTime?: string;
+  /** 暂停开始时间；非空表示暂停中 */
+  pausedAt?: string;
+  /** 累计暂停毫秒数 */
+  pausedMillis?: number;
 }
 
 /** 工单 分页查询参数 */

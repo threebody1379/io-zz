@@ -86,10 +86,7 @@ zz-server-ticket/
 | `flowStatus` | String | 流程实例状态快照（RUNNING/APPROVED/REJECTED/CANCELLED）；跨服务快照，刻意保持 String 不依赖 flow 内部枚举 | 标签着色 |
 | `handleWorkGroupId` | Long | 处理工作组ID（`flow_work_group.id`，由 flow 维护），空表示未分派到工作组 | 列表/详情展示 |
 | `handleWorkGroupName` | String | 处理工作组名称快照 | 列表展示 |
-| `slaConfigId` / `slaLevel` | Long / `SlaLevel` | SLA 配置快照ID / 等级（NORMAL/WARN/URGENT/BREACH/MET/MISSED） | 列表/详情标签 |
-| `respondDeadline` / `resolveDeadline` | LocalDateTime | 首次响应 / 解决截止时间 | 列表/详情展示 |
-| `respondTime` / `resolveTime` | LocalDateTime | 首次响应 / 解决时间，用于达标判定与统计 | 详情展示 |
-| `slaPausedAt` / `slaPausedMillis` | LocalDateTime / Long | 暂停起点 / 累计暂停毫秒；恢复时顺延截止时间 | — |
+| `sla` | `TicketSla` | SLA 档案（一对一，见 §3.2），由 `assemble` 批量回填进 `TicketDTO`；为 null 表示未匹配到配置、未启用 SLA | 列表/详情读 `record.sla.*` |
 
 字典：`/ticket/ticket/web-options` 返回 `features` / `priorities` / `statuses` / `slaLevels`；分类不再来自枚举字典，改由 `/ticket/category/web-options` 返回 `categories`（`code` 为分类 ID）与 `statuses`，前端经 `cachedWebOptions` 缓存。
 
@@ -97,8 +94,8 @@ zz-server-ticket/
 
 - `Priority`：`LOW` 低 / `NORMAL` 普通 / `HIGH` 高 / `URGENT` 紧急
 - `Status`：`PENDING` 待处理 / `PROCESSING` 处理中 / `APPROVING` 审批中（已提交审批流、等待结果） / `RESOLVED` 已解决 / `CLOSED` 已关闭
-- `SlaLevel`：`NORMAL` 正常 / `WARN` 预警(70%) / `URGENT` 升级(90%) / `BREACH` 超时(100%) / `MET` 达标 / `MISSED` 未达标
-- `Feature`：`PINNED(1L<<0)` 置顶 / `SLA_PAUSED(1L<<1)` SLA暂停
+- `TicketSla.Level`：`NORMAL` 正常 / `WARN` 预警(70%) / `URGENT` 升级(90%) / `BREACH` 超时(100%) / `MET` 达标 / `MISSED` 未达标
+- `Feature`：`PINNED(1L<<0)` 置顶（SLA 暂停不再使用特性位，见 `TicketSla.pausedAt`）
 
 ### 3.0 工单分类（TicketCategory）
 
@@ -119,6 +116,22 @@ zz-server-ticket/
 - `sort` / `status`：展示顺序与启停用。
 
 建单时传 `typeId`，后端自动补全分类/优先级/工作组并写入 `typeName` 快照；若默认策略为 `LEAST_LOAD`，创建后直接自动分派。提交审批时若未传 `templateId`，后端按类型绑定的 `flowTemplateCode` 调用 `FlowTemplateApi#getByCode` 解析当前环境的模板 ID。
+
+### 3.2 工单 SLA 档案（TicketSla）
+
+`ticket_sla` 与 `ticket` **一对一**（唯一键 `tenant_id + ticket_id`），一个工单最多一条；无档案即表示未匹配到 SLA 配置。SLA 相关列已全部从 `ticket` 迁出，主档不再随每次流转更新 10 余个 SLA 列。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `ticketId` | Long | 工单ID（`ticket.id`） |
+| `configId` | Long | 命中并快照的配置ID（`ticket_sla_config.id`） |
+| `level` | `TicketSla.Level` | 当前等级，扫描任务判定后写回 |
+| `responseMinutes` / `resolveMinutes` | Integer | 创建时快照的响应 / 解决时限（分钟） |
+| `warnPercent` / `escalatePercent` | Integer | 创建时快照的预警 / 升级阈值（百分比） |
+| `startTime` | LocalDateTime | 计时起点（工单创建时刻） |
+| `respondDeadline` / `resolveDeadline` | LocalDateTime | 首次响应 / 解决截止时间；暂停恢复时顺延 |
+| `respondTime` / `resolveTime` | LocalDateTime | 首次响应 / 解决时间，用于达标判定与统计 |
+| `pausedAt` / `pausedMillis` | LocalDateTime / Long | 暂停起点（**非空即暂停中**）/ 累计暂停毫秒 |
 
 ## 4. 接口契约（POST + JSON body）
 
@@ -235,7 +248,7 @@ SLA 配置资源（前缀 `/ticket/sla-config`）：`/page` `/list` `/detail` `/
 - ticket 域不再有 `/ticket-group` 路由与 `api/ticket/group.ts`。
 
 ### 8.5 SQL
-- `ticket.sql` 维护 `ticket` / `ticket_type` / `ticket_sla_config` 三张表，工单有 `idx_tenant_type` / `idx_tenant_work_group` / `idx_tenant_sla` / `idx_tenant_biz`（`tenant_id, biz_type, biz_no`，用于按来源业务反查工单）；工作组两张表在 flow 的 `flow.sql` 中维护。
+- `ticket.sql` 维护 `ticket` / `ticket_sla` / `ticket_type` / `ticket_sla_config` 四张表，工单有 `idx_tenant_type` / `idx_tenant_work_group` / `idx_tenant_biz`（`tenant_id, biz_type, biz_no`，用于按来源业务反查工单），SLA 档案有唯一键 `uk_tenant_ticket` 与 `idx_tenant_level_deadline`（`tenant_id, level, resolve_deadline`，供扫描任务筛选）；工作组两张表在 flow 的 `flow.sql` 中维护。
 
 ## 9. 本地验证
 
@@ -255,16 +268,17 @@ cd io-zz-be && ./run-modules.sh ticket
 - 两个时钟：**首次响应**（创建/派单 → `claim` 或 `assign` 到人）与**解决**（创建 → `RESOLVED/CLOSED`）。
 - 按 `categoryId + priority` 匹配 `ticket_sla_config`；创建时把时限与阈值快照到工单，后续改配置不影响存量。
 - 阈值：`slaWarnPercent`(默认70) → `WARN`，`slaEscalatePercent`(默认90) → `URGENT`，到点 → `BREACH`；终态时写 `MET/MISSED`。
-- `APPROVING` 与人工挂起通过 `Feature.SLA_PAUSED` 暂停计时，恢复时顺延未完成的截止时间，不改 `Status` 状态机。
+- `APPROVING` 与人工挂起通过 `TicketSla.pausedAt` 非空标记暂停计时，恢复时顺延未完成的截止时间并累加 `pausedMillis`，不改 `Status` 状态机。
 
 ### 10.2 链路
-1. `TicketSlaService.init` 在 `upsert` 创建分支初始化截止时间；`onRespond/onPause/onResume/onResolve` 挂在 `claim`/`assign`/`submitApproval`/`cancelApproval`/`applyFlowResult` 及状态型 `upsert` 上。
-2. `TicketSlaJob`（`@JobWatcher`，60 秒，Redis 分布式锁）逐租户扫描未终态工单；`evaluate` 只在等级变化时更新 `sla_level` 并发 `TICKET_SLA_LEVEL_CHANGED`。
+1. `TicketSlaService.init` 在 `upsert` 创建分支构造档案（工单入库后回填 `ticketId` 并落库）；`onRespond/onPause/onResume/onResolve` 挂在 `claim`/`assign`/`submitApproval`/`cancelApproval`/`applyFlowResult` 及状态型 `upsert` 上，统一经 `slaAction` 落库。
+2. `TicketSlaJob`（`@JobWatcher`，60 秒，Redis 分布式锁）逐租户两段扫描：先按 `ticket_sla` 的等级/截止时间筛候选（`limit` 500，按 `resolve_deadline` 升序），再按 id 批量取 `ticket` 剔除终态，等价 join 且无需自定义 SQL；`evaluate` 只在等级变化时更新 `ticket_sla.level` 并发 `TICKET_SLA_LEVEL_CHANGED`。
 3. `TicketSlaHandler` 按等级发 `McsMsgApi`：WARN 通知处理人；URGENT/BREACH 额外通过 `WorkGroupApi.memberUserIds` 通知工作组全员。
 4. `SimpleStatHelper` 复用 `/ticket/ticket/stat` 做 SLA 达标统计；前端列表/详情展示等级与截止时间，`/ticket/sla-config` 维护配置。
 
 ### 10.3 关键文件
 - 配置：`entity/TicketSlaConfig`、`dao/TicketSlaConfigMapper`、`service/TicketSlaConfigService`、`controller/TicketSlaConfigController`。
+- 档案：`entity/TicketSla`（一对一）、`dao/TicketSlaMapper`。
 - 计时：`service/TicketSlaService`、`service/impl/TicketSlaServiceImpl`。
 - 扫描：`job/TicketSlaJob`（`IoTicketApplication` 已加 `@EnableScheduling`）。
 - 事件：`event/inner/TicketSlaEventCode`、`event/inner/handler/TicketSlaHandler`。

@@ -9,8 +9,6 @@ import io.zz.support.dao.support.utils.BitMask;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
-import java.time.LocalDateTime;
-
 /**
  * 工单主档实体（需租户隔离，表含 tenant_id）。
  * 分类为动态维护的关联表（ticket_category），优先级 / 状态仍为代码化枚举，
@@ -89,41 +87,10 @@ public class Ticket extends UpsertTenantEntity {
     /** 处理工作组名称快照 */
     private String handleWorkGroupName;
 
-    /** SLA 配置ID（创建时快照，后续配置变更不影响存量工单） */
-    private Long slaConfigId;
-
-    /** SLA 等级：NORMAL/WARN/URGENT/BREACH/MET/MISSED */
-    private SlaLevel slaLevel;
-
-    /** 创建时快照的响应时限（分钟） */
-    private Integer slaResponseMinutes;
-
-    /** 创建时快照的解决时限（分钟） */
-    private Integer slaResolveMinutes;
-
-    /** 创建时快照的预警阈值（百分比） */
-    private Integer slaWarnPercent;
-
-    /** 创建时快照的升级阈值（百分比） */
-    private Integer slaEscalatePercent;
-
-    /** 首次响应截止时间（响应后保留用于统计）；为空表示未启用 SLA */
-    private LocalDateTime respondDeadline;
-
-    /** 解决截止时间 */
-    private LocalDateTime resolveDeadline;
-
-    /** 首次响应时间（claim 或指派到人） */
-    private LocalDateTime respondTime;
-
-    /** 解决时间（状态进入 RESOLVED/CLOSED） */
-    private LocalDateTime resolveTime;
-
-    /** SLA 暂停开始时间（审批中或人工挂起） */
-    private LocalDateTime slaPausedAt;
-
-    /** 累计暂停毫秒数 */
-    private Long slaPausedMillis;
+    /**
+     * SLA 档案不落在本表：配置快照、截止时间、响应/解决时间与暂停状态统一见 {@link TicketSla}（一对一）。
+     * 主档只保留业务字段，避免每次流转都把 10 余个 SLA 列一起更新。
+     */
 
     /**
      * 特性位：不要加 boolean 字段，统一用 feature + BitMask 枚举。
@@ -133,25 +100,9 @@ public class Ticket extends UpsertTenantEntity {
     @AllArgsConstructor
     public enum Feature implements BitMask {
         PINNED(1L << 0, "置顶"),
-        SLA_PAUSED(1L << 1, "SLA暂停"),
         ;
 
         private final long mask;
-        private final String desc;
-    }
-
-    /** SLA 等级（枚举名即存储值） */
-    @Getter
-    @AllArgsConstructor
-    public enum SlaLevel {
-        NORMAL("正常"),
-        WARN("预警"),
-        URGENT("升级"),
-        BREACH("超时"),
-        MET("达标"),
-        MISSED("未达标"),
-        ;
-
         private final String desc;
     }
 

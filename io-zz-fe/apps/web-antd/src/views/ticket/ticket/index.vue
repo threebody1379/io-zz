@@ -350,13 +350,13 @@ onMounted(() => {
             </Tag>
           </template>
           <template v-if="column.key === 'slaLevel'">
-            <Tag v-if="(record as TicketDTO).slaLevel" :color="slaLevelColor((record as TicketDTO).slaLevel)">
-              {{ optText(slaLevelOptions, (record as TicketDTO).slaLevel) }}
+            <Tag v-if="(record as TicketDTO).sla?.level" :color="slaLevelColor((record as TicketDTO).sla?.level)">
+              {{ optText(slaLevelOptions, (record as TicketDTO).sla?.level) }}
             </Tag>
             <span v-else>-</span>
           </template>
           <template v-if="column.key === 'resolveDeadline'">
-            {{ formatDateTime((record as TicketDTO).resolveDeadline) }}
+            {{ formatDateTime((record as TicketDTO).sla?.resolveDeadline) }}
           </template>
           <template v-if="column.key === 'createTime'">
             {{ formatDateTime((record as TicketDTO).createTime) }}
