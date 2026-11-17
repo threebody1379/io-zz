@@ -5,7 +5,6 @@ import io.zz.flow.api.WorkGroupApi;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
-import io.zz.support.event.producer.EventProducer;
 import io.zz.ticket.ticket.dao.TicketMapper;
 import io.zz.ticket.ticket.entity.Ticket;
 import io.zz.ticket.ticket.processor.AbstractTicketProcessor;
@@ -30,10 +29,9 @@ public class CancelApprovalProcessor extends AbstractTicketProcessor {
                                    TicketTypeService ticketTypeService,
                                    TicketCategoryService ticketCategoryService,
                                    WorkGroupApi workGroupApi,
-                                   EventProducer eventProducer,
                                    FlowInstanceApi flowInstanceApi) {
         super(ticketService, ticketMapper, ticketSlaService, ticketTypeService,
-                ticketCategoryService, workGroupApi, eventProducer);
+                ticketCategoryService, workGroupApi);
         this.flowInstanceApi = flowInstanceApi;
     }
 
@@ -47,15 +45,11 @@ public class CancelApprovalProcessor extends AbstractTicketProcessor {
 
         flowInstanceApi.cancel(FlowInstanceApi.CancelReq.builder().id(ticket.getFlowInstanceId()).build());
 
-        slaAction(ticket, operator, TicketSlaService.Action.RESUME);
-        Ticket update = new Ticket();
-        update.setId(ticket.getId());
-        update.setFlowInstanceId(null);
-        update.setFlowStatus(null);
-        update.setStatus(Ticket.Status.PROCESSING);
-        updateTicket(update, operator);
-
-        return ProcessResult.success(TicketService.UpsertDTO.builder()
-                .ticket(reload(ticket.getId())).build());
+        TicketService.UpsertDTO result = upsertTicket(ticket, operator, uw -> uw
+                        .set(Ticket::getFlowInstanceId, null)
+                        .set(Ticket::getFlowStatus, null)
+                        .set(Ticket::getStatus, Ticket.Status.PROCESSING),
+                TicketSlaService.Action.RESUME);
+        return ProcessResult.success(result);
     }
 }

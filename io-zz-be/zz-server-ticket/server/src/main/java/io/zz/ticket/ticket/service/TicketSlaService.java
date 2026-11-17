@@ -11,7 +11,9 @@ import io.zz.ticket.ticket.entity.TicketSla;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+import lombok.experimental.SuperBuilder;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -107,6 +109,17 @@ public interface TicketSlaService {
     class UpsertDTO {
         TicketSla sla;
         boolean changed;
+    }
+
+    /**
+     * SLA 档案对外 DTO：与 Category/Type 等子域保持一致，实体不出 Service 边界。
+     */
+    @Data
+    @SuperBuilder
+    // XXX 一定要写 @NoArgsConstructor，避免反序列化失败
+    @NoArgsConstructor
+    @EqualsAndHashCode(callSuper = true)
+    class TicketSlaDTO extends TicketSla {
     }
 
     @Data

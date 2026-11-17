@@ -1,6 +1,7 @@
 package io.zz.ticket.ticket.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import io.zz.flow.api.FlowInstanceApi;
@@ -10,6 +11,7 @@ import io.zz.support.dao.support.mysql.QueryWrapperHelper;
 import io.zz.support.dao.support.wrapper.CriteriaField;
 import io.zz.support.dao.support.wrapper.Operator;
 import io.zz.ticket.ticket.entity.Ticket;
+import io.zz.ticket.ticket.entity.TicketCommunication;
 import io.zz.ticket.ticket.entity.TicketSla;
 import io.zz.ticket.ticket.processor.TicketProcessor;
 import lombok.AllArgsConstructor;
@@ -22,13 +24,15 @@ import lombok.experimental.SuperBuilder;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
- * 工单服务：只读查询 + 动作统一分发。
+ * 工单服务：查询、动作分发与统一写入口。
  * <p>
- * 新增/更新、审批、认领、分派等所有写操作由 {@link #process(ProcessReq)} 按
- * {@link TicketProcessor.Action} 分发到对应 processor；请求/返回模型一律定义在 Service 接口内部，
- * Controller 只定义自己的 HTTP 请求体并 toProcessReq() 转换。
+ * 工单主档及其关联数据（沟通记录、SLA 档案）的新增/更新统一走 {@link #upsert(UpsertReq)} 基础方法：
+ * 各 processor 只做业务编排与校验，落库一律调用该方法，不再直接操作 mapper。
+ * 审批、认领、分派等外部动作仍由 {@link #process(ProcessReq)} 按 {@link TicketProcessor.Action} 分发；
+ * 请求/返回模型一律定义在 Service 接口内部，Controller 只定义自己的 HTTP 请求体并做转换。
  */
 public interface TicketService {
 
@@ -49,10 +53,23 @@ public interface TicketService {
      */
     TicketProcessor.ProcessResult process(ProcessReq req);
 
+    /**
+     * 工单统一写入口：主档 + 沟通记录 + SLA 档案一次提交。
+     * <p>
+     * 工单 id 为空=新增，非空=局部更新（只写实体中非 null 字段）；需要 CAS 条件或显式置空时传
+     * {@link UpsertReq#getPatch()}，patch 里只声明 set / 附加条件，id 与修改人由服务补齐。
+     * 沟通记录与 SLA 档案同样按 id 判定新增/更新：无 id 新增、有 id 局部更新；
+     * {@link UpsertReq#getSlaActions()} 在写库前按序作用于档案。整批数据在同一事务内落库，
+     * 工单实际写库成功才发 TICKET_UPSERTED 事件。
+     */
+    UpsertDTO upsert(UpsertReq req);
+
     /** 自动分派策略（可扩展） */
     enum AutoAssignStrategy {
         /** 从组内选择当前未完结工单最少的人；并列时按组成员顺序 */
         LEAST_LOAD,
+        /** 轮询：选择组内最久未被分派工单的人（从未分派优先）；并列时按组成员顺序 */
+        ROUND_ROBIN,
     }
 
     @Data
@@ -151,12 +168,46 @@ public interface TicketService {
         FlowInstanceApi.InstanceResult instance;
     }
 
+    /**
+     * 统一写入请求：主档必填，沟通记录 / SLA 档案按需携带。
+     * <p>
+     * 与 {@link TicketSlaService.UpsertReq} 保持一致：实体非 null 字段局部更新，
+     * patch 用于 CAS 条件与显式置空（如转派时清空处理人、撤销审批时清空流程挂接）。
+     */
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class UpsertReq {
+        /** 工单主档：id 为空=新增，非空=局部更新 */
+        Ticket ticket;
+        /** 沟通记录：无 id 新增、有 id 更新；ticketId 由服务按主档回填 */
+        List<TicketCommunication> communications;
+        /** SLA 档案：无 id 新增、有 id 更新；ticketId 由服务按主档回填 */
+        TicketSla sla;
+        /** 写库前按顺序作用于 SLA 档案的计时动作 */
+        List<TicketSlaService.Action> slaActions;
+        /** 可选：CAS 条件 / 显式置空的局部更新 */
+        Consumer<LambdaUpdateWrapper<Ticket>> patch;
+        /** 特性位叠加（基于旧值，仅本次传入的位生效） */
+        Set<Ticket.Feature> enableFeatures;
+        Set<Ticket.Feature> disableFeatures;
+        String scene;
+        WebOperator operator;
+    }
+
     @Data
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
     class UpsertDTO {
         TicketDTO ticket;
+        /** 工单主档本次是否真实写库（供 CAS 更新方判断是否抢占成功） */
+        boolean changed;
+        /** 本次提交后的 SLA 档案；未携带或未启用 SLA 时为 null */
+        TicketSlaService.TicketSlaDTO sla;
+        /** 本次提交后的沟通记录列表；仅请求带 communications 时装配 */
+        List<TicketCommunicationService.TicketCommunicationDTO> communications;
         /** 建单时按类型自动分派是否失败；失败时工单保持待认领 */
         Boolean autoAssignFailed;
         /** 自动分派失败原因，供前端提示 */
@@ -170,6 +221,6 @@ public interface TicketService {
     @EqualsAndHashCode(callSuper = true)
     class TicketDTO extends Ticket {
         /** SLA 档案（配置快照 + 截止时间 + 响应/解决时间 + 暂停）；null 表示未启用 SLA */
-        private TicketSla sla;
+        private TicketSlaService.TicketSlaDTO sla;
     }
 }

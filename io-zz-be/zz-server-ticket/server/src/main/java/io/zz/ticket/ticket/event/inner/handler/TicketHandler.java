@@ -3,6 +3,7 @@ package io.zz.ticket.ticket.event.inner.handler;
 import io.zz.support.event.Event;
 import io.zz.support.event.consumer.EventConsumer;
 import io.zz.ticket.ticket.event.inner.TicketEventCode;
+import io.zz.ticket.ticket.event.inner.payload.TicketStatusChangedPayload;
 import io.zz.ticket.ticket.event.inner.payload.TicketUpsertedPayload;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
@@ -24,8 +25,16 @@ public class TicketHandler {
         log.info("ticket upserted: {}", payload);
     }
 
+    public void onStatusChanged(Event event, EventConsumer.Context context) {
+        TicketStatusChangedPayload payload = event.normalize(TicketStatusChangedPayload.class);
+        log.info("[ticket] 状态变更：ticketId={}, {} -> {}",
+                payload.getTicketId(), payload.getOldStatus(), payload.getNewStatus());
+    }
+
     @PostConstruct
     public void register() {
         eventConsumer.registerHandler(TicketEventCode.TICKET_UPSERTED, this::onEvent, "onEvent@TicketHandler");
+        eventConsumer.registerHandler(TicketEventCode.TICKET_STATUS_CHANGED,
+                this::onStatusChanged, "onStatusChanged@TicketHandler");
     }
 }

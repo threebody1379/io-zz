@@ -4,7 +4,6 @@ import io.zz.flow.api.WorkGroupApi;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
-import io.zz.support.event.producer.EventProducer;
 import io.zz.ticket.ticket.dao.TicketMapper;
 import io.zz.ticket.ticket.entity.Ticket;
 import io.zz.ticket.ticket.processor.AbstractTicketProcessor;
@@ -33,10 +32,9 @@ public class AssignTicketProcessor extends AbstractTicketProcessor {
                                  TicketSlaService ticketSlaService,
                                  TicketTypeService ticketTypeService,
                                  TicketCategoryService ticketCategoryService,
-                                 WorkGroupApi workGroupApi,
-                                 EventProducer eventProducer) {
+                                 WorkGroupApi workGroupApi) {
         super(ticketService, ticketMapper, ticketSlaService, ticketTypeService,
-                ticketCategoryService, workGroupApi, eventProducer);
+                ticketCategoryService, workGroupApi);
     }
 
     @Override
@@ -82,20 +80,17 @@ public class AssignTicketProcessor extends AbstractTicketProcessor {
         if (assigneeId != null) {
             actions.add(TicketSlaService.Action.RESPOND);
         }
-        slaAction(ticket, operator, actions.toArray(new TicketSlaService.Action[0]));
-
         final String normalizedAssigneeName = assigneeName;
-        updateTicket(ticket.getId(), operator, uw -> uw
+        TicketService.UpsertDTO result = upsertTicket(ticket, operator, uw -> uw
                 .set(Ticket::getHandleWorkGroupId, groupId)
                 .set(Ticket::getHandleWorkGroupName, groupName)
                 .set(Ticket::getAssigneeId, assigneeId)
                 .set(Ticket::getAssigneeName, normalizedAssigneeName)
                 .set(Ticket::getFeature, ticket.getFeature())
                 .set(Ticket::getStatus, assigneeId != null
-                        ? Ticket.Status.PROCESSING : Ticket.Status.PENDING));
-
-        return ProcessResult.success(TicketService.UpsertDTO.builder()
-                .ticket(reload(ticket.getId())).build());
+                        ? Ticket.Status.PROCESSING : Ticket.Status.PENDING),
+                actions.toArray(new TicketSlaService.Action[0]));
+        return ProcessResult.success(result);
     }
 
     @Data

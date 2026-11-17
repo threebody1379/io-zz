@@ -48,7 +48,7 @@ values
     ('BASIC', '2026-09-16 02:56:26.916', 'admin', 1, 'SELF', NULL, NULL, 0, 1, ';1;', 'admin', 1, '2026-09-16 03:09:28.011', '基础角色', NULL, 1, 'ENABLE', 1),
     ('ADMIN', '2026-09-01 02:24:29.552', 'system', 1, 'ALL', 1, NULL, 1, 2, ';1;2;', 'admin', 1, '2026-09-16 03:08:53.754', '超级管理员', 1, 1, 'ENABLE', 1);
 
--- 菜单 / 资源（共 59 条；M 目录 / C 菜单，id=97 报表中心为目录，其下挂报表/数据源/分类/数据集；id=102 发号器为目录）
+-- 菜单 / 资源（共 64 条；M 目录 / C 菜单，id=97 报表中心为目录，其下挂报表/数据源/分类/数据集；id=102 发号器为目录；id=105 工单中心为目录，其下挂工单/分类/类型/SLA配置）
 insert into `uc_resource`
     (`app_id`, `create_time`, `creator`, `creator_id`, `ext`, `feature`, `icon`, `id`, `id_path`, `modifier`, `modifier_id`, `modify_time`, `name`, `params`, `parent_id`, `path`, `permission`, `priority`, `resource_type`, `status`, `tenant_id`)
 values
@@ -110,7 +110,13 @@ values
     (1, '2026-11-11 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:database-zap', 101, ';97;101;', 'admin', 1, '2026-11-11 00:00:00.000', '数据集', NULL, 97, '/report/dataset', 'report:dataset', 2, 'C', 'ENABLE', 1),
     (1, '2026-11-12 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:hash', 102, ';4;19;102;', 'admin', 1, '2026-11-12 00:00:00.000', '发号器', NULL, 19, '/system/infra/seqno', 'system:infra:seqno', 8, 'M', 'ENABLE', 1),
     (1, '2026-11-12 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:list-ordered', 103, ';4;19;102;103;', 'admin', 1, '2026-11-12 00:00:00.000', '发号场景', NULL, 102, '/system/infra/seqno/scene', 'system:infra:seqno:scene', 1, 'C', 'ENABLE', 1),
-    (1, '2026-11-12 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:play', 104, ';4;19;102;104;', 'admin', 1, '2026-11-12 00:00:00.000', '取号调试', NULL, 102, '/system/infra/seqno/generate', 'system:infra:seqno:generate', 2, 'C', 'ENABLE', 1);
+    (1, '2026-11-12 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:play', 104, ';4;19;102;104;', 'admin', 1, '2026-11-12 00:00:00.000', '取号调试', NULL, 102, '/system/infra/seqno/generate', 'system:infra:seqno:generate', 2, 'C', 'ENABLE', 1),
+    -- 工单中心：path 与前端 views/ticket/** 目录严格对应（C 菜单 component 由 path 派生为 {path}/index）
+    (1, '2026-11-17 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:ticket', 105, ';105;', 'admin', 1, '2026-11-17 00:00:00.000', '工单中心', NULL, NULL, '/ticket', 'ticket', 7, 'M', 'ENABLE', 1),
+    (1, '2026-11-17 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:ticket', 106, ';105;106;', 'admin', 1, '2026-11-17 00:00:00.000', '工单列表', NULL, 105, '/ticket/ticket', 'ticket:ticket', 1, 'C', 'ENABLE', 1),
+    (1, '2026-11-17 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:folder-tree', 107, ';105;107;', 'admin', 1, '2026-11-17 00:00:00.000', '工单分类', NULL, 105, '/ticket/category', 'ticket:category', 2, 'C', 'ENABLE', 1),
+    (1, '2026-11-17 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:list-tree', 108, ';105;108;', 'admin', 1, '2026-11-17 00:00:00.000', '工单类型', NULL, 105, '/ticket/type', 'ticket:type', 3, 'C', 'ENABLE', 1),
+    (1, '2026-11-17 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:timer', 109, ';105;109;', 'admin', 1, '2026-11-17 00:00:00.000', 'SLA配置', NULL, 105, '/ticket/sla-config', 'ticket:sla-config', 4, 'C', 'ENABLE', 1);
 
 -- 角色-资源授权
 -- BASIC（基础角色）：仅 Dashboard 工作台相关 3 个菜单
@@ -181,7 +187,13 @@ values
     -- 发号器：授权给 ADMIN（超级管理员）
     ('2026-11-12 00:00:00.000', 'admin', 1, NULL, 0, 863, 102, 2, 1),
     ('2026-11-12 00:00:00.000', 'admin', 1, NULL, 0, 864, 103, 2, 1),
-    ('2026-11-12 00:00:00.000', 'admin', 1, NULL, 0, 865, 104, 2, 1);
+    ('2026-11-12 00:00:00.000', 'admin', 1, NULL, 0, 865, 104, 2, 1),
+    -- 工单中心：授权给 ADMIN（超级管理员）
+    ('2026-11-17 00:00:00.000', 'admin', 1, NULL, 0, 866, 105, 2, 1),
+    ('2026-11-17 00:00:00.000', 'admin', 1, NULL, 0, 867, 106, 2, 1),
+    ('2026-11-17 00:00:00.000', 'admin', 1, NULL, 0, 868, 107, 2, 1),
+    ('2026-11-17 00:00:00.000', 'admin', 1, NULL, 0, 869, 108, 2, 1),
+    ('2026-11-17 00:00:00.000', 'admin', 1, NULL, 0, 870, 109, 2, 1);
 
 -- 用户（admin 超级管理员，密码已加密；post_ids 为空置 NULL）
 insert into `uc_user`

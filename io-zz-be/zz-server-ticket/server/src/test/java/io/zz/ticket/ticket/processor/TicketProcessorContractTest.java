@@ -4,7 +4,7 @@ import io.zz.support.common.web.WebOperator;
 import io.zz.ticket.ticket.entity.Ticket;
 import io.zz.ticket.ticket.processor.impl.AssignTicketProcessor;
 import io.zz.ticket.ticket.processor.impl.ApplyFlowResultProcessor;
-import io.zz.ticket.ticket.processor.impl.UpsertTicketProcessor;
+import io.zz.ticket.ticket.processor.impl.CreateTicketProcessor;
 import io.zz.ticket.ticket.service.TicketService;
 import org.junit.jupiter.api.Test;
 
@@ -22,22 +22,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class TicketProcessorContractTest {
 
     @Test
-    void shouldParseUpsertParams() {
+    void shouldParseCreateParams() {
         TicketProcessor.ProcessContext context = TicketProcessor.ProcessContext.builder()
-                .action(TicketProcessor.Action.UPSERT)
+                .action(TicketProcessor.Action.CREATE)
                 .params(Map.of(
                         "ticket", Ticket.builder().title("报障").status(Ticket.Status.PENDING).build(),
                         "enableFeatures", List.of("PINNED"),
-                        "scene", "更新工单"))
+                        "scene", "创建工单"))
                 .operator(WebOperator.SYS)
                 .build();
 
-        UpsertTicketProcessor.Param param = context.params(UpsertTicketProcessor.Param.class);
+        CreateTicketProcessor.Param param = context.params(CreateTicketProcessor.Param.class);
 
         assertEquals("报障", param.getTicket().getTitle());
         assertEquals(Ticket.Status.PENDING, param.getTicket().getStatus());
         assertEquals(Set.of(Ticket.Feature.PINNED), param.getEnableFeatures());
-        assertEquals("更新工单", param.getScene());
+        assertEquals("创建工单", param.getScene());
     }
 
     @Test

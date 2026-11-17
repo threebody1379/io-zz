@@ -3,6 +3,7 @@ package io.zz.ticket.ticket.service;
 import io.zz.ticket.ticket.entity.Ticket;
 import io.zz.ticket.ticket.entity.TicketCategory;
 import io.zz.ticket.ticket.entity.TicketCommunication;
+import io.zz.ticket.ticket.entity.TicketSla;
 import io.zz.ticket.ticket.entity.TicketSlaConfig;
 import io.zz.ticket.ticket.entity.TicketType;
 import org.mapstruct.BeanMapping;
@@ -27,6 +28,9 @@ public interface BeanConverter {
 
     @BeanMapping(builder = @Builder(disableBuilder = true))
     TicketCategoryService.TicketCategoryTreeNodeDTO categoryToTreeNode(TicketCategory category);
+
+    @BeanMapping(builder = @Builder(disableBuilder = true))
+    TicketSlaService.TicketSlaDTO fromSla(TicketSla sla);
 
     @BeanMapping(builder = @Builder(disableBuilder = true))
     TicketSlaConfigService.TicketSlaConfigDTO fromConfig(TicketSlaConfig config);

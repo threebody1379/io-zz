@@ -8,13 +8,8 @@ import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
-import io.zz.support.dao.support.mysql.MybatisPlusHelper;
-import io.zz.support.event.producer.EventProducer;
 import io.zz.ticket.ticket.dao.TicketMapper;
 import io.zz.ticket.ticket.entity.Ticket;
-import io.zz.ticket.ticket.entity.TicketSla;
-import io.zz.ticket.ticket.event.inner.TicketEventCode;
-import io.zz.ticket.ticket.event.inner.payload.TicketUpsertedPayload;
 import io.zz.ticket.ticket.service.TicketCategoryService;
 import io.zz.ticket.ticket.service.TicketService;
 import io.zz.ticket.ticket.service.TicketSlaService;
@@ -33,11 +28,11 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 /**
- * 工单动作处理器基类：统一操作人校验、工单落库、SLA 计时、变更事件与常用业务口径。
+ * 工单动作处理器基类：统一操作人校验、常用业务口径与多个动作共用的编排。
  * <p>
- * 子类只写自己的动作逻辑；工单表所有写入走本类的 insertTicket / updateTicket，保证创建/修改人、
- * 事件与并发 CAS 口径一致；SLA 动作统一经 {@link #slaAction} 落库，审批结果回写与自动分派
- * 作为公共编排在这里实现，供多个动作复用。
+ * 所有落库（工单主档、SLA 计时、审计字段、变更事件）统一由 {@link TicketService#upsert} 完成；
+ * 本类只提供 {@link #upsertTicket} 便捷入口与查询辅助，mapper 仅用于只读统计 / 反查，
+ * 审批结果回写与自动分派作为公共编排在这里实现，供多个动作复用。
  */
 @Slf4j
 public abstract class AbstractTicketProcessor implements TicketProcessor {
@@ -48,22 +43,19 @@ public abstract class AbstractTicketProcessor implements TicketProcessor {
     protected final TicketTypeService ticketTypeService;
     protected final TicketCategoryService ticketCategoryService;
     protected final WorkGroupApi workGroupApi;
-    protected final EventProducer eventProducer;
 
     protected AbstractTicketProcessor(TicketService ticketService,
                                       TicketMapper ticketMapper,
                                       TicketSlaService ticketSlaService,
                                       TicketTypeService ticketTypeService,
                                       TicketCategoryService ticketCategoryService,
-                                      WorkGroupApi workGroupApi,
-                                      EventProducer eventProducer) {
+                                      WorkGroupApi workGroupApi) {
         this.ticketService = ticketService;
         this.ticketMapper = ticketMapper;
         this.ticketSlaService = ticketSlaService;
         this.ticketTypeService = ticketTypeService;
         this.ticketCategoryService = ticketCategoryService;
         this.workGroupApi = workGroupApi;
-        this.eventProducer = eventProducer;
     }
 
     /** 写操作必须已登录：动作自己给出业务化的提示语。 */
@@ -87,56 +79,23 @@ public abstract class AbstractTicketProcessor implements TicketProcessor {
                 .orElseThrow(ResultCode.INVALID_PARAMS::toException);
     }
 
-    // ===== 统一写入口 =====
-
-    /** 新建工单：创建 / 修改人由基类补齐，id 由 mapper 回填。 */
-    protected void insertTicket(Ticket ticket, WebOperator operator) {
-        ticket.setCreator(operator.getOperatorName());
-        ticket.setCreatorId(operator.getOperatorId());
-        ticket.setModifier(operator.getOperatorName());
-        ticket.setModifierId(operator.getOperatorId());
-        ticketMapper.insert(ticket);
-    }
+    // ===== 统一写入口：全部委托 TicketService.upsert =====
 
     /**
-     * 局部更新工单：只写非 null 字段；除 id 外全 null 时不写库（避免 MyBatis-Plus 拼出非法 SQL）。
+     * 动作写库统一入口：工单主档 patch + SLA 计时动作一次提交。
+     * <p>
+     * patch 可带 CAS 条件与显式置空；SLA 档案取入口预加载的旧值，未启用 SLA 时服务静默跳过。
+     * 审计字段、变更事件与回查都由 {@link TicketService#upsert} 统一负责。
      */
-    protected boolean updateTicket(Ticket ticket, WebOperator operator) {
-        if (!MybatisPlusHelper.nonNullContent(ticket, "id")) {
-            return false;
-        }
-        ticket.setModifier(operator.getOperatorName());
-        ticket.setModifierId(operator.getOperatorId());
-        return ticketMapper.updateById(ticket) > 0;
-    }
-
-    /**
-     * 按 ID 回写工单字段：patch 里可带额外 CAS 条件（如 assignee_id is null），
-     * 修改人由基类统一补齐，返回是否命中记录。
-     */
-    protected boolean updateTicket(Long id, WebOperator operator,
-                                   Consumer<LambdaUpdateWrapper<Ticket>> patch) {
-        LambdaUpdateWrapper<Ticket> uw = Wrappers.<Ticket>lambdaUpdate()
-                .eq(Ticket::getId, id);
-        patch.accept(uw);
-        uw.set(Ticket::getModifier, operator.getOperatorName());
-        uw.set(Ticket::getModifierId, operator.getOperatorId());
-        return ticketMapper.update(null, uw) > 0;
-    }
-
-    /**
-     * 执行 SLA 计时动作并落库；工单未启用 SLA（无档案）时静默跳过。
-     * 多个动作按传入顺序在同一次 upsert 中执行、一次落库。
-     */
-    protected void slaAction(TicketService.TicketDTO ticket, WebOperator operator,
-                             TicketSlaService.Action... actions) {
-        if (ticket.getSla() == null || actions.length == 0) {
-            return;
-        }
-        ticketSlaService.upsert(TicketSlaService.UpsertReq.builder()
-                .sla(ticket.getSla())
+    protected TicketService.UpsertDTO upsertTicket(TicketService.TicketDTO current, WebOperator operator,
+                                                   Consumer<LambdaUpdateWrapper<Ticket>> patch,
+                                                   TicketSlaService.Action... actions) {
+        return ticketService.upsert(TicketService.UpsertReq.builder()
+                .ticket(Ticket.builder().id(current.getId()).build())
+                .sla(current.getSla())
+                .slaActions(actions.length == 0 ? null : Arrays.asList(actions))
+                .patch(patch)
                 .operator(operator)
-                .actions(Arrays.asList(actions))
                 .build());
     }
 
@@ -209,8 +168,6 @@ public abstract class AbstractTicketProcessor implements TicketProcessor {
                                                    WebOperator operator) {
         TicketService.AutoAssignStrategy actual = strategy == null
                 ? TicketService.AutoAssignStrategy.LEAST_LOAD : strategy;
-        Zssert.isTrue(actual == TicketService.AutoAssignStrategy.LEAST_LOAD,
-                ResultCode.INVALID_PARAMS, "暂不支持的分派策略");
 
         TicketService.TicketDTO ticket = requireTicket(ticketId);
         Zssert.isTrue(!isTerminal(ticket.getStatus()) && ticket.getStatus() != Ticket.Status.APPROVING,
@@ -237,27 +194,58 @@ public abstract class AbstractTicketProcessor implements TicketProcessor {
         Zssert.isTrue(!memberMap.isEmpty(),
                 ResultCode.INVALID_PARAMS, "工作组无可用成员，无法自动分配");
 
-        Map<Long, Long> loads = loadByAssignee(new ArrayList<>(memberMap.keySet()));
-        WorkGroupApi.MemberDTO selected = memberMap.values().stream()
-                .sorted(Comparator.comparingLong(
-                        (WorkGroupApi.MemberDTO m) -> loads.getOrDefault(m.getUserId(), 0L)))
-                .findFirst().orElseThrow(ResultCode.INVALID_PARAMS::toException);
+        WorkGroupApi.MemberDTO selected = switch (actual) {
+            case LEAST_LOAD -> selectLeastLoaded(memberMap);
+            case ROUND_ROBIN -> selectRoundRobin(memberMap);
+        };
         String assigneeName = selected.getUserName() != null
                 ? selected.getUserName() : String.valueOf(selected.getUserId());
 
-        boolean changed = updateTicket(ticketId, operator, uw -> uw
+        TicketService.UpsertDTO result = upsertTicket(ticket, operator, uw -> uw
                 .isNull(Ticket::getAssigneeId)
                 .set(Ticket::getAssigneeId, selected.getUserId())
                 .set(Ticket::getAssigneeName, assigneeName)
                 .set(Ticket::getHandleWorkGroupId, groupId)
                 .set(Ticket::getHandleWorkGroupName, groupName)
                 .set(Ticket::getStatus, Ticket.Status.PROCESSING)
-                .set(Ticket::getFeature, ticket.getFeature()));
-        Zssert.isTrue(changed, ResultCode.INVALID_PARAMS, "工单已被其他操作处理，请刷新后重试");
-        // 条件更新成功后才落响应时间，避免并发下把未真正分派成功的工单标记为已响应
-        slaAction(ticket, operator, TicketSlaService.Action.RESPOND);
+                .set(Ticket::getFeature, ticket.getFeature()),
+                TicketSlaService.Action.RESPOND);
+        Zssert.isTrue(result.isChanged(), ResultCode.INVALID_PARAMS, "工单已被其他操作处理，请刷新后重试");
+        return result;
+    }
 
-        return TicketService.UpsertDTO.builder().ticket(reload(ticketId)).build();
+    /** 最少负载：选未完结工单数最少者；并列保持 memberMap 的组成员顺序 */
+    private WorkGroupApi.MemberDTO selectLeastLoaded(Map<Long, WorkGroupApi.MemberDTO> memberMap) {
+        Map<Long, Long> loads = loadByAssignee(new ArrayList<>(memberMap.keySet()));
+        return memberMap.values().stream()
+                .min(Comparator.comparingLong(
+                        (WorkGroupApi.MemberDTO m) -> loads.getOrDefault(m.getUserId(), 0L)))
+                .orElseThrow(ResultCode.INVALID_PARAMS::toException);
+    }
+
+    /**
+     * 轮询：选组内最久未被分派工单者（按最近一次被分派的工单 ID 判定，未分派过的优先）。
+     * 与 LEAST_LOAD 的区别是不看当前负载、只看历史分配顺序，避免成员负载波动时总是同一人。
+     */
+    private WorkGroupApi.MemberDTO selectRoundRobin(Map<Long, WorkGroupApi.MemberDTO> memberMap) {
+        Map<Long, Long> lastTicketIds = new LinkedHashMap<>();
+        QueryWrapper<Ticket> query = new QueryWrapper<Ticket>()
+                .select("assignee_id, max(id) as last_ticket_id")
+                .in("assignee_id", memberMap.keySet())
+                .isNotNull("assignee_id")
+                .groupBy("assignee_id");
+        for (Map<String, Object> row : ticketMapper.selectMaps(query)) {
+            Object assignee = Optional.ofNullable(row.get("assignee_id")).orElseGet(() -> row.get("ASSIGNEE_ID"));
+            Object lastId = Optional.ofNullable(row.get("last_ticket_id")).orElseGet(() -> row.get("LAST_TICKET_ID"));
+            if (assignee instanceof Number number && lastId instanceof Number id) {
+                lastTicketIds.put(number.longValue(), id.longValue());
+            }
+        }
+        // 从未分派者（无记录）排最前；其余按最近工单 ID 升序，并列保持组成员顺序
+        return memberMap.values().stream()
+                .min(Comparator.comparingLong((WorkGroupApi.MemberDTO m) ->
+                        lastTicketIds.getOrDefault(m.getUserId(), -1L)))
+                .orElseThrow(ResultCode.INVALID_PARAMS::toException);
     }
 
     /** 统计组内成员当前未完结工单数，按处理人分组（租户隔离由 DAO 插件自动追加） */
@@ -310,33 +298,20 @@ public abstract class AbstractTicketProcessor implements TicketProcessor {
         TicketService.TicketDTO oldValue = ticketService.list(TicketService.ListReq.builder()
                         .id(ticket.getId()).limitSize(1).build())
                 .stream().findFirst().orElse(null);
-        TicketSla sla = ticketSlaService.list(TicketSlaService.ListReq.builder()
-                        .ticketId(ticket.getId())
-                        .limitSize(1)
-                        .build())
-                .stream().findFirst().orElse(null);
-        if (sla != null) {
-            ticketSlaService.upsert(TicketSlaService.UpsertReq.builder()
-                    .sla(sla)
-                    .operator(operator)
-                    .actions(List.of(next == Ticket.Status.RESOLVED
-                            ? TicketSlaService.Action.RESOLVE : TicketSlaService.Action.RESUME))
-                    .build());
-        }
-        boolean changed = updateTicket(ticket.getId(), operator, uw -> uw
-                .eq(Ticket::getStatus, Ticket.Status.APPROVING)
-                .set(Ticket::getStatus, next)
-                .set(Ticket::getFlowStatus, flowStatus));
-        if (!changed) {
-            log.info("[ticket] 工单 {} 已被其他操作处理，跳过流程实例 {} 的终态回写",
-                    ticket.getId(), instanceId);
+        if (oldValue == null) {
+            log.warn("[ticket] 工单 {} 不存在，跳过流程实例 {} 的终态回写", ticket.getId(), instanceId);
             return;
         }
-        eventProducer.send(TicketEventCode.TICKET_UPSERTED,
-                TicketUpsertedPayload.builder()
-                        .newValue(reload(ticket.getId()))
-                        .oldValue(oldValue)
-                        .build());
+        TicketService.UpsertDTO result = upsertTicket(oldValue, operator, uw -> uw
+                        .eq(Ticket::getStatus, Ticket.Status.APPROVING)
+                        .set(Ticket::getStatus, next)
+                        .set(Ticket::getFlowStatus, flowStatus),
+                next == Ticket.Status.RESOLVED
+                        ? TicketSlaService.Action.RESOLVE : TicketSlaService.Action.RESUME);
+        if (!result.isChanged()) {
+            log.info("[ticket] 工单 {} 已被其他操作处理，跳过流程实例 {} 的终态回写",
+                    ticket.getId(), instanceId);
+        }
     }
 
     private long toLong(Object value) {

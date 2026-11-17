@@ -1,7 +1,6 @@
 package io.zz.ticket.ticket.processor.impl;
 
 import io.zz.flow.api.WorkGroupApi;
-import io.zz.support.event.producer.EventProducer;
 import io.zz.ticket.ticket.dao.TicketMapper;
 import io.zz.ticket.ticket.processor.AbstractTicketProcessor;
 import io.zz.ticket.ticket.service.TicketCategoryService;
@@ -25,10 +24,9 @@ public class ApplyFlowResultProcessor extends AbstractTicketProcessor {
                                     TicketSlaService ticketSlaService,
                                     TicketTypeService ticketTypeService,
                                     TicketCategoryService ticketCategoryService,
-                                    WorkGroupApi workGroupApi,
-                                    EventProducer eventProducer) {
+                                    WorkGroupApi workGroupApi) {
         super(ticketService, ticketMapper, ticketSlaService, ticketTypeService,
-                ticketCategoryService, workGroupApi, eventProducer);
+                ticketCategoryService, workGroupApi);
     }
 
     @Override

@@ -337,8 +337,14 @@ export async function assignTicketApi(id: number, params: TicketAssignParams) {
   });
 }
 
-/** 自动分派策略 */
-export type TicketAutoAssignStrategy = 'LEAST_LOAD';
+/** 自动分派策略：LEAST_LOAD 最少未完结工单优先；ROUND_ROBIN 组内最久未被分派优先 */
+export type TicketAutoAssignStrategy = 'LEAST_LOAD' | 'ROUND_ROBIN';
+
+/** 自动分派策略下拉选项 */
+export const TICKET_AUTO_ASSIGN_STRATEGY_OPTIONS: WebOption[] = [
+  { code: 'LEAST_LOAD', name: '最少工单优先' },
+  { code: 'ROUND_ROBIN', name: '轮询（最久未分派优先）' },
+];
 
 /** 自动分派参数：工作组不传时使用工单已有工作组 */
 export interface TicketAutoAssignParams {

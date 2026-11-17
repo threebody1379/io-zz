@@ -3,42 +3,28 @@ import type { TableColumnsType } from 'ant-design-vue';
 
 import type {
   EnableStatus,
-  TemplateDTO,
   TicketCategoryOption,
   TicketTypeDTO,
   TicketTypePageQuery,
-  TicketTypeUpsertParams,
   WebOption,
-  WorkGroupDTO,
 } from '#/api';
 
 import { onMounted, reactive, ref } from 'vue';
 
 import { Page } from '@vben/common-ui';
 
-import {
-  Button,
-  Form,
-  Input,
-  InputNumber,
-  message,
-  Modal,
-  Select,
-  Space,
-  Table,
-  Tag,
-} from 'ant-design-vue';
+import { Button, Drawer, Form, Input, Select, Space, Table, Tag } from 'ant-design-vue';
 
 import {
-  getTemplateListApi,
   getTicketCategoryOptions,
   getTicketPriorityOptions,
   getTicketTypePageApi,
-  getWorkGroupListApi,
-  upsertTicketTypeApi,
 } from '#/api';
 import QueryCard from '#/components/list-page/QueryCard.vue';
 import TableCard from '#/components/list-page/TableCard.vue';
+
+import TypeDetail from './detail.vue';
+import TypeUpsert from './upsert.vue';
 
 const STATUS_OPTIONS: WebOption[] = [
   { code: 'ENABLE', name: '启用' },
@@ -67,42 +53,39 @@ const total = ref(0);
 
 const categoryOptions = ref<TicketCategoryOption[]>([]);
 const priorityOptions = ref<WebOption[]>([]);
-const workGroupOptions = ref<WorkGroupDTO[]>([]);
-const templateOptions = ref<TemplateDTO[]>([]);
 
-const formOpen = ref(false);
-const saving = ref(false);
-const editForm = reactive<TicketTypeUpsertParams>({
-  id: undefined,
-  code: '',
-  name: '',
-  description: undefined,
-  categoryId: undefined,
-  flowTemplateCode: undefined,
-  defaultPriority: 'NORMAL',
-  defaultWorkGroupId: undefined,
-  defaultWorkGroupName: undefined,
-  defaultDispatchStrategy: 'MANUAL',
-  sort: 0,
-  status: 'ENABLE',
-});
+/** 详情抽屉 */
+const detailOpen = ref(false);
+const detailId = ref<number>();
+
+/** 新增/修改抽屉 */
+const upsertOpen = ref(false);
+const upsertId = ref<number>();
+const upsertRef = ref<InstanceType<typeof TypeUpsert>>();
 
 const columns: TableColumnsType = [
-  { dataIndex: 'code', key: 'code', title: '类型编码', width: 140 },
-  { dataIndex: 'name', key: 'name', title: '类型名称', width: 140 },
-  { dataIndex: 'categoryId', key: 'categoryId', title: '分类', width: 100 },
-  { dataIndex: 'flowTemplateCode', key: 'flowTemplateCode', title: '流程模板', width: 160 },
-  { dataIndex: 'defaultPriority', key: 'defaultPriority', title: '默认优先级', width: 110 },
-  { dataIndex: 'defaultWorkGroupName', key: 'defaultWorkGroupName', title: '默认工作组', width: 130 },
-  { dataIndex: 'defaultDispatchStrategy', key: 'defaultDispatchStrategy', title: '分配策略', width: 180 },
-  { dataIndex: 'sort', key: 'sort', title: '排序', width: 80 },
-  { dataIndex: 'status', key: 'status', title: '状态', width: 90 },
-  { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 120 },
+  { dataIndex: 'code', key: 'code', title: '类型编码', width: 140, ellipsis: true },
+  { dataIndex: 'name', key: 'name', title: '类型名称', width: 140, ellipsis: true },
+  { dataIndex: 'categoryId', key: 'categoryId', title: '分类', width: 110, ellipsis: true },
+  { dataIndex: 'flowTemplateCode', key: 'flowTemplateCode', title: '流程模板', width: 170, ellipsis: true },
+  { dataIndex: 'defaultPriority', key: 'defaultPriority', title: '默认优先级', width: 130, ellipsis: true },
+  { dataIndex: 'defaultWorkGroupName', key: 'defaultWorkGroupName', title: '默认工作组', width: 130, ellipsis: true },
+  { dataIndex: 'defaultDispatchStrategy', key: 'defaultDispatchStrategy', title: '分配策略', width: 210, ellipsis: true },
+  { dataIndex: 'sort', key: 'sort', title: '排序', width: 90, ellipsis: true },
+  { dataIndex: 'status', key: 'status', title: '状态', width: 100, ellipsis: true },
+  {
+    dataIndex: 'operation',
+    key: 'operation',
+    title: '操作',
+    fixed: 'right',
+    width: 160,
+    ellipsis: true,
+  },
 ];
 
 function optText(
-  options: Array<WebOption | TicketCategoryOption>,
-  code?: string | number,
+  options: Array<TicketCategoryOption | WebOption>,
+  code?: number | string,
   emptyText = '-',
 ) {
   if (code === undefined || code === null) return emptyText;
@@ -146,65 +129,36 @@ function handleTableChange(pagination: { current?: number; pageSize?: number }) 
   loadData();
 }
 
+function openDetail(row: TicketTypeDTO) {
+  detailId.value = row.id;
+  detailOpen.value = true;
+}
+
 function openCreate() {
-  Object.assign(editForm, {
-    id: undefined,
-    code: '',
-    name: '',
-    description: undefined,
-    categoryId: undefined,
-    flowTemplateCode: undefined,
-    defaultPriority: 'NORMAL',
-    defaultWorkGroupId: undefined,
-    defaultWorkGroupName: undefined,
-    defaultDispatchStrategy: 'MANUAL',
-    sort: 0,
-    status: 'ENABLE' as EnableStatus,
-  });
-  formOpen.value = true;
+  upsertId.value = undefined;
+  upsertOpen.value = true;
 }
 
 function openEdit(row: TicketTypeDTO) {
-  Object.assign(editForm, {
-    id: row.id,
-    code: row.code,
-    name: row.name,
-    description: row.description,
-    categoryId: row.categoryId,
-    flowTemplateCode: row.flowTemplateCode,
-    defaultPriority: row.defaultPriority,
-    defaultWorkGroupId: row.defaultWorkGroupId,
-    defaultWorkGroupName: row.defaultWorkGroupName,
-    defaultDispatchStrategy: row.defaultDispatchStrategy,
-    sort: row.sort,
-    status: row.status,
-  });
-  formOpen.value = true;
+  upsertId.value = row.id;
+  upsertOpen.value = true;
 }
 
-function onWorkGroupChange(value: unknown) {
-  const id = typeof value === 'number' ? value : undefined;
-  editForm.defaultWorkGroupName = workGroupOptions.value.find((g) => g.id === id)?.name;
+function goEditFromDetail() {
+  const id = detailId.value;
+  if (id === undefined) return;
+  detailOpen.value = false;
+  upsertId.value = id;
+  upsertOpen.value = true;
 }
 
-async function handleSave() {
-  if (!editForm.code?.trim() || !editForm.name?.trim()) {
-    message.warning('请填写类型编码和类型名称');
-    return;
-  }
-  if (!editForm.categoryId) {
-    message.warning('请选择工单分类');
-    return;
-  }
-  saving.value = true;
-  try {
-    await upsertTicketTypeApi({ ...editForm });
-    message.success('保存成功');
-    formOpen.value = false;
-    loadData();
-  } finally {
-    saving.value = false;
-  }
+async function handleUpsertSave() {
+  await upsertRef.value?.submit();
+}
+
+function handleUpsertSuccess() {
+  upsertOpen.value = false;
+  loadData();
 }
 
 onMounted(() => {
@@ -215,20 +169,6 @@ onMounted(() => {
   getTicketPriorityOptions().then((options) => {
     priorityOptions.value = options;
   });
-  getWorkGroupListApi({ status: 'ENABLE' })
-    .then((list) => {
-      workGroupOptions.value = list;
-    })
-    .catch(() => {
-      workGroupOptions.value = [];
-    });
-  getTemplateListApi({ status: 'ENABLED', limitSize: 200 })
-    .then((list) => {
-      templateOptions.value = list.filter((item) => !!item.flowableDefId);
-    })
-    .catch(() => {
-      templateOptions.value = [];
-    });
 });
 </script>
 
@@ -278,6 +218,7 @@ onMounted(() => {
           showTotal: (t: number) => `共 ${t} 条`,
           total,
         }"
+        :scroll="{ x: 1380 }"
         row-key="id"
         @change="handleTableChange"
       >
@@ -297,74 +238,50 @@ onMounted(() => {
             </Tag>
           </template>
           <template v-if="column.key === 'operation'">
-            <Space>
-              <Button size="small" type="link" @click="openEdit(record as TicketTypeDTO)">编辑</Button>
+            <Space size="small">
+              <Button size="small" type="link" @click="openDetail(record as TicketTypeDTO)">
+                详情
+              </Button>
+              <Button size="small" type="link" @click="openEdit(record as TicketTypeDTO)">
+                编辑
+              </Button>
             </Space>
           </template>
         </template>
       </Table>
     </TableCard>
 
-    <Modal
-      v-model:open="formOpen"
-      :confirm-loading="saving"
-      :title="editForm.id ? '编辑工单类型' : '新增工单类型'"
-      @ok="handleSave"
+    <Drawer v-model:open="detailOpen" placement="right" title="工单类型详情" width="560px">
+      <TypeDetail :id="detailId" />
+      <template #footer>
+        <Space>
+          <Button @click="detailOpen = false">关闭</Button>
+          <Button type="primary" @click="goEditFromDetail">编辑</Button>
+        </Space>
+      </template>
+    </Drawer>
+
+    <Drawer
+      v-model:open="upsertOpen"
+      destroy-on-close
+      placement="right"
+      :title="upsertId === undefined ? '新增工单类型' : '编辑工单类型'"
+      width="520px"
     >
-      <Form :model="editForm" :label-col="{ span: 6 }" :wrapper-col="{ span: 17 }">
-        <Form.Item label="类型编码" required>
-          <Input v-model:value="editForm.code" :disabled="!!editForm.id" placeholder="如 FAULT_NETWORK" />
-        </Form.Item>
-        <Form.Item label="类型名称" required>
-          <Input v-model:value="editForm.name" placeholder="如 网络故障" />
-        </Form.Item>
-        <Form.Item label="归属分类" required>
-          <Select
-            v-model:value="editForm.categoryId"
-            :options="categoryOptions.map((item) => ({ label: item.name, value: item.code }))"
-          />
-        </Form.Item>
-        <Form.Item label="流程模板">
-          <Select
-            v-model:value="editForm.flowTemplateCode"
-            allow-clear
-            placeholder="选择已发布的流程模板（可选）"
-            :options="templateOptions.map((item) => ({ label: item.name, value: item.code }))"
-          />
-        </Form.Item>
-        <Form.Item label="默认优先级">
-          <Select
-            v-model:value="editForm.defaultPriority"
-            :options="priorityOptions.map((item) => ({ label: item.name, value: item.code }))"
-          />
-        </Form.Item>
-        <Form.Item label="默认工作组">
-          <Select
-            v-model:value="editForm.defaultWorkGroupId"
-            allow-clear
-            :options="workGroupOptions.map((item) => ({ label: item.name, value: item.id as number }))"
-            @change="onWorkGroupChange"
-          />
-        </Form.Item>
-        <Form.Item label="默认分配策略">
-          <Select
-            v-model:value="editForm.defaultDispatchStrategy"
-            :options="DISPATCH_OPTIONS.map((item) => ({ label: item.name, value: item.code }))"
-          />
-        </Form.Item>
-        <Form.Item label="排序">
-          <InputNumber v-model:value="editForm.sort" :min="0" class="w-full" />
-        </Form.Item>
-        <Form.Item label="状态">
-          <Select
-            v-model:value="editForm.status"
-            :options="STATUS_OPTIONS.map((item) => ({ label: item.name, value: item.code }))"
-          />
-        </Form.Item>
-        <Form.Item label="类型说明">
-          <Input.TextArea v-model:value="editForm.description" :rows="3" />
-        </Form.Item>
-      </Form>
-    </Modal>
+      <TypeUpsert
+        v-if="upsertOpen"
+        ref="upsertRef"
+        :id="upsertId"
+        @success="handleUpsertSuccess"
+      />
+      <template #footer>
+        <Space class="flex w-full justify-end">
+          <Button :disabled="!!upsertRef?.saving" @click="upsertOpen = false">取消</Button>
+          <Button :loading="!!upsertRef?.saving" type="primary" @click="handleUpsertSave">
+            保存
+          </Button>
+        </Space>
+      </template>
+    </Drawer>
   </Page>
 </template>

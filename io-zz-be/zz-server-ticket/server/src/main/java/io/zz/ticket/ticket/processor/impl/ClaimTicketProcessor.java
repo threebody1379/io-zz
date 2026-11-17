@@ -4,7 +4,6 @@ import io.zz.flow.api.WorkGroupApi;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
-import io.zz.support.event.producer.EventProducer;
 import io.zz.ticket.ticket.dao.TicketMapper;
 import io.zz.ticket.ticket.entity.Ticket;
 import io.zz.ticket.ticket.processor.AbstractTicketProcessor;
@@ -30,10 +29,9 @@ public class ClaimTicketProcessor extends AbstractTicketProcessor {
                                 TicketSlaService ticketSlaService,
                                 TicketTypeService ticketTypeService,
                                 TicketCategoryService ticketCategoryService,
-                                WorkGroupApi workGroupApi,
-                                EventProducer eventProducer) {
+                                WorkGroupApi workGroupApi) {
         super(ticketService, ticketMapper, ticketSlaService, ticketTypeService,
-                ticketCategoryService, workGroupApi, eventProducer);
+                ticketCategoryService, workGroupApi);
     }
 
     @Override
@@ -54,13 +52,11 @@ public class ClaimTicketProcessor extends AbstractTicketProcessor {
         Zssert.isTrue(memberUserIds != null && memberUserIds.contains(operator.getOperatorId()),
                 ResultCode.INVALID_PARAMS, "您不属于该工作组或工作组已禁用，无法认领");
 
-        slaAction(ticket, operator, TicketSlaService.Action.RESPOND);
-        updateTicket(ticket.getId(), operator, uw -> uw
+        TicketService.UpsertDTO result = upsertTicket(ticket, operator, uw -> uw
                 .set(Ticket::getAssigneeId, operator.getOperatorId())
                 .set(Ticket::getAssigneeName, operator.getOperatorName())
-                .set(Ticket::getStatus, Ticket.Status.PROCESSING));
-
-        return ProcessResult.success(TicketService.UpsertDTO.builder()
-                .ticket(reload(ticket.getId())).build());
+                .set(Ticket::getStatus, Ticket.Status.PROCESSING),
+                TicketSlaService.Action.RESPOND);
+        return ProcessResult.success(result);
     }
 }

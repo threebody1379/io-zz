@@ -7,7 +7,6 @@ import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
-import io.zz.support.event.producer.EventProducer;
 import io.zz.ticket.ticket.dao.TicketMapper;
 import io.zz.ticket.ticket.entity.Ticket;
 import io.zz.ticket.ticket.processor.AbstractTicketProcessor;
@@ -36,11 +35,10 @@ public class SubmitApprovalProcessor extends AbstractTicketProcessor {
                                    TicketTypeService ticketTypeService,
                                    TicketCategoryService ticketCategoryService,
                                    WorkGroupApi workGroupApi,
-                                   EventProducer eventProducer,
                                    FlowTemplateApi flowTemplateApi,
                                    FlowInstanceApi flowInstanceApi) {
         super(ticketService, ticketMapper, ticketSlaService, ticketTypeService,
-                ticketCategoryService, workGroupApi, eventProducer);
+                ticketCategoryService, workGroupApi);
         this.flowTemplateApi = flowTemplateApi;
         this.flowInstanceApi = flowInstanceApi;
     }
@@ -67,16 +65,14 @@ public class SubmitApprovalProcessor extends AbstractTicketProcessor {
         FlowInstanceApi.InstanceResult instance = startResp.getInstance();
         Zssert.checkNonNull(instance, ResultCode.NETWORK_FAILURE, "发起流程失败");
 
-        slaAction(ticket, operator, TicketSlaService.Action.PAUSE);
-        Ticket update = new Ticket();
-        update.setId(ticket.getId());
-        update.setFlowInstanceId(instance.getId());
-        update.setFlowStatus(instance.getStatus());
-        update.setStatus(Ticket.Status.APPROVING);
-        updateTicket(update, operator);
+        TicketService.UpsertDTO result = upsertTicket(ticket, operator, uw -> uw
+                        .set(Ticket::getFlowInstanceId, instance.getId())
+                        .set(Ticket::getFlowStatus, instance.getStatus())
+                        .set(Ticket::getStatus, Ticket.Status.APPROVING),
+                TicketSlaService.Action.PAUSE);
 
         return ProcessResult.success(TicketService.ApprovalDTO.builder()
-                .ticket(reload(ticket.getId()))
+                .ticket(result.getTicket())
                 .instance(instance)
                 .build());
     }

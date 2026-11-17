@@ -67,6 +67,11 @@ export async function getTicketTypePageApi(params: TicketTypePageQuery) {
   return requestClient.post<PageResult<TicketTypeDTO>>('/ticket/type/page', params);
 }
 
+/** 详情 */
+export async function getTicketTypeDetailApi(id: number) {
+  return requestClient.post<TicketTypeDTO>('/ticket/type/detail', { id });
+}
+
 /** 列表查询（下拉用） */
 export async function getTicketTypeListApi(params?: Partial<TicketTypePageQuery>) {
   return requestClient.post<TicketTypeDTO[]>('/ticket/type/list', params ?? {});

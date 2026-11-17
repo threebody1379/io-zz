@@ -48,7 +48,7 @@ zz-server-ticket/
             ├── service/impl/TicketCommunicationServiceImpl.java
             ├── processor/TicketProcessor.java      # 动作接口：Action 枚举 + ProcessContext + ProcessResult
             ├── processor/AbstractTicketProcessor.java # 公共写入/SLA/事件/自动分派/审批回写口径
-            ├── processor/impl/*Processor.java      # 每个写动作一个 @Component（UPSERT/审批/认领/分派...）
+            ├── processor/impl/*Processor.java      # 每个写动作一个 @Component（CREATE/审批/认领/分派...；更新走 TicketService.upsert）
             ├── controller/TicketController.java
             ├── controller/TicketCategoryController.java
             ├── controller/TicketTypeController.java
@@ -299,7 +299,7 @@ cd io-zz-be && ./run-modules.sh ticket
 - `APPROVING` 与人工挂起通过 `TicketSla.pausedAt` 非空标记暂停计时，恢复时顺延未完成的截止时间并累加 `pausedMillis`，不改 `Status` 状态机。
 
 ### 10.2 链路
-1. `TicketSlaService.init` 在 `UPSERT` 创建分支构造档案（回填 `ticketId` 后经 `upsert` 落库）；`TicketSlaService.Action.RESPOND/PAUSE/RESUME/RESOLVE` 挂在 `CLAIM`/`ASSIGN`/`SUBMIT_APPROVAL`/`CANCEL_APPROVAL`/`APPLY_FLOW_RESULT` 及状态型 `UPSERT` 上，统一由 `AbstractTicketProcessor#slaAction` 组装 `UpsertReq` 调 `TicketSlaService#upsert`——计时动作在写库前执行并一次落库。SLA 表所有写入（建单建档、状态流转、`TicketSlaJob` 等级回写）都走 `upsert`，不再有 `saveSla/updateSla` 或 job 直写 mapper。
+1. `CreateTicketProcessor` 调 `TicketSlaService.init` 构造档案，随主档经 `TicketService#upsert` 落库（服务回填 `ticketId`）；`TicketSlaService.Action.RESPOND/PAUSE/RESUME/RESOLVE` 由 `AbstractTicketProcessor#upsertTicket` 收集为 `slaActions`，经 `TicketService#upsert` 调 `TicketSlaService#upsert`——计时动作在写库前执行并一次落库。工单主档 / 沟通记录 / SLA 的所有写入（建单、状态流转、`TicketSlaJob` 等级回写）都收敛在 `TicketService#upsert`，不再有 processor 直写 mapper。
 2. `TicketSlaJob`（`@JobWatcher`，60 秒，Redis 分布式锁）逐租户两段扫描：先按 `ticket_sla` 的等级/截止时间筛候选（`limit` 500，按 `resolve_deadline` 升序），再按 id 批量取 `ticket` 剔除终态，等价 join 且无需自定义 SQL；`evaluate` 只在等级变化时更新 `ticket_sla.level`，等级相同不重复回写（幂等）。不发送等级变更事件，也不触发通知。
 3. 列表/详情直接展示 SLA 等级与截止时间，达标判定由扫描任务写回 `ticket_sla.level`，`/ticket/sla-config` 维护配置；不再提供聚合统计端点。
 

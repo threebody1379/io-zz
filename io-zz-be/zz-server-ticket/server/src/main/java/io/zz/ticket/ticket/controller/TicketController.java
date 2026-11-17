@@ -25,8 +25,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 工单接口：查询直连 Service，写操作统一转 {@link TicketService.ProcessReq} 按 Action 分发，
- * 再从 ProcessResult 取回该端点的返回模型。HTTP 请求体与返回结构保持不变。
+ * 工单接口：查询直连 Service；创建与审批 / 认领 / 分派等动作转 {@link TicketService.ProcessReq}
+ * 按 Action 分发，更新直接调 {@link TicketService#upsert}。HTTP 请求体与返回结构保持不变。
  */
 @RestController
 @RequestMapping("/ticket")
@@ -71,7 +71,10 @@ public class TicketController {
 
     @PostMapping("/upsert")
     public TicketService.UpsertDTO upsert(@RequestBody @Validated UpsertReq req, WebOperator operator) {
-        return ticketService.process(req.toProcessReq(operator)).data(TicketService.UpsertDTO.class);
+        // 创建需要类型默认值 / 校验 / 自动分派编排，走 CREATE 动作；更新直接走统一写入口
+        return req.getId() == null
+                ? ticketService.process(req.toCreateProcessReq(operator)).data(TicketService.UpsertDTO.class)
+                : ticketService.upsert(req.toUpsertReq(operator));
     }
 
     @PostMapping("/submit-approval")
@@ -128,7 +131,8 @@ public class TicketController {
     }
 
     /**
-     * HTTP 层请求体：字段命名对前端友好，toProcessReq() 转成动作请求，业务参数由 processor 自行解析。
+     * HTTP 层请求体：字段命名对前端友好。无 id 转 CREATE 动作请求，有 id 转 {@link TicketService.UpsertReq}
+     * 直接调用服务统一写入口。
      */
     @Data
     static class UpsertReq {
@@ -151,9 +155,31 @@ public class TicketController {
         Set<Ticket.Feature> enabledFeatures;
         Set<Ticket.Feature> disabledFeatures;
 
-        public TicketService.ProcessReq toProcessReq(WebOperator operator) {
+        public TicketService.ProcessReq toCreateProcessReq(WebOperator operator) {
             Map<String, Object> params = new HashMap<>();
-            params.put("ticket", Ticket.builder()
+            params.put("ticket", toTicket());
+            params.put("enableFeatures", enabledFeatures);
+            params.put("disableFeatures", disabledFeatures);
+            params.put("scene", "创建工单");
+            return TicketService.ProcessReq.builder()
+                    .action(TicketProcessor.Action.CREATE)
+                    .params(params)
+                    .operator(operator)
+                    .build();
+        }
+
+        public TicketService.UpsertReq toUpsertReq(WebOperator operator) {
+            return TicketService.UpsertReq.builder()
+                    .ticket(toTicket())
+                    .enableFeatures(enabledFeatures)
+                    .disableFeatures(disabledFeatures)
+                    .scene("更新工单")
+                    .operator(operator)
+                    .build();
+        }
+
+        private Ticket toTicket() {
+            return Ticket.builder()
                     .id(id)
                     .code(code)
                     .title(title)
@@ -170,14 +196,6 @@ public class TicketController {
                     .handleWorkGroupName(handleWorkGroupName)
                     .contact(contact)
                     .phone(phone)
-                    .build());
-            params.put("enableFeatures", enabledFeatures);
-            params.put("disableFeatures", disabledFeatures);
-            params.put("scene", "更新工单");
-            return TicketService.ProcessReq.builder()
-                    .action(TicketProcessor.Action.UPSERT)
-                    .params(params)
-                    .operator(operator)
                     .build();
         }
     }

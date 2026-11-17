@@ -12,6 +12,7 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum TicketEventCode implements IEventCode {
     TICKET_UPSERTED("ticket-upserted", "工单变更"),
+    TICKET_STATUS_CHANGED("ticket-status-changed", "工单状态变更"),
     ;
 
     private final String eventName;

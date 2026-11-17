@@ -36,6 +36,7 @@ import {
   getTicketCommunicationTypeOptions,
   getTicketDetailApi,
   getTicketFlowProgressApi,
+  getTicketFlowStatusOptions,
   getTicketPriorityOptions,
   getTicketStatusOptions,
   submitTicketApprovalApi,
@@ -54,6 +55,7 @@ const loading = ref(false);
 const categoryOptions = ref<TicketCategoryOption[]>([]);
 const priorityOptions = ref<WebOption[]>([]);
 const statusOptions = ref<WebOption[]>([]);
+const flowStatusOptions = ref<WebOption[]>([]);
 
 /** 关联的流程实例与审批任务流水 */
 const flowInstance = ref<null | FlowInstanceResult>(null);
@@ -170,6 +172,10 @@ function flowStatusColor(status?: string) {
   return 'default';
 }
 
+function flowStatusText(status?: string) {
+  return flowStatusOptions.value.find((item) => item.code === status)?.name ?? status ?? '-';
+}
+
 function taskStatusColor(status?: string) {
   if (status === 'DONE') return 'success';
   if (status === 'PENDING') return 'processing';
@@ -232,6 +238,9 @@ onMounted(() => {
   });
   getTicketStatusOptions().then((options) => {
     statusOptions.value = options;
+  });
+  getTicketFlowStatusOptions().then((options) => {
+    flowStatusOptions.value = options;
   });
   getTicketCommunicationTypeOptions().then((options) => {
     commTypeOptions.value = options;
@@ -369,7 +378,7 @@ async function onSyncFlowStatus() {
           <div class="text-xs text-muted-foreground">审批流</div>
           <div class="mt-1">
             <Tag :color="flowStatusColor(detailData.flowStatus)">
-              {{ detailData.flowStatus }}
+              {{ flowStatusText(detailData.flowStatus) }}
             </Tag>
             <span class="ml-2 text-xs text-muted-foreground">
               流程实例 #{{ detailData.flowInstanceId }}
@@ -429,7 +438,7 @@ async function onSyncFlowStatus() {
         <div v-else class="space-y-3">
           <div class="flex items-center gap-2 text-sm">
             <span>流程状态：</span>
-            <Tag :color="flowStatusColor(flowInstance.status)">{{ flowInstance.status }}</Tag>
+            <Tag :color="flowStatusColor(flowInstance.status)">{{ flowStatusText(flowInstance.status) }}</Tag>
             <span class="text-xs text-muted-foreground">
               {{ flowInstance.templateName || flowInstance.templateCode }}
             </span>

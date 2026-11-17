@@ -8,9 +8,9 @@ import io.zz.ticket.ticket.processor.impl.AssignTicketProcessor;
 import io.zz.ticket.ticket.processor.impl.AutoAssignTicketProcessor;
 import io.zz.ticket.ticket.processor.impl.CancelApprovalProcessor;
 import io.zz.ticket.ticket.processor.impl.ClaimTicketProcessor;
+import io.zz.ticket.ticket.processor.impl.CreateTicketProcessor;
 import io.zz.ticket.ticket.processor.impl.SubmitApprovalProcessor;
 import io.zz.ticket.ticket.processor.impl.SyncFlowStatusProcessor;
-import io.zz.ticket.ticket.processor.impl.UpsertTicketProcessor;
 import io.zz.ticket.ticket.service.TicketService;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -26,9 +26,11 @@ import java.util.Optional;
  * 工单动作处理器：每个 Action 一个 {@code @Component}，由 {@link TicketService#process} 按 Action 分发。
  * <p>
  * 范式与 flow 的 {@code io.zz.flow.instance.processor.instance.InstanceProcessor} 一致，只承载
- * 「外部主动发起 + 运行期回写」的动作：新增/更新、提交/撤销审批、状态同步、认领、分派、自动分派。
- * 分页 / 列表 / 统计 / 流程进度是只读查询，仍留在 {@link TicketService}；所有动作的公共写口径
- * 收敛在 {@link AbstractTicketProcessor}（落库、SLA、事件、自动分派、审批结果回写）。
+ * 「外部主动发起 + 运行期回写」的动作：创建、提交/撤销审批、状态同步、认领、分派、自动分派；
+ * 更新工单直接走 {@link TicketService#upsert(TicketService.UpsertReq)}，不经过处理器。
+ * 分页 / 列表 / 统计 / 流程进度是只读查询，仍留在 {@link TicketService}；所有动作的落库口径
+ * 收敛在 {@link TicketService#upsert(TicketService.UpsertReq)}（主档、SLA、沟通记录、审计与事件），
+ * {@link AbstractTicketProcessor} 只保留自动分派与审批结果回写等公共编排。
  * <p>
  * 统一约定：
  * <ul>
@@ -49,7 +51,7 @@ public interface TicketProcessor {
     class ProcessContext {
         /** 动作 */
         private Action action;
-        /** 入口按 id 预加载的工单（UPSERT / 审批结果回写不加载） */
+        /** 入口按 id 预加载的工单（CREATE / 审批结果回写不加载） */
         private TicketService.TicketDTO ticket;
         /** 动作参数：请求体原样传入，处理器按需解析自己关心的字段 */
         private Map<String, Object> params;
@@ -75,8 +77,8 @@ public interface TicketProcessor {
     @Getter
     @AllArgsConstructor
     enum Action {
-        /** 新增 / 更新工单：类型默认值、SLA 建档与暂停恢复、按类型自动分派、变更事件 */
-        UPSERT("新增/更新工单", UpsertTicketProcessor.class, false),
+        /** 创建工单：类型默认值、SLA 建档、按类型自动分派；更新工单直接走 TicketService.upsert */
+        CREATE("创建工单", CreateTicketProcessor.class, false),
         /** 提交结单审批：发起 flow 实例，工单置 APPROVING 并暂停 SLA */
         SUBMIT_APPROVAL("提交审批", SubmitApprovalProcessor.class, true),
         /** 撤销审批：取消 flow 实例，工单恢复 PROCESSING 并恢复 SLA */

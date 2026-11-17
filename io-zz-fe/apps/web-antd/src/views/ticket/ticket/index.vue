@@ -1,9 +1,15 @@
 <script setup lang="ts">
 import type { TableColumnsType } from 'ant-design-vue';
 
-import type { TicketCategoryOption, WebOption, TicketDTO, TicketPageQuery } from '#/api';
+import type {
+  TicketCategoryOption,
+  TicketDTO,
+  TicketPageQuery,
+  WebOption,
+  WorkGroupDTO,
+} from '#/api';
 
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 
 import { Page } from '@vben/common-ui';
 
@@ -13,6 +19,7 @@ import {
   Form,
   Input,
   message,
+  Modal,
   Select,
   Space,
   Table,
@@ -20,6 +27,7 @@ import {
 } from 'ant-design-vue';
 
 import {
+  assignTicketApi,
   autoAssignTicketApi,
   claimTicketApi,
   getTicketCategoryOptions,
@@ -27,6 +35,7 @@ import {
   getTicketPriorityOptions,
   getTicketSlaLevelOptions,
   getTicketStatusOptions,
+  getWorkGroupListApi,
 } from '#/api';
 import QueryCard from '#/components/list-page/QueryCard.vue';
 import TableCard from '#/components/list-page/TableCard.vue';
@@ -68,6 +77,8 @@ const categoryOptions = ref<TicketCategoryOption[]>([]);
 const priorityOptions = ref<WebOption[]>([]);
 const statusOptions = ref<WebOption[]>([]);
 const slaLevelOptions = ref<WebOption[]>([]);
+/** 启用的工作组（含成员，转派候选） */
+const workGroups = ref<WorkGroupDTO[]>([]);
 
 /** 详情抽屉 */
 const detailOpen = ref(false);
@@ -78,24 +89,54 @@ const upsertOpen = ref(false);
 const upsertId = ref<number>();
 const upsertRef = ref<InstanceType<typeof TicketUpsert>>();
 
+/** 转派弹窗 */
+const assignOpen = ref(false);
+const assignSaving = ref(false);
+const assignTicketId = ref<number>();
+const assignForm = reactive<{
+  assigneeId?: number;
+  handleWorkGroupId?: number;
+}>({
+  assigneeId: undefined,
+  handleWorkGroupId: undefined,
+});
+
+const assignGroupOptions = computed(() =>
+  workGroups.value.map((g) => ({ label: g.name, value: g.id as number })),
+);
+
+const assignMemberOptions = computed(() => {
+  const group = workGroups.value.find((g) => g.id === assignForm.handleWorkGroupId);
+  return (group?.members ?? [])
+    .filter((m) => m.userId !== undefined)
+    .map((m) => ({ label: m.userName || `用户${m.userId}`, value: m.userId as number }));
+});
+
 /** 列表列定义 */
 const columns: TableColumnsType = [
-  { dataIndex: 'code', key: 'code', title: '工单编号', width: 140 },
-  { dataIndex: 'title', key: 'title', title: '标题', minWidth: 160 },
-  { dataIndex: 'bizType', key: 'bizType', title: '业务类型', width: 110 },
-  { dataIndex: 'bizNo', key: 'bizNo', title: '业务单号', width: 150 },
-  { dataIndex: 'typeName', key: 'typeName', title: '工单类型', width: 110 },
-  { dataIndex: 'categoryId', key: 'categoryId', title: '分类', width: 100 },
-  { dataIndex: 'priority', key: 'priority', title: '优先级', width: 100 },
-  { dataIndex: 'status', key: 'status', title: '状态', width: 100 },
-  { dataIndex: 'slaLevel', key: 'slaLevel', title: 'SLA', width: 90 },
-  { dataIndex: 'resolveDeadline', key: 'resolveDeadline', title: '解决截止', width: 180 },
-  { dataIndex: 'handleWorkGroupName', key: 'handleWorkGroupName', title: '处理工作组', width: 110 },
-  { dataIndex: 'assigneeName', key: 'assigneeName', title: '处理人', width: 110 },
-  { dataIndex: 'creator', key: 'creator', title: '创建人', width: 110 },
-  { dataIndex: 'createTime', key: 'createTime', title: '创建时间', width: 180 },
-  { dataIndex: 'modifyTime', key: 'modifyTime', title: '修改时间', width: 180 },
-  { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 220 },
+  { dataIndex: 'code', key: 'code', title: '工单编号', width: 150, ellipsis: true },
+  { dataIndex: 'title', key: 'title', title: '标题', width: 200, ellipsis: true },
+  { dataIndex: 'bizType', key: 'bizType', title: '业务类型', width: 120, ellipsis: true },
+  { dataIndex: 'bizNo', key: 'bizNo', title: '业务单号', width: 150, ellipsis: true },
+  { dataIndex: 'typeName', key: 'typeName', title: '工单类型', width: 120, ellipsis: true },
+  { dataIndex: 'categoryId', key: 'categoryId', title: '分类', width: 110, ellipsis: true },
+  { dataIndex: 'priority', key: 'priority', title: '优先级', width: 110, ellipsis: true },
+  { dataIndex: 'status', key: 'status', title: '状态', width: 110, ellipsis: true },
+  { dataIndex: 'slaLevel', key: 'slaLevel', title: 'SLA', width: 100, ellipsis: true },
+  { dataIndex: 'resolveDeadline', key: 'resolveDeadline', title: '解决截止', width: 180, ellipsis: true },
+  { dataIndex: 'handleWorkGroupName', key: 'handleWorkGroupName', title: '处理工作组', width: 130, ellipsis: true },
+  { dataIndex: 'assigneeName', key: 'assigneeName', title: '处理人', width: 110, ellipsis: true },
+  { dataIndex: 'creator', key: 'creator', title: '创建人', width: 110, ellipsis: true },
+  { dataIndex: 'createTime', key: 'createTime', title: '创建时间', width: 180, ellipsis: true },
+  { dataIndex: 'modifyTime', key: 'modifyTime', title: '修改时间', width: 180, ellipsis: true },
+  {
+    dataIndex: 'operation',
+    key: 'operation',
+    title: '操作',
+    fixed: 'right',
+    width: 320,
+    ellipsis: true,
+  },
 ];
 
 function optText(options: Array<WebOption | TicketCategoryOption>, code?: string | number) {
@@ -139,6 +180,45 @@ async function handleAutoAssign(row: TicketDTO) {
     loadData();
   } catch {
     /* 接口已提示 */
+  }
+}
+
+/** 打开转派弹窗：默认带出工单当前工作组 */
+function openAssign(row: TicketDTO) {
+  assignTicketId.value = row.id;
+  assignForm.handleWorkGroupId = row.handleWorkGroupId;
+  assignForm.assigneeId = undefined;
+  assignOpen.value = true;
+}
+
+/** 切换工作组时清空已选处理人，避免跨组指派 */
+function onAssignGroupChange() {
+  assignForm.assigneeId = undefined;
+}
+
+async function handleAssign() {
+  if (!assignTicketId.value) return;
+  if (!assignForm.handleWorkGroupId && !assignForm.assigneeId) {
+    message.warning('请至少选择工作组或处理人');
+    return;
+  }
+  const group = workGroups.value.find((g) => g.id === assignForm.handleWorkGroupId);
+  const member = group?.members?.find((m) => m.userId === assignForm.assigneeId);
+  assignSaving.value = true;
+  try {
+    await assignTicketApi(assignTicketId.value, {
+      handleWorkGroupId: assignForm.handleWorkGroupId,
+      handleWorkGroupName: group?.name,
+      assigneeId: assignForm.assigneeId,
+      assigneeName: member?.userName,
+    });
+    message.success('转派成功');
+    assignOpen.value = false;
+    loadData();
+  } catch {
+    /* 接口已提示 */
+  } finally {
+    assignSaving.value = false;
   }
 }
 
@@ -235,6 +315,13 @@ onMounted(() => {
   getTicketSlaLevelOptions().then((options) => {
     slaLevelOptions.value = options;
   });
+  getWorkGroupListApi({ status: 'ENABLE', needMembers: true })
+    .then((list) => {
+      workGroups.value = list;
+    })
+    .catch(() => {
+      workGroups.value = [];
+    });
 });
 </script>
 
@@ -334,6 +421,7 @@ onMounted(() => {
           showTotal: (t: number) => `共 ${t} 条`,
           total,
         }"
+        :scroll="{ x: 2380 }"
         row-key="id"
         @change="handleTableChange"
       >
@@ -368,6 +456,14 @@ onMounted(() => {
             <Space>
               <Button size="small" type="link" @click="openDetail(record as TicketDTO)">详情</Button>
               <Button size="small" type="link" @click="openEdit(record as TicketDTO)">修改</Button>
+              <Button
+                v-if="!(record as TicketDTO).status?.startsWith('RESOLVED') && !(record as TicketDTO).status?.startsWith('CLOSED')"
+                size="small"
+                type="link"
+                @click="openAssign(record as TicketDTO)"
+              >
+                转派
+              </Button>
               <Button
                 v-if="
                   (record as TicketDTO).status === 'PENDING' &&
@@ -422,5 +518,38 @@ onMounted(() => {
         </Space>
       </template>
     </Drawer>
+
+    <Modal
+      v-model:open="assignOpen"
+      :confirm-loading="assignSaving"
+      title="转派工单"
+      @ok="handleAssign"
+    >
+      <Form :label-col="{ span: 5 }" :wrapper-col="{ span: 17 }">
+        <Form.Item label="工作组">
+          <Select
+            v-model:value="assignForm.handleWorkGroupId"
+            allow-clear
+            placeholder="不选择则仅指定处理人"
+            :options="assignGroupOptions"
+            @change="onAssignGroupChange"
+          />
+        </Form.Item>
+        <Form.Item label="处理人">
+          <Select
+            v-model:value="assignForm.assigneeId"
+            allow-clear
+            show-search
+            option-filter-prop="label"
+            placeholder="从所选工作组成员中选择（可选）"
+            :options="assignMemberOptions"
+            :not-found-content="assignForm.handleWorkGroupId ? '该组暂无成员' : '请先选择工作组'"
+          />
+        </Form.Item>
+      </Form>
+      <div class="text-xs text-muted-foreground">
+        工作组与处理人至少指定一个；指定处理人时记录首次响应时间。
+      </div>
+    </Modal>
   </Page>
 </template>
