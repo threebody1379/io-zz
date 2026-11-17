@@ -25,11 +25,15 @@ export interface TicketDTO extends BaseDTO {
   title: string;
   /** 内容/描述 */
   content?: string;
+  /** 工单类型ID */
+  typeId?: number;
+  /** 工单类型名称快照 */
+  typeName?: string;
   /** 分类代码（Category：CONSULT/FAULT/DEMAND/COMPLAINT） */
   category?: string;
   /** 优先级代码（Priority：LOW/NORMAL/HIGH/URGENT） */
   priority?: string;
-  /** 状态代码（Status：PENDING/PROCESSING/RESOLVED/CLOSED） */
+  /** 状态代码（Status：PENDING/PROCESSING/APPROVING/RESOLVED/CLOSED） */
   status?: string;
   /** 处理人ID */
   assigneeId?: number;
@@ -82,6 +86,7 @@ export interface TicketUpsertParams extends BaseUpsertParams {
   code: string;
   title: string;
   content?: string;
+  typeId?: number;
   category?: string;
   priority?: string;
   status?: string;
@@ -126,6 +131,7 @@ const TICKET_PRIORITY_OPTIONS: WebOption[] = [
 const TICKET_STATUS_OPTIONS: WebOption[] = [
   { code: 'PENDING', name: '待处理' },
   { code: 'PROCESSING', name: '处理中' },
+  { code: 'APPROVING', name: '审批中' },
   { code: 'RESOLVED', name: '已解决' },
   { code: 'CLOSED', name: '已关闭' },
 ];
@@ -232,7 +238,7 @@ export function getTicketFlowStatusOptions(): Promise<WebOption[]> {
 /** 提交结单/关单审批：发起 flow 流程实例 */
 export async function submitTicketApprovalApi(
   id: number,
-  params: { templateId: number; formData?: Record<string, unknown> },
+  params: { templateId?: number; formData?: Record<string, unknown> },
 ) {
   return requestClient.post<{ ticket: TicketDTO; instance: FlowInstanceResult }>(
     '/ticket/ticket/submit-approval',
@@ -271,6 +277,24 @@ export interface TicketAssignParams {
 /** 分派/转派 */
 export async function assignTicketApi(id: number, params: TicketAssignParams) {
   return requestClient.post<{ ticket: TicketDTO }>('/ticket/ticket/assign', {
+    id,
+    ...params,
+  });
+}
+
+/** 自动分派策略 */
+export type TicketAutoAssignStrategy = 'LEAST_LOAD';
+
+/** 自动分派参数：工作组不传时使用工单已有工作组 */
+export interface TicketAutoAssignParams {
+  handleWorkGroupId?: number;
+  handleWorkGroupName?: string;
+  strategy?: TicketAutoAssignStrategy;
+}
+
+/** 自动分派：按策略从工作组中选择处理人 */
+export async function autoAssignTicketApi(id: number, params: TicketAutoAssignParams = {}) {
+  return requestClient.post<{ ticket: TicketDTO }>('/ticket/ticket/auto-assign', {
     id,
     ...params,
   });

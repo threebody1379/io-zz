@@ -7,6 +7,7 @@ import type { RouteRecordRaw } from 'vue-router';
  *
  * 工单菜单约定（与后端资源树对应）：
  * - 工单管理：父级菜单，path=/ticket → views/ticket/ticket/index.vue（列表页）
+ * - 工单类型：path=/ticket/type → views/ticket/type/index.vue（列表页）
  * - SLA 配置：path=/ticket/sla-config → views/ticket/sla-config/index.vue（列表页）
  * - 工作组维护复用 flow 的 /flow/template/group，ticket 域不再单独提供组管理入口
  */
@@ -27,6 +28,25 @@ const ticketRoutes: RouteRecordRaw[] = [
           title: '工单列表',
         },
         name: 'TicketList',
+        path: '',
+      },
+    ],
+  },
+  {
+    meta: {
+      icon: 'lucide:list-tree',
+      title: '工单类型',
+    },
+    name: 'TicketType',
+    path: '/ticket/type',
+    children: [
+      {
+        component: () => import('#/views/ticket/type/index.vue'),
+        meta: {
+          hideInMenu: true,
+          title: '工单类型列表',
+        },
+        name: 'TicketTypeList',
         path: '',
       },
     ],

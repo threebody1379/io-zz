@@ -14,20 +14,27 @@ import io.zz.support.dao.support.utils.BitMask;
 import io.zz.support.event.producer.EventProducer;
 import io.zz.ticket.ticket.dao.TicketMapper;
 import io.zz.ticket.ticket.entity.Ticket;
+import io.zz.ticket.ticket.entity.TicketType;
 import io.zz.ticket.ticket.event.inner.TicketEventCode;
 import io.zz.ticket.ticket.event.inner.payload.TicketUpsertedPayload;
 import io.zz.ticket.ticket.service.BeanConverter;
 import io.zz.ticket.ticket.service.TicketSlaService;
 import io.zz.flow.api.FlowInstanceApi;
+import io.zz.flow.api.FlowTemplateApi;
 import io.zz.flow.api.WorkGroupApi;
 import io.zz.support.common.web.WebOperator;
+import io.zz.support.redis.lock.DistributedLock;
 import io.zz.ticket.ticket.service.TicketService;
+import io.zz.ticket.ticket.service.TicketTypeService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -42,8 +49,11 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
     private final EventProducer eventProducer;
     private final BeanConverter beanConverter;
     private final FlowInstanceApi flowInstanceApi;
+    private final FlowTemplateApi flowTemplateApi;
     private final WorkGroupApi workGroupApi;
+    private final TicketTypeService ticketTypeService;
     private final TicketSlaService ticketSlaService;
+    private final DistributedLock distributedLock;
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
@@ -51,6 +61,7 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
         Ticket ticket = req.getTicket();
         Zssert.checkNonNull(ticket, "工单不能为空");
         Zssert.checkNonNull(req.getOperator(), "操作人不能为空");
+        TicketTypeService.TicketTypeDTO ticketType = applyTypeDefaults(ticket);
 
         // 旧值：用于特性位叠加与事件 oldValue
         TicketDTO exist = Optional.ofNullable(ticket.getId())
@@ -71,14 +82,30 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
             ticket.setCreatorId(req.getOperator().getOperatorId());
             ticket.setModifier(req.getOperator().getOperatorName());
             ticket.setModifierId(req.getOperator().getOperatorId());
-            // 未指定处理人时默认当前登录人
-            if (ticket.getAssigneeId() == null) {
+            // 未指定处理人且未派到工作组时默认当前登录人；派到工作组时保持未指派，供认领/自动分派
+            if (ticket.getAssigneeId() == null && ticket.getHandleWorkGroupId() == null) {
                 ticket.setAssigneeId(req.getOperator().getOperatorId());
                 ticket.setAssigneeName(req.getOperator().getOperatorName());
             }
             ticketSlaService.init(ticket);
             isChanged = true;
             save(ticket);
+            if (ticketType != null
+                    && TicketType.DISPATCH_LEAST_LOAD.equals(ticketType.getDefaultDispatchStrategy())
+                    && ticket.getHandleWorkGroupId() != null
+                    && ticket.getAssigneeId() == null) {
+                try {
+                    doAutoAssign(AutoAssignReq.builder()
+                            .id(ticket.getId())
+                            .handleWorkGroupId(ticket.getHandleWorkGroupId())
+                            .handleWorkGroupName(ticket.getHandleWorkGroupName())
+                            .strategy(TicketService.AutoAssignStrategy.LEAST_LOAD)
+                            .operator(req.getOperator())
+                            .build());
+                } catch (RuntimeException e) {
+                    log.warn("[ticket] 工单 {} 按类型自动分配失败，保持待认领：{}", ticket.getId(), e.getMessage());
+                }
+            }
         } else {
             // XXX: 当 update 中除 id 外其他字段都是 null 时，会出现 sql 异常，需要避免这种情况
             boolean nonNullContent = MybatisPlusHelper.nonNullContent(ticket, "id");
@@ -121,7 +148,6 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
     @Transactional(rollbackFor = Throwable.class)
     public ApprovalDTO submitApproval(SubmitApprovalReq req) {
         Zssert.checkNonNull(req.getId(), ResultCode.INVALID_PARAMS, "工单ID不能为空");
-        Zssert.checkNonNull(req.getTemplateId(), ResultCode.INVALID_PARAMS, "流程模板ID不能为空");
         Zssert.checkNonNull(req.getOperator(), ResultCode.INVALID_PARAMS, "操作人不能为空");
 
         TicketDTO ticket = list(ListReq.builder().id(req.getId()).build())
@@ -131,8 +157,25 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
         Zssert.isTrue(ticket.getFlowInstanceId() == null,
                 ResultCode.INVALID_PARAMS, "该工单已挂接审批流，不可重复提交");
 
+        Long templateId = req.getTemplateId();
+        if (templateId == null) {
+            Zssert.checkNonNull(ticket.getTypeId(), ResultCode.INVALID_PARAMS,
+                    "工单未关联类型且未指定流程模板ID");
+            TicketTypeService.TicketTypeDTO type = ticketTypeService.detail(ticket.getTypeId());
+            Zssert.isTrue(type.getStatus() == io.zz.support.common.enums.EnableEnum.ENABLE,
+                    ResultCode.INVALID_PARAMS, "该工单类型已禁用");
+            Zssert.checkStringNotEmpty(type.getFlowTemplateCode(), ResultCode.INVALID_PARAMS,
+                    "工单类型[%s]未绑定审批流程", type.getName());
+            FlowTemplateApi.TemplateDTO template = flowTemplateApi.getByCode(
+                    FlowTemplateApi.ByCodeReq.builder().code(type.getFlowTemplateCode()).build());
+            Zssert.checkNonNull(template, ResultCode.NETWORK_FAILURE, "流程模板查询失败");
+            Zssert.checkStringNotEmpty(template.getFlowableDefId(), ResultCode.INVALID_PARAMS,
+                    "流程模板[%s]尚未发布", type.getFlowTemplateCode());
+            templateId = template.getId();
+        }
+
         FlowInstanceApi.StartResponse startResp = flowInstanceApi.start(FlowInstanceApi.StartReq.builder()
-                .templateId(req.getTemplateId())
+                .templateId(templateId)
                 .title(ticket.getTitle())
                 .formData(req.getFormData())
                 .build());
@@ -320,6 +363,119 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
     }
 
     @Override
+    @Transactional(rollbackFor = Throwable.class)
+    public UpsertDTO autoAssign(AutoAssignReq req) {
+        Zssert.checkNonNull(req, ResultCode.INVALID_PARAMS, "请求不能为空");
+        Zssert.checkNonNull(req.getId(), ResultCode.INVALID_PARAMS, "工单ID不能为空");
+        Zssert.checkNonNull(req.getOperator(), ResultCode.INVALID_PARAMS, "操作人不能为空");
+        return distributedLock.execute("ticket:auto-assign", req.getId(), () -> doAutoAssign(req));
+    }
+
+    private UpsertDTO doAutoAssign(AutoAssignReq req) {
+        TicketService.AutoAssignStrategy strategy = req.getStrategy() == null
+                ? TicketService.AutoAssignStrategy.LEAST_LOAD : req.getStrategy();
+        Zssert.isTrue(strategy == TicketService.AutoAssignStrategy.LEAST_LOAD,
+                ResultCode.INVALID_PARAMS, "暂不支持的分派策略");
+
+        Ticket ticket = list(ListReq.builder().id(req.getId()).build())
+                .stream().findFirst().orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);
+        Zssert.isTrue(!isTerminal(ticket.getStatus()) && ticket.getStatus() != Ticket.Status.APPROVING,
+                ResultCode.INVALID_PARAMS, "当前工单状态不允许自动分派");
+        Zssert.isTrue(ticket.getAssigneeId() == null,
+                ResultCode.INVALID_PARAMS, "该工单已有处理人，请使用分派接口转派");
+
+        Long groupId = req.getHandleWorkGroupId() != null
+                ? req.getHandleWorkGroupId() : ticket.getHandleWorkGroupId();
+        Zssert.checkNonNull(groupId, ResultCode.INVALID_PARAMS, "工单未分派到工作组，无法自动分配");
+        String groupName = req.getHandleWorkGroupName() != null
+                ? req.getHandleWorkGroupName() : ticket.getHandleWorkGroupName();
+
+        List<WorkGroupApi.MemberDTO> members = workGroupApi.members(
+                WorkGroupApi.MemberUserIdsReq.builder().groupIds(Set.of(groupId)).build());
+        Zssert.isTrue(!CollectionUtils.isEmpty(members),
+                ResultCode.INVALID_PARAMS, "工作组无可用成员或工作组已禁用，无法自动分配");
+
+        // 按 userId 去重保序：成员顺序来自 flow 的 member id 升序，作为负载并列时的稳定兜底
+        Map<Long, WorkGroupApi.MemberDTO> memberMap = new LinkedHashMap<>();
+        for (WorkGroupApi.MemberDTO member : members) {
+            if (member != null && member.getUserId() != null) {
+                memberMap.putIfAbsent(member.getUserId(), member);
+            }
+        }
+        Zssert.isTrue(!memberMap.isEmpty(),
+                ResultCode.INVALID_PARAMS, "工作组无可用成员，无法自动分配");
+
+        Map<Long, Long> loads = loadByAssignee(new ArrayList<>(memberMap.keySet()));
+        WorkGroupApi.MemberDTO selected = memberMap.values().stream()
+                .sorted(Comparator.comparingLong(
+                        (WorkGroupApi.MemberDTO m) -> loads.getOrDefault(m.getUserId(), 0L)))
+                .findFirst().orElseThrow(ResultCode.INVALID_PARAMS::toException);
+        String assigneeName = selected.getUserName() != null
+                ? selected.getUserName() : String.valueOf(selected.getUserId());
+
+        ticketSlaService.onRespond(ticket);
+        LambdaUpdateWrapper<Ticket> uw = Wrappers.<Ticket>lambdaUpdate()
+                .eq(Ticket::getId, req.getId())
+                .isNull(Ticket::getAssigneeId)
+                .set(Ticket::getAssigneeId, selected.getUserId())
+                .set(Ticket::getAssigneeName, assigneeName)
+                .set(Ticket::getHandleWorkGroupId, groupId)
+                .set(Ticket::getHandleWorkGroupName, groupName)
+                .set(Ticket::getStatus, Ticket.Status.PROCESSING)
+                .set(Ticket::getModifier, req.getOperator().getOperatorName())
+                .set(Ticket::getModifierId, req.getOperator().getOperatorId())
+                .set(Ticket::getFeature, ticket.getFeature())
+                .set(Ticket::getSlaConfigId, ticket.getSlaConfigId())
+                .set(Ticket::getSlaLevel, ticket.getSlaLevel())
+                .set(Ticket::getSlaResponseMinutes, ticket.getSlaResponseMinutes())
+                .set(Ticket::getSlaResolveMinutes, ticket.getSlaResolveMinutes())
+                .set(Ticket::getSlaWarnPercent, ticket.getSlaWarnPercent())
+                .set(Ticket::getSlaEscalatePercent, ticket.getSlaEscalatePercent())
+                .set(Ticket::getRespondDeadline, ticket.getRespondDeadline())
+                .set(Ticket::getResolveDeadline, ticket.getResolveDeadline())
+                .set(Ticket::getRespondTime, ticket.getRespondTime())
+                .set(Ticket::getResolveTime, ticket.getResolveTime())
+                .set(Ticket::getSlaPausedAt, ticket.getSlaPausedAt())
+                .set(Ticket::getSlaPausedMillis, ticket.getSlaPausedMillis());
+        Zssert.isTrue(update(uw), ResultCode.INVALID_PARAMS, "工单已被其他操作处理，请刷新后重试");
+
+        TicketDTO updated = list(ListReq.builder().id(req.getId()).build())
+                .stream().findFirst().orElseThrow(ResultCode.INVALID_PARAMS::toException);
+        return UpsertDTO.builder().ticket(updated).build();
+    }
+
+    /** 统计组内成员当前未完结工单数，按处理人分组（租户隔离由 DAO 插件自动追加） */
+    private Map<Long, Long> loadByAssignee(List<Long> memberIds) {
+        QueryWrapper<Ticket> query = new QueryWrapper<Ticket>()
+                .select("assignee_id, count(*) as cnt")
+                .in("assignee_id", memberIds)
+                .in("status", List.of(Ticket.Status.PENDING.name(), Ticket.Status.PROCESSING.name(),
+                        Ticket.Status.APPROVING.name()))
+                .groupBy("assignee_id");
+        Map<Long, Long> loads = new LinkedHashMap<>();
+        for (Map<String, Object> row : baseMapper.selectMaps(query)) {
+            Object assignee = row.get("assignee_id");
+            if (assignee == null) {
+                assignee = row.get("ASSIGNEE_ID");
+            }
+            Object count = row.get("cnt");
+            if (count == null) {
+                count = row.get("CNT");
+            }
+            if (assignee instanceof Number && count != null) {
+                loads.put(((Number) assignee).longValue(), toLong(count));
+            }
+        }
+        return loads;
+    }
+
+    private long toLong(Object value) {
+        return value instanceof Number number
+                ? number.longValue()
+                : Long.parseLong(String.valueOf(value));
+    }
+
+    @Override
     public IPage<TicketDTO> page(PageReq req) {
         if (CollectionUtils.isEmpty(req.getSort())) {
             req.setSort(List.of("id__DESC"));
@@ -367,6 +523,29 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
         if (CollectionUtils.isEmpty(records)) {
             return;
         }
+    }
+
+    /** 按工单类型补全分类/优先级/工作组/类型名称快照；未传 typeId 时不做处理 */
+    private TicketTypeService.TicketTypeDTO applyTypeDefaults(Ticket ticket) {
+        if (ticket.getTypeId() == null) {
+            return null;
+        }
+        TicketTypeService.TicketTypeDTO type = ticketTypeService.detail(ticket.getTypeId());
+        Zssert.isTrue(type.getStatus() == io.zz.support.common.enums.EnableEnum.ENABLE,
+                ResultCode.INVALID_PARAMS, "该工单类型已禁用");
+        ticket.setTypeName(type.getName());
+        if (ticket.getCategory() == null) {
+            ticket.setCategory(type.getCategory());
+        }
+        if (ticket.getPriority() == null) {
+            ticket.setPriority(type.getDefaultPriority() == null
+                    ? Ticket.Priority.NORMAL : type.getDefaultPriority());
+        }
+        if (ticket.getHandleWorkGroupId() == null && type.getDefaultWorkGroupId() != null) {
+            ticket.setHandleWorkGroupId(type.getDefaultWorkGroupId());
+            ticket.setHandleWorkGroupName(type.getDefaultWorkGroupName());
+        }
+        return type;
     }
 
     private boolean isTerminal(Ticket.Status status) {

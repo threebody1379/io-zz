@@ -5,7 +5,7 @@
 
 ## 1. 模块定位
 
-承接企业内部的「工单 / 报障 / 需求 / 投诉」类事务的建单、流转与统计。当前版本为**初始化骨架**：落地了一个完整的工单主档（单表）域作为架构范例，并已**嵌入工作流**——工单的解决/关闭等关键状态由 `flow-server`（Flowable）审批流驱动（详见 §7）。后续子能力（处理记录、SLA、附件、工单分类表等）按 §6 扩展。
+承接企业内部的「工单 / 报障 / 需求 / 投诉」类事务的建单、流转与统计。当前已落地工单主档、工单类型配置、SLA 配置与自动分派，并通过 `flow-server`（Flowable）审批流驱动解决/关闭等关键状态（详见 §7）。后续子能力（处理记录、附件等）按 §6 扩展。
 
 | 项 | 值 |
 | --- | --- |
@@ -30,11 +30,17 @@ zz-server-ticket/
         ├── IoTicketApplication.java
         └── ticket/          # 工单域（根包 io.zz.ticket.ticket）
             ├── entity/Ticket.java        # 主档 + Feature/Priority/Status/Category 枚举
+            ├── entity/TicketType.java    # 工单类型配置（含流程模板编码绑定）
             ├── dao/TicketMapper.java
+            ├── dao/TicketTypeMapper.java
             ├── service/TicketService.java # ListReq/PageReq/StatReq/UpsertReq/UpsertDTO/TicketDTO（静态内部类）
+            ├── service/TicketTypeService.java
             ├── service/BeanConverter.java
+            ├── service/TicketTypeBeanConverter.java
             ├── service/impl/TicketServiceImpl.java
+            ├── service/impl/TicketTypeServiceImpl.java
             ├── controller/TicketController.java
+            ├── controller/TicketTypeController.java
             ├── event/inner/TicketEventCode.java
             ├── event/inner/payload/TicketUpsertedPayload.java
             ├── event/inner/handler/TicketHandler.java
@@ -48,6 +54,7 @@ zz-server-ticket/
     └── src/test/resources/
         ├── mysql/ticket.sql              # 建表脚本（含全部基类字段）
         └── http/ticket.http              # 接口自测
+        └── http/ticket-type.http         # 工单类型接口自测
 ```
 
 ## 3. 领域模型：工单（Ticket）
@@ -60,6 +67,7 @@ zz-server-ticket/
 | `code` | String | 工单编号，按租户唯一；**创建后不可修改** | 编辑态禁用 |
 | `title` | String | 标题 | 必填 |
 | `content` | String | 内容/描述 | 多行文本 |
+| `typeId` / `typeName` | Long / String | 工单类型ID与创建时名称快照；类型决定分类/优先级/默认工作组/默认分配策略/审批流程绑定 | 表单下拉 + 列表/详情展示 |
 | `category` | `Category` | 分类（枚举，枚举名即存储值，如 `FAULT`） | 下拉（web-options `categories`） |
 | `priority` | `Priority` | 优先级（枚举，如 `HIGH`） | 下拉（`priorities`） |
 | `status` | `Status` | 状态（枚举，如 `PENDING`） | 标签着色（`statuses`） |
@@ -85,6 +93,18 @@ zz-server-ticket/
 - `SlaLevel`：`NORMAL` 正常 / `WARN` 预警(70%) / `URGENT` 升级(90%) / `BREACH` 超时(100%) / `MET` 达标 / `MISSED` 未达标
 - `Feature`：`PINNED(1L<<0)` 置顶 / `SLA_PAUSED(1L<<1)` SLA暂停
 
+### 3.1 工单类型配置（TicketType）
+
+`ticket_type` 为租户隔离配置表，用于维护比 `Category` 更细的业务类型，关键字段：
+
+- `code` / `name` / `description` / `category`：类型编码、名称、说明、归属分类；
+- `flowTemplateCode`：绑定的 flow 流程模板编码（优先存编码而非 ID，避免跨环境 ID 漂移）；
+- `defaultPriority` / `defaultWorkGroupId` / `defaultWorkGroupName`：建单默认值；
+- `defaultDispatchStrategy`：`MANUAL` 人工认领 / `LEAST_LOAD` 自动分配；
+- `sort` / `status`：展示顺序与启停用。
+
+建单时传 `typeId`，后端自动补全分类/优先级/工作组并写入 `typeName` 快照；若默认策略为 `LEAST_LOAD`，创建后直接自动分派。提交审批时若未传 `templateId`，后端按类型绑定的 `flowTemplateCode` 调用 `FlowTemplateApi#getByCode` 解析当前环境的模板 ID。
+
 ## 4. 接口契约（POST + JSON body）
 
 全部 POST，路径前缀 `/ticket/ticket`（见 §1 说明）：
@@ -97,12 +117,15 @@ zz-server-ticket/
 | `/ticket/ticket/detail` | 详情（`ListReq.id` 必填） |
 | `/ticket/ticket/upsert` | 幂等新增/修改（带 `id` 更新、不带新增；写接口入参 `WebOperator operator` 由框架注入，不进请求体） |
 | `/ticket/ticket/stat` | 聚合统计（`SimpleStatHelper`，只读、不发事件、不带操作人） |
-| `/ticket/ticket/submit-approval` | 提交结单审批：发起 flow 流程实例，工单置 `APPROVING` 并记录 `flowInstanceId`/`flowStatus`（body `{id, templateId, formData?}`） |
+| `/ticket/ticket/submit-approval` | 提交结单审批：发起 flow 流程实例，工单置 `APPROVING` 并记录 `flowInstanceId`/`flowStatus`（body `{id, templateId?, formData?}`；未传 `templateId` 时按工单类型绑定的流程编码解析） |
 | `/ticket/ticket/cancel-approval` | 撤销审批：取消 flow 实例并恢复工单为 `PROCESSING`（body `{id}`） |
 | `/ticket/ticket/flow-progress` | 查询关联流程实例进度（含审批任务流水，body `{id}`） |
 | `/ticket/ticket/sync-flow-status` | 拉取 flow 最新状态并回写工单（LOCAL 无 MQ 时的手动同步入口，body `{id}`） |
 | `/ticket/ticket/claim` | 认领：启用工作组成员认领未指派工单，回填处理人并置 `PROCESSING`（body `{id}`；成员由 flow `WorkGroupApi` 校验） |
 | `/ticket/ticket/assign` | 分派/转派：指定处理人或处理工作组（body `{id, assigneeId?, assigneeName?, handleWorkGroupId?, handleWorkGroupName?}`） |
+| `/ticket/ticket/auto-assign` | 自动分派：按策略从工作组中选择处理人（body `{id, handleWorkGroupId?, handleWorkGroupName?, strategy?}`；当前支持 `LEAST_LOAD`） |
+
+工单类型资源（前缀 `/ticket/type`）：`/web-options` `/page` `/list` `/detail` `/upsert` `/stat`，维护分类、默认处理组/分配策略与流程模板绑定。
 
 SLA 配置资源（前缀 `/ticket/sla-config`）：`/page` `/list` `/detail` `/upsert` `/stat`，按 `category + priority` 配置响应/解决时限与 70%/90% 阈值。
 
@@ -110,14 +133,14 @@ SLA 配置资源（前缀 `/ticket/sla-config`）：`/page` `/list` `/detail` `/
 
 ## 5. 前端位置
 
-- 接口封装：`apps/web-antd/src/api/ticket/{ticket,sla-config}.ts`（类型 + 字典 + 函数），由 `apps/web-antd/src/api/ticket/index.ts` 与顶层 `src/api/index.ts` 聚合。
-- 页面：`apps/web-antd/src/views/ticket/ticket/{index,detail,upsert}.vue`（列表/详情/表单三件套）与 `views/ticket/sla-config/index.vue`（SLA 配置）。
+- 接口封装：`apps/web-antd/src/api/ticket/{ticket,type,sla-config}.ts`（类型 + 字典 + 函数），由 `apps/web-antd/src/api/ticket/index.ts` 与顶层 `src/api/index.ts` 聚合。
+- 页面：`apps/web-antd/src/views/ticket/ticket/{index,detail,upsert}.vue`（列表/详情/表单三件套）、`views/ticket/type/index.vue`（工单类型配置）与 `views/ticket/sla-config/index.vue`（SLA 配置）。新建时选择工单类型自动带出默认值；选择工作组时可选择「人工认领 / 自动分配（最少工单优先）」；列表对待认领工单提供「自动分配」按钮。
 - 路由：`apps/web-antd/src/router/routes/modules/ticket.ts`（被 `routes/index.ts` 的 `import.meta.glob` 自动聚合，无需手动登记；生产菜单由后端 `/mine/resource` 动态下发）。
 - 开发代理：`apps/web-antd/vite.config.ts` 已加 `'/api/ticket'` → `http://localhost:8097`。
 
 ## 6. 如何扩展本模块（新增子域 / 子表）
 
-新增「处理记录」「附件」或独立的「工单分类表」时，**不要手写**，严格按以下顺序：
+新增「处理记录」「附件」等子域时，**不要手写**，严格按以下顺序：
 
 1. 读 `docs/vibe/skills/be/*.tpl`（Entity/Service/ServiceImpl/Controller/Mapper/BeanConverter/Event*/api.http）全部模板，以及 `docs/vibe/rules/be/zz-new-module.mdc` 编排。
 2. 复制模板到 `io.zz.ticket.<子域>/`，替换 `Xxx/xxx`；有子表时额外加 `XxxItem`（子表实体用 `@SuperBuilder(toBuilder = true)`，外键 `xxxId`，继承 `UpsertEntity` 而非租户基类，详见模板注释）。
@@ -159,7 +182,7 @@ SLA 配置资源（前缀 `/ticket/sla-config`）：`/page` `/list` `/detail` `/
 - `apps/web-antd/src/views/ticket/ticket/detail.vue`：详情页新增「审批流进度」区块（状态标签 + 任务流水卡片），以及「提交结单审批 / 撤销审批 / 刷新审批状态」操作（弹窗填流程模板ID）。
 
 ### 7.5 扩展约定
-- **新增审批流模板**：在 flow-server 后台发布模板后，由工单「分类/类型」配置映射到 `templateId`（当前前端弹窗手动填，生产应改为按分类自动选模板 + 可选 `startable` 列表）。
+- **新增审批流模板**：在 flow-server 后台发布模板后，在「工单类型」中配置 `flowTemplateCode`。提交审批时 ticket 调用 `FlowTemplateApi#getByCode` 解析当前环境的 `templateId`；未关联工单类型或未绑定流程编码时仍可在审批弹窗手工填写 `templateId` 作为兜底。
 - **多流程/复杂网关**：flow 已支持会签、或签、依次、条件分支、超时自动处理、无审批人公共待办、抄送；工单只需在 `submitApproval` 前组装好 `formData` 与 `templateId`，其余交给 flow。
 
 ## 8. 工作组与派单（处理工作组）
@@ -180,10 +203,13 @@ SLA 配置资源（前缀 `/ticket/sla-config`）：`/page` `/list` `/detail` `/
 
 - `claim`：调用 `WorkGroupApi.memberUserIds` 校验当前用户属于**启用状态**工作组 → 回填处理人，`PENDING → PROCESSING`；flow 不可用 / 组不存在 / 已禁用 / 非成员一律拒绝，不降级放行。
 - `assign`：可指定人 / 工作组 / 两者；仅派到工作组时用 `LambdaUpdateWrapper` 显式清空处理人并置 `PENDING`。
+- `autoAssign`：按策略从启用工作组中选人并直接置 `PROCESSING`。当前支持 `LEAST_LOAD`（统计组内成员 `PENDING/PROCESSING/APPROVING` 工单数，最少者胜出；并列按组成员顺序）。仅处理未指派处理人的非终态工单，已有处理人请用 `assign` 转派；实现上有 Redis 锁 + `assignee_id is null` 条件更新，避免并发重复分派。
+- 新建工单时若传了 `handleWorkGroupId` 且未传 `assigneeId`，不再默认当前登录人为处理人，保持待认领/可自动分派。
 - 提交审批沿用 `PROCESSING → APPROVING`，工作组不进入审批链（flow 组织/角色候选组未开放）。
 
 ### 8.3 跨服务契约
 - `io.zz.flow.api.WorkGroupApi` → `POST lb://flow-server/work-group/member-user-ids`；flow 侧 `WorkGroupController#memberUserIds` 复用 `WorkGroupService.memberUserIds`（只取 ENABLE 组并去重）。
+- `WorkGroupApi#members` → `POST lb://flow-server/work-group/members`，返回启用组成员 `groupId/userId/userName`，供自动分派回填处理人姓名。
 - ticket 已通过 `FlowInstanceApi` 依赖 flow；`IoTicketApplication` 的 `@ImportHttpServices(basePackages = {"io.zz"})` 自动注册该契约，无需额外配置。
 
 ### 8.4 前端
@@ -192,7 +218,7 @@ SLA 配置资源（前缀 `/ticket/sla-config`）：`/page` `/list` `/detail` `/
 - ticket 域不再有 `/ticket-group` 路由与 `api/ticket/group.ts`。
 
 ### 8.5 SQL
-- `ticket.sql` 维护 `ticket` 与 `ticket_sla_config` 两张表，工单有 `idx_tenant_work_group` / `idx_tenant_sla`；工作组两张表在 flow 的 `flow.sql` 中维护。
+- `ticket.sql` 维护 `ticket` / `ticket_type` / `ticket_sla_config` 三张表，工单有 `idx_tenant_type` / `idx_tenant_work_group` / `idx_tenant_sla`；工作组两张表在 flow 的 `flow.sql` 中维护。
 
 ## 9. 本地验证
 

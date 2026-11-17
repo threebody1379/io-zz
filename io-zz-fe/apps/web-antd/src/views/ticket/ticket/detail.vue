@@ -114,13 +114,17 @@ getTicketStatusOptions().then((options) => {
 });
 
 async function onSubmitApproval() {
-  if (!props.id || !templateId.value) {
+  const boundByType = !!detailData.value?.typeId;
+  if (!props.id || (!boundByType && !templateId.value)) {
     message.warning('请填写流程模板ID');
     return;
   }
   submitting.value = true;
   try {
-    const res = await submitTicketApprovalApi(props.id, { templateId: templateId.value });
+    const res = await submitTicketApprovalApi(
+      props.id,
+      boundByType ? {} : { templateId: templateId.value },
+    );
     detailData.value = res.ticket;
     flowInstance.value = res.instance;
     submitOpen.value = false;
@@ -188,6 +192,10 @@ async function onSyncFlowStatus() {
         <div>
           <div class="text-xs text-muted-foreground">标题</div>
           <div class="mt-1 break-all text-sm">{{ detailData.title || '-' }}</div>
+        </div>
+        <div>
+          <div class="text-xs text-muted-foreground">工单类型</div>
+          <div class="mt-1 break-all text-sm">{{ detailData.typeName || '-' }}</div>
         </div>
         <div>
           <div class="text-xs text-muted-foreground">分类</div>
@@ -350,15 +358,22 @@ async function onSyncFlowStatus() {
       @ok="onSubmitApproval"
     >
       <div class="py-2">
-        <div class="mb-2 text-xs text-muted-foreground">
-          填写流程模板ID（一般由工单分类/类型配置；本地调试可填已发布模板的ID）。
+        <div v-if="detailData?.typeId" class="text-sm">
+          审批流程由工单类型
+          <span class="font-medium">{{ detailData.typeName || `#${detailData.typeId}` }}</span>
+          配置，提交后自动解析对应流程模板。
         </div>
-        <InputNumber
-          v-model:value="templateId"
-          class="w-full"
-          :min="1"
-          placeholder="流程模板ID"
-        />
+        <template v-else>
+          <div class="mb-2 text-xs text-muted-foreground">
+            工单未关联类型，请填写已发布流程模板的ID。
+          </div>
+          <InputNumber
+            v-model:value="templateId"
+            class="w-full"
+            :min="1"
+            placeholder="流程模板ID"
+          />
+        </template>
       </div>
     </Modal>
   </Spin>

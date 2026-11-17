@@ -23,6 +23,14 @@ Content-Type: application/json
   "limitSize": 200
 }
 
+### 启用组成员（含姓名，供 ticket 自动分派）
+POST http://127.0.0.1:8094/work-group/members
+Content-Type: application/json
+
+{
+  "groupIds": [1]
+}
+
 ### 新增工作组（code 不传由系统生成，成员全量覆盖）
 POST http://127.0.0.1:8094/work-group/upsert
 Content-Type: application/json

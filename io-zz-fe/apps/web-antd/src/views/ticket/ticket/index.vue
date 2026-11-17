@@ -20,6 +20,7 @@ import {
 } from 'ant-design-vue';
 
 import {
+  autoAssignTicketApi,
   claimTicketApi,
   getTicketCategoryOptions,
   getTicketPageApi,
@@ -77,6 +78,7 @@ const upsertRef = ref<InstanceType<typeof TicketUpsert>>();
 const columns: TableColumnsType = [
   { dataIndex: 'code', key: 'code', title: '工单编号', width: 140 },
   { dataIndex: 'title', key: 'title', title: '标题', minWidth: 160 },
+  { dataIndex: 'typeName', key: 'typeName', title: '工单类型', width: 110 },
   { dataIndex: 'category', key: 'category', title: '分类', width: 100 },
   { dataIndex: 'priority', key: 'priority', title: '优先级', width: 100 },
   { dataIndex: 'status', key: 'status', title: '状态', width: 100 },
@@ -87,7 +89,7 @@ const columns: TableColumnsType = [
   { dataIndex: 'creator', key: 'creator', title: '创建人', width: 110 },
   { dataIndex: 'createTime', key: 'createTime', title: '创建时间', width: 180 },
   { dataIndex: 'modifyTime', key: 'modifyTime', title: '修改时间', width: 180 },
-  { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 140 },
+  { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 220 },
 ];
 
 function optText(options: WebOption[], code?: string) {
@@ -114,6 +116,20 @@ async function handleClaim(row: TicketDTO) {
   try {
     await claimTicketApi(row.id);
     message.success('认领成功');
+    loadData();
+  } catch {
+    /* 接口已提示 */
+  }
+}
+
+/** 自动分派：按最少工单优先从工作组中选择处理人 */
+async function handleAutoAssign(row: TicketDTO) {
+  if (!row.id) return;
+  try {
+    const result = await autoAssignTicketApi(row.id, {
+      strategy: 'LEAST_LOAD',
+    });
+    message.success(`已自动分配给 ${result.ticket.assigneeName ?? '处理人'}`);
     loadData();
   } catch {
     /* 接口已提示 */
@@ -335,6 +351,18 @@ onMounted(() => {
                 @click="handleClaim(record as TicketDTO)"
               >
                 认领
+              </Button>
+              <Button
+                v-if="
+                  (record as TicketDTO).status === 'PENDING' &&
+                  (record as TicketDTO).handleWorkGroupId &&
+                  !(record as TicketDTO).assigneeId
+                "
+                size="small"
+                type="link"
+                @click="handleAutoAssign(record as TicketDTO)"
+              >
+                自动分配
               </Button>
             </Space>
           </template>

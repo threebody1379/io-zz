@@ -11,9 +11,11 @@ CREATE TABLE `ticket` (
     `code`         VARCHAR(64)  NOT NULL COMMENT '工单编号（按租户唯一，创建后不可修改）',
     `title`        VARCHAR(255) NOT NULL COMMENT '标题',
     `content`      VARCHAR(2000) DEFAULT NULL COMMENT '内容/描述',
+    `type_id`      BIGINT       DEFAULT NULL COMMENT '工单类型ID（ticket_type.id）',
+    `type_name`    VARCHAR(128) DEFAULT NULL COMMENT '工单类型名称快照',
     `category`     VARCHAR(64)  DEFAULT NULL COMMENT '分类代码（Ticket.Category：CONSULT/FAULT/DEMAND/COMPLAINT）',
     `priority`     VARCHAR(32)  NOT NULL DEFAULT 'NORMAL' COMMENT '优先级代码（Ticket.Priority：LOW/NORMAL/HIGH/URGENT）',
-    `status`       VARCHAR(32)  NOT NULL DEFAULT 'PENDING' COMMENT '状态代码（Ticket.Status：PENDING/PROCESSING/RESOLVED/CLOSED）',
+    `status`       VARCHAR(32)  NOT NULL DEFAULT 'PENDING' COMMENT '状态代码（Ticket.Status：PENDING/PROCESSING/APPROVING/RESOLVED/CLOSED）',
     `assignee_id`  BIGINT       DEFAULT NULL COMMENT '处理人ID',
     `assignee_name` VARCHAR(128) DEFAULT NULL COMMENT '处理人姓名',
     `contact`      VARCHAR(128) DEFAULT NULL COMMENT '联系人',
@@ -47,6 +49,7 @@ CREATE TABLE `ticket` (
     UNIQUE KEY `uk_tenant_code` (`tenant_id`, `code`),
     KEY `idx_tenant_status` (`tenant_id`, `status`),
     KEY `idx_tenant_category` (`tenant_id`, `category`),
+    KEY `idx_tenant_type` (`tenant_id`, `type_id`),
     KEY `idx_tenant_assignee` (`tenant_id`, `assignee_id`),
     KEY `idx_tenant_flow` (`tenant_id`, `flow_instance_id`),
     KEY `idx_tenant_work_group` (`tenant_id`, `handle_work_group_id`),
@@ -54,7 +57,47 @@ CREATE TABLE `ticket` (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '工单';
 
 -- ----------------------------------------------------------------------------
--- 2. SLA 时限配置（按分类 + 优先级匹配；category/priority 为空表示兜底）
+-- 2. 工单类型配置（分类细化的业务类型，绑定默认处理组/分配策略/审批流程）
+-- ----------------------------------------------------------------------------
+CREATE TABLE `ticket_type` (
+    `id`                       BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `code`                     VARCHAR(64)  NOT NULL COMMENT '类型编码（租户内唯一）',
+    `name`                     VARCHAR(128) NOT NULL COMMENT '类型名称',
+    `description`              VARCHAR(500) DEFAULT NULL COMMENT '类型说明',
+    `category`                 VARCHAR(64)  NOT NULL COMMENT '归属分类（Ticket.Category）',
+    `flow_template_code`       VARCHAR(128) DEFAULT NULL COMMENT '绑定的 flow 流程模板编码（租户内唯一）',
+    `default_priority`         VARCHAR(32)  NOT NULL DEFAULT 'NORMAL' COMMENT '默认优先级（Ticket.Priority）',
+    `default_work_group_id`    BIGINT       DEFAULT NULL COMMENT '默认处理工作组ID',
+    `default_work_group_name`  VARCHAR(128) DEFAULT NULL COMMENT '默认处理工作组名称快照',
+    `default_dispatch_strategy` VARCHAR(32) NOT NULL DEFAULT 'MANUAL' COMMENT '默认分配策略：MANUAL/LEAST_LOAD',
+    `sort`                     INT          NOT NULL DEFAULT 0 COMMENT '展示顺序（升序）',
+    `status`                   VARCHAR(32)  NOT NULL DEFAULT 'ENABLE' COMMENT '状态：ENABLE/DISABLE',
+    `feature`                  BIGINT       NOT NULL DEFAULT '0' COMMENT '特性位（BitMask）',
+    `ext`                      JSON         DEFAULT NULL COMMENT '扩展字段（JSON）',
+    `tenant_id`                BIGINT       NOT NULL DEFAULT '0' COMMENT '租户ID（多租户隔离）',
+    `creator_id`               BIGINT       DEFAULT NULL COMMENT '创建人ID',
+    `creator`                  VARCHAR(128) DEFAULT NULL COMMENT '创建人',
+    `create_time`              DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `modifier_id`              BIGINT       DEFAULT NULL COMMENT '修改人ID',
+    `modifier`                 VARCHAR(128) DEFAULT NULL COMMENT '修改人',
+    `modify_time`              DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '修改时间',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_tenant_type_code` (`tenant_id`, `code`),
+    KEY `idx_tenant_type_category` (`tenant_id`, `category`, `status`),
+    KEY `idx_tenant_type_flow` (`tenant_id`, `flow_template_code`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '工单类型配置';
+
+-- 默认类型（tenant_id=0；流程编码需由各租户在管理端补充）
+INSERT INTO `ticket_type`
+    (`code`, `name`, `description`, `category`, `default_priority`, `default_dispatch_strategy`, `sort`, `status`, `tenant_id`)
+VALUES
+    ('CONSULT', '咨询', '咨询类工单', 'CONSULT', 'NORMAL', 'MANUAL', 1, 'ENABLE', 0),
+    ('FAULT', '报障', '故障报修类工单', 'FAULT', 'HIGH', 'LEAST_LOAD', 2, 'ENABLE', 0),
+    ('DEMAND', '需求', '需求类工单', 'DEMAND', 'NORMAL', 'MANUAL', 3, 'ENABLE', 0),
+    ('COMPLAINT', '投诉', '投诉类工单', 'COMPLAINT', 'URGENT', 'LEAST_LOAD', 4, 'ENABLE', 0);
+
+-- ----------------------------------------------------------------------------
+-- 3. SLA 时限配置（按分类 + 优先级匹配；category/priority 为空表示兜底）
 -- ----------------------------------------------------------------------------
 CREATE TABLE `ticket_sla_config` (
     `id`           BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',

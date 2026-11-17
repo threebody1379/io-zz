@@ -34,6 +34,12 @@ public class Ticket extends UpsertTenantEntity {
     /** 内容 / 描述 */
     private String content;
 
+    /** 工单类型ID（ticket_type.id） */
+    private Long typeId;
+
+    /** 工单类型名称快照（创建时写入，后续改类型名称不影响存量） */
+    private String typeName;
+
     /** 分类，见 {@link Category} */
     private Category category;
 

@@ -84,6 +84,7 @@ public class TicketController {
         String code;
         String title;
         String content;
+        Long typeId;
         Ticket.Category category;
         Ticket.Priority priority;
         Ticket.Status status;
@@ -103,6 +104,7 @@ public class TicketController {
                             .code(code)
                             .title(title)
                             .content(content)
+                            .typeId(typeId)
                             .category(category)
                             .priority(priority)
                             .status(status)
@@ -151,6 +153,12 @@ public class TicketController {
         return ticketService.assign(req.toReq(operator));
     }
 
+    /** 自动分派：从工作组中按策略选择处理人 */
+    @PostMapping("/auto-assign")
+    public TicketService.UpsertDTO autoAssign(@RequestBody @Validated AutoAssignReq req, WebOperator operator) {
+        return ticketService.autoAssign(req.toReq(operator));
+    }
+
     @Data
     static class IdReq {
         Long id;
@@ -171,6 +179,24 @@ public class TicketController {
                     .assigneeName(assigneeName)
                     .handleWorkGroupId(handleWorkGroupId)
                     .handleWorkGroupName(handleWorkGroupName)
+                    .operator(operator)
+                    .build();
+        }
+    }
+
+    @Data
+    static class AutoAssignReq {
+        Long id;
+        Long handleWorkGroupId;
+        String handleWorkGroupName;
+        TicketService.AutoAssignStrategy strategy;
+
+        public TicketService.AutoAssignReq toReq(WebOperator operator) {
+            return TicketService.AutoAssignReq.builder()
+                    .id(id)
+                    .handleWorkGroupId(handleWorkGroupId)
+                    .handleWorkGroupName(handleWorkGroupName)
+                    .strategy(strategy)
                     .operator(operator)
                     .build();
         }

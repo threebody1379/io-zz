@@ -45,6 +45,7 @@ Content-Type: application/json
   "code": "T20261115001",
   "title": "无法登录后台",
   "content": "点击登录无响应",
+  "typeId": 2,
   "category": "FAULT",
   "priority": "HIGH",
   "status": "PENDING",
@@ -78,7 +79,16 @@ Content-Type: application/json
   }
 }
 
-### 提交结单审批（发起 flow 流程实例；仅 PROCESSING 且未挂接流程的工单）
+### 提交结单审批（工单有类型时自动按类型绑定的流程编码解析模板）
+POST {{host}}/ticket/ticket/submit-approval
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": 1
+}
+
+### 提交结单审批（无类型或未绑定流程时，手工指定模板ID）
 POST {{host}}/ticket/ticket/submit-approval
 Accept: application/json
 Content-Type: application/json
@@ -135,6 +145,18 @@ Content-Type: application/json
   "id": 1,
   "assigneeId": 2,
   "assigneeName": "李四"
+}
+
+### 自动分配（按最少工单优先从启用工作组选择处理人）
+POST {{host}}/ticket/ticket/auto-assign
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": 1,
+  "handleWorkGroupId": 1,
+  "handleWorkGroupName": "运维一组",
+  "strategy": "LEAST_LOAD"
 }
 
 ### 认领（启用工作组成员认领，回填处理人）

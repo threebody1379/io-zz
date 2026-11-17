@@ -9,7 +9,10 @@ import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.WebOption;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -17,7 +20,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -27,7 +32,7 @@ import java.util.Set;
  * <p>
  * 工作组是流程设计器「审批人规则 = 工作组」的数据来源：/list?status=ENABLE 供设计器选择，
  * upsert 时成员为全量覆盖；运行期由 WflowAssigneeExpression 展开为候选审批人。
- * /member-user-ids 为对外契约（见 flow api 模块 WorkGroupApi），供 ticket 等服务校验组成员。
+ * /member-user-ids、/members 为对外契约（见 flow api 模块 WorkGroupApi），供 ticket 等服务校验组成员、自动分派。
  */
 @RestController
 @RequestMapping("/work-group")
@@ -68,6 +73,34 @@ public class WorkGroupController {
         return workGroupService.memberUserIds(req.getGroupIds());
     }
 
+    /** 按组ID批量取启用组成员（含姓名），供 ticket 自动分派回填处理人 */
+    @PostMapping("/members")
+    public List<MemberVO> members(@RequestBody MemberUserIdsReq req) {
+        List<WorkGroupService.WorkGroupDTO> groups = workGroupService.list(WorkGroupService.ListReq.builder()
+                .ids(req.getGroupIds())
+                .status(EnableEnum.ENABLE)
+                .needMembers(true)
+                .limitSize(10000)
+                .build());
+        Map<Long, MemberVO> dedup = new LinkedHashMap<>();
+        for (WorkGroupService.WorkGroupDTO group : groups) {
+            if (group.getMembers() == null) {
+                continue;
+            }
+            for (WorkGroupMember member : group.getMembers()) {
+                if (member.getUserId() == null) {
+                    continue;
+                }
+                dedup.putIfAbsent(member.getUserId(), MemberVO.builder()
+                        .groupId(group.getId())
+                        .userId(member.getUserId())
+                        .userName(member.getUserName())
+                        .build());
+            }
+        }
+        return new ArrayList<>(dedup.values());
+    }
+
     @PostMapping("/detail")
     public WorkGroupService.WorkGroupDTO detail(@RequestBody WorkGroupService.ListReq req) {
         Zssert.checkNonNull(req.getId(), "ID不能为空");
@@ -89,6 +122,16 @@ public class WorkGroupController {
     @Data
     static class MemberUserIdsReq {
         Set<Long> groupIds;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    static class MemberVO {
+        private Long groupId;
+        private Long userId;
+        private String userName;
     }
 
     /**

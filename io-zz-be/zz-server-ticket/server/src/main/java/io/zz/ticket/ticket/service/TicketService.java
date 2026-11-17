@@ -68,6 +68,18 @@ public interface TicketService {
      */
     UpsertDTO assign(AssignReq req);
 
+    /**
+     * 自动分派：按策略从启用工作组中选择处理人，写入处理人并置 PROCESSING。
+     * 仅处理未指派处理人的工单；已有处理人时请使用 {@link #assign(AssignReq)} 转派。
+     */
+    UpsertDTO autoAssign(AutoAssignReq req);
+
+    /** 自动分派策略（可扩展） */
+    enum AutoAssignStrategy {
+        /** 从组内选择当前未完结工单最少的人；并列时按组成员顺序 */
+        LEAST_LOAD,
+    }
+
     @Data
     @Builder
     @NoArgsConstructor
@@ -180,6 +192,22 @@ public interface TicketService {
         String assigneeName;
         Long handleWorkGroupId;
         String handleWorkGroupName;
+        WebOperator operator;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class AutoAssignReq {
+        /** 工单ID */
+        Long id;
+        /** 工作组ID；不传时使用工单已有工作组 */
+        Long handleWorkGroupId;
+        /** 工作组名称快照；不传时使用工单已有名称 */
+        String handleWorkGroupName;
+        /** 分派策略，空值按 LEAST_LOAD 处理 */
+        AutoAssignStrategy strategy;
         WebOperator operator;
     }
 
