@@ -43,6 +43,8 @@ const editForm = reactive<{
   id?: number;
   title: string;
   content?: string;
+  bizType?: string;
+  bizNo?: string;
   typeId?: number;
   categoryId?: number;
   priority?: string;
@@ -56,6 +58,8 @@ const editForm = reactive<{
   code: '',
   title: '',
   content: '',
+  bizType: '',
+  bizNo: '',
   typeId: undefined,
   categoryId: undefined,
   priority: 'NORMAL',
@@ -84,6 +88,8 @@ function resetForm() {
   editForm.code = '';
   editForm.title = '';
   editForm.content = '';
+  editForm.bizType = '';
+  editForm.bizNo = '';
   editForm.typeId = undefined;
   editForm.categoryId = undefined;
   editForm.priority = 'NORMAL';
@@ -108,6 +114,8 @@ watch(
       editForm.code = detail.code;
       editForm.title = detail.title;
       editForm.content = detail.content;
+      editForm.bizType = detail.bizType;
+      editForm.bizNo = detail.bizNo;
       editForm.typeId = detail.typeId;
       editForm.categoryId = detail.categoryId;
       editForm.priority = detail.priority ?? 'NORMAL';
@@ -184,6 +192,8 @@ async function submit(): Promise<boolean> {
       ...(isEdit.value && editForm.id ? { id: editForm.id } : {}),
       title: editForm.title,
       content: editForm.content,
+      bizType: editForm.bizType,
+      bizNo: editForm.bizNo,
       typeId: editForm.typeId,
       categoryId: editForm.categoryId,
       priority: editForm.priority as string,
@@ -269,6 +279,12 @@ defineExpose({ saving, submit });
           :auto-size="{ minRows: 3, maxRows: 6 }"
           placeholder="请输入内容/描述"
         />
+      </Form.Item>
+      <Form.Item label="业务类型" name="bizType">
+        <Input v-model:value="editForm.bizType" placeholder="发起方业务类型代码，如 ORDER" />
+      </Form.Item>
+      <Form.Item label="业务单号" name="bizNo">
+        <Input v-model:value="editForm.bizNo" placeholder="发起方业务单号，如订单号" />
       </Form.Item>
       <Form.Item label="工单类型" name="typeId">
         <Select

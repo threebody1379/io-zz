@@ -27,6 +27,16 @@ Content-Type: application/json
   "limitSize": 200
 }
 
+### 列表（按发起业务查：订单上的工单）
+POST {{host}}/ticket/ticket/list
+Accept: application/json
+Content-Type: application/json
+
+{
+  "bizType": "ORDER",
+  "bizNo": "SO202611170001"
+}
+
 ### 详情
 POST {{host}}/ticket/ticket/detail
 Accept: application/json
@@ -45,6 +55,8 @@ Content-Type: application/json
   "code": "T20261115001",
   "title": "无法登录后台",
   "content": "点击登录无响应",
+  "bizType": "ORDER",
+  "bizNo": "SO202611170001",
   "typeId": 2,
   "categoryId": 2,
   "priority": "HIGH",

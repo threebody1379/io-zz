@@ -74,6 +74,7 @@ zz-server-ticket/
 | `code` | String | 工单编号，按租户唯一；**创建后不可修改** | 编辑态禁用 |
 | `title` | String | 标题 | 必填 |
 | `content` | String | 内容/描述 | 多行文本 |
+| `bizType` / `bizNo` | String | 发起工单的业务类型（业务侧大写代码，如 `ORDER` 订单、`AFTER_SALE` 售后）与业务单号（如订单号）；跨域引用刻意保持 String 不建枚举，空表示非业务单据发起 | 表单文本 + 列表/详情展示（`bizType`/`bizNo` 可精确查询） |
 | `typeId` / `typeName` | Long / String | 工单类型ID与创建时名称快照；类型决定分类/优先级/默认工作组/默认分配策略/审批流程绑定 | 表单下拉 + 列表/详情展示 |
 | `categoryId` | Long | 分类ID（`ticket_category.id`，分类为运行时动态维护的树形基础数据） | 下拉（`/ticket/category/web-options` 的 `categories`） |
 | `priority` | `Priority` | 优先级（枚举，如 `HIGH`） | 下拉（`priorities`） |
@@ -234,7 +235,7 @@ SLA 配置资源（前缀 `/ticket/sla-config`）：`/page` `/list` `/detail` `/
 - ticket 域不再有 `/ticket-group` 路由与 `api/ticket/group.ts`。
 
 ### 8.5 SQL
-- `ticket.sql` 维护 `ticket` / `ticket_type` / `ticket_sla_config` 三张表，工单有 `idx_tenant_type` / `idx_tenant_work_group` / `idx_tenant_sla`；工作组两张表在 flow 的 `flow.sql` 中维护。
+- `ticket.sql` 维护 `ticket` / `ticket_type` / `ticket_sla_config` 三张表，工单有 `idx_tenant_type` / `idx_tenant_work_group` / `idx_tenant_sla` / `idx_tenant_biz`（`tenant_id, biz_type, biz_no`，用于按来源业务反查工单）；工作组两张表在 flow 的 `flow.sql` 中维护。
 
 ## 9. 本地验证
 

@@ -35,6 +35,15 @@ public class Ticket extends UpsertTenantEntity {
     /** 内容 / 描述 */
     private String content;
 
+    /**
+     * 发起工单的业务类型，业务侧大写代码，如 {@code ORDER} 订单 / {@code AFTER_SALE} 售后。
+     * 跨域引用，刻意保持 String 不建枚举，避免与上游业务模块耦合。
+     */
+    private String bizType;
+
+    /** 发起工单的业务单号，如订单上的工单存订单号；为空表示非业务单据发起 */
+    private String bizNo;
+
     /** 工单类型ID（ticket_type.id） */
     private Long typeId;
 

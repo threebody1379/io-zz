@@ -198,6 +198,14 @@ async function onSyncFlowStatus() {
           <div class="mt-1 break-all text-sm">{{ detailData.typeName || '-' }}</div>
         </div>
         <div>
+          <div class="text-xs text-muted-foreground">业务类型</div>
+          <div class="mt-1 break-all text-sm">{{ detailData.bizType || '-' }}</div>
+        </div>
+        <div>
+          <div class="text-xs text-muted-foreground">业务单号</div>
+          <div class="mt-1 break-all text-sm">{{ detailData.bizNo || '-' }}</div>
+        </div>
+        <div>
           <div class="text-xs text-muted-foreground">分类</div>
           <div class="mt-1 break-all text-sm">
             {{ optText(categoryOptions, detailData.categoryId) }}

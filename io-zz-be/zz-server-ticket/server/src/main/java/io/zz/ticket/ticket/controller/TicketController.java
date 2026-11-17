@@ -81,6 +81,8 @@ public class TicketController {
         String code;
         String title;
         String content;
+        String bizType;
+        String bizNo;
         Long typeId;
         Long categoryId;
         Ticket.Priority priority;
@@ -101,6 +103,8 @@ public class TicketController {
                             .code(code)
                             .title(title)
                             .content(content)
+                            .bizType(bizType)
+                            .bizNo(bizNo)
                             .typeId(typeId)
                             .categoryId(categoryId)
                             .priority(priority)

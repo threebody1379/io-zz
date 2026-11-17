@@ -38,6 +38,8 @@ import TicketUpsert from './upsert.vue';
 /** 查询表单 */
 const queryForm = reactive<{
   code?: string;
+  bizType?: string;
+  bizNo?: string;
   title?: string;
   categoryId?: number;
   priority?: string;
@@ -45,6 +47,8 @@ const queryForm = reactive<{
   slaLevel?: string;
 }>({
   code: undefined,
+  bizType: undefined,
+  bizNo: undefined,
   title: undefined,
   categoryId: undefined,
   priority: undefined,
@@ -78,6 +82,8 @@ const upsertRef = ref<InstanceType<typeof TicketUpsert>>();
 const columns: TableColumnsType = [
   { dataIndex: 'code', key: 'code', title: '工单编号', width: 140 },
   { dataIndex: 'title', key: 'title', title: '标题', minWidth: 160 },
+  { dataIndex: 'bizType', key: 'bizType', title: '业务类型', width: 110 },
+  { dataIndex: 'bizNo', key: 'bizNo', title: '业务单号', width: 150 },
   { dataIndex: 'typeName', key: 'typeName', title: '工单类型', width: 110 },
   { dataIndex: 'categoryId', key: 'categoryId', title: '分类', width: 100 },
   { dataIndex: 'priority', key: 'priority', title: '优先级', width: 100 },
@@ -140,9 +146,11 @@ async function handleAutoAssign(row: TicketDTO) {
 async function loadData() {
   loading.value = true;
   try {
-    const { code, title, categoryId, priority, status, slaLevel } = queryForm;
+    const { code, bizType, bizNo, title, categoryId, priority, status, slaLevel } = queryForm;
     const params: TicketPageQuery = { page: pager.current, pageSize: pager.pageSize };
     if (code) params.code = code;
+    if (bizType) params.bizType = bizType;
+    if (bizNo) params.bizNo = bizNo;
     if (title) params.title = title;
     if (categoryId) params.categoryId = categoryId;
     if (priority) params.priority = priority;
@@ -163,6 +171,8 @@ function handleSearch() {
 
 function handleReset() {
   queryForm.code = undefined;
+  queryForm.bizType = undefined;
+  queryForm.bizNo = undefined;
   queryForm.title = undefined;
   queryForm.categoryId = undefined;
   queryForm.priority = undefined;
@@ -240,6 +250,24 @@ onMounted(() => {
           allow-clear
           class="w-48"
           placeholder="请输入工单编号"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="业务类型" name="bizType">
+        <Input
+          v-model:value="queryForm.bizType"
+          allow-clear
+          class="w-36"
+          placeholder="如 ORDER"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="业务单号" name="bizNo">
+        <Input
+          v-model:value="queryForm.bizNo"
+          allow-clear
+          class="w-48"
+          placeholder="请输入业务单号"
           @press-enter="handleSearch"
         />
       </Form.Item>

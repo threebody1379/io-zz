@@ -94,6 +94,12 @@ public interface TicketService {
         /** 工单编号（精确匹配） */
         String code;
 
+        /** 业务类型（精确匹配，如 ORDER） */
+        String bizType;
+
+        /** 业务单号（精确匹配，如订单号） */
+        String bizNo;
+
         /** 标题（模糊匹配） */
         @CriteriaField(field = "title", operator = Operator.LIKE)
         String titleLike;

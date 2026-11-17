@@ -44,6 +44,8 @@ CREATE TABLE `ticket` (
     `code`         VARCHAR(64)  NOT NULL COMMENT '工单编号（按租户唯一，创建后不可修改）',
     `title`        VARCHAR(255) NOT NULL COMMENT '标题',
     `content`      VARCHAR(2000) DEFAULT NULL COMMENT '内容/描述',
+    `biz_type`     VARCHAR(64)  DEFAULT NULL COMMENT '发起工单的业务类型（业务侧大写代码，如 ORDER 订单）',
+    `biz_no`       VARCHAR(128) DEFAULT NULL COMMENT '发起工单的业务单号（如订单号），空表示非业务单据发起',
     `type_id`      BIGINT       DEFAULT NULL COMMENT '工单类型ID（ticket_type.id）',
     `type_name`    VARCHAR(128) DEFAULT NULL COMMENT '工单类型名称快照',
     `category_id`  BIGINT       DEFAULT NULL COMMENT '分类ID（ticket_category.id）',
@@ -86,6 +88,7 @@ CREATE TABLE `ticket` (
     KEY `idx_tenant_assignee` (`tenant_id`, `assignee_id`),
     KEY `idx_tenant_flow` (`tenant_id`, `flow_instance_id`),
     KEY `idx_tenant_work_group` (`tenant_id`, `handle_work_group_id`),
+    KEY `idx_tenant_biz` (`tenant_id`, `biz_type`, `biz_no`),
     KEY `idx_tenant_sla` (`tenant_id`, `sla_level`, `resolve_deadline`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '工单';
 

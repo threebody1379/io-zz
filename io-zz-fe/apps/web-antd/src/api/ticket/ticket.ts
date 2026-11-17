@@ -34,6 +34,10 @@ export interface TicketDTO extends BaseDTO {
   title: string;
   /** 内容/描述 */
   content?: string;
+  /** 发起工单的业务类型（业务侧大写代码，如 ORDER 订单） */
+  bizType?: string;
+  /** 发起工单的业务单号（如订单号） */
+  bizNo?: string;
   /** 工单类型ID */
   typeId?: number;
   /** 工单类型名称快照 */
@@ -76,6 +80,10 @@ export interface TicketDTO extends BaseDTO {
 export interface TicketPageQuery extends PageParams {
   /** 工单编号（精确匹配） */
   code?: string;
+  /** 业务类型（精确匹配，如 ORDER） */
+  bizType?: string;
+  /** 业务单号（精确匹配，如订单号） */
+  bizNo?: string;
   /** 标题（模糊匹配） */
   title?: string;
   /** 分类ID */
@@ -95,6 +103,10 @@ export interface TicketUpsertParams extends BaseUpsertParams {
   code: string;
   title: string;
   content?: string;
+  /** 发起工单的业务类型（业务侧大写代码，如 ORDER） */
+  bizType?: string;
+  /** 发起工单的业务单号（如订单号） */
+  bizNo?: string;
   typeId?: number;
   categoryId?: number;
   priority?: string;
