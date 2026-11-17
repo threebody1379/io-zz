@@ -36,6 +36,9 @@ public interface TicketService {
 
     List<TicketDTO> list(ListReq listReq);
 
+    /** 判断工单是否存在（不加载 SLA 等关联数据） */
+    boolean exists(Long id);
+
     /** 查询工单关联的流程实例进度（含审批任务流水） */
     FlowInstanceApi.InstanceResult flowProgress(Long id);
 
@@ -154,6 +157,10 @@ public interface TicketService {
     @AllArgsConstructor
     class UpsertDTO {
         TicketDTO ticket;
+        /** 建单时按类型自动分派是否失败；失败时工单保持待认领 */
+        Boolean autoAssignFailed;
+        /** 自动分派失败原因，供前端提示 */
+        String autoAssignMessage;
     }
 
     @Data

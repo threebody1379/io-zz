@@ -9,7 +9,7 @@ import type {
   WorkGroupDTO,
 } from '#/api';
 
-import { reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 
 import { Alert, Form, Input, message, Select, Spin } from 'ant-design-vue';
 
@@ -20,6 +20,7 @@ import {
   getTicketPriorityOptions,
   getTicketStatusOptions,
   getTicketTypeListApi,
+  getUserListApi,
   getWorkGroupListApi,
   upsertTicketApi,
 } from '#/api';
@@ -49,6 +50,7 @@ const editForm = reactive<{
   categoryId?: number;
   priority?: string;
   status?: string;
+  assigneeId?: number;
   assigneeName?: string;
   dispatchMode: 'AUTO' | 'MANUAL';
   handleWorkGroupId?: number;
@@ -64,6 +66,7 @@ const editForm = reactive<{
   categoryId: undefined,
   priority: 'NORMAL',
   status: 'PENDING',
+  assigneeId: undefined,
   assigneeName: '',
   dispatchMode: 'MANUAL',
   handleWorkGroupId: undefined,
@@ -82,6 +85,17 @@ const categoryOptions = ref<TicketCategoryOption[]>([]);
 const priorityOptions = ref<WebOption[]>([]);
 const statusOptions = ref<WebOption[]>([]);
 const typeOptions = ref<TicketTypeDTO[]>([]);
+const userOptions = ref<{ label: string; value: number }[]>([]);
+
+/** 审批中/终态工单不允许在编辑表单里变更状态 */
+const statusEditable = computed(
+  () => !isEdit.value || ['PENDING', 'PROCESSING'].includes(editForm.status ?? ''),
+);
+const formStatusOptions = computed(() =>
+  statusEditable.value
+    ? statusOptions.value.filter((item) => ['PENDING', 'PROCESSING'].includes(item.code))
+    : statusOptions.value.filter((item) => item.code === editForm.status),
+);
 
 function resetForm() {
   editForm.id = undefined;
@@ -94,6 +108,7 @@ function resetForm() {
   editForm.categoryId = undefined;
   editForm.priority = 'NORMAL';
   editForm.status = 'PENDING';
+  editForm.assigneeId = undefined;
   editForm.assigneeName = '';
   editForm.dispatchMode = 'MANUAL';
   editForm.handleWorkGroupId = undefined;
@@ -120,6 +135,7 @@ watch(
       editForm.categoryId = detail.categoryId;
       editForm.priority = detail.priority ?? 'NORMAL';
       editForm.status = detail.status ?? 'PENDING';
+      editForm.assigneeId = detail.assigneeId;
       editForm.assigneeName = detail.assigneeName;
       editForm.handleWorkGroupId = detail.handleWorkGroupId;
       editForm.contact = detail.contact;
@@ -142,6 +158,16 @@ getTicketPriorityOptions().then((options) => {
 getTicketStatusOptions().then((options) => {
   statusOptions.value = options;
 });
+getUserListApi({ status: 'ENABLE' })
+  .then((users) => {
+    userOptions.value = users.map((user) => ({
+      label: user.nickName || user.username,
+      value: user.id,
+    }));
+  })
+  .catch(() => {
+    userOptions.value = [];
+  });
 
 const groupOptions = ref<WorkGroupDTO[]>([]);
 getWorkGroupListApi({ status: 'ENABLE' })
@@ -186,6 +212,9 @@ async function submit(): Promise<boolean> {
     const handleWorkGroupName = groupOptions.value.find(
       (g) => g.id === editForm.handleWorkGroupId,
     )?.name;
+    const assigneeName =
+      userOptions.value.find((user) => user.value === editForm.assigneeId)?.label ??
+      editForm.assigneeName;
     // 审计字段不传，由后端从登录上下文注入
     const saved = await upsertTicketApi({
       code: editForm.code,
@@ -198,7 +227,8 @@ async function submit(): Promise<boolean> {
       categoryId: editForm.categoryId,
       priority: editForm.priority as string,
       status: editForm.status as string,
-      assigneeName: editForm.assigneeName,
+      assigneeId: editForm.assigneeId,
+      assigneeName,
       handleWorkGroupId: editForm.handleWorkGroupId,
       handleWorkGroupName,
       contact: editForm.contact,
@@ -212,7 +242,11 @@ async function submit(): Promise<boolean> {
       !!editForm.handleWorkGroupId &&
       editForm.dispatchMode === 'AUTO' &&
       !typeDefaultAuto;
-    if (shouldAutoAssign) {
+    if (saved.autoAssignFailed) {
+      message.warning(
+        `工单已创建，但自动分配失败：${saved.autoAssignMessage || '请手动认领或自动分配'}`,
+      );
+    } else if (shouldAutoAssign) {
       const ticketId = saved.ticket.id;
       if (!ticketId) {
         message.warning('工单已创建，但未返回ID，请手动认领或自动分配');
@@ -312,7 +346,8 @@ defineExpose({ saving, submit });
       <Form.Item label="状态" name="status">
         <Select
           v-model:value="editForm.status"
-          :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
+          :disabled="!statusEditable"
+          :options="formStatusOptions.map((item) => ({ label: item.name, value: item.code }))"
         />
       </Form.Item>
       <Form.Item label="处理工作组" name="handleWorkGroupId">
@@ -332,8 +367,13 @@ defineExpose({ saving, submit });
           ]"
         />
       </Form.Item>
-      <Form.Item label="处理人" name="assigneeName">
-        <Input v-model:value="editForm.assigneeName" placeholder="请输入处理人姓名" />
+      <Form.Item label="处理人" name="assigneeId">
+        <Select
+          v-model:value="editForm.assigneeId"
+          allow-clear
+          placeholder="请选择处理人（可留空由工作组认领）"
+          :options="userOptions"
+        />
       </Form.Item>
       <Form.Item label="联系人" name="contact">
         <Input v-model:value="editForm.contact" placeholder="请输入联系人" />

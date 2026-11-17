@@ -86,6 +86,7 @@ public class TicketSlaJob {
                                 TicketSla.Level.URGENT.name(), TicketSla.Level.BREACH.name())
                         .or().isNull("level"))
                 .and(w -> w.isNotNull("respond_deadline").or().isNotNull("resolve_deadline"))
+                .isNull("paused_at")
                 .orderByAsc("resolve_deadline")
                 .last("limit " + BATCH_SIZE));
         if (slas.isEmpty()) {

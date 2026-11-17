@@ -42,6 +42,9 @@ public class ClaimTicketProcessor extends AbstractTicketProcessor {
         WebOperator operator = context.getOperator();
         requireOperatorId(operator, "请先登录后再认领工单");
         TicketService.TicketDTO ticket = context.requireTicket();
+        requireActiveStatus(ticket, "认领");
+        Zssert.isTrue(ticket.getStatus() == Ticket.Status.PENDING,
+                ResultCode.INVALID_PARAMS, "仅待认领工单可认领");
         Zssert.checkNonNull(ticket.getHandleWorkGroupId(), ResultCode.INVALID_PARAMS, "该工单未分派到工作组，无法认领");
         Zssert.isTrue(ticket.getAssigneeId() == null, ResultCode.INVALID_PARAMS, "该工单已被认领或已指派处理人");
 

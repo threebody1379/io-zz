@@ -144,6 +144,22 @@ public abstract class AbstractTicketProcessor implements TicketProcessor {
         return status == Ticket.Status.RESOLVED || status == Ticket.Status.CLOSED;
     }
 
+    /** 认领 / 分派 / 自动分派只允许在未完结且未审批的状态执行。 */
+    protected void requireActiveStatus(TicketService.TicketDTO ticket, String actionName) {
+        Zssert.isTrue(ticket.getStatus() == Ticket.Status.PENDING
+                        || ticket.getStatus() == Ticket.Status.PROCESSING,
+                ResultCode.INVALID_PARAMS, "当前工单状态不允许" + actionName);
+    }
+
+    /** 从 flow 读取启用组成员；组不存在 / 已禁用 / 无成员统一拒绝，不降级放行。 */
+    protected List<WorkGroupApi.MemberDTO> requireGroupMembers(Long groupId, String errorMsg) {
+        Zssert.checkNonNull(groupId, ResultCode.INVALID_PARAMS, "工作组ID不能为空");
+        List<WorkGroupApi.MemberDTO> members = workGroupApi.members(
+                WorkGroupApi.MemberUserIdsReq.builder().groupIds(Set.of(groupId)).build());
+        Zssert.isTrue(!CollectionUtils.isEmpty(members), ResultCode.INVALID_PARAMS, errorMsg);
+        return members;
+    }
+
     /** 工单状态变化对应的 SLA 计时动作；无变化时返回 null。 */
     protected TicketSlaService.Action slaActionFor(Ticket.Status from, Ticket.Status to) {
         if (isTerminal(to)) {
@@ -285,6 +301,15 @@ public abstract class AbstractTicketProcessor implements TicketProcessor {
                 return;
             }
         }
+        if (ticket.getStatus() != Ticket.Status.APPROVING) {
+            log.info("[ticket] 工单 {} 当前状态 {}，忽略流程实例 {} 的终态回写",
+                    ticket.getId(), ticket.getStatus(), instanceId);
+            return;
+        }
+
+        TicketService.TicketDTO oldValue = ticketService.list(TicketService.ListReq.builder()
+                        .id(ticket.getId()).limitSize(1).build())
+                .stream().findFirst().orElse(null);
         TicketSla sla = ticketSlaService.list(TicketSlaService.ListReq.builder()
                         .ticketId(ticket.getId())
                         .limitSize(1)
@@ -298,11 +323,20 @@ public abstract class AbstractTicketProcessor implements TicketProcessor {
                             ? TicketSlaService.Action.RESOLVE : TicketSlaService.Action.RESUME))
                     .build());
         }
-        Ticket update = new Ticket();
-        update.setId(ticket.getId());
-        update.setStatus(next);
-        update.setFlowStatus(flowStatus);
-        ticketMapper.updateById(update);
+        boolean changed = updateTicket(ticket.getId(), operator, uw -> uw
+                .eq(Ticket::getStatus, Ticket.Status.APPROVING)
+                .set(Ticket::getStatus, next)
+                .set(Ticket::getFlowStatus, flowStatus));
+        if (!changed) {
+            log.info("[ticket] 工单 {} 已被其他操作处理，跳过流程实例 {} 的终态回写",
+                    ticket.getId(), instanceId);
+            return;
+        }
+        eventProducer.send(TicketEventCode.TICKET_UPSERTED,
+                TicketUpsertedPayload.builder()
+                        .newValue(reload(ticket.getId()))
+                        .oldValue(oldValue)
+                        .build());
     }
 
     private long toLong(Object value) {

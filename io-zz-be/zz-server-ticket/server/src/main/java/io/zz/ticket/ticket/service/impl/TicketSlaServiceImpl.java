@@ -169,6 +169,10 @@ public class TicketSlaServiceImpl extends ServiceImpl<TicketSlaMapper, TicketSla
         if (sla.getLevel() == TicketSla.Level.MET || sla.getLevel() == TicketSla.Level.MISSED) {
             return null;
         }
+        // 暂停期间截止时间尚未顺延，按原截止时间判定会误升级；恢复后再继续计时
+        if (sla.getPausedAt() != null) {
+            return null;
+        }
         LocalDateTime now = LocalDateTime.now();
         TicketSla.Level worst = TicketSla.Level.NORMAL;
         LocalDateTime worstDeadline = null;

@@ -11,6 +11,7 @@ import io.zz.ticket.ticket.dao.TicketCommunicationMapper;
 import io.zz.ticket.ticket.entity.TicketCommunication;
 import io.zz.ticket.ticket.service.BeanConverter;
 import io.zz.ticket.ticket.service.TicketCommunicationService;
+import io.zz.ticket.ticket.service.TicketService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -27,6 +28,7 @@ public class TicketCommunicationServiceImpl extends ServiceImpl<TicketCommunicat
         implements TicketCommunicationService {
 
     private final BeanConverter beanConverter;
+    private final TicketService ticketService;
 
     @Override
     public IPage<TicketCommunicationDTO> page(PageReq req) {
@@ -56,6 +58,8 @@ public class TicketCommunicationServiceImpl extends ServiceImpl<TicketCommunicat
         Zssert.checkNonNull(communication, ResultCode.INVALID_PARAMS, "沟通记录不能为空");
         Zssert.checkNonNull(req.getOperator(), ResultCode.INVALID_PARAMS, "操作人不能为空");
         Zssert.checkNonNull(communication.getTicketId(), ResultCode.INVALID_PARAMS, "工单ID不能为空");
+        Zssert.isTrue(ticketService.exists(communication.getTicketId()),
+                ResultCode.ENTITY_NOT_FOUND, "工单不存在");
         Zssert.checkStringNotEmpty(communication.getContent(), ResultCode.INVALID_PARAMS, "沟通内容不能为空");
         if (communication.getType() == null) {
             communication.setType(TicketCommunication.Type.OTHER);
@@ -76,6 +80,9 @@ public class TicketCommunicationServiceImpl extends ServiceImpl<TicketCommunicat
         } else {
             Zssert.isTrue(MybatisPlusHelper.nonNullContent(communication, "id"),
                     ResultCode.INVALID_PARAMS, "沟通记录不能为空");
+            TicketCommunicationDTO exist = detail(communication.getId());
+            Zssert.isTrue(exist.getTicketId().equals(communication.getTicketId()),
+                    ResultCode.INVALID_PARAMS, "沟通记录不能跨工单修改");
             updateById(communication);
         }
 

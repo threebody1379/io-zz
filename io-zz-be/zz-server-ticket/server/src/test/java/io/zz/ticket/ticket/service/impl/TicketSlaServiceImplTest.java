@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import io.zz.support.common.web.WebOperator;
 import io.zz.ticket.ticket.dao.TicketSlaMapper;
+import io.zz.ticket.ticket.entity.Ticket;
 import io.zz.ticket.ticket.entity.TicketSla;
 import io.zz.ticket.ticket.service.TicketSlaConfigService;
 import io.zz.ticket.ticket.service.TicketSlaService;
@@ -108,5 +109,27 @@ class TicketSlaServiceImplTest {
         assertTrue(sla.getPausedMillis() > 0);
         assertTrue(sla.getRespondDeadline().isAfter(now.plusMinutes(10)));
         assertEquals("张三", sla.getModifier());
+    }
+
+    @Test
+    void shouldNotEvaluateWhilePaused() {
+        Ticket ticket = Ticket.builder()
+                .id(10L)
+                .code("T-2026-001")
+                .status(Ticket.Status.APPROVING)
+                .build();
+        LocalDateTime now = LocalDateTime.now();
+        TicketSla sla = TicketSla.builder()
+                .ticketId(10L)
+                .level(TicketSla.Level.NORMAL)
+                .responseMinutes(60)
+                .resolveMinutes(240)
+                .respondDeadline(now.minusMinutes(1))
+                .resolveDeadline(now.plusMinutes(30))
+                .pausedAt(now.minusMinutes(5))
+                .pausedMillis(0L)
+                .build();
+
+        assertNull(service.evaluate(ticket, sla));
     }
 }

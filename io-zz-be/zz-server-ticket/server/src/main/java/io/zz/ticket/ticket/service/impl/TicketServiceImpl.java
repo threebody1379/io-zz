@@ -2,6 +2,7 @@ package io.zz.ticket.ticket.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import io.zz.flow.api.FlowInstanceApi;
 import io.zz.support.common.exception.ResultCode;
@@ -63,6 +64,11 @@ public class TicketServiceImpl extends ServiceImpl<TicketMapper, Ticket> impleme
         // 处理器用异常表达失败；success=false 是保留给「业务失败但不算异常」的场景，统一转业务异常
         Zssert.check(Boolean.TRUE.equals(result.getSuccess()), ResultCode.INVALID_PARAMS, result.getMsg());
         return result;
+    }
+
+    @Override
+    public boolean exists(Long id) {
+        return id != null && count(Wrappers.<Ticket>lambdaQuery().eq(Ticket::getId, id)) > 0;
     }
 
     /** 按 ID 预加载工单（动作入口统一加载，避免各 processor 重复查库）。 */

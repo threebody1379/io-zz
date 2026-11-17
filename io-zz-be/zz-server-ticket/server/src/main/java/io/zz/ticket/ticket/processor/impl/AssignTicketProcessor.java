@@ -16,7 +16,9 @@ import lombok.Data;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 分派 / 转派（工单动作）：指定处理人 → PROCESSING；仅派到工作组 → PENDING（待认领）。
@@ -46,23 +48,50 @@ public class AssignTicketProcessor extends AbstractTicketProcessor {
         Zssert.isTrue(param.getAssigneeId() != null || param.getHandleWorkGroupId() != null,
                 ResultCode.INVALID_PARAMS, "处理人或处理工作组至少指定一个");
         TicketService.TicketDTO ticket = context.requireTicket();
+        requireActiveStatus(ticket, "分派");
+
+        Long groupId = param.getHandleWorkGroupId() != null
+                ? param.getHandleWorkGroupId() : ticket.getHandleWorkGroupId();
+        String groupName = param.getHandleWorkGroupName() != null
+                ? param.getHandleWorkGroupName() : ticket.getHandleWorkGroupName();
+        Map<Long, WorkGroupApi.MemberDTO> memberMap = new LinkedHashMap<>();
+        if (groupId != null) {
+            List<WorkGroupApi.MemberDTO> members = requireGroupMembers(groupId,
+                    "工作组不存在、已禁用或无可用成员，无法分派");
+            for (WorkGroupApi.MemberDTO member : members) {
+                if (member != null && member.getUserId() != null) {
+                    memberMap.putIfAbsent(member.getUserId(), member);
+                }
+            }
+            Zssert.isTrue(!memberMap.isEmpty(), ResultCode.INVALID_PARAMS,
+                    "工作组无可用成员，无法分派");
+        }
+
+        Long assigneeId = param.getAssigneeId();
+        String assigneeName = param.getAssigneeName();
+        if (assigneeId != null && !memberMap.isEmpty()) {
+            WorkGroupApi.MemberDTO member = memberMap.get(assigneeId);
+            Zssert.checkNonNull(member, ResultCode.INVALID_PARAMS, "处理人不属于目标工作组或已禁用");
+            assigneeName = member.getUserName() != null
+                    ? member.getUserName() : String.valueOf(assigneeId);
+        } else if (assigneeId != null && assigneeName == null) {
+            assigneeName = String.valueOf(assigneeId);
+        }
 
         List<TicketSlaService.Action> actions = new ArrayList<>();
-        if (param.getAssigneeId() != null) {
+        if (assigneeId != null) {
             actions.add(TicketSlaService.Action.RESPOND);
-        }
-        if (ticket.getStatus() == Ticket.Status.APPROVING) {
-            actions.add(TicketSlaService.Action.RESUME);
         }
         slaAction(ticket, operator, actions.toArray(new TicketSlaService.Action[0]));
 
+        final String normalizedAssigneeName = assigneeName;
         updateTicket(ticket.getId(), operator, uw -> uw
-                .set(Ticket::getHandleWorkGroupId, param.getHandleWorkGroupId())
-                .set(Ticket::getHandleWorkGroupName, param.getHandleWorkGroupName())
-                .set(Ticket::getAssigneeId, param.getAssigneeId())
-                .set(Ticket::getAssigneeName, param.getAssigneeName())
+                .set(Ticket::getHandleWorkGroupId, groupId)
+                .set(Ticket::getHandleWorkGroupName, groupName)
+                .set(Ticket::getAssigneeId, assigneeId)
+                .set(Ticket::getAssigneeName, normalizedAssigneeName)
                 .set(Ticket::getFeature, ticket.getFeature())
-                .set(Ticket::getStatus, param.getAssigneeId() != null
+                .set(Ticket::getStatus, assigneeId != null
                         ? Ticket.Status.PROCESSING : Ticket.Status.PENDING));
 
         return ProcessResult.success(TicketService.UpsertDTO.builder()

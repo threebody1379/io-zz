@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import io.zz.flow.api.WorkGroupApi;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 
 import java.util.List;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -30,6 +32,7 @@ public class TicketTypeServiceImpl extends ServiceImpl<TicketTypeMapper, TicketT
 
     private final BeanConverter beanConverter;
     private final TicketCategoryService ticketCategoryService;
+    private final WorkGroupApi workGroupApi;
 
     @Override
     public IPage<TicketTypeDTO> page(PageReq req) {
@@ -66,6 +69,13 @@ public class TicketTypeServiceImpl extends ServiceImpl<TicketTypeMapper, TicketT
         Zssert.checkNonNull(type.getCategoryId(), ResultCode.INVALID_PARAMS, "工单分类不能为空");
         Zssert.check(ticketCategoryService.exists(type.getCategoryId()),
                 ResultCode.INVALID_PARAMS, "工单分类不存在");
+        if (type.getDefaultWorkGroupId() != null) {
+            Zssert.isTrue(!CollectionUtils.isEmpty(workGroupApi.members(
+                            WorkGroupApi.MemberUserIdsReq.builder()
+                                    .groupIds(Set.of(type.getDefaultWorkGroupId()))
+                                    .build())),
+                    ResultCode.INVALID_PARAMS, "默认工作组不存在、已禁用或无可用成员");
+        }
         Zssert.isTrue(type.getDefaultDispatchStrategy() == null
                         || TicketType.DISPATCH_MANUAL.equals(type.getDefaultDispatchStrategy())
                         || TicketType.DISPATCH_LEAST_LOAD.equals(type.getDefaultDispatchStrategy()),

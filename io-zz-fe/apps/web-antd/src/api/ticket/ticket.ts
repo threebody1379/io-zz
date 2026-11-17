@@ -160,9 +160,16 @@ export async function getTicketDetailApi(id: number) {
   return requestClient.post<TicketDTO>('/ticket/ticket/detail', { id });
 }
 
+/** 新增/修改返回结果：自动分派失败时工单保持待认领 */
+export interface TicketUpsertResult {
+  ticket: TicketDTO;
+  autoAssignFailed?: boolean;
+  autoAssignMessage?: string;
+}
+
 /** 新增/修改（幂等 upsert） */
 export async function upsertTicketApi(params: TicketUpsertParams) {
-  return requestClient.post<{ ticket: TicketDTO }>('/ticket/ticket/upsert', params);
+  return requestClient.post<TicketUpsertResult>('/ticket/ticket/upsert', params);
 }
 
 /** 内置兜底字典（与后端枚举 desc 对齐） */

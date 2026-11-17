@@ -23,6 +23,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -47,6 +48,27 @@ public class UpsertTicketProcessor extends AbstractTicketProcessor {
                 ticketCategoryService, workGroupApi, eventProducer);
     }
 
+    /** 新建工单状态只允许待处理/处理中；关键状态由审批流驱动。 */
+    private void requireInitialStatus(Ticket.Status status) {
+        if (status == null) {
+            return;
+        }
+        Zssert.isTrue(status == Ticket.Status.PENDING || status == Ticket.Status.PROCESSING,
+                ResultCode.INVALID_PARAMS, "新建工单状态仅支持待处理或处理中");
+    }
+
+    /** 编辑工单不得直接改到审批中/终态，也不得从这些状态通过编辑改出。 */
+    private void requireStatusChange(TicketService.TicketDTO exist, Ticket.Status to) {
+        if (exist == null || to == null || to == exist.getStatus()) {
+            return;
+        }
+        Ticket.Status from = exist.getStatus();
+        Zssert.isTrue(!isTerminal(from) && from != Ticket.Status.APPROVING,
+                ResultCode.INVALID_PARAMS, "审批中或已完结工单不能通过编辑变更状态");
+        Zssert.isTrue(to == Ticket.Status.PENDING || to == Ticket.Status.PROCESSING,
+                ResultCode.INVALID_PARAMS, "审批中/终态由审批流驱动，不能通过编辑直接设置");
+    }
+
     @Override
     public ProcessResult process(ProcessContext context) {
         context.check();
@@ -61,10 +83,29 @@ public class UpsertTicketProcessor extends AbstractTicketProcessor {
             Zssert.check(ticketCategoryService.exists(ticket.getCategoryId()),
                     ResultCode.INVALID_PARAMS, "工单分类不存在");
         }
+        if (ticket.getHandleWorkGroupId() != null) {
+            List<WorkGroupApi.MemberDTO> members = requireGroupMembers(ticket.getHandleWorkGroupId(),
+                    "工作组不存在、已禁用或无可用成员，无法派单");
+            if (ticket.getAssigneeId() != null) {
+                WorkGroupApi.MemberDTO member = members.stream()
+                        .filter(e -> e != null && ticket.getAssigneeId().equals(e.getUserId()))
+                        .findFirst().orElse(null);
+                Zssert.checkNonNull(member, ResultCode.INVALID_PARAMS,
+                        "处理人不属于目标工作组或已禁用");
+                if (member.getUserName() != null) {
+                    ticket.setAssigneeName(member.getUserName());
+                }
+            }
+        }
 
         // 旧值：用于特性位叠加与事件 oldValue
         TicketService.TicketDTO exist = Optional.ofNullable(ticket.getId())
                 .map(this::requireTicket).orElse(null);
+        if (ticket.getId() == null) {
+            requireInitialStatus(ticket.getStatus());
+        } else {
+            requireStatusChange(exist, ticket.getStatus());
+        }
         if (!CollectionUtils.isEmpty(param.getEnableFeatures())
                 || !CollectionUtils.isEmpty(param.getDisableFeatures())) {
             Long feature = Optional.ofNullable(exist).map(Ticket::getFeature).orElse(0L);
@@ -76,11 +117,17 @@ public class UpsertTicketProcessor extends AbstractTicketProcessor {
         }
 
         boolean isChanged;
+        boolean autoAssignFailed = false;
+        String autoAssignMessage = null;
         if (ticket.getId() == null) {
             // 未指定处理人且未派到工作组时默认当前登录人；派到工作组时保持未指派，供认领/自动分派
             if (ticket.getAssigneeId() == null && ticket.getHandleWorkGroupId() == null) {
                 ticket.setAssigneeId(operator.getOperatorId());
                 ticket.setAssigneeName(operator.getOperatorName());
+            } else if (ticket.getAssigneeId() == null && ticket.getHandleWorkGroupId() != null) {
+                Zssert.isTrue(ticket.getStatus() == null || ticket.getStatus() == Ticket.Status.PENDING,
+                        ResultCode.INVALID_PARAMS, "派到工作组未指定处理人时状态必须为待处理");
+                ticket.setStatus(Ticket.Status.PENDING);
             }
             insertTicket(ticket, operator);
             TicketSla sla = ticketSlaService.init(ticket);
@@ -101,6 +148,8 @@ public class UpsertTicketProcessor extends AbstractTicketProcessor {
                             ticket.getHandleWorkGroupName(), TicketService.AutoAssignStrategy.LEAST_LOAD,
                             operator);
                 } catch (RuntimeException e) {
+                    autoAssignFailed = true;
+                    autoAssignMessage = e.getMessage();
                     log.warn("[ticket] 工单 {} 按类型自动分配失败，保持待认领：{}", ticket.getId(), e.getMessage());
                 }
             }
@@ -123,7 +172,11 @@ public class UpsertTicketProcessor extends AbstractTicketProcessor {
                             .oldValue(exist)
                             .build());
         }
-        return ProcessResult.success(TicketService.UpsertDTO.builder().ticket(upserted).build());
+        return ProcessResult.success(TicketService.UpsertDTO.builder()
+                .ticket(upserted)
+                .autoAssignFailed(autoAssignFailed)
+                .autoAssignMessage(autoAssignMessage)
+                .build());
     }
 
     /** 更新参数：与 HTTP 请求体字段一致，操作人由 ProcessContext 统一提供。 */
