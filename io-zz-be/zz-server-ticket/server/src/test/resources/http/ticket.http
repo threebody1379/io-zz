@@ -76,21 +76,6 @@ Content-Type: application/json
   "assigneeName": "李四"
 }
 
-### 统计（按状态分组统计数量）
-POST {{host}}/ticket/ticket/stat
-Accept: application/json
-Content-Type: application/json
-
-{
-  "stat": {
-    "items": [
-      {"statType": "COUNT", "field": "id", "distinct": true}
-    ],
-    "groupByFields": ["status"],
-    "limit": 200
-  }
-}
-
 ### 提交结单审批（工单有类型时自动按类型绑定的流程编码解析模板）
 POST {{host}}/ticket/ticket/submit-approval
 Accept: application/json

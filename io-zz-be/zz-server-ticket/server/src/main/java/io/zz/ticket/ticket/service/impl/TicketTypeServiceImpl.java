@@ -9,7 +9,6 @@ import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.dao.support.converter.PageConverter;
 import io.zz.support.dao.support.mysql.MybatisPlusHelper;
-import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import io.zz.ticket.ticket.dao.TicketTypeMapper;
 import io.zz.ticket.ticket.entity.TicketType;
 import io.zz.ticket.ticket.service.BeanConverter;
@@ -22,7 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 
 import java.util.List;
-import java.util.Map;
 
 @Slf4j
 @Service
@@ -55,24 +53,6 @@ public class TicketTypeServiceImpl extends ServiceImpl<TicketTypeMapper, TicketT
         Zssert.checkNonNull(id, ResultCode.INVALID_PARAMS, "ID不能为空");
         return list(ListReq.builder().id(id).build()).stream().findFirst()
                 .orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);
-    }
-
-    @Override
-    public TicketTypeDTO findByCode(String code) {
-        if (code == null || code.isBlank()) {
-            return null;
-        }
-        return list(ListReq.builder()
-                        .code(code)
-                        .status(EnableEnum.ENABLE)
-                        .limitSize(1)
-                        .build())
-                .stream().findFirst().orElse(null);
-    }
-
-    @Override
-    public List<Map<String, Object>> stat(StatReq req) {
-        return SimpleStatHelper.stat(TicketType.class, baseMapper, req.toQueryWrapper(), req.getStat());
     }
 
     @Override

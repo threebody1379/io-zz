@@ -1,21 +1,48 @@
 <script setup lang="ts">
-import type { FlowInstanceResult, TicketCategoryOption, TicketDTO, WebOption } from '#/api';
+import type {
+  FlowInstanceResult,
+  TicketCategoryOption,
+  TicketCommunicationDirection,
+  TicketCommunicationDTO,
+  TicketCommunicationType,
+  TicketDTO,
+  WebOption,
+} from '#/api';
 
-import { ref, watch } from 'vue';
+import dayjs from 'dayjs';
 
-import { Button, Empty, InputNumber, message, Modal, Space, Spin, Tag } from 'ant-design-vue';
+import { onMounted, reactive, ref, watch } from 'vue';
+
+import {
+  Button,
+  DatePicker,
+  Empty,
+  Form,
+  Input,
+  InputNumber,
+  message,
+  Modal,
+  Select,
+  Space,
+  Spin,
+  Tag,
+} from 'ant-design-vue';
 
 import {
   cancelTicketApprovalApi,
   getTicketCategoryOptions,
+  getTicketCommunicationDirectionOptions,
+  getTicketCommunicationListApi,
+  getTicketCommunicationTypeOptions,
   getTicketDetailApi,
   getTicketFlowProgressApi,
   getTicketPriorityOptions,
   getTicketStatusOptions,
   submitTicketApprovalApi,
   syncTicketFlowStatusApi,
+  upsertTicketCommunicationApi,
 } from '#/api';
-import { formatDateTime } from '#/utils/time';
+import { DATE_TIME_FORMAT, DATE_TIME_FORMAT_ISO, formatDateTime } from '#/utils/time';
 
 const props = defineProps<{
   id?: number;
@@ -34,6 +61,97 @@ const flowLoading = ref(false);
 const submitOpen = ref(false);
 const templateId = ref<number>();
 const submitting = ref(false);
+
+/** 沟通记录 */
+const communications = ref<TicketCommunicationDTO[]>([]);
+const commLoading = ref(false);
+const commTypeOptions = ref<WebOption[]>([]);
+const commDirectionOptions = ref<WebOption[]>([]);
+const commFormOpen = ref(false);
+const commSaving = ref(false);
+const commForm = reactive<{
+  id?: number;
+  type: TicketCommunicationType;
+  direction: TicketCommunicationDirection;
+  content: string;
+  contact?: string;
+  communicateTime?: dayjs.Dayjs;
+}>({
+  id: undefined,
+  type: 'PHONE',
+  direction: 'OUT',
+  content: '',
+  contact: undefined,
+  communicateTime: undefined,
+});
+
+async function loadCommunications(id: number) {
+  commLoading.value = true;
+  try {
+    communications.value = await getTicketCommunicationListApi({ ticketId: id, limitSize: 200 });
+  } catch {
+    communications.value = [];
+  } finally {
+    commLoading.value = false;
+  }
+}
+
+function openCommCreate() {
+  Object.assign(commForm, {
+    id: undefined,
+    type: 'PHONE' as TicketCommunicationType,
+    direction: 'OUT' as TicketCommunicationDirection,
+    content: '',
+    contact: undefined,
+    communicateTime: undefined,
+  });
+  commFormOpen.value = true;
+}
+
+function openCommEdit(row: TicketCommunicationDTO) {
+  Object.assign(commForm, {
+    id: row.id,
+    type: row.type ?? 'PHONE',
+    direction: row.direction ?? 'OUT',
+    content: row.content ?? '',
+    contact: row.contact,
+    communicateTime: row.communicateTime ? dayjs(row.communicateTime) : undefined,
+  });
+  commFormOpen.value = true;
+}
+
+async function onCommSave() {
+  if (!props.id) return;
+  if (!commForm.content?.trim()) {
+    message.warning('请填写沟通内容');
+    return;
+  }
+  commSaving.value = true;
+  try {
+    await upsertTicketCommunicationApi({
+      id: commForm.id,
+      ticketId: props.id,
+      type: commForm.type,
+      direction: commForm.direction,
+      content: commForm.content,
+      contact: commForm.contact,
+      communicateTime: commForm.communicateTime?.format(DATE_TIME_FORMAT_ISO),
+    });
+    message.success('保存成功');
+    commFormOpen.value = false;
+    await loadCommunications(props.id);
+  } finally {
+    commSaving.value = false;
+  }
+}
+
+function commTypeText(code?: string) {
+  return commTypeOptions.value.find((item) => item.code === code)?.name ?? code ?? '-';
+}
+
+function commDirectionColor(direction?: string) {
+  return direction === 'IN' ? 'blue' : 'green';
+}
 
 function optText(options: Array<WebOption | TicketCategoryOption>, code?: string | number) {
   return options.find((item) => item.code === code)?.name ?? (code ?? '-');
@@ -83,6 +201,7 @@ watch(
     if (id === undefined || !Number.isInteger(id) || id <= 0) {
       detailData.value = null;
       flowInstance.value = null;
+      communications.value = [];
       return;
     }
     loading.value = true;
@@ -93,6 +212,7 @@ watch(
       } else {
         flowInstance.value = null;
       }
+      await loadCommunications(id);
     } catch {
       detailData.value = null;
       message.error('详情加载失败');
@@ -103,14 +223,22 @@ watch(
   { immediate: true },
 );
 
-getTicketCategoryOptions().then((options) => {
-  categoryOptions.value = options;
-});
-getTicketPriorityOptions().then((options) => {
-  priorityOptions.value = options;
-});
-getTicketStatusOptions().then((options) => {
-  statusOptions.value = options;
+onMounted(() => {
+  getTicketCategoryOptions().then((options) => {
+    categoryOptions.value = options;
+  });
+  getTicketPriorityOptions().then((options) => {
+    priorityOptions.value = options;
+  });
+  getTicketStatusOptions().then((options) => {
+    statusOptions.value = options;
+  });
+  getTicketCommunicationTypeOptions().then((options) => {
+    commTypeOptions.value = options;
+  });
+  getTicketCommunicationDirectionOptions().then((options) => {
+    commDirectionOptions.value = options;
+  });
 });
 
 async function onSubmitApproval() {
@@ -335,6 +463,44 @@ async function onSyncFlowStatus() {
     <div v-if="detailData" class="my-5 border-t border-dashed border-border"></div>
 
     <section v-if="detailData">
+      <div class="mb-3 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
+          <span class="text-sm font-semibold">沟通记录</span>
+        </div>
+        <Button size="small" type="primary" @click="openCommCreate">新增沟通</Button>
+      </div>
+      <Spin :spinning="commLoading">
+        <Empty v-if="!communications.length" description="暂无沟通记录" />
+        <div v-else class="space-y-3">
+          <div
+            v-for="comm in communications"
+            :key="comm.id"
+            class="rounded border border-border p-3"
+          >
+            <div class="flex items-center justify-between">
+              <Space size="small">
+                <Tag>{{ commTypeText(comm.type) }}</Tag>
+                <Tag :color="commDirectionColor(comm.direction)">
+                  {{ comm.direction === 'IN' ? '客户发起' : '客服发起' }}
+                </Tag>
+              </Space>
+              <Button size="small" type="link" @click="openCommEdit(comm)">编辑</Button>
+            </div>
+            <div class="mt-2 break-all text-sm">{{ comm.content || '-' }}</div>
+            <div class="mt-1 text-xs text-muted-foreground">
+              <span v-if="comm.contact">对象：{{ comm.contact }}　</span>
+              <span>沟通时间：{{ formatDateTime(comm.communicateTime ?? comm.createTime) }}　</span>
+              <span>录入人：{{ comm.creator || '-' }}</span>
+            </div>
+          </div>
+        </div>
+      </Spin>
+    </section>
+
+    <div v-if="detailData" class="my-5 border-t border-dashed border-border"></div>
+
+    <section v-if="detailData">
       <div class="mb-3 flex items-center gap-2">
         <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
         <span class="text-sm font-semibold">系统信息</span>
@@ -383,6 +549,45 @@ async function onSyncFlowStatus() {
           />
         </template>
       </div>
+    </Modal>
+
+    <Modal
+      v-model:open="commFormOpen"
+      :confirm-loading="commSaving"
+      :title="commForm.id ? '编辑沟通记录' : '新增沟通记录'"
+      @ok="onCommSave"
+    >
+      <Form :model="commForm" :label-col="{ span: 6 }" :wrapper-col="{ span: 17 }">
+        <Form.Item label="沟通方式">
+          <Select
+            v-model:value="commForm.type"
+            :options="commTypeOptions.map((item) => ({ label: item.name, value: item.code }))"
+          />
+        </Form.Item>
+        <Form.Item label="沟通方向">
+          <Select
+            v-model:value="commForm.direction"
+            :options="
+              commDirectionOptions.map((item) => ({ label: item.name, value: item.code }))
+            "
+          />
+        </Form.Item>
+        <Form.Item label="沟通对象">
+          <Input v-model:value="commForm.contact" placeholder="对方联系人（可选）" />
+        </Form.Item>
+        <Form.Item label="沟通时间">
+          <DatePicker
+            v-model:value="commForm.communicateTime"
+            :format="DATE_TIME_FORMAT"
+            class="w-full"
+            placeholder="留空表示当前时间"
+            show-time
+          />
+        </Form.Item>
+        <Form.Item label="沟通内容" required>
+          <Input.TextArea v-model:value="commForm.content" :rows="4" placeholder="记录沟通内容" />
+        </Form.Item>
+      </Form>
     </Modal>
   </Spin>
 </template>

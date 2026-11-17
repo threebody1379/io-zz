@@ -13,7 +13,6 @@ import io.zz.support.common.utils.TreeUtils;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.dao.support.converter.PageConverter;
 import io.zz.support.dao.support.mysql.MybatisPlusHelper;
-import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import io.zz.ticket.ticket.dao.TicketCategoryMapper;
 import io.zz.ticket.ticket.entity.TicketCategory;
 import io.zz.ticket.ticket.service.BeanConverter;
@@ -159,11 +158,6 @@ public class TicketCategoryServiceImpl extends ServiceImpl<TicketCategoryMapper,
             req.getOrderByAsc().forEach(e -> wrapper.lambda().orderByAsc(e));
         }
         return list(wrapper).stream().map(beanConverter::fromCategory).collect(Collectors.toList());
-    }
-
-    @Override
-    public List<Map<String, Object>> stat(StatReq req) {
-        return SimpleStatHelper.stat(TicketCategory.class, baseMapper, req.toQueryWrapper(), req.getStat());
     }
 
     @Override

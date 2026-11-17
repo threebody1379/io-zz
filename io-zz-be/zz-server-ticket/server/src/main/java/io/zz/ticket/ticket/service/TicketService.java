@@ -3,17 +3,20 @@ package io.zz.ticket.ticket.service;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
+import io.zz.flow.api.FlowInstanceApi;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.req.IPageReq;
 import io.zz.support.dao.support.mysql.QueryWrapperHelper;
-import io.zz.support.dao.support.mysql.SimpleStatHelper;
-import io.zz.support.dao.support.utils.BitMask;
-import io.zz.flow.api.FlowInstanceApi;
 import io.zz.support.dao.support.wrapper.CriteriaField;
 import io.zz.support.dao.support.wrapper.Operator;
 import io.zz.ticket.ticket.entity.Ticket;
 import io.zz.ticket.ticket.entity.TicketSla;
-import lombok.*;
+import io.zz.ticket.ticket.processor.TicketProcessor;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
 import java.util.List;
@@ -21,7 +24,11 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 请求/返回模型一律定义在 Service 接口内部，Controller 只定义自己的 HTTP 请求体并 toReq() 转换。
+ * 工单服务：只读查询 + 动作统一分发。
+ * <p>
+ * 新增/更新、审批、认领、分派等所有写操作由 {@link #process(ProcessReq)} 按
+ * {@link TicketProcessor.Action} 分发到对应 processor；请求/返回模型一律定义在 Service 接口内部，
+ * Controller 只定义自己的 HTTP 请求体并 toProcessReq() 转换。
  */
 public interface TicketService {
 
@@ -29,51 +36,15 @@ public interface TicketService {
 
     List<TicketDTO> list(ListReq listReq);
 
-    /**
-     * 聚合统计：条件与列表一致，另带 SimpleStatHelper.StatReq 描述统计项/分组
-     */
-    List<Map<String, Object>> stat(StatReq statReq);
-
-    UpsertDTO upsert(UpsertReq upsertReq);
-
-    /**
-     * 提交结单/关单审批：发起 flow 流程实例，工单状态置为 APPROVING，记录流程实例ID与状态。
-     * 仅当工单处于 PROCESSING 且尚未挂接流程时可提交。
-     */
-    ApprovalDTO submitApproval(SubmitApprovalReq req);
-
-    /** 撤销审批：取消 flow 实例并将工单恢复为 PROCESSING */
-    UpsertDTO cancelApproval(Long id, WebOperator operator);
-
     /** 查询工单关联的流程实例进度（含审批任务流水） */
     FlowInstanceApi.InstanceResult flowProgress(Long id);
 
-    /** 拉取 flow 最新状态并回写工单（LOCAL 模式无 MQ 时的手动同步入口） */
-    UpsertDTO syncFlowStatus(Long id);
-
     /**
-     * 由 flow 终态事件调用：按流程实例ID反查工单，将审批结果映射回工单状态。
-     * APPROVED → RESOLVED；REJECTED / CANCELLED → PROCESSING。
+     * 动作统一入口：按 Action 加载工单后取对应处理器，处理器共用同一个 ProcessContext。
+     * <p>
+     * 所有动作在同一个事务内执行，处理器抛错整体回滚。
      */
-    void applyFlowResult(Long instanceId, String flowStatus);
-
-    /**
-     * 认领：工单派到工作组后，由该组成员认领，回填处理人并把状态改为 PROCESSING。
-     * 组成员通过 flow 的 WorkGroupApi 校验，仅启用组的成员可认领。
-     */
-    UpsertDTO claim(Long id, WebOperator operator);
-
-    /**
-     * 分派 / 转派：可指定处理人（assigneeId/assigneeName）或处理工作组（handleWorkGroupId/handleWorkGroupName）。
-     * 指派到人 → PROCESSING；仅派到工作组 → PENDING（待认领）。
-     */
-    UpsertDTO assign(AssignReq req);
-
-    /**
-     * 自动分派：按策略从启用工作组中选择处理人，写入处理人并置 PROCESSING。
-     * 仅处理未指派处理人的工单；已有处理人时请使用 {@link #assign(AssignReq)} 转派。
-     */
-    UpsertDTO autoAssign(AutoAssignReq req);
+    TicketProcessor.ProcessResult process(ProcessReq req);
 
     /** 自动分派策略（可扩展） */
     enum AutoAssignStrategy {
@@ -147,39 +118,22 @@ public interface TicketService {
     }
 
     /**
-     * 统计条件继承 ListReq（统计条件与列表条件一致），只多一个统计描述
+     * 工单动作请求：所有动作共用一套入参。
+     * <p>
+     * 只有定位工单与分发动作需要的字段放在这里，各动作自己的业务参数统一放 {@link #params}，
+     * 由处理器自行解析（新增动作不需要改请求模型）。
      */
     @Data
-    class StatReq extends ListReq {
-        @CriteriaField(ignore = true)
-        SimpleStatHelper.StatReq stat;
-    }
-
-    @Data
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
-    class UpsertReq {
-        Ticket ticket;
-
-        Set<Ticket.Feature> enableFeatures;
-        Set<Ticket.Feature> disableFeatures;
-
-        String scene;
-        WebOperator operator;
-    }
-
-    @Data
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
-    class SubmitApprovalReq {
-        /** 工单ID */
+    class ProcessReq {
+        /** 动作（必填） */
+        TicketProcessor.Action action;
+        /** 工单ID（按动作决定是否预加载；审批结果回写按 params 中的流程实例ID定位） */
         Long id;
-        /** 流程模板ID（一般由工单分类/类型配置，前端传参或后台解析） */
-        Long templateId;
-        /** 随流程提交的表单数据（同步作为流程变量） */
-        Map<String, Object> formData;
+        /** 动作参数：处理器按需解析 */
+        Map<String, Object> params;
         WebOperator operator;
     }
 
@@ -192,35 +146,6 @@ public interface TicketService {
         TicketDTO ticket;
         /** 发起的流程实例（含首个待办） */
         FlowInstanceApi.InstanceResult instance;
-    }
-
-    @Data
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
-    class AssignReq {
-        Long id;
-        Long assigneeId;
-        String assigneeName;
-        Long handleWorkGroupId;
-        String handleWorkGroupName;
-        WebOperator operator;
-    }
-
-    @Data
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
-    class AutoAssignReq {
-        /** 工单ID */
-        Long id;
-        /** 工作组ID；不传时使用工单已有工作组 */
-        Long handleWorkGroupId;
-        /** 工作组名称快照；不传时使用工单已有名称 */
-        String handleWorkGroupName;
-        /** 分派策略，空值按 LEAST_LOAD 处理 */
-        AutoAssignStrategy strategy;
-        WebOperator operator;
     }
 
     @Data

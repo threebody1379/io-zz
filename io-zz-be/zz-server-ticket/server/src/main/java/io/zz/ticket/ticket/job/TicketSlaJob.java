@@ -3,16 +3,14 @@ package io.zz.ticket.ticket.job;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import io.zz.support.common.cloud.vo.JobLogVO;
 import io.zz.support.common.isolation.DataIsolationContext;
+import io.zz.support.common.web.WebOperator;
 import io.zz.support.dao.mybatisplus.plugins.tenant.CrossTenantQuery;
-import io.zz.support.event.producer.EventProducer;
 import io.zz.support.redis.job.JobResult;
 import io.zz.support.redis.job.JobWatcher;
 import io.zz.ticket.ticket.dao.TicketMapper;
 import io.zz.ticket.ticket.dao.TicketSlaMapper;
 import io.zz.ticket.ticket.entity.Ticket;
 import io.zz.ticket.ticket.entity.TicketSla;
-import io.zz.ticket.ticket.event.inner.TicketSlaEventCode;
-import io.zz.ticket.ticket.event.inner.payload.TicketSlaLevelChangedPayload;
 import io.zz.ticket.ticket.service.TicketSlaService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -31,8 +29,7 @@ import java.util.stream.Collectors;
  * <p>
  * 判定所需的等级与截止时间都在 {@code ticket_sla}，因此两段查询：先按档案筛候选（带 limit），
  * 再按 id 批量取工单并剔除终态，等价于 join 但不需要自定义 SQL / XML。
- * 只判定等级变化并发事件；通知/升级交给 {@code TicketSlaHandler}，避免任务里做跨服务调用。
- * 等级相同不重复发事件，天然幂等。
+ * 只判定等级变化并回写档案；等级相同不重复回写，天然幂等。
  */
 @Slf4j
 @Component
@@ -45,7 +42,6 @@ public class TicketSlaJob {
     private final TicketMapper ticketMapper;
     private final TicketSlaMapper ticketSlaMapper;
     private final TicketSlaService ticketSlaService;
-    private final EventProducer eventProducer;
 
     @JobWatcher(name = "ticket-sla", fixedDelay = 60, initialDelay = 60,
             lockWaitTime = 1, lockLeaseTime = 300, timeUnit = TimeUnit.SECONDS)
@@ -120,22 +116,11 @@ public class TicketSlaJob {
                 if (change == null) {
                     continue;
                 }
-                TicketSla update = new TicketSla();
-                update.setId(sla.getId());
-                update.setLevel(change.getNewLevel());
-                ticketSlaMapper.updateById(update);
-
-                eventProducer.send(TicketSlaEventCode.TICKET_SLA_LEVEL_CHANGED,
-                        TicketSlaLevelChangedPayload.builder()
-                                .ticketId(change.getTicketId())
-                                .ticketCode(change.getTicketCode())
-                                .oldLevel(change.getOldLevel())
-                                .newLevel(change.getNewLevel())
-                                .deadline(change.getDeadline())
-                                .assigneeId(change.getAssigneeId())
-                                .assigneeName(change.getAssigneeName())
-                                .handleWorkGroupId(change.getHandleWorkGroupId())
-                                .build());
+                // 等级回写走统一 upsert：补修改人，避免 job 直接绕过 service 写档案
+                ticketSlaService.upsert(TicketSlaService.UpsertReq.builder()
+                        .sla(TicketSla.builder().id(sla.getId()).level(change.getNewLevel()).build())
+                        .operator(WebOperator.SYS)
+                        .build());
                 changed++;
             } catch (Exception e) {
                 failed++;

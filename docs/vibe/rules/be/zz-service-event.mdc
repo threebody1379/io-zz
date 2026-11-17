@@ -18,7 +18,7 @@ public class XxxServiceImpl extends ServiceImpl<XxxMapper, Xxx> implements XxxSe
     private final EventProducer eventProducer;
     private final BeanConverter beanConverter;
     private final XxxItemMapper xxxItemMapper;
-    // upsert / page / list / stat / assemble
+    // upsert / page / list / assemble
 }
 ```
 
@@ -110,9 +110,9 @@ public UpsertDTO upsert(UpsertReq req) {
 }
 ```
 
-## 统计方法（stat）
+## 统计方法（stat，按需，默认不生成）
 
-聚合统计在 Service 里是**只读**方法，一行转发给 `SimpleStatHelper`：
+**默认不生成 stat**：新模块只实现 `page` / `list` / `detail` / `upsert`。仅当模块明确需要聚合统计时才按需添加。需要时，聚合统计在 Service 里是**只读**方法，一行转发给 `SimpleStatHelper`：
 
 ```java
 @Override
@@ -125,7 +125,7 @@ public List<Map<String, Object>> stat(StatReq req) {
 - `StatReq extends ListReq`，只多一个 `@CriteriaField(ignore = true) SimpleStatHelper.StatReq stat`，统计条件与列表条件完全一致（复用 `toQueryWrapper()`）。
 - 用继承来的 `baseMapper`，**不要**额外注入主表 Mapper。
 - 只读：不加 `@Transactional`、**不发事件**、不填 creator/modifier；Controller 侧的 `/stat` 也不需要 `WebOperator`。
-- 字段/分组/返回 key 的约定见 `docs/vibe/rules/be/zz-persistence/RULE.mdc` 的「统计查询」。
+- 字段/分组/返回 key 的约定见 `docs/vibe/rules/be/zz-persistence.mdc` 的「统计查询」。
 
 ## 硬性要求
 

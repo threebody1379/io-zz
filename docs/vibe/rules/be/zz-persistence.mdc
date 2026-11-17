@@ -113,11 +113,6 @@ class PageReq extends ListReq implements IPageReq {   // 分页条件继承 List
     @CriteriaField(ignore = true) Integer pageSize;
     @CriteriaField(ignore = true) List<String> sort;
 }
-
-@Data
-class StatReq extends ListReq {                       // 统计条件继承 ListReq（见「统计查询」）
-    @CriteriaField(ignore = true) SimpleStatHelper.StatReq stat;
-}
 ```
 
 要点：
@@ -157,9 +152,9 @@ List<XxxDTO> list = list(wrapper).stream().map(beanConverter::fromXxx).toList();
 assemble(list, req);
 ```
 
-## 统计查询（SimpleStatHelper）
+## 统计查询（SimpleStatHelper，按需，默认不生成）
 
-需要「按条件聚合统计」时**不要手写 `@Select` / XML**，统一用
+**统计接口默认不生成**：新模块不建 `StatReq`、不写 `stat` 方法、不出 `/xxx/stat`。仅当模块明确需要聚合统计时才按需添加（Service / Controller / http 脚本同步补）。需要聚合统计时**不要手写 `@Select` / XML**，统一用
 `io.zz.support.dao.support.mysql.SimpleStatHelper`（实现见 `zz-support-libs/dao-support-lib/.../mysql/SimpleStatHelper.java`）：
 
 ```java

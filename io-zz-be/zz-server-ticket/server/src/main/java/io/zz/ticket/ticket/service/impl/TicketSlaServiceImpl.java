@@ -1,6 +1,12 @@
 package io.zz.ticket.ticket.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import io.zz.support.common.exception.Zssert;
+import io.zz.support.common.web.WebOperator;
+import io.zz.support.dao.support.mysql.MybatisPlusHelper;
 import io.zz.ticket.ticket.dao.TicketSlaMapper;
 import io.zz.ticket.ticket.entity.Ticket;
 import io.zz.ticket.ticket.entity.TicketSla;
@@ -9,12 +15,13 @@ import io.zz.ticket.ticket.service.TicketSlaConfigService;
 import io.zz.ticket.ticket.service.TicketSlaService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -45,50 +52,87 @@ public class TicketSlaServiceImpl extends ServiceImpl<TicketSlaMapper, TicketSla
     }
 
     @Override
-    public TicketSla getByTicketId(Long ticketId) {
-        if (ticketId == null) {
-            return null;
+    public List<TicketSla> list(ListReq req) {
+        QueryWrapper<TicketSla> wrapper = req.toQueryWrapper()
+                .last("limit " + (req.getLimitSize() == null ? 200 : req.getLimitSize()));
+        return list(wrapper);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Throwable.class)
+    public UpsertDTO upsert(UpsertReq req) {
+        Zssert.checkNonNull(req, "更新请求不能为空");
+        TicketSla sla = req.getSla();
+        Zssert.checkNonNull(sla, "SLA档案不能为空");
+        WebOperator operator = Optional.ofNullable(req.getOperator()).orElse(WebOperator.SYS);
+
+        if (!CollectionUtils.isEmpty(req.getActions())) {
+            for (Action action : req.getActions()) {
+                applyAction(sla, action);
+            }
         }
-        return lambdaQuery().eq(TicketSla::getTicketId, ticketId).last("limit 1").one();
-    }
 
-    @Override
-    public List<TicketSla> listByTicketIds(Collection<Long> ticketIds) {
-        if (CollectionUtils.isEmpty(ticketIds)) {
-            return List.of();
+        boolean changed;
+        if (sla.getId() == null) {
+            fillAudit(sla, operator, true);
+            changed = save(sla);
+        } else if (req.getPatch() != null) {
+            // 带 CAS 条件 / 显式置空的局部更新：patch 只声明 set 与附加条件，id 与修改人由服务补齐
+            LambdaUpdateWrapper<TicketSla> wrapper = Wrappers.<TicketSla>lambdaUpdate()
+                    .eq(TicketSla::getId, sla.getId());
+            req.getPatch().accept(wrapper);
+            wrapper.set(TicketSla::getModifier, operator.getOperatorName())
+                    .set(TicketSla::getModifierId, operator.getOperatorId());
+            changed = update(wrapper);
+        } else {
+            boolean nonNullContent = MybatisPlusHelper.nonNullContent(sla, "id");
+            fillAudit(sla, operator, false);
+            changed = nonNullContent && updateById(sla);
         }
-        return lambdaQuery().in(TicketSla::getTicketId, ticketIds).list();
+
+        return UpsertDTO.builder()
+                .sla(getById(sla.getId()))
+                .changed(changed)
+                .build();
     }
 
-    @Override
-    public void saveSla(TicketSla sla) {
-        save(sla);
+    private void fillAudit(TicketSla sla, WebOperator operator, boolean create) {
+        if (create) {
+            sla.setCreator(operator.getOperatorName());
+            sla.setCreatorId(operator.getOperatorId());
+        }
+        sla.setModifier(operator.getOperatorName());
+        sla.setModifierId(operator.getOperatorId());
     }
 
-    @Override
-    public void updateSla(TicketSla sla) {
-        updateById(sla);
+    private void applyAction(TicketSla sla, Action action) {
+        if (sla == null || action == null) {
+            return;
+        }
+        switch (action) {
+            case RESPOND -> onRespond(sla);
+            case PAUSE -> onPause(sla);
+            case RESUME -> onResume(sla);
+            case RESOLVE -> onResolve(sla);
+        }
     }
 
-    @Override
-    public void onRespond(TicketSla sla) {
-        if (sla == null || sla.getRespondTime() != null) {
+    private void onRespond(TicketSla sla) {
+        if (sla.getRespondTime() != null) {
             return;
         }
         sla.setRespondTime(LocalDateTime.now());
     }
 
-    @Override
-    public void onPause(TicketSla sla) {
-        if (sla == null || sla.getPausedAt() != null) {
+    private void onPause(TicketSla sla) {
+        if (sla.getPausedAt() != null) {
             return;
         }
         sla.setPausedAt(LocalDateTime.now());
     }
 
-    @Override
-    public void onResume(TicketSla sla) {
-        if (sla == null || sla.getPausedAt() == null) {
+    private void onResume(TicketSla sla) {
+        if (sla.getPausedAt() == null) {
             return;
         }
         LocalDateTime now = LocalDateTime.now();
@@ -104,11 +148,7 @@ public class TicketSlaServiceImpl extends ServiceImpl<TicketSlaMapper, TicketSla
         sla.setPausedAt(null);
     }
 
-    @Override
-    public void onResolve(TicketSla sla) {
-        if (sla == null) {
-            return;
-        }
+    private void onResolve(TicketSla sla) {
         LocalDateTime now = LocalDateTime.now();
         if (sla.getRespondTime() == null) {
             sla.setRespondTime(now);

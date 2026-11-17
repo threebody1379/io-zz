@@ -5,7 +5,7 @@
 
 ## 1. 模块定位
 
-承接企业内部的「工单 / 报障 / 需求 / 投诉」类事务的建单、流转与统计。当前已落地工单主档、工单类型配置、SLA 配置与自动分派，并通过 `flow-server`（Flowable）审批流驱动解决/关闭等关键状态（详见 §7）。后续子能力（处理记录、附件等）按 §6 扩展。
+承接企业内部的「工单 / 报障 / 需求 / 投诉」类事务的建单、流转与统计。当前已落地工单主档、工单类型配置、SLA 配置、自动分派与沟通记录，并通过 `flow-server`（Flowable）审批流驱动解决/关闭等关键状态（详见 §7）。后续子能力（附件等）按 §6 扩展。
 
 | 项 | 值 |
 | --- | --- |
@@ -32,19 +32,27 @@ zz-server-ticket/
             ├── entity/Ticket.java        # 主档 + Feature/Priority/Status 枚举（分类改引用 ticket_category）
             ├── entity/TicketCategory.java # 工单分类（树形，运行时动态维护，参考 ReportCategory）
             ├── entity/TicketType.java    # 工单类型配置（含流程模板编码绑定）
+            ├── entity/TicketCommunication.java # 沟通记录（一对多，Type/Direction 枚举）
             ├── dao/TicketMapper.java
             ├── dao/TicketCategoryMapper.java
             ├── dao/TicketTypeMapper.java
-            ├── service/TicketService.java # ListReq/PageReq/StatReq/UpsertReq/UpsertDTO/TicketDTO（静态内部类）
+            ├── dao/TicketCommunicationMapper.java
+            ├── service/TicketService.java # ListReq/PageReq/ProcessReq/UpsertDTO/ApprovalDTO/TicketDTO（静态内部类）
             ├── service/TicketCategoryService.java
             ├── service/TicketTypeService.java
+            ├── service/TicketCommunicationService.java
             ├── service/BeanConverter.java  # 工单域唯一转换器（所有 Entity→DTO 映射）
-            ├── service/impl/TicketServiceImpl.java
+            ├── service/impl/TicketServiceImpl.java # 查询 + 动作分发（不承载动作逻辑）
             ├── service/impl/TicketCategoryServiceImpl.java
             ├── service/impl/TicketTypeServiceImpl.java
+            ├── service/impl/TicketCommunicationServiceImpl.java
+            ├── processor/TicketProcessor.java      # 动作接口：Action 枚举 + ProcessContext + ProcessResult
+            ├── processor/AbstractTicketProcessor.java # 公共写入/SLA/事件/自动分派/审批回写口径
+            ├── processor/impl/*Processor.java      # 每个写动作一个 @Component（UPSERT/审批/认领/分派...）
             ├── controller/TicketController.java
             ├── controller/TicketCategoryController.java
             ├── controller/TicketTypeController.java
+            ├── controller/TicketCommunicationController.java
             ├── event/inner/TicketEventCode.java
             ├── event/inner/payload/TicketUpsertedPayload.java
             ├── event/inner/handler/TicketHandler.java
@@ -59,7 +67,8 @@ zz-server-ticket/
         ├── mysql/ticket.sql              # 建表脚本（含全部基类字段）
         ├── http/ticket.http              # 接口自测
         ├── http/ticket-category.http     # 工单分类接口自测
-        └── http/ticket-type.http         # 工单类型接口自测
+        ├── http/ticket-type.http         # 工单类型接口自测
+        └── http/ticket-communication.http # 沟通记录接口自测
 ```
 
 ## 3. 领域模型：工单（Ticket）
@@ -131,6 +140,21 @@ zz-server-ticket/
 | `respondTime` / `resolveTime` | LocalDateTime | 首次响应 / 解决时间，用于达标判定与统计 |
 | `pausedAt` / `pausedMillis` | LocalDateTime / Long | 暂停起点（**非空即暂停中**）/ 累计暂停毫秒 |
 
+### 3.3 工单沟通记录（TicketCommunication）
+
+`ticket_communication` 与 `ticket` **一对多**（索引 `tenant_id + ticket_id`），记录处理过程中客服与客户的沟通往来，供工单详情页以时间线展示：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `ticketId` | Long | 工单ID（`ticket.id`） |
+| `type` | `Type` | 沟通方式：`PHONE` 电话 / `WECHAT` 微信 / `EMAIL` 邮件 / `SMS` 短信 / `IN_PERSON` 当面 / `OTHER` 其他 |
+| `direction` | `Direction` | 方向：`IN` 客户发起 / `OUT` 客服发起 |
+| `content` | String | 沟通内容（必填） |
+| `contact` | String | 沟通对象（对方联系人） |
+| `communicateTime` | LocalDateTime | 沟通发生时间；空表示录入即沟通，落库时取当前时间 |
+
+我方录入人由基类 `creator/creatorId` 表达，不冗余 staff 字段；`createTime` 为录入时间，与 `communicateTime` 区分。
+
 ## 4. 接口契约（POST + JSON body）
 
 全部 POST，路径前缀 `/ticket/ticket`（见 §1 说明）：
@@ -142,7 +166,6 @@ zz-server-ticket/
 | `/ticket/ticket/list` | 列表（默认 `limit 200`，可带 `limitSize`） |
 | `/ticket/ticket/detail` | 详情（`ListReq.id` 必填） |
 | `/ticket/ticket/upsert` | 幂等新增/修改（带 `id` 更新、不带新增；写接口入参 `WebOperator operator` 由框架注入，不进请求体） |
-| `/ticket/ticket/stat` | 聚合统计（`SimpleStatHelper`，只读、不发事件、不带操作人） |
 | `/ticket/ticket/submit-approval` | 提交结单审批：发起 flow 流程实例，工单置 `APPROVING` 并记录 `flowInstanceId`/`flowStatus`（body `{id, templateId?, formData?}`；未传 `templateId` 时按工单类型绑定的流程编码解析） |
 | `/ticket/ticket/cancel-approval` | 撤销审批：取消 flow 实例并恢复工单为 `PROCESSING`（body `{id}`） |
 | `/ticket/ticket/flow-progress` | 查询关联流程实例进度（含审批任务流水，body `{id}`） |
@@ -151,18 +174,23 @@ zz-server-ticket/
 | `/ticket/ticket/assign` | 分派/转派：指定处理人或处理工作组（body `{id, assigneeId?, assigneeName?, handleWorkGroupId?, handleWorkGroupName?}`） |
 | `/ticket/ticket/auto-assign` | 自动分派：按策略从工作组中选择处理人（body `{id, handleWorkGroupId?, handleWorkGroupName?, strategy?}`；当前支持 `LEAST_LOAD`） |
 
-工单分类资源（前缀 `/ticket/category`）：`/web-options` `/page` `/list` `/detail` `/tree` `/upsert` `/stat`，运行时维护分类树；`/web-options` 的 `categories[].code` 为分类 ID。
+工单分类资源（前缀 `/ticket/category`）：`/web-options` `/page` `/list` `/detail` `/tree` `/upsert`，运行时维护分类树；`/web-options` 的 `categories[].code` 为分类 ID。
 
-工单类型资源（前缀 `/ticket/type`）：`/web-options` `/page` `/list` `/detail` `/upsert` `/stat`，维护归属分类 ID、默认处理组/分配策略与流程模板绑定。
+**写操作统一走动作分发**：`TicketService#process(ProcessReq)` 按 `TicketProcessor.Action` 预加载工单并取对应 processor，所有动作在同一事务内执行；Controller 的写端点只把请求体转成 `ProcessReq` 并从 `ProcessResult` 取强类型结果。只读查询（`page/list/flowProgress`）仍直连 Service。
 
-SLA 配置资源（前缀 `/ticket/sla-config`）：`/page` `/list` `/detail` `/upsert` `/stat`，按 `categoryId + priority` 配置响应/解决时限与 70%/90% 阈值。
+工单类型资源（前缀 `/ticket/type`）：`/web-options` `/page` `/list` `/detail` `/upsert`，维护归属分类 ID、默认处理组/分配策略与流程模板绑定。
+
+SLA 配置资源（前缀 `/ticket/sla-config`）：`/page` `/list` `/detail` `/upsert`，按 `categoryId + priority` 配置响应/解决时限与 70%/90% 阈值。
+
+沟通记录资源（前缀 `/ticket/communication`）：`/web-options` `/page` `/list` `/detail` `/upsert`；`web-options` 返回 `types`（沟通方式）与 `directions`（方向），列表按 `ticketId` 过滤，详情页据此展示沟通时间线。
 
 > 项目未上线，DDL 只维护 `ticket.sql` 一份全量建表脚本，不出迁移 DDL。
 
 ## 5. 前端位置
 
-- 接口封装：`apps/web-antd/src/api/ticket/{ticket,category,type,sla-config}.ts`（类型 + 字典 + 函数），由 `apps/web-antd/src/api/ticket/index.ts` 与顶层 `src/api/index.ts` 聚合；分类下拉统一走 `getTicketCategoryOptions()`（`/ticket/category/web-options`），值为分类 ID。
+- 接口封装：`apps/web-antd/src/api/ticket/{ticket,category,type,sla-config,communication}.ts`（类型 + 字典 + 函数），由 `apps/web-antd/src/api/ticket/index.ts` 与顶层 `src/api/index.ts` 聚合；分类下拉统一走 `getTicketCategoryOptions()`（`/ticket/category/web-options`），值为分类 ID。
 - 页面：`apps/web-antd/src/views/ticket/ticket/{index,detail,upsert}.vue`（列表/详情/表单三件套）、`views/ticket/type/index.vue`（工单类型配置）与 `views/ticket/sla-config/index.vue`（SLA 配置）。新建时选择工单类型自动带出默认值；选择工作组时可选择「人工认领 / 自动分配（最少工单优先）」；列表对待认领工单提供「自动分配」按钮。
+- 沟通记录不设独立菜单，集成在工单详情 `views/ticket/ticket/detail.vue`：按 `ticketId` 加载记录，以卡片时间线展示方式/方向/内容/对象/沟通时间/录入人，并提供「新增沟通」与「编辑」弹窗；字典经缓存的 `getTicketCommunicationTypeOptions()` / `getTicketCommunicationDirectionOptions()` 获取。
 - 路由：`apps/web-antd/src/router/routes/modules/ticket.ts`（被 `routes/index.ts` 的 `import.meta.glob` 自动聚合，无需手动登记；生产菜单由后端 `/mine/resource` 动态下发）。
 - 开发代理：`apps/web-antd/vite.config.ts` 已加 `'/api/ticket'` → `http://localhost:8097`。
 
@@ -190,7 +218,7 @@ SLA 配置资源（前缀 `/ticket/sla-config`）：`/page` `/list` `/detail` `/
 - **状态驱动**：工单处于 `PROCESSING` 且未挂接流程时，可「提交结单审批」→ ticket 调用 `flow.start` 创建实例，工单置 `APPROVING` 并记录 `flowInstanceId`/`flowStatus`；flow 审批终态经对外事件回写工单：
   - `APPROVED` → 工单 `RESOLVED`
   - `REJECTED` / `CANCELLED` → 工单 `PROCESSING`
-- **终态回写（事件）**：flow-server `InstanceServiceImpl.finish()` 在实例达终态时发出对外事件 `TicketFlowEventCode.FLOW_INSTANCE_FINISHED`（payload 仅 `instanceId` + `status`）；ticket `FlowInstanceFinishedHandler` 订阅（事件码 `FlowInstanceFinishedEventCode`，`getServerName()=flow-server`）后按 `flowInstanceId` 反查工单并回写状态。
+- **终态回写（事件）**：flow-server `InstanceServiceImpl.finish()` 在实例达终态时发出对外事件 `TicketFlowEventCode.FLOW_INSTANCE_FINISHED`（payload 仅 `instanceId` + `status`）；ticket `FlowInstanceFinishedHandler` 订阅（事件码 `FlowInstanceFinishedEventCode`，`getServerName()=flow-server`）后以 `WebOperator.SYS` 分发 `APPLY_FLOW_RESULT` 动作，由 `ApplyFlowResultProcessor` 按 `flowInstanceId` 反查工单并回写状态。
   - 事件路由按 `(source serverName, eventName)` 配对，与 flow 订阅 uc 事件的 `UcEventCode` 同构。
   - **LOCAL 模式无 MQ，跨服务事件不跨 JVM**：仅作占位，真正投递需 `event-supplier=ROCKETMQ`（flow README 已说明）。为本地可验证，ticket 额外提供 `/sync-flow-status` 手动回写。
 
@@ -231,9 +259,9 @@ SLA 配置资源（前缀 `/ticket/sla-config`）：`/page` `/list` `/detail` `/
 | 派到工作组待认领 | `handleWorkGroupId`，`assigneeId` 为空 | `PENDING` |
 | 派到工作组且指定人 | `handleWorkGroupId` + `assigneeId` | `PROCESSING` |
 
-- `claim`：调用 `WorkGroupApi.memberUserIds` 校验当前用户属于**启用状态**工作组 → 回填处理人，`PENDING → PROCESSING`；flow 不可用 / 组不存在 / 已禁用 / 非成员一律拒绝，不降级放行。
-- `assign`：可指定人 / 工作组 / 两者；仅派到工作组时用 `LambdaUpdateWrapper` 显式清空处理人并置 `PENDING`。
-- `autoAssign`：按策略从启用工作组中选人并直接置 `PROCESSING`。当前支持 `LEAST_LOAD`（统计组内成员 `PENDING/PROCESSING/APPROVING` 工单数，最少者胜出；并列按组成员顺序）。仅处理未指派处理人的非终态工单，已有处理人请用 `assign` 转派；实现上有 Redis 锁 + `assignee_id is null` 条件更新，避免并发重复分派。
+- `CLAIM`（`ClaimTicketProcessor`）：调用 `WorkGroupApi.memberUserIds` 校验当前用户属于**启用状态**工作组 → 回填处理人，`PENDING → PROCESSING`；flow 不可用 / 组不存在 / 已禁用 / 非成员一律拒绝，不降级放行。
+- `ASSIGN`（`AssignTicketProcessor`）：可指定人 / 工作组 / 两者；仅派到工作组时用 `LambdaUpdateWrapper` 显式清空处理人并置 `PENDING`。
+- `AUTO_ASSIGN`（`AutoAssignTicketProcessor`）：按策略从启用工作组中选人并直接置 `PROCESSING`。当前支持 `LEAST_LOAD`（统计组内成员 `PENDING/PROCESSING/APPROVING` 工单数，最少者胜出；并列按组成员顺序）。仅处理未指派处理人的非终态工单，已有处理人请用 `ASSIGN` 转派；Redis 锁在 processor 外层，选人与 `assignee_id is null` 条件更新复用 `AbstractTicketProcessor#doAutoAssign`（建单时按类型自动分派共用）。
 - 新建工单时若传了 `handleWorkGroupId` 且未传 `assigneeId`，不再默认当前登录人为处理人，保持待认领/可自动分派。
 - 提交审批沿用 `PROCESSING → APPROVING`，工作组不进入审批链（flow 组织/角色候选组未开放）。
 
@@ -248,7 +276,7 @@ SLA 配置资源（前缀 `/ticket/sla-config`）：`/page` `/list` `/detail` `/
 - ticket 域不再有 `/ticket-group` 路由与 `api/ticket/group.ts`。
 
 ### 8.5 SQL
-- `ticket.sql` 维护 `ticket` / `ticket_sla` / `ticket_type` / `ticket_sla_config` 四张表，工单有 `idx_tenant_type` / `idx_tenant_work_group` / `idx_tenant_biz`（`tenant_id, biz_type, biz_no`，用于按来源业务反查工单），SLA 档案有唯一键 `uk_tenant_ticket` 与 `idx_tenant_level_deadline`（`tenant_id, level, resolve_deadline`，供扫描任务筛选）；工作组两张表在 flow 的 `flow.sql` 中维护。
+- `ticket.sql` 维护 `ticket` / `ticket_sla` / `ticket_type` / `ticket_sla_config` / `ticket_communication` 五张表（另有 `ticket_category` 基础表），工单有 `idx_tenant_type` / `idx_tenant_work_group` / `idx_tenant_biz`（`tenant_id, biz_type, biz_no`，用于按来源业务反查工单），SLA 档案有唯一键 `uk_tenant_ticket` 与 `idx_tenant_level_deadline`（`tenant_id, level, resolve_deadline`，供扫描任务筛选），沟通记录有 `idx_tenant_ticket`（`tenant_id, ticket_id`，供详情页按工单取记录）；工作组两张表在 flow 的 `flow.sql` 中维护。
 
 ## 9. 本地验证
 
@@ -271,15 +299,13 @@ cd io-zz-be && ./run-modules.sh ticket
 - `APPROVING` 与人工挂起通过 `TicketSla.pausedAt` 非空标记暂停计时，恢复时顺延未完成的截止时间并累加 `pausedMillis`，不改 `Status` 状态机。
 
 ### 10.2 链路
-1. `TicketSlaService.init` 在 `upsert` 创建分支构造档案（工单入库后回填 `ticketId` 并落库）；`onRespond/onPause/onResume/onResolve` 挂在 `claim`/`assign`/`submitApproval`/`cancelApproval`/`applyFlowResult` 及状态型 `upsert` 上，统一经 `slaAction` 落库。
-2. `TicketSlaJob`（`@JobWatcher`，60 秒，Redis 分布式锁）逐租户两段扫描：先按 `ticket_sla` 的等级/截止时间筛候选（`limit` 500，按 `resolve_deadline` 升序），再按 id 批量取 `ticket` 剔除终态，等价 join 且无需自定义 SQL；`evaluate` 只在等级变化时更新 `ticket_sla.level` 并发 `TICKET_SLA_LEVEL_CHANGED`。
-3. `TicketSlaHandler` 按等级发 `McsMsgApi`：WARN 通知处理人；URGENT/BREACH 额外通过 `WorkGroupApi.memberUserIds` 通知工作组全员。
-4. `SimpleStatHelper` 复用 `/ticket/ticket/stat` 做 SLA 达标统计；前端列表/详情展示等级与截止时间，`/ticket/sla-config` 维护配置。
+1. `TicketSlaService.init` 在 `UPSERT` 创建分支构造档案（回填 `ticketId` 后经 `upsert` 落库）；`TicketSlaService.Action.RESPOND/PAUSE/RESUME/RESOLVE` 挂在 `CLAIM`/`ASSIGN`/`SUBMIT_APPROVAL`/`CANCEL_APPROVAL`/`APPLY_FLOW_RESULT` 及状态型 `UPSERT` 上，统一由 `AbstractTicketProcessor#slaAction` 组装 `UpsertReq` 调 `TicketSlaService#upsert`——计时动作在写库前执行并一次落库。SLA 表所有写入（建单建档、状态流转、`TicketSlaJob` 等级回写）都走 `upsert`，不再有 `saveSla/updateSla` 或 job 直写 mapper。
+2. `TicketSlaJob`（`@JobWatcher`，60 秒，Redis 分布式锁）逐租户两段扫描：先按 `ticket_sla` 的等级/截止时间筛候选（`limit` 500，按 `resolve_deadline` 升序），再按 id 批量取 `ticket` 剔除终态，等价 join 且无需自定义 SQL；`evaluate` 只在等级变化时更新 `ticket_sla.level`，等级相同不重复回写（幂等）。不发送等级变更事件，也不触发通知。
+3. 列表/详情直接展示 SLA 等级与截止时间，达标判定由扫描任务写回 `ticket_sla.level`，`/ticket/sla-config` 维护配置；不再提供聚合统计端点。
 
 ### 10.3 关键文件
 - 配置：`entity/TicketSlaConfig`、`dao/TicketSlaConfigMapper`、`service/TicketSlaConfigService`、`controller/TicketSlaConfigController`。
 - 档案：`entity/TicketSla`（一对一）、`dao/TicketSlaMapper`。
 - 计时：`service/TicketSlaService`、`service/impl/TicketSlaServiceImpl`。
 - 扫描：`job/TicketSlaJob`（`IoTicketApplication` 已加 `@EnableScheduling`）。
-- 事件：`event/inner/TicketSlaEventCode`、`event/inner/handler/TicketSlaHandler`。
-- 跨服务：ticket `pom.xml` 依赖 `zz-flow-api`（WorkGroupApi）与 `zz-infra-api`（McsMsgApi）。
+- 跨服务：ticket `pom.xml` 依赖 `zz-flow-api`（WorkGroupApi，用于认领/分派/自动分派的组成员校验）；SLA 等级变更不通知、不依赖消息中心。

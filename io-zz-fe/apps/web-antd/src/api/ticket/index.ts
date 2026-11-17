@@ -9,3 +9,6 @@ export * from './type';
 
 // SLA 时限配置模块（对接 ticket-server /ticket/sla-config/**）
 export * from './sla-config';
+
+// 工单沟通记录模块（对接 ticket-server /ticket/communication/**）
+export * from './communication';

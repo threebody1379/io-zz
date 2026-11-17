@@ -8,7 +8,6 @@ import io.zz.infra.xxx.entity.XxxItem;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.req.IPageReq;
 import io.zz.support.dao.support.mysql.QueryWrapperHelper;
-import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import io.zz.support.dao.support.utils.BitMask;
 import io.zz.support.dao.support.wrapper.CriteriaField;
 import io.zz.support.dao.support.wrapper.Operator;
@@ -16,7 +15,6 @@ import lombok.*;
 import lombok.experimental.SuperBuilder;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -27,11 +25,6 @@ public interface XxxService {
     IPage<XxxDTO> page(PageReq pageReq);
 
     List<XxxDTO> list(ListReq listReq);
-
-    /**
-     * 聚合统计：条件与列表一致，另带 SimpleStatHelper.StatReq 描述统计项/分组
-     */
-    List<Map<String, Object>> stat(StatReq statReq);
 
     UpsertDTO upsert(UpsertReq upsertReq);
 
@@ -68,15 +61,6 @@ public interface XxxService {
         Integer pageSize;
         @CriteriaField(ignore = true)
         List<String> sort;
-    }
-
-    /**
-     * 统计条件继承 ListReq（统计条件与列表条件一致），只多一个统计描述
-     */
-    @Data
-    class StatReq extends ListReq {
-        @CriteriaField(ignore = true)
-        SimpleStatHelper.StatReq stat;
     }
 
     @Data

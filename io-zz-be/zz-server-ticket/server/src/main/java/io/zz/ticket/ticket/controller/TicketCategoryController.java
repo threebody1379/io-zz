@@ -80,11 +80,6 @@ public class TicketCategoryController {
         return ticketCategoryService.tree(req);
     }
 
-    @PostMapping("/stat")
-    public List<Map<String, Object>> stat(@RequestBody TicketCategoryService.StatReq req) {
-        return ticketCategoryService.stat(req);
-    }
-
     @PostMapping("/upsert")
     public TicketCategoryService.UpsertDTO upsert(
             @RequestBody @Validated UpsertReq req, WebOperator operator) {

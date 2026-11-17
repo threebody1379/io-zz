@@ -1,13 +1,14 @@
 package io.zz.ticket.ticket.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import io.zz.flow.api.FlowInstanceApi;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
-import io.zz.flow.api.FlowInstanceApi;
 import io.zz.support.common.web.WebOption;
 import io.zz.ticket.ticket.entity.Ticket;
 import io.zz.ticket.ticket.entity.TicketSla;
+import io.zz.ticket.ticket.processor.TicketProcessor;
 import io.zz.ticket.ticket.service.TicketService;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -18,10 +19,15 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+/**
+ * 工单接口：查询直连 Service，写操作统一转 {@link TicketService.ProcessReq} 按 Action 分发，
+ * 再从 ProcessResult 取回该端点的返回模型。HTTP 请求体与返回结构保持不变。
+ */
 @RestController
 @RequestMapping("/ticket")
 @RequiredArgsConstructor
@@ -65,16 +71,64 @@ public class TicketController {
 
     @PostMapping("/upsert")
     public TicketService.UpsertDTO upsert(@RequestBody @Validated UpsertReq req, WebOperator operator) {
-        return ticketService.upsert(req.toReq(operator));
+        return ticketService.process(req.toProcessReq(operator)).data(TicketService.UpsertDTO.class);
     }
 
-    @PostMapping("/stat")
-    public List<Map<String, Object>> stat(@RequestBody TicketService.StatReq req) {
-        return ticketService.stat(req);
+    @PostMapping("/submit-approval")
+    public TicketService.ApprovalDTO submitApproval(@RequestBody @Validated SubmitApprovalReq req,
+                                                    WebOperator operator) {
+        return ticketService.process(req.toProcessReq(operator)).data(TicketService.ApprovalDTO.class);
+    }
+
+    @PostMapping("/cancel-approval")
+    public TicketService.UpsertDTO cancelApproval(@RequestBody @Validated IdReq req, WebOperator operator) {
+        return ticketService.process(req.toProcessReq(TicketProcessor.Action.CANCEL_APPROVAL, operator))
+                .data(TicketService.UpsertDTO.class);
+    }
+
+    @PostMapping("/flow-progress")
+    public FlowInstanceApi.InstanceResult flowProgress(@RequestBody @Validated IdReq req) {
+        return ticketService.flowProgress(req.getId());
+    }
+
+    @PostMapping("/sync-flow-status")
+    public TicketService.UpsertDTO syncFlowStatus(@RequestBody @Validated IdReq req, WebOperator operator) {
+        return ticketService.process(req.toProcessReq(TicketProcessor.Action.SYNC_FLOW_STATUS, operator))
+                .data(TicketService.UpsertDTO.class);
+    }
+
+    @PostMapping("/claim")
+    public TicketService.UpsertDTO claim(@RequestBody @Validated IdReq req, WebOperator operator) {
+        return ticketService.process(req.toProcessReq(TicketProcessor.Action.CLAIM, operator))
+                .data(TicketService.UpsertDTO.class);
+    }
+
+    @PostMapping("/assign")
+    public TicketService.UpsertDTO assign(@RequestBody @Validated AssignReq req, WebOperator operator) {
+        return ticketService.process(req.toProcessReq(operator)).data(TicketService.UpsertDTO.class);
+    }
+
+    /** 自动分派：从工作组中按策略选择处理人 */
+    @PostMapping("/auto-assign")
+    public TicketService.UpsertDTO autoAssign(@RequestBody @Validated AutoAssignReq req, WebOperator operator) {
+        return ticketService.process(req.toProcessReq(operator)).data(TicketService.UpsertDTO.class);
+    }
+
+    @Data
+    static class IdReq {
+        Long id;
+
+        public TicketService.ProcessReq toProcessReq(TicketProcessor.Action action, WebOperator operator) {
+            return TicketService.ProcessReq.builder()
+                    .action(action)
+                    .id(id)
+                    .operator(operator)
+                    .build();
+        }
     }
 
     /**
-     * HTTP 层请求体：字段命名对前端友好，toReq() 转成 Service 领域模型。
+     * HTTP 层请求体：字段命名对前端友好，toProcessReq() 转成动作请求，业务参数由 processor 自行解析。
      */
     @Data
     static class UpsertReq {
@@ -97,73 +151,35 @@ public class TicketController {
         Set<Ticket.Feature> enabledFeatures;
         Set<Ticket.Feature> disabledFeatures;
 
-        public TicketService.UpsertReq toReq(WebOperator operator) {
-            return TicketService.UpsertReq.builder()
-                    .ticket(Ticket.builder()
-                            .id(id)
-                            .code(code)
-                            .title(title)
-                            .content(content)
-                            .bizType(bizType)
-                            .bizNo(bizNo)
-                            .typeId(typeId)
-                            .categoryId(categoryId)
-                            .priority(priority)
-                            .status(status)
-                            .assigneeId(assigneeId)
-                            .assigneeName(assigneeName)
-                            .handleWorkGroupId(handleWorkGroupId)
-                            .handleWorkGroupName(handleWorkGroupName)
-                            .contact(contact)
-                            .phone(phone)
-                            .build())
-                    .enableFeatures(enabledFeatures)
-                    .disableFeatures(disabledFeatures)
-                    .scene("更新工单")
+        public TicketService.ProcessReq toProcessReq(WebOperator operator) {
+            Map<String, Object> params = new HashMap<>();
+            params.put("ticket", Ticket.builder()
+                    .id(id)
+                    .code(code)
+                    .title(title)
+                    .content(content)
+                    .bizType(bizType)
+                    .bizNo(bizNo)
+                    .typeId(typeId)
+                    .categoryId(categoryId)
+                    .priority(priority)
+                    .status(status)
+                    .assigneeId(assigneeId)
+                    .assigneeName(assigneeName)
+                    .handleWorkGroupId(handleWorkGroupId)
+                    .handleWorkGroupName(handleWorkGroupName)
+                    .contact(contact)
+                    .phone(phone)
+                    .build());
+            params.put("enableFeatures", enabledFeatures);
+            params.put("disableFeatures", disabledFeatures);
+            params.put("scene", "更新工单");
+            return TicketService.ProcessReq.builder()
+                    .action(TicketProcessor.Action.UPSERT)
+                    .params(params)
                     .operator(operator)
                     .build();
         }
-    }
-
-    @PostMapping("/submit-approval")
-    public TicketService.ApprovalDTO submitApproval(@RequestBody @Validated SubmitApprovalReq req, WebOperator operator) {
-        return ticketService.submitApproval(req.toReq(operator));
-    }
-
-    @PostMapping("/cancel-approval")
-    public TicketService.UpsertDTO cancelApproval(@RequestBody @Validated IdReq req, WebOperator operator) {
-        return ticketService.cancelApproval(req.getId(), operator);
-    }
-
-    @PostMapping("/flow-progress")
-    public FlowInstanceApi.InstanceResult flowProgress(@RequestBody @Validated IdReq req) {
-        return ticketService.flowProgress(req.getId());
-    }
-
-    @PostMapping("/sync-flow-status")
-    public TicketService.UpsertDTO syncFlowStatus(@RequestBody @Validated IdReq req, WebOperator operator) {
-        return ticketService.syncFlowStatus(req.getId());
-    }
-
-    @PostMapping("/claim")
-    public TicketService.UpsertDTO claim(@RequestBody @Validated IdReq req, WebOperator operator) {
-        return ticketService.claim(req.getId(), operator);
-    }
-
-    @PostMapping("/assign")
-    public TicketService.UpsertDTO assign(@RequestBody @Validated AssignReq req, WebOperator operator) {
-        return ticketService.assign(req.toReq(operator));
-    }
-
-    /** 自动分派：从工作组中按策略选择处理人 */
-    @PostMapping("/auto-assign")
-    public TicketService.UpsertDTO autoAssign(@RequestBody @Validated AutoAssignReq req, WebOperator operator) {
-        return ticketService.autoAssign(req.toReq(operator));
-    }
-
-    @Data
-    static class IdReq {
-        Long id;
     }
 
     @Data
@@ -174,13 +190,16 @@ public class TicketController {
         Long handleWorkGroupId;
         String handleWorkGroupName;
 
-        public TicketService.AssignReq toReq(WebOperator operator) {
-            return TicketService.AssignReq.builder()
+        public TicketService.ProcessReq toProcessReq(WebOperator operator) {
+            Map<String, Object> params = new HashMap<>();
+            params.put("assigneeId", assigneeId);
+            params.put("assigneeName", assigneeName);
+            params.put("handleWorkGroupId", handleWorkGroupId);
+            params.put("handleWorkGroupName", handleWorkGroupName);
+            return TicketService.ProcessReq.builder()
+                    .action(TicketProcessor.Action.ASSIGN)
                     .id(id)
-                    .assigneeId(assigneeId)
-                    .assigneeName(assigneeName)
-                    .handleWorkGroupId(handleWorkGroupId)
-                    .handleWorkGroupName(handleWorkGroupName)
+                    .params(params)
                     .operator(operator)
                     .build();
         }
@@ -193,12 +212,15 @@ public class TicketController {
         String handleWorkGroupName;
         TicketService.AutoAssignStrategy strategy;
 
-        public TicketService.AutoAssignReq toReq(WebOperator operator) {
-            return TicketService.AutoAssignReq.builder()
+        public TicketService.ProcessReq toProcessReq(WebOperator operator) {
+            Map<String, Object> params = new HashMap<>();
+            params.put("handleWorkGroupId", handleWorkGroupId);
+            params.put("handleWorkGroupName", handleWorkGroupName);
+            params.put("strategy", strategy);
+            return TicketService.ProcessReq.builder()
+                    .action(TicketProcessor.Action.AUTO_ASSIGN)
                     .id(id)
-                    .handleWorkGroupId(handleWorkGroupId)
-                    .handleWorkGroupName(handleWorkGroupName)
-                    .strategy(strategy)
+                    .params(params)
                     .operator(operator)
                     .build();
         }
@@ -210,11 +232,14 @@ public class TicketController {
         Long templateId;
         Map<String, Object> formData;
 
-        public TicketService.SubmitApprovalReq toReq(WebOperator operator) {
-            return TicketService.SubmitApprovalReq.builder()
+        public TicketService.ProcessReq toProcessReq(WebOperator operator) {
+            Map<String, Object> params = new HashMap<>();
+            params.put("templateId", templateId);
+            params.put("formData", formData);
+            return TicketService.ProcessReq.builder()
+                    .action(TicketProcessor.Action.SUBMIT_APPROVAL)
                     .id(id)
-                    .templateId(templateId)
-                    .formData(formData)
+                    .params(params)
                     .operator(operator)
                     .build();
         }

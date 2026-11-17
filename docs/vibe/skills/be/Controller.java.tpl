@@ -60,11 +60,6 @@ public class XxxController {
         return xxxService.upsert(req.toReq(operator));
     }
 
-    @PostMapping("/stat")
-    public List<Map<String, Object>> stat(@RequestBody XxxService.StatReq req) {
-        return xxxService.stat(req);
-    }
-
     /**
      * HTTP 层请求体：字段命名对前端友好，toReq() 转成 Service 领域模型。
      */

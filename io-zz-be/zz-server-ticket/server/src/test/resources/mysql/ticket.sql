@@ -187,3 +187,29 @@ INSERT INTO `ticket_sla_config` (`category_id`, `priority`, `response_minutes`, 
 (NULL, 'NORMAL', 240, 1440, 70, 90, 'ENABLE', 0),
 (NULL, 'LOW', 480, 4320, 70, 90, 'ENABLE', 0);
 
+-- ----------------------------------------------------------------------------
+-- 4. 工单沟通记录（与 ticket 一对多；记录处理过程中客服与客户的沟通往来）
+--    type: PHONE/WECHAT/EMAIL/SMS/IN_PERSON/OTHER；direction: IN 客户发起 / OUT 客服发起
+--    communicate_time 为沟通发生时间；空表示录入即沟通，查询时可按工单倒序展示
+-- ----------------------------------------------------------------------------
+CREATE TABLE `ticket_communication` (
+    `id`                BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
+    `ticket_id`         BIGINT       NOT NULL COMMENT '工单ID（ticket.id）',
+    `type`              VARCHAR(32)  NOT NULL DEFAULT 'OTHER' COMMENT '沟通方式：PHONE/WECHAT/EMAIL/SMS/IN_PERSON/OTHER',
+    `direction`         VARCHAR(16)  NOT NULL DEFAULT 'OUT' COMMENT '沟通方向：IN 客户发起 / OUT 客服发起',
+    `content`           VARCHAR(2000) NOT NULL COMMENT '沟通内容',
+    `contact`           VARCHAR(128) DEFAULT NULL COMMENT '沟通对象（对方联系人）',
+    `communicate_time`  DATETIME     DEFAULT NULL COMMENT '沟通发生时间；空表示取创建时间',
+    `feature`           BIGINT       NOT NULL DEFAULT '0' COMMENT '特性位（BitMask）',
+    `ext`               JSON         DEFAULT NULL COMMENT '扩展字段（JSON）',
+    `tenant_id`         BIGINT       NOT NULL DEFAULT '0' COMMENT '租户ID（多租户隔离）',
+    `creator_id`        BIGINT       DEFAULT NULL COMMENT '创建人ID（录入人）',
+    `creator`           VARCHAR(128) DEFAULT NULL COMMENT '创建人（录入人）',
+    `create_time`       DATETIME     DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间（录入时间）',
+    `modifier_id`       BIGINT       DEFAULT NULL COMMENT '修改人ID',
+    `modifier`          VARCHAR(128) DEFAULT NULL COMMENT '修改人',
+    `modify_time`       DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '修改时间',
+    PRIMARY KEY (`id`),
+    KEY `idx_tenant_ticket` (`tenant_id`, `ticket_id`)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT = '工单沟通记录';
+

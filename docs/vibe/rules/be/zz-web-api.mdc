@@ -41,18 +41,13 @@ public class XxxController {
     public XxxService.UpsertDTO upsert(@RequestBody @Validated UpsertReq req, WebOperator operator) {
         return xxxService.upsert(req.toReq(operator));
     }
-
-    @PostMapping("/stat")
-    public List<Map<String, Object>> stat(@RequestBody XxxService.StatReq req) {
-        return xxxService.stat(req);
-    }
 }
 ```
 
 约定：
 
 1. **只用 POST + `@RequestBody`**（统一、可加密、便于网关处理），不做 RESTful 路径参数。
-2. 方法名固定：`page` / `list` / `upsert` / `stat` / `web-options` / `detail` / `delete`。
+2. 方法名固定：`page` / `list` / `upsert` / `web-options` / `detail` / `delete`。统计接口 `stat` **默认不生成**，仅当模块明确需要聚合统计时才按需添加（见「统计接口（按需）」）。
 3. 分页与列表直接复用 Service 的 `PageReq`/`ListReq` 作为入参；**只有写操作**才在 Controller 内定义 `XxxReq`。
 4. Controller 内请求类写成 `static class`（包级私有），并配 `toReq()` 转到 Service 模型。
 5. 校验：请求体用 `@Validated` + jakarta 注解，业务规则校验放 Service 用 `Zssert`；`WebOperator` 不进请求体，由框架 `WebOperatorResolver` 注入方法参数。
@@ -99,9 +94,9 @@ static class UpsertReq {
 
 **每个写接口方法都必须声明 `WebOperator operator` 入参**（如 `upsert(@RequestBody @Validated UpsertReq req, WebOperator operator)`）：它由 `WebOperatorResolver` 从登录上下文自动注入（网关/请求头里的用户信息），**不要放进 HTTP 请求体**，也不需要 `@NotNull`；未登录时为 `WebOperator.EMPTY`（四件套为 null），需要"必须登录"的场景在 Service 里用 `Zssert` 校验。Service 层不自己构造 operator（除非是系统任务，用 `WebOperator.SYS`）。
 
-## 统计接口
+## 统计接口（按需，默认不生成）
 
-聚合统计统一提供 `/xxx/stat`，入参直接复用 Service 的 `StatReq`（继承 `ListReq`，另含 `SimpleStatHelper.StatReq stat`），返回 `List<Map<String, Object>>`：
+**统计接口默认不生成**：新模块脚手架一律不带 `/xxx/stat`。只有当模块明确需要聚合统计时才按需添加，此时统一提供 `/xxx/stat`，入参直接复用 Service 的 `StatReq`（继承 `ListReq`，另含 `SimpleStatHelper.StatReq stat`），返回 `List<Map<String, Object>>`：
 
 ```java
 @PostMapping("/stat")
@@ -112,7 +107,7 @@ public List<Map<String, Object>> stat(@RequestBody XxxService.StatReq req) {
 
 - 方法名就叫 `stat`，**不要**复写成 `upsert`/`list` 之类（URL 与方法名必须一一对应，避免排查困难）。
 - 统计是**只读**接口：**不要**声明 `WebOperator operator` 入参（用不到操作人，也不落库）。
-- 统计项/分组字段的写法见 `docs/vibe/rules/be/zz-persistence/RULE.mdc` 的「统计查询」。
+- 统计项/分组字段的写法见 `docs/vibe/rules/be/zz-persistence.mdc` 的「统计查询」。
 
 ## 下拉选项接口
 
@@ -166,4 +161,4 @@ Authorization: Raw {}
 }
 ```
 
-至少覆盖：分页、列表、详情、统计、新增、更新。改接口必须同步更新脚本。
+至少覆盖：分页、列表、详情、新增、更新。若模块按需加了 `/stat`，再补统计用例。改接口必须同步更新脚本。

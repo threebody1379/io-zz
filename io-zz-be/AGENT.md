@@ -41,14 +41,14 @@
 1. **`docs/vibe/skills/be` 是唯一范式**：新增模块前先读 `docs/vibe/skills/be/*.tpl` 全部模板与 `docs/vibe/rules/be/*.mdc` 对应主题规则，再动手（规范正文已沉淀在模板与规则中，不依赖任何示例包）。
 2. **分层不可越级**：`controller → service(接口+impl) → mapper → entity`。Controller 不注入 Mapper、不写 SQL；Service 不出现 `HttpServletRequest`/`@RequestParam`。
 3. **构造器注入**：一律 `@RequiredArgsConstructor` + `private final`，禁止字段 `@Autowired`。
-4. **全部接口用 POST + `@RequestBody`**：路径 `@RequestMapping("/xxx")`，方法 `@PostMapping("/page|list|detail|upsert|stat|web-options")`；`detail` 复用 `ListReq`（id 必填）按 id 查单条，查不到抛 `ResultCode.ENTITY_NOT_FOUND`。
+4. **全部接口用 POST + `@RequestBody`**：路径 `@RequestMapping("/xxx")`，方法 `@PostMapping("/page|list|detail|upsert|web-options")`；`detail` 复用 `ListReq`（id 必填）按 id 查单条，查不到抛 `ResultCode.ENTITY_NOT_FOUND`。统计接口 `stat` **默认不生成**，仅模块明确需要聚合统计时按需添加。
 5. **请求/返回模型定义在 Service 接口内**：`ListReq` / `PageReq` / `UpsertReq` / `UpsertDTO` / `XxxDTO` 都是 `XxxService` 的静态内部类；Controller 只定义自己的 `XxxReq` 并 `toReq()` 转换。
 6. **写操作必须带操作人**：Controller 写接口方法入参声明 `WebOperator operator`，由 `WebOperatorResolver` 从登录上下文自动注入（未登录为 `WebOperator.EMPTY`），**不放进 HTTP 请求体**；落库时填 `creator/creatorId/modifier/modifierId`。
 7. **查询必须防全表扫描**：`list` 一律带 `limit`（默认 200），关联数据 `limit 10000`。
 8. **更新前判空**：`updateById` 前用 `MybatisPlusHelper.nonNullContent(entity, "id")`，避免除 id 外全 null 导致 SQL 异常。
 9. **变更必须发事件**：数据发生实际变化时发 `XxxUpserted` 事件，payload 带 `newValue` / `oldValue`。
 10. **校验用 `Zssert`**：不用 `assert`、不手写 `throw new RuntimeException`、不返回错误码。
-11. **统计接口统一走 `SimpleStatHelper`**：`POST /xxx/stat`，Service 定义 `StatReq extends ListReq`（只多一个 `@CriteriaField(ignore = true) SimpleStatHelper.StatReq stat`），ServiceImpl 一行 `SimpleStatHelper.stat(Xxx.class, baseMapper, req.toQueryWrapper(), req.getStat())`，返回 `List<Map<String, Object>>`；**不手写聚合 SQL、不发事件、不带操作人**。
+11. **统计接口按需生成，默认不加；需要时统一走 `SimpleStatHelper`**：新模块脚手架默认不含 `stat`；确需聚合统计时才添加 `POST /xxx/stat`，Service 定义 `StatReq extends ListReq`（只多一个 `@CriteriaField(ignore = true) SimpleStatHelper.StatReq stat`），ServiceImpl 一行 `SimpleStatHelper.stat(Xxx.class, baseMapper, req.toQueryWrapper(), req.getStat())`，返回 `List<Map<String, Object>>`；**不手写聚合 SQL、不发事件、不带操作人**。
 12. **SQL 变更必须打印 `ALTER TABLE` 迁移 DDL**：任何涉及表结构的变更（增删列 / 索引 / 约束 / 改类型等），改完建表脚本（`*.sql`）后，**必须同时把对应的 `ALTER TABLE` 迁移语句打印出来**，供存量库升级使用；不能只改建表脚本就完事。建表脚本仅用于全新环境初始化，存量环境靠 `ALTER` 迁移。若涉及存量数据搬运（如字段从主表挪到 JSON），迁移前先 `UPDATE` 回填再 `ALTER` 删列。
 13. **业务异常尽量用 `BusinessException` + `ResultCode.toException`**：尽量不直接 `new RuntimeException` / `new IllegalStateException` / `new IllegalArgumentException` 等原生异常向外抛，优先用 `ResultCode.X.toException("自定义消息"[, Throwable])` 抛出，让异常码与全局异常处理、前端提示对齐。`ResultCode` 语义不够时优先复用相近已有码（外部调用失败用 `NETWORK_FAILURE`、实体缺失用 `ENTITY_NOT_FOUND`、参数错误用 `INVALID_PARAMS`），尽量不要为图省事 new 字符串异常或套壳原生异常。
 14. **一个 service 包只保留一个 `BeanConverter`**：同一 service 包（如 `io.zz.ticket.ticket.service`）下所有 Entity → DTO 映射都写进唯一的 `BeanConverter`，不要按实体拆成多个 `XxxBeanConverter`；新增子域时直接往该文件加方法（每个方法带 `@BeanMapping(builder = @Builder(disableBuilder = true))`），ServiceImpl 统一注入 `BeanConverter`。

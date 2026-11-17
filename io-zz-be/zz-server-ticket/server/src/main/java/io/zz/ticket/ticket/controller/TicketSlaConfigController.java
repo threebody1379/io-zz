@@ -17,7 +17,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * SLA 时限配置管理端接口：按分类 + 优先级配置响应/解决时限与预警阈值。
@@ -47,11 +46,6 @@ public class TicketSlaConfigController {
     @PostMapping("/upsert")
     public TicketSlaConfigService.UpsertDTO upsert(@RequestBody @Validated UpsertReq req, WebOperator operator) {
         return ticketSlaConfigService.upsert(req.toReq(operator));
-    }
-
-    @PostMapping("/stat")
-    public List<Map<String, Object>> stat(@RequestBody TicketSlaConfigService.StatReq req) {
-        return ticketSlaConfigService.stat(req);
     }
 
     @Data

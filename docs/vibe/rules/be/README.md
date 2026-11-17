@@ -34,7 +34,7 @@
 
 | `AGENT.md` 章节 | 内容 | 对应规则 |
 | --- | --- | --- |
-| §2 铁律 1–13 | 模板优先、分层不越级、构造器注入、POST + body、请求模型内部类、`WebOperator`、limit 防全表、`nonNullContent`、变更发事件、`Zssert`、`SimpleStatHelper`、`ALTER TABLE` 迁移、`BusinessException` | 分散在 `zz-architecture` / `zz-persistence` / `zz-service-event` / `zz-web-api` |
+| §2 铁律 1–13 | 模板优先、分层不越级、构造器注入、POST + body、请求模型内部类、`WebOperator`、limit 防全表、`nonNullContent`、变更发事件、`Zssert`、统计按需（默认不生成，需要时走 `SimpleStatHelper`）、`ALTER TABLE` 迁移、`BusinessException` | 分散在 `zz-architecture` / `zz-persistence` / `zz-service-event` / `zz-web-api` |
 | §3 索引表 | 主题 → 规则文件 → 触发场景 | 除 `zz-core` 外的全部规则 |
 | §4 `@EncryptField` | 加密由拦截器统一处理、确定性加密、密文长度、密钥配置 | `zz-persistence` |
 | §5 本地验证 | 依赖环境、`mvn -o -q -pl zz-server-infra/server -am compile`、`.http` 自测 | `zz-web-api` / `zz-new-module` |

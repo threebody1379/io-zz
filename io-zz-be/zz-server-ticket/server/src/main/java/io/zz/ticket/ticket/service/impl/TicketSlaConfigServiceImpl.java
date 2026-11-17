@@ -8,13 +8,9 @@ import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.dao.support.converter.PageConverter;
 import io.zz.support.dao.support.mysql.MybatisPlusHelper;
-import io.zz.support.dao.support.mysql.SimpleStatHelper;
-import io.zz.support.event.producer.EventProducer;
 import io.zz.ticket.ticket.dao.TicketSlaConfigMapper;
 import io.zz.ticket.ticket.entity.Ticket;
 import io.zz.ticket.ticket.entity.TicketSlaConfig;
-import io.zz.ticket.ticket.event.inner.TicketSlaEventCode;
-import io.zz.ticket.ticket.event.inner.payload.TicketSlaConfigUpsertedPayload;
 import io.zz.ticket.ticket.service.BeanConverter;
 import io.zz.ticket.ticket.service.TicketCategoryService;
 import io.zz.ticket.ticket.service.TicketSlaConfigService;
@@ -26,7 +22,6 @@ import org.springframework.util.CollectionUtils;
 
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 
 @Slf4j
@@ -37,7 +32,6 @@ public class TicketSlaConfigServiceImpl extends ServiceImpl<TicketSlaConfigMappe
 
     private final BeanConverter beanConverter;
     private final TicketCategoryService ticketCategoryService;
-    private final EventProducer eventProducer;
 
     @Override
     public IPage<TicketSlaConfigDTO> page(PageReq req) {
@@ -61,11 +55,6 @@ public class TicketSlaConfigServiceImpl extends ServiceImpl<TicketSlaConfigMappe
         Zssert.checkNonNull(id, ResultCode.INVALID_PARAMS, "ID不能为空");
         return list(ListReq.builder().id(id).build()).stream().findFirst()
                 .orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);
-    }
-
-    @Override
-    public List<Map<String, Object>> stat(StatReq req) {
-        return SimpleStatHelper.stat(TicketSlaConfig.class, baseMapper, req.toQueryWrapper(), req.getStat());
     }
 
     @Override
@@ -118,7 +107,6 @@ public class TicketSlaConfigServiceImpl extends ServiceImpl<TicketSlaConfigMappe
             config.setStatus(EnableEnum.ENABLE);
         }
 
-        TicketSlaConfigDTO oldValue = config.getId() == null ? null : detail(config.getId());
         config.setModifier(req.getOperator().getOperatorName());
         config.setModifierId(req.getOperator().getOperatorId());
         if (config.getId() == null) {
@@ -132,11 +120,6 @@ public class TicketSlaConfigServiceImpl extends ServiceImpl<TicketSlaConfigMappe
         }
 
         TicketSlaConfigDTO newValue = detail(config.getId());
-        eventProducer.send(TicketSlaEventCode.TICKET_SLA_CONFIG_UPSERTED,
-                TicketSlaConfigUpsertedPayload.builder()
-                        .newValue(newValue)
-                        .oldValue(oldValue)
-                        .build());
         return UpsertDTO.builder().config(newValue).build();
     }
 }

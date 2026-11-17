@@ -16,7 +16,6 @@ import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.dao.support.converter.PageConverter;
 import io.zz.support.dao.support.mysql.MybatisPlusHelper;
-import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import io.zz.support.dao.support.utils.BitMask;
 import io.zz.support.event.producer.EventProducer;
 import lombok.RequiredArgsConstructor;
@@ -158,14 +157,6 @@ public class XxxServiceImpl extends ServiceImpl<XxxMapper, Xxx> implements XxxSe
 
         assemble(list, req);
         return list;
-    }
-
-    /**
-     * 聚合统计：只读，不发事件、不带操作人
-     */
-    @Override
-    public List<Map<String, Object>> stat(StatReq req) {
-        return SimpleStatHelper.stat(Xxx.class, baseMapper, req.toQueryWrapper(), req.getStat());
     }
 
     /**

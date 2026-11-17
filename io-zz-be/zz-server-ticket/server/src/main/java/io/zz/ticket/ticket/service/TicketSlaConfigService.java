@@ -7,7 +7,6 @@ import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.req.IPageReq;
 import io.zz.support.dao.support.mysql.QueryWrapperHelper;
-import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import io.zz.support.dao.support.wrapper.CriteriaField;
 import io.zz.support.dao.support.wrapper.Operator;
 import io.zz.ticket.ticket.entity.Ticket;
@@ -20,7 +19,6 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -33,8 +31,6 @@ public interface TicketSlaConfigService {
     List<TicketSlaConfigDTO> list(ListReq listReq);
 
     TicketSlaConfigDTO detail(Long id);
-
-    List<Map<String, Object>> stat(StatReq statReq);
 
     UpsertDTO upsert(UpsertReq upsertReq);
 
@@ -79,12 +75,6 @@ public interface TicketSlaConfigService {
 
         @CriteriaField(ignore = true)
         List<String> sort;
-    }
-
-    @Data
-    class StatReq extends ListReq {
-        @CriteriaField(ignore = true)
-        SimpleStatHelper.StatReq stat;
     }
 
     @Data

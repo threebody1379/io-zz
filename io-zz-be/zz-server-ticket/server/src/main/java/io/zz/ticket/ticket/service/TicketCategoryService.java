@@ -9,7 +9,6 @@ import io.zz.support.common.utils.TreeUtils;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.req.IPageReq;
 import io.zz.support.dao.support.mysql.QueryWrapperHelper;
-import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import io.zz.support.dao.support.wrapper.CriteriaField;
 import io.zz.support.dao.support.wrapper.Operator;
 import io.zz.ticket.ticket.entity.TicketCategory;
@@ -21,7 +20,6 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -35,9 +33,6 @@ public interface TicketCategoryService {
     IPage<TicketCategoryDTO> page(PageReq pageReq);
 
     List<TicketCategoryDTO> list(ListReq listReq);
-
-    /** 聚合统计：条件与列表一致，另带 SimpleStatHelper.StatReq 描述统计项/分组 */
-    List<Map<String, Object>> stat(StatReq statReq);
 
     /** 分类树：默认取全量节点；direction 非空时按 rootId 取祖先链或子孙树 */
     List<TicketCategoryTreeNodeDTO> tree(TreeReq treeReq);
@@ -96,13 +91,6 @@ public interface TicketCategoryService {
 
         @CriteriaField(ignore = true)
         TreeDirectionEnum direction;
-    }
-
-    /** 统计条件继承 ListReq（统计条件与列表条件一致），只多一个统计描述 */
-    @Data
-    class StatReq extends ListReq {
-        @CriteriaField(ignore = true)
-        SimpleStatHelper.StatReq stat;
     }
 
     @Data

@@ -63,11 +63,6 @@ public class TicketTypeController {
         return ticketTypeService.upsert(req.toReq(operator));
     }
 
-    @PostMapping("/stat")
-    public List<Map<String, Object>> stat(@RequestBody TicketTypeService.StatReq req) {
-        return ticketTypeService.stat(req);
-    }
-
     @Data
     static class UpsertReq {
         Long id;

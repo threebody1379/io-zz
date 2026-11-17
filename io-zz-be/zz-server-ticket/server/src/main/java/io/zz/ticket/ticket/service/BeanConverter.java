@@ -2,6 +2,7 @@ package io.zz.ticket.ticket.service;
 
 import io.zz.ticket.ticket.entity.Ticket;
 import io.zz.ticket.ticket.entity.TicketCategory;
+import io.zz.ticket.ticket.entity.TicketCommunication;
 import io.zz.ticket.ticket.entity.TicketSlaConfig;
 import io.zz.ticket.ticket.entity.TicketType;
 import org.mapstruct.BeanMapping;
@@ -32,4 +33,7 @@ public interface BeanConverter {
 
     @BeanMapping(builder = @Builder(disableBuilder = true))
     TicketTypeService.TicketTypeDTO fromType(TicketType type);
+
+    @BeanMapping(builder = @Builder(disableBuilder = true))
+    TicketCommunicationService.TicketCommunicationDTO fromCommunication(TicketCommunication communication);
 }

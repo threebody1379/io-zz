@@ -67,23 +67,6 @@ Authorization: Raw {}
   }
 }
 
-### 统计（按 status 分组统计 id 数量与 sValue 汇总）
-POST {{host}}/xxx/stat
-Accept: application/json
-Content-Type: application/json
-Authorization: Raw {}
-
-{
-  "stat": {
-    "items": [
-      {"statType": "COUNT", "field": "id", "distinct": true},
-      {"statType": "SUM", "field": "sValue", "alias": "total"}
-    ],
-    "groupByFields": ["status"],
-    "limit": 200
-  }
-}
-
 ### 下拉选项
 POST {{host}}/xxx/web-options
 Accept: application/json
