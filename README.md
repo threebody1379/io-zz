@@ -1,11 +1,12 @@
 # io-zz
 
-> **以 AI 智能体（Agent）为核心的企业级开源框架**：前后端分离 monorepo，内置 Agent 编排引擎、Tool / MCP / Skill 工具生态与 RAG 知识库；同时提供开箱即用的后台管理系统（用户权限、基础设施服务）。
+> **以 AI 智能体（Agent）为核心的企业级开源框架**：前后端分离 monorepo，内置 Agent 编排引擎、Tool / MCP / Skill 工具生态与 RAG 知识库；同时提供电商、工单、报表等完整业务模块与开箱即用的后台管理系统。
 
 **io-zz** 是一套面向企业应用的 **AI Agent 开发平台 + 工程脚手架**。后端基于 **Java 25 + Spring Boot 4.1** 多模块架构，前端基于 **Vue 3 + Vben Admin 5**。你可以用它：
 
 - **直接构建智能体应用**：用 DSL 编排 ReAct / Flow / Supervisor 等 9 种 Agent 形态，接入自有工具、MCP 服务与 RAG 知识库；
-- **复用企业后台底座**：RBAC 权限、租户隔离、OSS / 邮件 / 短信 / 消息中心等通用能力开箱即用；
+- **直接使用业务模块**：电商（商品 / 订单 / 支付 / 仓储物流）、工单（建单 / SLA / 分派 / 审批）、报表（数据集 / 设计器 / 大屏）开箱即用；
+- **复用企业后台底座**：RBAC 权限、租户隔离、OSS / 邮件 / 短信 / 消息中心等通用能力；
 - **保持工程一致性**：统一分层规范、代码模板与 AI 编程上下文资产（Agent → Rules → Skills），让团队与 AI 编程工具协作有章可循。
 
 ## AI 智能体平台（核心能力）
@@ -66,6 +67,7 @@ Agent 以 DSL 定义（`agent` 表，JSON config），按类型绑定工厂与�
 | 注册配置 | Nacos 3.2 | 服务发现与配置中心（本地可走静态服务列表） |
 | 消息总线 | RocketMQ 5.5 | 事件驱动（生产/消费解耦） |
 | 缓存 | Redis 8 | 缓存、分布式能力与 Agent Checkpoint |
+| 业务模块 | Flowable 8 / 润乾 SPL / 内置 MOCK 通道 | 工单审批流、报表计算引擎、电商支付与物流（本地可 MOCK） |
 | 前端框架 | Vue 3.5 / Vite 8 / TypeScript | 组合式 API，类型安全 |
 | 前端 UI | Ant Design Vue 4 / Tailwind CSS 4 | 基于 Vben Admin 5 全家桶 |
 | 前端工程 | pnpm 11 / Turbo 2 | monorepo workspace，任务编排与增量构建 |
@@ -81,6 +83,18 @@ Agent 以 DSL 定义（`agent` 表，JSON config），按类型绑定工厂与�
   - 代码模板与分层规范：统一 `controller → service → mapper → entity` 分层与 `docs/vibe/skills/be` 脚手架，保证多模块风格一致。
 - **工程化支撑**：网关统一鉴权与限流熔断、OpenAPI 文档（SpringDoc）、前端内置 dev 代理与 ESLint/OxLint/StyleLint/cspell/lefthook/commitlint 规范链。
 
+## 业务模块（电商 / 工单 / 报表）
+
+除 AI 平台与后台底座外，仓库已内置三条完整业务线，均为独立后端服务 + 前端页面：
+
+| 业务域 | 服务 / 端口 | 数据库 | 核心能力 |
+| --- | --- | --- | --- |
+| 电商（ECS） | `zz-server-ecs` / `8095` | `zz_ecs` | 商品中心（分类 / 品牌 / SPU / SKU / 属性）、会员（账户 / 积分 / 权益 / 优惠券）、购物车（下单唯一来源）、订单与售后、商户与门店、支付渠道 / 支付单 / 退款、TMS 物流、WMS 仓库库存与出入库流水；本地开发默认开启支付与物流 MOCK。 |
+| 工单（Ticket） | `zz-server-ticket` / `8097` | `zz_ticket` | 报障 / 需求 / 投诉 / 咨询建单，工单分类与类型、SLA 配置与超时预警、工作组自动分派、认领 / 转派、沟通记录、解决 / 关闭与统计；审批环节复用 `zz-server-flow`（`8094`，Flowable 8）的流程定义、待办与审批动作。 |
+| 报表（Report） | `zz-server-report` / `8096` | `zz_report` | 数据源维护（MySQL / PostgreSQL）、数据集 DSL → 润乾 SPL 翻译与复用、报表分类树、列表报表与大屏报表定义、可视化设计器（拖拽画布 + ECharts 指标卡 / 柱线饼 / 仪表盘等）、执行预览、Excel 异步导出与免登录分享。 |
+
+> 以上服务经网关 `/ecs`、`/ticket`、`/report`、`/flow` 路由；开发模式下 Vite 直连对应端口（8094–8097）。
+
 ## AI 编程上下文资产（vibe）
 
 仓库本身就是 AI 友好的：`docs/vibe` 维护一套 **Agent → Rules → Skills** 三层上下文资产，配套根目录 `agent.md` 与各子项目 `AGENT.md`，让 AI 编程工具在会话开始时即可加载项目铁律、按场景读取规范，并使用代码模板/脚手架完成任务——规则正文只维护在子项目真源，避免双份漂移。
@@ -89,11 +103,15 @@ Agent 以 DSL 定义（`agent` 表，JSON config），按类型绑定工厂与�
 
 ```
 zz/
-├── io-zz-be/        # 后端：Spring Boot 多模块（网关 / 用户中心 / 基础设施 / 智能体 / 工单系统）
-│   └── zz-server-agent/  # AI 智能体：Agent / Tool / MCP / Skill / RAG / Model
-├── io-zz-fe/        # 前端：Vben Admin 5 monorepo（核心应用 apps/web-antd）
-├── docs/vibe/       # AI 编程上下文资产（Agent / Rules / Skills）
-└── agent.md         # 项目导航（AI 编程工具入口）
+├── io-zz-be/              # 后端：Spring Boot 多模块
+│   ├── zz-server-agent/   # AI 智能体：Agent / Tool / MCP / Skill / RAG / Model
+│   ├── zz-server-ecs/     # 电商：商品 / 会员 / 订单 / 支付 / TMS / WMS
+│   ├── zz-server-flow/    # 工作流：Flowable 流程定义与审批
+│   ├── zz-server-ticket/  # 工单：建单 / SLA / 分派 / 统计
+│   └── zz-server-report/  # 报表：数据集 / 设计器 / 大屏（润乾 SPL）
+├── io-zz-fe/              # 前端：Vben Admin 5 monorepo（核心应用 apps/web-antd）
+├── docs/vibe/             # AI 编程上下文资产（Agent / Rules / Skills）
+└── agent.md               # 项目导航（AI 编程工具入口）
 ```
 
 | 子项目 | 技术栈 | 说明 |
@@ -103,7 +121,7 @@ zz/
 
 ## 快速体验
 
-1. 启动后端依赖（MySQL / Redis / Qdrant，可选 Nacos / RocketMQ），初始化数据库并启动服务：智能体服务 `8093`（Agent API）、网关 `8080`；各业务服务端口见 [后端 README](./io-zz-be/README.md)。
+1. 启动后端依赖（MySQL / Redis / Qdrant，可选 Nacos / RocketMQ），初始化数据库并启动服务：智能体 `8093`、工作流 `8094`、电商 `8095`、报表 `8096`、工单 `8097`、网关 `8080`。各模块数据库（`zz_uc` / `zz_infra` / `zz_agent` / `zz_flow` / `zz_ecs` / `zz_report` / `zz_ticket`）的建表脚本位于对应服务 `server/src/test/resources/mysql/`，详见 [后端 README](./io-zz-be/README.md)。
 2. 安装前端依赖并启动开发服务器（端口 5666）：
 
 ```shell
@@ -121,6 +139,20 @@ pnpm dev
 **智能体（agent）—— Agent / MCP / Skill / Tool / RAG 管理**
 
 ![智能体](./docs/images/agent.png)
+
+**电商（ecs）—— 商品 / 订单 / 支付 / 仓储物流**
+
+![电商](./docs/images/ecs.png)
+
+**工单（ticket）—— 建单 / SLA / 分派 / 统计**
+
+![工单](./docs/images/ticket.png)
+
+**报表（report）—— 数据集 / 报表设计器 / 大屏**
+
+![报表设计器](./docs/images/report.png)
+
+![报表大屏](./docs/images/report-screen.png)
 
 **管理后台**
 
