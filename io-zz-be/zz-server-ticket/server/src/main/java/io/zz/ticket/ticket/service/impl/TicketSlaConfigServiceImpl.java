@@ -15,8 +15,8 @@ import io.zz.ticket.ticket.entity.Ticket;
 import io.zz.ticket.ticket.entity.TicketSlaConfig;
 import io.zz.ticket.ticket.event.inner.TicketSlaEventCode;
 import io.zz.ticket.ticket.event.inner.payload.TicketSlaConfigUpsertedPayload;
+import io.zz.ticket.ticket.service.BeanConverter;
 import io.zz.ticket.ticket.service.TicketCategoryService;
-import io.zz.ticket.ticket.service.TicketSlaConfigBeanConverter;
 import io.zz.ticket.ticket.service.TicketSlaConfigService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -35,7 +35,7 @@ import java.util.Objects;
 public class TicketSlaConfigServiceImpl extends ServiceImpl<TicketSlaConfigMapper, TicketSlaConfig>
         implements TicketSlaConfigService {
 
-    private final TicketSlaConfigBeanConverter beanConverter;
+    private final BeanConverter beanConverter;
     private final TicketCategoryService ticketCategoryService;
     private final EventProducer eventProducer;
 

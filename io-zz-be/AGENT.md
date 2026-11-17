@@ -51,6 +51,7 @@
 11. **统计接口统一走 `SimpleStatHelper`**：`POST /xxx/stat`，Service 定义 `StatReq extends ListReq`（只多一个 `@CriteriaField(ignore = true) SimpleStatHelper.StatReq stat`），ServiceImpl 一行 `SimpleStatHelper.stat(Xxx.class, baseMapper, req.toQueryWrapper(), req.getStat())`，返回 `List<Map<String, Object>>`；**不手写聚合 SQL、不发事件、不带操作人**。
 12. **SQL 变更必须打印 `ALTER TABLE` 迁移 DDL**：任何涉及表结构的变更（增删列 / 索引 / 约束 / 改类型等），改完建表脚本（`*.sql`）后，**必须同时把对应的 `ALTER TABLE` 迁移语句打印出来**，供存量库升级使用；不能只改建表脚本就完事。建表脚本仅用于全新环境初始化，存量环境靠 `ALTER` 迁移。若涉及存量数据搬运（如字段从主表挪到 JSON），迁移前先 `UPDATE` 回填再 `ALTER` 删列。
 13. **业务异常尽量用 `BusinessException` + `ResultCode.toException`**：尽量不直接 `new RuntimeException` / `new IllegalStateException` / `new IllegalArgumentException` 等原生异常向外抛，优先用 `ResultCode.X.toException("自定义消息"[, Throwable])` 抛出，让异常码与全局异常处理、前端提示对齐。`ResultCode` 语义不够时优先复用相近已有码（外部调用失败用 `NETWORK_FAILURE`、实体缺失用 `ENTITY_NOT_FOUND`、参数错误用 `INVALID_PARAMS`），尽量不要为图省事 new 字符串异常或套壳原生异常。
+14. **一个 service 包只保留一个 `BeanConverter`**：同一 service 包（如 `io.zz.ticket.ticket.service`）下所有 Entity → DTO 映射都写进唯一的 `BeanConverter`，不要按实体拆成多个 `XxxBeanConverter`；新增子域时直接往该文件加方法（每个方法带 `@BeanMapping(builder = @Builder(disableBuilder = true))`），ServiceImpl 统一注入 `BeanConverter`。
 
 ## 3. 详细规范索引
 

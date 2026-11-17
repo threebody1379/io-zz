@@ -38,9 +38,7 @@ zz-server-ticket/
             ├── service/TicketService.java # ListReq/PageReq/StatReq/UpsertReq/UpsertDTO/TicketDTO（静态内部类）
             ├── service/TicketCategoryService.java
             ├── service/TicketTypeService.java
-            ├── service/BeanConverter.java
-            ├── service/TicketCategoryBeanConverter.java
-            ├── service/TicketTypeBeanConverter.java
+            ├── service/BeanConverter.java  # 工单域唯一转换器（所有 Entity→DTO 映射）
             ├── service/impl/TicketServiceImpl.java
             ├── service/impl/TicketCategoryServiceImpl.java
             ├── service/impl/TicketTypeServiceImpl.java
@@ -178,6 +176,8 @@ SLA 配置资源（前缀 `/ticket/sla-config`）：`/page` `/list` `/detail` `/
 4. 自测脚本放 `server/src/test/resources/http/`。
 5. 需要被其它服务调用时，在 `api/` 下新增 `@HttpExchange` 契约（参考 `zz-server-uc/api` 的 `OrgApi`/`UserApi`），并在调用方 `pom.xml` 引入 `zz-ticket-api`。
 6. 前端按 `docs/vibe/skills/fe/zz-fe-module` 复制 `api.ts.tpl` / `index.vue.tpl` / `detail.vue.tpl` / `upsert.vue.tpl`，替换占位符后落到 `src/api/ticket/` 与 `src/views/ticket/<子域>/`，并在 `src/api/ticket/index.ts` 补 `export *`，如需独立菜单在 `src/router/routes/modules/ticket.ts`（或新建模块文件）登记。
+
+> **BeanConverter 约定**：一个 service 包只保留一个 `BeanConverter`。本模块所有 Entity → DTO 映射统一写在 `service/BeanConverter.java`，新增子域只往该文件加方法（每个方法带 `@BeanMapping(builder = @Builder(disableBuilder = true))`），不要按实体新建 `XxxBeanConverter`。
 
 ## 7. 工作流集成（嵌入 flow-server）
 

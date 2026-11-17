@@ -12,8 +12,8 @@ import io.zz.support.dao.support.mysql.MybatisPlusHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import io.zz.ticket.ticket.dao.TicketTypeMapper;
 import io.zz.ticket.ticket.entity.TicketType;
+import io.zz.ticket.ticket.service.BeanConverter;
 import io.zz.ticket.ticket.service.TicketCategoryService;
-import io.zz.ticket.ticket.service.TicketTypeBeanConverter;
 import io.zz.ticket.ticket.service.TicketTypeService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,7 +30,7 @@ import java.util.Map;
 public class TicketTypeServiceImpl extends ServiceImpl<TicketTypeMapper, TicketType>
         implements TicketTypeService {
 
-    private final TicketTypeBeanConverter beanConverter;
+    private final BeanConverter beanConverter;
     private final TicketCategoryService ticketCategoryService;
 
     @Override
