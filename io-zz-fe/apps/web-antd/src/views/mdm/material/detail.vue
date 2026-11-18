@@ -12,7 +12,7 @@ import type {
 
 import { computed, ref, watch } from 'vue';
 
-import { message, Spin, Table, Tag } from 'ant-design-vue';
+import { message, Spin, TabPane, Table, Tabs, Tag } from 'ant-design-vue';
 
 import {
   formatMaterialAttrValue,
@@ -31,6 +31,9 @@ const props = defineProps<{
 
 const detailData = ref<MaterialDTO | null>(null);
 const loading = ref(false);
+
+/** 子域 Tab：barcode / conversion / attr / attachment / log */
+const activeTab = ref('barcode');
 
 /** 字典与候选数据 */
 const typeOptions = ref<WebOption[]>([]);
@@ -151,6 +154,7 @@ const logColumns = [
 watch(
   () => props.id,
   async (id) => {
+    activeTab.value = 'barcode';
     if (id === undefined || !Number.isInteger(id) || id <= 0) {
       detailData.value = null;
       return;
@@ -205,286 +209,277 @@ getMaterialBarcodeTypeOptions().then((options) => {
 
 <template>
   <Spin :spinning="loading">
-    <section v-if="detailData">
-      <div class="mb-3 flex items-center gap-2">
-        <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
-        <span class="text-sm font-semibold">基本信息</span>
-      </div>
-      <div class="grid grid-cols-2 gap-x-6 gap-y-4">
-        <div>
-          <div class="text-xs text-muted-foreground">物料编码</div>
-          <div class="mt-1 break-all text-sm">{{ detailData.code || '-' }}</div>
+    <template v-if="detailData">
+      <section>
+        <div class="mb-3 flex items-center gap-2">
+          <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
+          <span class="text-sm font-semibold">基本信息</span>
         </div>
-        <div>
-          <div class="text-xs text-muted-foreground">物料名称</div>
-          <div class="mt-1 break-all text-sm">{{ detailData.name || '-' }}</div>
-        </div>
-        <div>
-          <div class="text-xs text-muted-foreground">规格型号</div>
-          <div class="mt-1 break-all text-sm">{{ detailData.spec || '-' }}</div>
-        </div>
-        <div>
-          <div class="text-xs text-muted-foreground">来源</div>
-          <div class="mt-1 break-all text-sm">{{ detailData.source || '-' }}</div>
-        </div>
-        <div>
-          <div class="text-xs text-muted-foreground">物料类型</div>
-          <div class="mt-1 break-all text-sm">
-            {{ materialTypeText(detailData.materialType) }}
+        <div class="grid grid-cols-2 gap-x-6 gap-y-4">
+          <div>
+            <div class="text-xs text-muted-foreground">物料编码</div>
+            <div class="mt-1 break-all text-sm">{{ detailData.code || '-' }}</div>
+          </div>
+          <div>
+            <div class="text-xs text-muted-foreground">物料名称</div>
+            <div class="mt-1 break-all text-sm">{{ detailData.name || '-' }}</div>
+          </div>
+          <div>
+            <div class="text-xs text-muted-foreground">规格型号</div>
+            <div class="mt-1 break-all text-sm">{{ detailData.spec || '-' }}</div>
+          </div>
+          <div>
+            <div class="text-xs text-muted-foreground">来源</div>
+            <div class="mt-1 break-all text-sm">{{ detailData.source || '-' }}</div>
+          </div>
+          <div>
+            <div class="text-xs text-muted-foreground">物料类型</div>
+            <div class="mt-1 break-all text-sm">
+              {{ materialTypeText(detailData.materialType) }}
+            </div>
+          </div>
+          <div>
+            <div class="text-xs text-muted-foreground">所属分类</div>
+            <div class="mt-1 break-all text-sm">
+              {{ categoryName(detailData.categoryId) }}
+            </div>
+          </div>
+          <div>
+            <div class="text-xs text-muted-foreground">基础计量单位</div>
+            <div class="mt-1 break-all text-sm">
+              {{ unitText(detailData.baseUnitCode) }}
+            </div>
+          </div>
+          <div>
+            <div class="text-xs text-muted-foreground">状态</div>
+            <div class="mt-1">
+              <Tag :color="detailData.status === 'ENABLE' ? 'success' : 'error'">
+                {{ statusText(detailData.status) }}
+              </Tag>
+            </div>
           </div>
         </div>
-        <div>
-          <div class="text-xs text-muted-foreground">所属分类</div>
-          <div class="mt-1 break-all text-sm">
-            {{ categoryName(detailData.categoryId) }}
+      </section>
+
+      <div class="my-5 border-t border-dashed border-border"></div>
+
+      <section>
+        <div class="mb-3 flex items-center gap-2">
+          <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
+          <span class="text-sm font-semibold">规格与管控</span>
+        </div>
+        <div class="grid grid-cols-2 gap-x-6 gap-y-4">
+          <div>
+            <div class="text-xs text-muted-foreground">长（mm）</div>
+            <div class="mt-1 break-all text-sm">{{ detailData.length ?? '-' }}</div>
+          </div>
+          <div>
+            <div class="text-xs text-muted-foreground">宽（mm）</div>
+            <div class="mt-1 break-all text-sm">{{ detailData.width ?? '-' }}</div>
+          </div>
+          <div>
+            <div class="text-xs text-muted-foreground">高（mm）</div>
+            <div class="mt-1 break-all text-sm">{{ detailData.height ?? '-' }}</div>
+          </div>
+          <div>
+            <div class="text-xs text-muted-foreground">体积（cm³）</div>
+            <div class="mt-1 break-all text-sm">{{ detailData.volume ?? '-' }}</div>
+          </div>
+          <div>
+            <div class="text-xs text-muted-foreground">重量（kg）</div>
+            <div class="mt-1 break-all text-sm">{{ detailData.weight ?? '-' }}</div>
+          </div>
+          <div>
+            <div class="text-xs text-muted-foreground">危化等级</div>
+            <div class="mt-1 break-all text-sm">
+              {{ hazardLevelText(detailData.hazardLevel) }}
+            </div>
+          </div>
+          <div>
+            <div class="text-xs text-muted-foreground">保质期（天）</div>
+            <div class="mt-1 break-all text-sm">
+              {{ detailData.shelfLifeDays ?? '-' }}
+            </div>
+          </div>
+          <div>
+            <div class="text-xs text-muted-foreground">批次 / 效期管理</div>
+            <div class="mt-1 flex items-center gap-2 text-sm">
+              <Tag :color="detailData.batchManaged ? 'blue' : 'default'">
+                批次 {{ yesNoText(detailData.batchManaged) }}
+              </Tag>
+              <Tag :color="detailData.expiryManaged ? 'blue' : 'default'">
+                效期 {{ yesNoText(detailData.expiryManaged) }}
+              </Tag>
+            </div>
           </div>
         </div>
-        <div>
-          <div class="text-xs text-muted-foreground">基础计量单位</div>
-          <div class="mt-1 break-all text-sm">
-            {{ unitText(detailData.baseUnitCode) }}
+      </section>
+
+      <div class="my-5 border-t border-dashed border-border"></div>
+
+      <section>
+        <div class="mb-3 flex items-center gap-2">
+          <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
+          <span class="text-sm font-semibold">系统信息</span>
+        </div>
+        <div class="grid grid-cols-2 gap-x-6 gap-y-4">
+          <div>
+            <div class="text-xs text-muted-foreground">创建人</div>
+            <div class="mt-1 break-all text-sm">{{ detailData.creator || '-' }}</div>
+          </div>
+          <div>
+            <div class="text-xs text-muted-foreground">创建时间</div>
+            <div class="mt-1 break-all text-sm">
+              {{ formatDateTime(detailData.createTime) }}
+            </div>
+          </div>
+          <div>
+            <div class="text-xs text-muted-foreground">修改人</div>
+            <div class="mt-1 break-all text-sm">
+              {{ detailData.modifier || '-' }}
+            </div>
+          </div>
+          <div>
+            <div class="text-xs text-muted-foreground">修改时间</div>
+            <div class="mt-1 break-all text-sm">
+              {{ formatDateTime(detailData.modifyTime) }}
+            </div>
           </div>
         </div>
-        <div>
-          <div class="text-xs text-muted-foreground">状态</div>
-          <div class="mt-1">
-            <Tag :color="detailData.status === 'ENABLE' ? 'success' : 'error'">
-              {{ statusText(detailData.status) }}
-            </Tag>
+      </section>
+
+      <div class="my-5 border-t border-dashed border-border"></div>
+
+      <Tabs v-model:active-key="activeTab" size="small">
+        <TabPane key="barcode" tab="条码">
+          <div class="mb-3 text-sm font-semibold">
+            条码（{{ detailData.barcodes?.length ?? 0 }}）
           </div>
-        </div>
-      </div>
-    </section>
-
-    <div v-if="detailData" class="my-5 border-t border-dashed border-border"></div>
-
-    <section v-if="detailData">
-      <div class="mb-3 flex items-center gap-2">
-        <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
-        <span class="text-sm font-semibold">规格与管控</span>
-      </div>
-      <div class="grid grid-cols-2 gap-x-6 gap-y-4">
-        <div>
-          <div class="text-xs text-muted-foreground">长（mm）</div>
-          <div class="mt-1 break-all text-sm">{{ detailData.length ?? '-' }}</div>
-        </div>
-        <div>
-          <div class="text-xs text-muted-foreground">宽（mm）</div>
-          <div class="mt-1 break-all text-sm">{{ detailData.width ?? '-' }}</div>
-        </div>
-        <div>
-          <div class="text-xs text-muted-foreground">高（mm）</div>
-          <div class="mt-1 break-all text-sm">{{ detailData.height ?? '-' }}</div>
-        </div>
-        <div>
-          <div class="text-xs text-muted-foreground">体积（cm³）</div>
-          <div class="mt-1 break-all text-sm">{{ detailData.volume ?? '-' }}</div>
-        </div>
-        <div>
-          <div class="text-xs text-muted-foreground">重量（kg）</div>
-          <div class="mt-1 break-all text-sm">{{ detailData.weight ?? '-' }}</div>
-        </div>
-        <div>
-          <div class="text-xs text-muted-foreground">危化等级</div>
-          <div class="mt-1 break-all text-sm">
-            {{ hazardLevelText(detailData.hazardLevel) }}
-          </div>
-        </div>
-        <div>
-          <div class="text-xs text-muted-foreground">保质期（天）</div>
-          <div class="mt-1 break-all text-sm">
-            {{ detailData.shelfLifeDays ?? '-' }}
-          </div>
-        </div>
-        <div>
-          <div class="text-xs text-muted-foreground">批次 / 效期管理</div>
-          <div class="mt-1 flex items-center gap-2 text-sm">
-            <Tag :color="detailData.batchManaged ? 'blue' : 'default'">
-              批次 {{ yesNoText(detailData.batchManaged) }}
-            </Tag>
-            <Tag :color="detailData.expiryManaged ? 'blue' : 'default'">
-              效期 {{ yesNoText(detailData.expiryManaged) }}
-            </Tag>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <div v-if="detailData" class="my-5 border-t border-dashed border-border"></div>
-
-    <section v-if="detailData">
-      <div class="mb-3 flex items-center gap-2">
-        <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
-        <span class="text-sm font-semibold">条码</span>
-      </div>
-      <Table
-        :columns="barcodeColumns"
-        :data-source="detailData.barcodes ?? []"
-        :pagination="false"
-        row-key="id"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'type'">
-            {{ barcodeTypeText(record.type) }}
-          </template>
-          <template v-if="column.key === 'unitCode'">
-            {{ unitText(record.unitCode) }}
-          </template>
-          <template v-if="column.key === 'isPrimary'">
-            <Tag :color="record.isPrimary ? 'green' : 'default'">
-              {{ record.isPrimary ? '是' : '否' }}
-            </Tag>
-          </template>
-        </template>
-        <template #emptyText>
-          <span class="text-muted-foreground">暂无条码</span>
-        </template>
-      </Table>
-    </section>
-
-    <div v-if="detailData" class="my-5 border-t border-dashed border-border"></div>
-
-    <section v-if="detailData">
-      <div class="mb-3 flex items-center gap-2">
-        <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
-        <span class="text-sm font-semibold">单位换算</span>
-      </div>
-      <Table
-        :columns="conversionColumns"
-        :data-source="detailData.unitConversions ?? []"
-        :pagination="false"
-        row-key="id"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'fromUnitCode'">
-            {{ unitText(record.fromUnitCode) }}
-          </template>
-          <template v-if="column.key === 'factor'">
-            1 {{ record.fromUnitCode }} =
-            {{ record.factor }} {{ detailData.baseUnitCode || '-' }}
-          </template>
-        </template>
-        <template #emptyText>
-          <span class="text-muted-foreground">暂无换算行</span>
-        </template>
-      </Table>
-    </section>
-
-    <div v-if="detailData" class="my-5 border-t border-dashed border-border"></div>
-
-    <section v-if="detailData">
-      <div class="mb-3 flex items-center gap-2">
-        <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
-        <span class="text-sm font-semibold">扩展属性</span>
-      </div>
-      <div v-if="detailData.attrValues?.length" class="grid grid-cols-2 gap-x-6 gap-y-4">
-        <div v-for="item in detailData.attrValues" :key="item.id">
-          <div class="text-xs text-muted-foreground">
-            {{ item.attrName || item.attrCode || '-' }}
-          </div>
-          <div class="mt-1 break-all text-sm">
-            {{ formatMaterialAttrValue(item.attrValue) }}
-          </div>
-        </div>
-      </div>
-      <div v-else class="text-sm text-muted-foreground">暂无扩展属性取值</div>
-    </section>
-
-    <div v-if="detailData" class="my-5 border-t border-dashed border-border"></div>
-
-    <section v-if="detailData">
-      <div class="mb-3 flex items-center gap-2">
-        <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
-        <span class="text-sm font-semibold">附件</span>
-      </div>
-      <div v-if="detailData.attachments?.length" class="space-y-2">
-        <div
-          v-for="item in detailData.attachments"
-          :key="item.id"
-          class="flex flex-wrap items-center gap-2 rounded border border-border px-3 py-2"
-        >
-          <a
-            v-if="item.url"
-            :href="item.url"
-            class="break-all text-sm"
-            target="_blank"
+          <Table
+            :columns="barcodeColumns"
+            :data-source="detailData.barcodes ?? []"
+            :pagination="false"
+            row-key="id"
           >
-            {{ item.name || item.url }}
-          </a>
-          <span v-else class="text-sm">{{ item.name || '-' }}</span>
-          <Tag class="ml-auto" color="blue">{{ fileTypeText(item.fileType) }}</Tag>
-        </div>
-      </div>
-      <div v-else class="text-sm text-muted-foreground">暂无附件</div>
-    </section>
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'type'">
+                {{ barcodeTypeText(record.type) }}
+              </template>
+              <template v-if="column.key === 'unitCode'">
+                {{ unitText(record.unitCode) }}
+              </template>
+              <template v-if="column.key === 'isPrimary'">
+                <Tag :color="record.isPrimary ? 'green' : 'default'">
+                  {{ record.isPrimary ? '是' : '否' }}
+                </Tag>
+              </template>
+            </template>
+            <template #emptyText>
+              <span class="text-muted-foreground">暂无条码</span>
+            </template>
+          </Table>
+        </TabPane>
 
-    <div v-if="detailData" class="my-5 border-t border-dashed border-border"></div>
-
-    <section v-if="detailData">
-      <div class="mb-3 flex items-center gap-2">
-        <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
-        <span class="text-sm font-semibold">变更日志</span>
-      </div>
-      <Table
-        :columns="logColumns"
-        :data-source="detailData.logs ?? []"
-        :pagination="false"
-        :scroll="{ x: 620 }"
-        row-key="id"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'action'">
-            <Tag :color="record.action === 'CREATE' ? 'green' : 'blue'">
-              {{ logActionText(record.action) }}
-            </Tag>
-          </template>
-          <template v-if="column.key === 'changedFields'">
-            <span class="break-all">{{ (record.changedFields ?? []).join('、') || '-' }}</span>
-          </template>
-          <template v-if="column.key === 'creator'">
-            {{ record.creator || '-' }}
-          </template>
-          <template v-if="column.key === 'createTime'">
-            {{ formatDateTime(record.createTime) }}
-          </template>
-        </template>
-        <template #emptyText>
-          <span class="text-muted-foreground">暂无变更记录</span>
-        </template>
-      </Table>
-    </section>
-
-    <div v-if="detailData" class="my-5 border-t border-dashed border-border"></div>
-
-    <section v-if="detailData">
-      <div class="mb-3 flex items-center gap-2">
-        <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
-        <span class="text-sm font-semibold">系统信息</span>
-      </div>
-      <div class="grid grid-cols-2 gap-x-6 gap-y-4">
-        <div>
-          <div class="text-xs text-muted-foreground">创建人</div>
-          <div class="mt-1 break-all text-sm">{{ detailData.creator || '-' }}</div>
-        </div>
-        <div>
-          <div class="text-xs text-muted-foreground">创建时间</div>
-          <div class="mt-1 break-all text-sm">
-            {{ formatDateTime(detailData.createTime) }}
+        <TabPane key="conversion" tab="单位换算">
+          <div class="mb-3 text-sm font-semibold">
+            单位换算（{{ detailData.unitConversions?.length ?? 0 }}）
           </div>
-        </div>
-        <div>
-          <div class="text-xs text-muted-foreground">修改人</div>
-          <div class="mt-1 break-all text-sm">
-            {{ detailData.modifier || '-' }}
+          <Table
+            :columns="conversionColumns"
+            :data-source="detailData.unitConversions ?? []"
+            :pagination="false"
+            row-key="id"
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'fromUnitCode'">
+                {{ unitText(record.fromUnitCode) }}
+              </template>
+              <template v-if="column.key === 'factor'">
+                1 {{ record.fromUnitCode }} =
+                {{ record.factor }} {{ detailData.baseUnitCode || '-' }}
+              </template>
+            </template>
+            <template #emptyText>
+              <span class="text-muted-foreground">暂无换算行</span>
+            </template>
+          </Table>
+        </TabPane>
+
+        <TabPane key="attr" tab="扩展属性">
+          <div class="mb-3 text-sm font-semibold">
+            扩展属性（{{ detailData.attrValues?.length ?? 0 }}）
           </div>
-        </div>
-        <div>
-          <div class="text-xs text-muted-foreground">修改时间</div>
-          <div class="mt-1 break-all text-sm">
-            {{ formatDateTime(detailData.modifyTime) }}
+          <div v-if="detailData.attrValues?.length" class="grid grid-cols-2 gap-x-6 gap-y-4">
+            <div v-for="item in detailData.attrValues" :key="item.id">
+              <div class="text-xs text-muted-foreground">
+                {{ item.attrName || item.attrCode || '-' }}
+              </div>
+              <div class="mt-1 break-all text-sm">
+                {{ formatMaterialAttrValue(item.attrValue) }}
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
-    </section>
+          <div v-else class="text-sm text-muted-foreground">暂无扩展属性取值</div>
+        </TabPane>
+
+        <TabPane key="attachment" tab="附件">
+          <div class="mb-3 text-sm font-semibold">
+            附件（{{ detailData.attachments?.length ?? 0 }}）
+          </div>
+          <div v-if="detailData.attachments?.length" class="space-y-2">
+            <div
+              v-for="item in detailData.attachments"
+              :key="item.id"
+              class="flex flex-wrap items-center gap-2 rounded border border-border px-3 py-2"
+            >
+              <a
+                v-if="item.url"
+                :href="item.url"
+                class="break-all text-sm"
+                target="_blank"
+              >
+                {{ item.name || item.url }}
+              </a>
+              <span v-else class="text-sm">{{ item.name || '-' }}</span>
+              <Tag class="ml-auto" color="blue">{{ fileTypeText(item.fileType) }}</Tag>
+            </div>
+          </div>
+          <div v-else class="text-sm text-muted-foreground">暂无附件</div>
+        </TabPane>
+
+        <TabPane key="log" tab="变更日志">
+          <div class="mb-3 text-sm font-semibold">
+            变更日志（{{ detailData.logs?.length ?? 0 }}）
+          </div>
+          <Table
+            :columns="logColumns"
+            :data-source="detailData.logs ?? []"
+            :pagination="false"
+            :scroll="{ x: 620 }"
+            row-key="id"
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'action'">
+                <Tag :color="record.action === 'CREATE' ? 'green' : 'blue'">
+                  {{ logActionText(record.action) }}
+                </Tag>
+              </template>
+              <template v-if="column.key === 'changedFields'">
+                <span class="break-all">{{ (record.changedFields ?? []).join('、') || '-' }}</span>
+              </template>
+              <template v-if="column.key === 'creator'">
+                {{ record.creator || '-' }}
+              </template>
+              <template v-if="column.key === 'createTime'">
+                {{ formatDateTime(record.createTime) }}
+              </template>
+            </template>
+            <template #emptyText>
+              <span class="text-muted-foreground">暂无变更记录</span>
+            </template>
+          </Table>
+        </TabPane>
+      </Tabs>
+    </template>
   </Spin>
 </template>

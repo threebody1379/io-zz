@@ -260,7 +260,7 @@ function goBack() {
   if (props.agentId !== undefined) {
     emit('close');
   } else {
-    router.push({ name: 'AgentDsl' });
+    router.push('/agent/agent/dsl');
   }
 }
 
