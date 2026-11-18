@@ -327,3 +327,23 @@ agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新
 - **列表页统一布局**（通用规范见 §3.1，ecs 为最早落地实现，report 域已按此改造）：`views/ecs/**/index.vue` 与 `views/report/**/index.vue` 的查询与表格拆成两个卡片，复用 `src/components/list-page/QueryCard.vue`（条件项按字段自身宽度自适应换行，默认两行，超过两行用「更多 / 收起」展开；查询、重置、更多按钮在条件区下方右对齐；查询、重置走 `search` / `reset` 事件，`#tip` 放筛选提示）与 `TableCard.vue`（`#actions` 放新增 / 批量删除等按钮，固定表格左上角；`#extra` 放已选数量等右侧信息）；下单表单页 `order/create/index.vue` 不适用。
 
 ---
+
+## 11. 主数据业务域（mdm）后端 API
+
+主数据域对接 mdm-server。代理前缀 `/api/mdm` → `http://localhost:8098`（网关 `/mdm/**` 剥前缀后落到服务内路径）；鉴权复用 uc 登录令牌。约定与 system/uc 一致：POST + JSON body、upsert 幂等、审计字段由后端登录上下文注入、前端不传。
+
+- 前端封装位置：`apps/web-antd/src/api/mdm/`（material / material-category / material-attr / unit）；页面位置：`apps/web-antd/src/views/mdm/{material,category,attr,unit}/`；本地开发路由：`src/router/routes/modules/mdm.ts`（生产菜单由后端 `/mine/resource` 下发）。
+- 物料主档（`/material/{web-options,page,list,detail,resolve-barcode,upsert}`，`views/mdm/material/`）：
+  - 列表/详情：`code/name/spec/source/hazardLevel/materialType/categoryId/baseUnitCode/status`；`keyword` 同时模糊匹配 code/name/spec，`barcode` 精确反查（子表先查 materialId），`categoryId` 为精确匹配（不含下级）。
+  - 详情按开关装配子表：`needBarcodes / needPrimaryBarcode / needAttrValues / needUnitConversions / needAttachments / needLogs`（日志倒序，最多 10000 条）；列表页只传 `needPrimaryBarcode`。
+  - upsert 语义：更新（含仅改子表）**必须回传 `version`**（聚合乐观锁）；`barcodes / attrValues / unitConversions / attachments` 为全量覆盖（不传不改、空数组清空）；可置空列仅 `length/width/height/volume/weight/categoryId/shelfLifeDays`，清空已有值时通过 `updateNullFields` 声明实体属性名。
+  - 条码 `unitCode` 必须等于基础单位或已配置换算的辅助单位；主条码每个物料最多一条；基础单位已有换算行时，须先清空换算才能改基础单位（前端提交前已做同样校验）。
+  - 属性取值 `attrValue` 是业务原文：`MULTI_SELECT` 存 JSON 数组文本、`DATE` 存 `yyyy-MM-dd`、`NUMBER` 存数值文本；取值必须落在「当前分类适用范围内」（未绑定任何分类的属性全局可用，绑定后只在该分类及子树生效，路径上最近一级绑定覆盖必填），适用范围由分类树 `needAttrs=true` + 属性定义在前端同口径推导（见 `views/mdm/material/upsert.vue` 的 `attrScope`）。
+  - 前端保护：分类树/属性定义加载失败时**不下发 `attrValues`**（避免误清空已有取值）；详情加载失败时禁止提交（避免把子表当空集合清空）。
+- 物料分类（`/material-category/{web-options,page,list,tree,detail,upsert}`，`views/mdm/category/`）：树形基础数据，`tree` 不传 `direction` 返回全量森林、传 `rootId + direction(ASCENDANT|DESCENDANTS)` 取祖先链/子树；`detail` 默认装配 `attrs`（分类-属性绑定）。`parentId` 创建后不可修改（编辑态禁用且不提交），编码创建后不可变；绑定关系随 upsert 全量覆盖，`isRequired` 为空表示继承属性定义、只有显式 false 才覆盖为非必填。
+- 扩展属性（`/material-attr/{web-options,page,list,detail,upsert}`，`views/mdm/attr/`）：`type` 为 `INPUT/SELECT/MULTI_SELECT/NUMBER/DATE`，`options`（`{value,label}`）仅选项型可用且必须非空；被分类绑定或已有物料取值时禁止禁用。
+- 计量单位（`/unit/{web-options,page,list,detail,upsert}`，`views/mdm/unit/`）：`dimension` 为 `COUNT/WEIGHT/LENGTH/VOLUME`，换算只在物料维度维护（辅助单位与基础单位量纲必须一致）；单位被物料设为基础单位或被换算行引用时禁止禁用、禁止改量纲。
+- 编码均由后端发号器生成（场景 `MD_MATERIAL / MD_MATERIAL_CATEGORY / MD_UNIT / MD_MATERIAL_ATTR`），前端新增时留空即可。
+
+
+---

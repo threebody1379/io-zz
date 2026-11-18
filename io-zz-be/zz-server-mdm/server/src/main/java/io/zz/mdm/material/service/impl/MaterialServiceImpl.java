@@ -46,6 +46,7 @@ import io.zz.support.common.web.WebOperator;
 import io.zz.support.dao.support.converter.PageConverter;
 import io.zz.support.dao.support.mysql.EntityColumnUtils;
 import io.zz.support.dao.support.mysql.MybatisPlusHelper;
+import io.zz.support.dao.support.utils.BitMask;
 import io.zz.support.event.producer.EventProducer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -124,6 +125,16 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
                 : list(ListReq.builder().id(material.getId()).build()).stream().findFirst().orElse(null);
         Zssert.check(material.getId() == null || exist != null, ResultCode.ENTITY_NOT_FOUND, "物料不存在");
 
+        // 特性位（批次管理 / 效期管理）：基于库中旧值叠加，未传则保持原值
+        if (!CollectionUtils.isEmpty(req.getEnableFeatures()) || !CollectionUtils.isEmpty(req.getDisableFeatures())) {
+            Long feature = Optional.ofNullable(exist).map(Material::getFeature).orElse(0L);
+            feature = BitMask.enableBits(feature, Optional.ofNullable(req.getEnableFeatures())
+                    .orElse(Set.of()).toArray(new BitMask[0]));
+            feature = BitMask.disableBits(feature, Optional.ofNullable(req.getDisableFeatures())
+                    .orElse(Set.of()).toArray(new BitMask[0]));
+            material.setFeature(feature);
+        }
+
         // 分类：存在且启用；显式置空 categoryId 时按「无分类」处理
         boolean clearingCategory = req.getUpdateNullFields() != null
                 && req.getUpdateNullFields().contains("categoryId");
@@ -161,12 +172,13 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
             Zssert.check(false, ResultCode.INVALID_PARAMS, "物料已有单位换算，请先清空换算再修改基础计量单位");
         }
 
-        // 效期一致性：开启效期管理必须有保质期
-        Boolean expiryManaged = Optional.ofNullable(material.getExpiryManaged())
-                .orElseGet(() -> Optional.ofNullable(exist).map(Material::getExpiryManaged).orElse(false));
+        // 效期一致性：开启效期管理（feature 位）必须有保质期；请求未覆盖时沿用库中值
+        boolean expiryManaged = Optional.ofNullable(material.getFeature())
+                .map(Material.Feature.EXPIRY_MANAGED::isEnabled)
+                .orElseGet(() -> exist != null && Material.Feature.EXPIRY_MANAGED.isEnabled(exist.getFeature()));
         Integer shelfLifeDays = Optional.ofNullable(material.getShelfLifeDays())
                 .orElseGet(() -> Optional.ofNullable(exist).map(Material::getShelfLifeDays).orElse(null));
-        Zssert.check(!Boolean.TRUE.equals(expiryManaged) || shelfLifeDays != null,
+        Zssert.check(!expiryManaged || shelfLifeDays != null,
                 ResultCode.INVALID_PARAMS, "开启效期管理时必须填写保质期（天）");
 
         // 属性适用范围只解析一次：提交 attrValues 时校验提交值，未提交时用存量值做校正
@@ -206,12 +218,7 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
             if (material.getStatus() == null) {
                 material.setStatus(EnableEnum.ENABLE);
             }
-            if (material.getBatchManaged() == null) {
-                material.setBatchManaged(false);
-            }
-            if (material.getExpiryManaged() == null) {
-                material.setExpiryManaged(false);
-            }
+            // 特性位未传即全关（feature 列默认 0），无需再回填布尔默认值
             // hazard_level 列 NOT NULL，枚举没有空常量：不回填会落空串，回读时无法反序列化
             if (material.getHazardLevel() == null) {
                 material.setHazardLevel(HazardLevel.NON_HAZARDOUS);
@@ -372,9 +379,9 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
             if (barcode.getType() == null) {
                 barcode.setType(BarcodeTypeEnum.INTERNAL);
             }
-            if (barcode.getIsPrimary() == null) {
-                barcode.setIsPrimary(false);
-            }
+            // 主条码落库为 feature 位：条码行全量覆盖，未标记时清除该位
+            barcode.setFeature(BitMask.toggle(null, MaterialBarcode.Feature.PRIMARY,
+                    Boolean.TRUE.equals(barcode.getIsPrimary())));
             // 未指定时默认基础单位；指定了就必须是基础单位或已配置换算的辅助单位
             String unitCode = StringUtils.isNotBlank(barcode.getUnitCode())
                     ? barcode.getUnitCode() : baseUnitCode;

@@ -6,6 +6,12 @@
 --      不建 tenant_id，靠父表 ID 隔离，可物理删除
 -- 历史：md_material_log（append-only，无 tenant_id，靠 material_id 间接隔离）
 --
+-- 0/1 语义统一用基类 feature 位维护，不单独建列（对应实体内的 Feature 枚举）：
+--   md_material.feature         BATCH_MANAGED = 1<<0 / EXPIRY_MANAGED = 1<<1
+--   md_material_barcode.feature PRIMARY       = 1<<0
+--   md_material_attr.feature    REQUIRED      = 1<<0
+-- 例外：md_material_category_attr.is_required 是三态（NULL 继承 / 0 / 1），保留为列
+--
 -- 编码：物料 / 分类 / 单位 / 属性编码在未传时由 infra 发号器生成（SeqnoClient），
 --      需先在 infra 库的 seqno_scene 配置以下场景（owner 建议 mdm-server）：
 --        MD_MATERIAL          pattern=MD${date}${seq:6}   reset_type=DAILY
@@ -30,8 +36,6 @@ CREATE TABLE `md_material`
     `category_id`     bigint unsigned null default null comment '所属分类ID（md_material_category.id）',
     `base_unit_code`  varchar(64)   not null default '' comment '基础计量单位编码（md_unit.code）',
     `shelf_life_days` int           null default null comment '保质期（天），NULL 表示不管理',
-    `batch_managed`   tinyint(1)    not null default 0 comment '是否批次管理：0 否 / 1 是',
-    `expiry_managed`  tinyint(1)    not null default 0 comment '是否效期管理：0 否 / 1 是（为 1 时必填保质期）',
     `status`          varchar(16)   not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
     `version`         int unsigned  not null default 0 comment '乐观锁版本号（主表与子表变更都会推进）',
 
@@ -57,7 +61,6 @@ CREATE TABLE `md_material_barcode`
     `code`        varchar(64)  not null default '' comment '条码值，租户内跨物料唯一',
     `type`        varchar(16)  not null default 'INTERNAL' comment '条码类型：EAN13 / UPC / INTERNAL / OTHER',
     `unit_code`   varchar(64)  not null default '' comment '该条码对应的计量单位：等于基础单位或已配置换算的辅助单位',
-    `is_primary`  tinyint(1)   not null default 0 comment '是否主条码：0 否 / 1 是（每个物料最多一条，服务层保证）',
 
     -- 条码可被独立检索（扫码反查），因此建 tenant_id 并把唯一性放到数据库层；
     -- 从属物料的语义由 material_id 表达，随物料 upsert 全量维护。
@@ -149,7 +152,6 @@ CREATE TABLE `md_material_attr`
     `name`        varchar(128) not null default '' comment '属性名称',
     `type`        varchar(16)  not null default 'INPUT' comment '录入方式：INPUT / SELECT / MULTI_SELECT / NUMBER / DATE',
     `options`     json         null comment 'SELECT/MULTI_SELECT 选项，JSON 数组，每项含 value/label',
-    `is_required` tinyint(1)   not null default 0 comment '适用范围内是否必填：0 否 / 1 是（分类绑定可覆盖）',
     `priority`    int          not null default 0 comment '显示顺序（升序）',
     `status`      varchar(16)  not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
 
@@ -210,7 +212,8 @@ CREATE TABLE `md_material_category_attr`
     `id`          bigint unsigned primary key auto_increment,
     `category_id` bigint unsigned not null comment '分类ID（md_material_category.id）',
     `attr_id`     bigint unsigned not null comment '属性定义ID（md_material_attr.id）',
-    `is_required` tinyint(1)     null default null comment 'NULL 继承属性定义的必填设置；0 / 1 覆盖',
+    -- 三态（NULL 继承 / 0 非必填 / 1 必填），无法用单个 feature 位表达，保留为列
+    `is_required` tinyint        null default null comment 'NULL 继承属性定义的必填设置；0 / 1 覆盖',
     `priority`    int            not null default 0 comment '显示顺序（升序）',
 
     `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',

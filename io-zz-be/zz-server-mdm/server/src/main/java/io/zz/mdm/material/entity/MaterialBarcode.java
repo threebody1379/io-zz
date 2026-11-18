@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import io.zz.support.dao.entity.UpsertTenantEntity;
+import io.zz.support.dao.support.utils.BitMask;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
@@ -37,8 +38,27 @@ public class MaterialBarcode extends UpsertTenantEntity {
      */
     private String unitCode;
 
-    /** 是否主条码，每个物料最多一条 */
-    private Boolean isPrimary;
+    /** 是否主条码：feature 位表达，不建独立列；每个物料最多一条（服务层保证） */
+    public Boolean getIsPrimary() {
+        return Feature.PRIMARY.isEnabled(getFeature());
+    }
+
+    public void setIsPrimary(Boolean isPrimary) {
+        setFeature(BitMask.toggle(getFeature(), Feature.PRIMARY, Boolean.TRUE.equals(isPrimary)));
+    }
+
+    /**
+     * 特性位：0/1 语义统一走基类 feature，不堆 boolean 字段。mask 从 1L &lt;&lt; 0 起递增。
+     */
+    @Getter
+    @AllArgsConstructor
+    public enum Feature implements BitMask {
+        PRIMARY(1L << 0, "主条码"),
+        ;
+
+        private final long mask;
+        private final String desc;
+    }
 
     /** 条码编码体系。 */
     @Getter

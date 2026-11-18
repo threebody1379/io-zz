@@ -78,6 +78,10 @@ public interface MaterialAttrService {
         MaterialAttr attr;
         /** 需要显式置空的实体属性名（仅 options 可置空） */
         List<String> updateNullFields;
+        /** 特性位：本次开启（与 disableFeatures 一起按库中旧值叠加） */
+        Set<MaterialAttr.Feature> enableFeatures;
+        /** 特性位：本次关闭 */
+        Set<MaterialAttr.Feature> disableFeatures;
         WebOperator operator;
     }
 

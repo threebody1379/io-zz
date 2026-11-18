@@ -179,6 +179,10 @@ public interface MaterialService {
         List<MaterialAttachment> attachments;
         /** 需要显式置空的实体属性名（如 categoryId / shelfLifeDays） */
         List<String> updateNullFields;
+        /** 特性位：本次开启（与 disableFeatures 一起按库中旧值叠加） */
+        Set<Material.Feature> enableFeatures;
+        /** 特性位：本次关闭 */
+        Set<Material.Feature> disableFeatures;
         /** 由 Controller 从登录上下文注入 */
         WebOperator operator;
     }

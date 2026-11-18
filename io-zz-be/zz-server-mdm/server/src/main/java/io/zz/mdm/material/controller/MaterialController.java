@@ -24,8 +24,10 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 物料主档接口；服务内路径 /material/**，网关前缀 /mdm/**。
@@ -129,6 +131,15 @@ public class MaterialController {
         List<String> updateNullFields;
 
         public MaterialService.UpsertReq toReq(WebOperator operator) {
+            // batchManaged / expiryManaged 落库为 feature 位，这里转换成「开启 / 关闭」两个集合
+            Set<Material.Feature> enableFeatures = new HashSet<>();
+            Set<Material.Feature> disableFeatures = new HashSet<>();
+            if (batchManaged != null) {
+                (batchManaged ? enableFeatures : disableFeatures).add(Material.Feature.BATCH_MANAGED);
+            }
+            if (expiryManaged != null) {
+                (expiryManaged ? enableFeatures : disableFeatures).add(Material.Feature.EXPIRY_MANAGED);
+            }
             return MaterialService.UpsertReq.builder()
                     .material(Material.builder()
                             .id(id)
@@ -146,11 +157,11 @@ public class MaterialController {
                             .categoryId(categoryId)
                             .baseUnitCode(baseUnitCode)
                             .shelfLifeDays(shelfLifeDays)
-                            .batchManaged(batchManaged)
-                            .expiryManaged(expiryManaged)
                             .status(status)
                             .version(version)
                             .build())
+                    .enableFeatures(enableFeatures)
+                    .disableFeatures(disableFeatures)
                     .barcodes(barcodes)
                     .attrValues(attrValues)
                     .unitConversions(unitConversions)

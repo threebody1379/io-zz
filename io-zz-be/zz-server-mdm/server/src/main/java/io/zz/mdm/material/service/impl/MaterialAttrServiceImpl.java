@@ -22,6 +22,7 @@ import io.zz.support.common.exception.Zssert;
 import io.zz.support.dao.support.converter.PageConverter;
 import io.zz.support.dao.support.mysql.EntityColumnUtils;
 import io.zz.support.dao.support.mysql.MybatisPlusHelper;
+import io.zz.support.dao.support.utils.BitMask;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -62,6 +63,16 @@ public class MaterialAttrServiceImpl extends ServiceImpl<MaterialAttrMapper, Mat
                 .orElse(null);
         if (attr.getId() != null) {
             Zssert.checkNonNull(exist, ResultCode.ENTITY_NOT_FOUND, "属性定义不存在");
+        }
+
+        // 特性位（是否必填）：基于库中旧值叠加，未传则保持原值
+        if (!CollectionUtils.isEmpty(req.getEnableFeatures()) || !CollectionUtils.isEmpty(req.getDisableFeatures())) {
+            Long feature = Optional.ofNullable(exist).map(MaterialAttr::getFeature).orElse(0L);
+            feature = BitMask.enableBits(feature, Optional.ofNullable(req.getEnableFeatures())
+                    .orElse(Set.of()).toArray(new BitMask[0]));
+            feature = BitMask.disableBits(feature, Optional.ofNullable(req.getDisableFeatures())
+                    .orElse(Set.of()).toArray(new BitMask[0]));
+            attr.setFeature(feature);
         }
 
         // 用「本次请求 + 库中旧值」算出生效类型，避免只改 name 时绕过 SELECT 的候选项校验
@@ -109,9 +120,7 @@ public class MaterialAttrServiceImpl extends ServiceImpl<MaterialAttrMapper, Mat
             if (attr.getType() == null) {
                 attr.setType(AttrTypeEnum.INPUT);
             }
-            if (attr.getIsRequired() == null) {
-                attr.setIsRequired(false);
-            }
+            // 特性位未传即全关（feature 列默认 0），无需再回填布尔默认值
             if (attr.getPriority() == null) {
                 attr.setPriority(0);
             }

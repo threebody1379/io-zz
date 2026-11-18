@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/material-attr")
@@ -74,6 +75,11 @@ public class MaterialAttrController {
         List<String> updateNullFields;
 
         public MaterialAttrService.UpsertReq toReq(WebOperator operator) {
+            // isRequired 落库为 feature 位，这里转换成「开启 / 关闭」两个集合
+            Set<MaterialAttr.Feature> enableFeatures = Boolean.TRUE.equals(isRequired)
+                    ? Set.of(MaterialAttr.Feature.REQUIRED) : Set.of();
+            Set<MaterialAttr.Feature> disableFeatures = Boolean.FALSE.equals(isRequired)
+                    ? Set.of(MaterialAttr.Feature.REQUIRED) : Set.of();
             return MaterialAttrService.UpsertReq.builder()
                     .attr(MaterialAttr.builder()
                             .id(id)
@@ -81,11 +87,12 @@ public class MaterialAttrController {
                             .name(name)
                             .type(type)
                             .options(options)
-                            .isRequired(isRequired)
                             .priority(priority)
                             .status(status)
                             .build())
                     .updateNullFields(updateNullFields)
+                    .enableFeatures(enableFeatures)
+                    .disableFeatures(disableFeatures)
                     .operator(operator)
                     .build();
         }

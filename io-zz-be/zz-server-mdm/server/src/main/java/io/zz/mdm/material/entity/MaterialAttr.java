@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.dao.entity.UpsertTenantEntity;
+import io.zz.support.dao.support.utils.BitMask;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
@@ -37,11 +38,27 @@ public class MaterialAttr extends UpsertTenantEntity {
     @TableField(typeHandler = Jackson3TypeHandler.class)
     private List<Option> options;
 
-    private Boolean isRequired;
-
     private Integer priority;
 
     private EnableEnum status;
+
+    /** 派生读：适用范围内是否必填（feature 位表达，分类绑定可覆盖） */
+    public Boolean getIsRequired() {
+        return Feature.REQUIRED.isEnabled(getFeature());
+    }
+
+    /**
+     * 特性位：0/1 语义统一走基类 feature，不堆 boolean 字段。mask 从 1L &lt;&lt; 0 起递增。
+     */
+    @Getter
+    @AllArgsConstructor
+    public enum Feature implements BitMask {
+        REQUIRED(1L << 0, "必填"),
+        ;
+
+        private final long mask;
+        private final String desc;
+    }
 
     /** 扩展属性录入方式：SELECT / MULTI_SELECT 用 options 承载候选项。 */
     @Getter

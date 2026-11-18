@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.dao.entity.UpsertTenantEntity;
+import io.zz.support.dao.support.utils.BitMask;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
@@ -64,14 +65,34 @@ public class Material extends UpsertTenantEntity {
     /** 保质期（天），NULL 表示不管理 */
     private Integer shelfLifeDays;
 
-    private Boolean batchManaged;
-
-    private Boolean expiryManaged;
-
     private EnableEnum status;
 
     /** 乐观锁版本号：更新（含仅改子表）必须回传列表/详情拿到的值 */
     private Integer version;
+
+    /** 派生读：是否批次管理（feature 位表达，不建独立列） */
+    public Boolean getBatchManaged() {
+        return Feature.BATCH_MANAGED.isEnabled(getFeature());
+    }
+
+    /** 派生读：是否效期管理（feature 位表达，不建独立列） */
+    public Boolean getExpiryManaged() {
+        return Feature.EXPIRY_MANAGED.isEnabled(getFeature());
+    }
+
+    /**
+     * 特性位：0/1 语义统一走基类 feature，不堆 boolean 字段。mask 从 1L &lt;&lt; 0 起递增。
+     */
+    @Getter
+    @AllArgsConstructor
+    public enum Feature implements BitMask {
+        BATCH_MANAGED(1L << 0, "批次管理"),
+        EXPIRY_MANAGED(1L << 1, "效期管理"),
+        ;
+
+        private final long mask;
+        private final String desc;
+    }
 
     /** 危化等级：常见危化分类码表，由 web-options 下发，可按业务调整。 */
     @Getter
