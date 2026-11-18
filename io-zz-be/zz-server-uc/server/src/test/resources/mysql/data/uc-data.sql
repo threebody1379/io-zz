@@ -88,7 +88,7 @@ values
     (1, '2026-09-06 01:33:53.984', 'admin', 1, NULL, 0, 'lucide:rectangle-ellipsis', 34, ';4;19;32;34;', 'admin', 1, '2026-09-16 04:10:30.919', '验证记录', NULL, 32, '/system/infra/captcha/record', 'system:infra:captcha:record', 2, 'C', 'ENABLE', 1),
     (1, '2026-09-08 08:31:21.974', 'admin', 1, NULL, 0, 'lucide:bot-message-square', 35, ';4;19;35;', 'admin', 1, '2026-09-16 04:10:30.919', '消息中心', NULL, 19, '/system/infra/mcs', 'system:infra:mcs', 6, 'M', 'ENABLE', 1),
     (1, '2026-09-08 08:32:04.743', 'admin', 1, NULL, 0, 'lucide:message-square-code', 36, ';4;19;35;36;', 'admin', 1, '2026-09-16 04:10:30.919', '消息规则', NULL, 35, '/system/infra/mcs/rule', 'system:infra:mcs:rule', 1, 'C', 'ENABLE', 1),
-    (1, '2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:earth', 37, ';110;37;', 'admin', 1, '2026-11-18 00:00:00.000', '行政区划', NULL, 110, '/mdm/region', 'mdm:region', 1, 'C', 'ENABLE', 1),
+    (1, '2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:earth', 37, ';111;37;', 'admin', 1, '2026-11-18 00:00:00.000', '行政区划', NULL, 111, '/mdm/region', 'mdm:region', 5, 'C', 'ENABLE', 1),
     (1, '2026-09-10 15:35:29.615', 'admin', 1, NULL, 0, 'lucide:bot', 38, ';38;', 'admin', 1, '2026-09-10 15:35:29.615', 'Ai', NULL, NULL, '/agent', 'agent', 3, 'M', 'ENABLE', 1),
     (1, '2026-09-10 15:36:56.124', 'admin', 1, NULL, 0, 'lucide:panel-bottom-dashed', 39, ';38;39;', 'admin', 1, '2026-09-19 09:23:13.499', '供应商', NULL, 38, '/agent/model/vendor', 'agent:model:vendor', 1, 'C', 'ENABLE', 1),
     (1, '2026-09-11 03:11:51.345', 'admin', 1, NULL, 0, 'lucide:robot-arm', 40, ';38;40;', 'admin', 1, '2026-09-22 06:32:20.565', 'MCP', NULL, 38, '/agent/mcp/server', 'agent:mcp:server', 3, 'C', 'ENABLE', 1),
@@ -117,8 +117,13 @@ values
     (1, '2026-11-17 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:folder-tree', 107, ';105;107;', 'admin', 1, '2026-11-17 00:00:00.000', '工单分类', NULL, 105, '/ticket/category', 'ticket:category', 2, 'C', 'ENABLE', 1),
     (1, '2026-11-17 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:list-tree', 108, ';105;108;', 'admin', 1, '2026-11-17 00:00:00.000', '工单类型', NULL, 105, '/ticket/type', 'ticket:type', 3, 'C', 'ENABLE', 1),
     (1, '2026-11-17 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:timer', 109, ';105;109;', 'admin', 1, '2026-11-17 00:00:00.000', 'SLA配置', NULL, 105, '/ticket/sla-config', 'ticket:sla-config', 4, 'C', 'ENABLE', 1),
-    -- 主数据（ADR-0005：region 从 /system/infra/region 迁入 /mdm/region）
-    (1, '2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:database', 110, ';110;', 'admin', 1, '2026-11-18 00:00:00.000', '主数据', NULL, NULL, '/mdm', 'mdm', 8, 'M', 'ENABLE', 1);
+    -- 主数据（id 与现网一致；ADR-0005：region 从 /system/infra/region 迁入 /mdm/region，挂在主数据目录下）
+    (1, '2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:database', 111, ';111;', 'admin', 1, '2026-11-18 00:00:00.000', '主数据', NULL, NULL, '/mdm', 'mdm', 8, 'M', 'ENABLE', 1),
+    (1, '2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:package', 116, ';111;116;', 'admin', 1, '2026-11-18 00:00:00.000', '物料', NULL, 111, '/mdm/material-group', 'mdm:material-group', 1, 'M', 'ENABLE', 1),
+    (1, '2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:package', 112, ';111;116;112;', 'admin', 1, '2026-11-18 00:00:00.000', '物料主档', NULL, 116, '/mdm/material', 'mdm:material', 1, 'C', 'ENABLE', 1),
+    (1, '2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:folder-tree', 113, ';111;116;113;', 'admin', 1, '2026-11-18 00:00:00.000', '物料分类', NULL, 116, '/mdm/category', 'mdm:category', 2, 'C', 'ENABLE', 1),
+    (1, '2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:list-checks', 114, ';111;116;114;', 'admin', 1, '2026-11-18 00:00:00.000', '扩展属性', NULL, 116, '/mdm/attr', 'mdm:attr', 3, 'C', 'ENABLE', 1),
+    (1, '2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:ruler', 115, ';111;116;115;', 'admin', 1, '2026-11-18 00:00:00.000', '计量单位', NULL, 116, '/mdm/unit', 'mdm:unit', 4, 'C', 'ENABLE', 1);
 
 -- 角色-资源授权
 -- BASIC（基础角色）：仅 Dashboard 工作台相关 3 个菜单
@@ -195,7 +200,14 @@ values
     ('2026-11-17 00:00:00.000', 'admin', 1, NULL, 0, 867, 106, 2, 1),
     ('2026-11-17 00:00:00.000', 'admin', 1, NULL, 0, 868, 107, 2, 1),
     ('2026-11-17 00:00:00.000', 'admin', 1, NULL, 0, 869, 108, 2, 1),
-    ('2026-11-17 00:00:00.000', 'admin', 1, NULL, 0, 870, 109, 2, 1);
+    ('2026-11-17 00:00:00.000', 'admin', 1, NULL, 0, 870, 109, 2, 1),
+    -- 主数据：授权给 ADMIN（超级管理员），含 ADR-0005 迁入的行政区划
+    ('2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 871, 111, 2, 1),
+    ('2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 872, 112, 2, 1),
+    ('2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 873, 113, 2, 1),
+    ('2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 874, 114, 2, 1),
+    ('2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 875, 115, 2, 1),
+    ('2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 876, 116, 2, 1);
 
 -- 用户（admin 超级管理员，密码已加密；post_ids 为空置 NULL）
 insert into `uc_user`

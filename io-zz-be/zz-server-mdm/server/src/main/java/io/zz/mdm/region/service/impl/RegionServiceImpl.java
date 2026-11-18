@@ -125,7 +125,7 @@ public class RegionServiceImpl extends ServiceImpl<RegionMapper, Region> impleme
     @Override
     public IPage<RegionDTO> page(PageReq req) {
         if (CollectionUtils.isEmpty(req.getSort())) {
-            req.setSort(List.of("id__DESC"));
+            req.setSort(List.of("id__ASC"));
         }
         QueryWrapper<Region> wrapper = req.toQueryWrapper();
         IPage<Region> page = page(PageConverter.toMybatis(req, Region.class), wrapper);

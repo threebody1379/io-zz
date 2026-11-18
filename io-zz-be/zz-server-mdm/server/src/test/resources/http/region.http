@@ -14,7 +14,7 @@ Authorization: Raw {}
 {
   "page": 1,
   "pageSize": 10,
-  "sort": ["id__DESC"]
+  "sort": ["id__ASC"]
 }
 
 ### 列表（按父级查下级，如 parentId=0 查顶级）
