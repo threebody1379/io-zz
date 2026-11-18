@@ -14,7 +14,7 @@
 
 两条基础口径：
 
-1. 租户隔离用 `tenant_id`（`TenantHandler` / `DataIsolationContext`），`store_id` 是履约门店，不参与主数据身份。根 `agent.md` 中「`store_id` 充当 `tenant_id`」的旧表述与代码/DDL 不一致，本 ADR 以代码为准，不代为修订该文件。
+1. 租户隔离用 `tenant_id`（`TenantHandler` / `DataIsolationContext`），`store_id` 是履约门店，不参与主数据身份。
 2. 按 `docs/vibe/rules/be/zz-persistence.mdc`，**可独立检索/管理的主档**才建 `tenant_id` 并继承 `UpsertTenantEntity`；**从属于主表的子表/关联表不建 `tenant_id`**，继承 `UpsertEntity` / `InsertEntity`，靠父表 ID 间接隔离。这与商品中心部分子表也带 `tenant_id` 的做法不同，以规范为准。
 
 ## 决策

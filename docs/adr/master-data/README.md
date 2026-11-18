@@ -19,7 +19,7 @@
 
 ## 贯穿约定
 
-- 租户隔离以 `tenant_id` 为准（`TenantHandler` / `DataIsolationContext`）；`store_id` 是履约门店，不参与身份与隔离。根 `agent.md` 的旧表述与代码不一致，以代码为准。
+- 租户隔离以 `tenant_id` 为准（`TenantHandler` / `DataIsolationContext`）；`store_id` 是履约门店，不参与身份与隔离。
 - 按 `docs/vibe/rules/be/zz-persistence.mdc`：可独立检索/管理的主档建 `tenant_id` 并继承 `UpsertTenantEntity`，唯一键含 `tenant_id`；从属子表/关联表不建 `tenant_id`，继承 `UpsertEntity` / `InsertEntity`，靠父 ID 隔离。
 - 主档用 `status = ENABLE / DISABLE` 启停、不物理删除；从属子表可物理删除或随主对象查询过滤。
 - 与电商或其他业务系统的映射与集成需另开 ADR，不在本目录借题落地。
