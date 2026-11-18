@@ -1,0 +1,267 @@
+@host = http://127.0.0.1:8098/mdm
+
+### 说明：
+### 1) 编码（code）不传时由 infra 发号器生成（场景 MD_MATERIAL / MD_MATERIAL_CATEGORY / MD_UNIT / MD_MATERIAL_ATTR）
+### 2) 更新物料必须回传列表/详情返回的 version（聚合乐观锁，含仅改子表的场景）
+### 3) 条码的 unitCode 必须等于基础单位或已配置换算的辅助单位，扫码后按换算折算数量
+### 4) 分类上的必填属性在新建/更新时都会校验；未提交 attrValues 时按库中存量值校验，并清理换分类后的越界值
+
+### 物料下拉选项（materialTypes / statuses / barcodeTypes / hazardLevels）
+POST {{host}}/material/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 物料分页（需要主条码时传 needPrimaryBarcode；需要条码列表传 needBarcodes）
+POST {{host}}/material/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "needPrimaryBarcode": true
+}
+
+### 物料列表
+POST {{host}}/material/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "materialType": "FG",
+  "status": "ENABLE"
+}
+
+### 扫码反查物料（走 md_material_barcode 的 (tenant_id, code) 唯一键）
+POST {{host}}/material/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "barcode": "6900000000018",
+  "needBarcodes": true
+}
+
+### 扫码解析（条码 → 物料 + 单位 + 折算系数 + 基础单位数量；停用物料直接报错）
+POST {{host}}/material/resolve-barcode
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "barcode": "6900000000018",
+  "quantity": 3
+}
+
+### 物料详情
+POST {{host}}/material/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needPrimaryBarcode": true
+}
+
+### 新增物料（code 由发号器生成；operator 由框架注入，不放请求体）
+POST {{host}}/material/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "成品A",
+  "spec": "500ml",
+  "source": "自产",
+  "hazardLevel": "NON_HAZARDOUS",
+  "length": 100,
+  "width": 50,
+  "height": 50,
+  "volume": 250,
+  "weight": 0.5,
+  "materialType": "FG",
+  "baseUnitCode": "PCS",
+  "batchManaged": true,
+  "expiryManaged": true,
+  "shelfLifeDays": 365,
+  "barcodes": [
+    { "code": "6900000000018", "type": "EAN13", "unitCode": "PCS", "isPrimary": true },
+    { "code": "6900000000025", "type": "INTERNAL", "unitCode": "BOX", "isPrimary": false }
+  ],
+  "attrValues": [
+    { "attrId": 1, "attrValue": "示例值" }
+  ],
+  "unitConversions": [
+    { "fromUnitCode": "BOX", "factor": 24 }
+  ],
+  "attachments": [
+    { "name": "说明书", "fileType": "DOC", "url": "https://example.com/manual.pdf", "priority": 10 }
+  ]
+}
+
+### 更新物料（code 不可变；必须回传 version；基础单位已有换算行时需先清空换算）
+POST {{host}}/material/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "version": 0,
+  "name": "成品A-改",
+  "shelfLifeDays": 365
+}
+
+### 更新物料并显式置空（updateNullFields 传实体属性名，仅可空列允许）
+POST {{host}}/material/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "version": 1,
+  "updateNullFields": ["categoryId", "shelfLifeDays"]
+}
+
+
+### 物料详情（含变更日志：needLogs=true 时倒序返回，最多 10000 条）
+POST {{host}}/material/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needPrimaryBarcode": true,
+  "needLogs": true
+}
+
+### 按属性值反查物料（attrValue 为空表示该属性有值即可）
+POST {{host}}/material/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "attrId": 1,
+  "attrValue": "BOTTLE",
+  "needAttrValues": true
+}
+
+### 关键字搜索（同时匹配 code / name / spec）
+POST {{host}}/material/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "keyword": "500ml"
+}
+
+### 分类树（rootId + direction 取祖先/子孙）
+POST {{host}}/material-category/tree
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "rootId": 1,
+  "direction": "DESCENDANTS"
+}
+
+### 新增分类（上级创建后不可修改；isRequired 传 null 表示继承属性定义）
+POST {{host}}/material-category/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "原材料",
+  "priority": 10,
+  "attrs": [
+    { "attrId": 1, "priority": 10 }
+  ]
+}
+
+### 分类详情（needAttrs=true 时装配绑定的属性，不再有独立绑定查询接口）
+POST {{host}}/material-category/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needAttrs": true
+}
+
+### 计量单位下拉选项（dimensions / statuses）
+POST {{host}}/unit/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 新增单位（换算只在物料维度维护，单位不再有 conversions）
+POST {{host}}/unit/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "G",
+  "name": "克",
+  "symbol": "g",
+  "dimension": "WEIGHT",
+  "decimalPlaces": 3
+}
+
+### 扩展属性下拉选项（types / statuses）
+POST {{host}}/material-attr/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 新增扩展属性（SELECT / MULTI_SELECT 必须配 options）
+POST {{host}}/material-attr/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "包装形式",
+  "type": "SELECT",
+  "isRequired": true,
+  "priority": 10,
+  "options": [
+    { "value": "BOTTLE", "label": "瓶装" },
+    { "value": "BAG", "label": "袋装" }
+  ]
+}
+
+### 换算行 / 附件均无独立查询接口：随物料由 needUnitConversions / needAttachments 装配
+POST {{host}}/material/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needUnitConversions": true,
+  "needAttachments": true,
+  "needAttrValues": true
+}

@@ -1,8 +1,9 @@
 # ADR-0002 物料主数据建模（独立主数据服务）
 
-- 状态：提议
+- 状态：已被 ADR-0003 取代（仅条码子表、单位换算、编码规则三处；其余结论继续有效）
 - 日期：2026-11-18
 - 归属：`docs/adr/master-data/`
+- 后续：[`ADR-0003`](./ADR-0003-material-master-data-landed-scope.md) 固化落地口径（条码回表并建 `tenant_id`、换算单源去 `to_unit_code`、编码走 infra 发号器）
 - 相关：`io-zz-be/AGENT.md`、`docs/vibe/rules/be/zz-persistence.mdc`、`docs/vibe/skills/be/`、`zz-support-libs/dao-support-lib/.../UpsertTenantEntity.java`
 
 ## 背景

@@ -1,0 +1,108 @@
+package io.zz.mdm.material.entity;
+
+import com.baomidou.mybatisplus.annotation.IdType;
+import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableName;
+import io.zz.support.common.enums.EnableEnum;
+import io.zz.support.dao.entity.UpsertTenantEntity;
+import lombok.*;
+import lombok.experimental.SuperBuilder;
+
+import java.math.BigDecimal;
+
+/**
+ * 物料主档。租户隔离，status 启停，不物理删除。
+ * 条码独立成表（md_material_barcode），本表不冗余；长宽高体积重量口径见字段注释。
+ */
+@Data
+@SuperBuilder
+@NoArgsConstructor
+@AllArgsConstructor
+@EqualsAndHashCode(callSuper = true)
+@TableName(value = "md_material", autoResultMap = true)
+public class Material extends UpsertTenantEntity {
+
+    @TableId(type = IdType.AUTO)
+    private Long id;
+
+    /** 物料编码：租户内唯一，创建后不可变（未传时由 infra 发号器按场景 MD_MATERIAL 生成） */
+    private String code;
+
+    private String name;
+
+    private String spec;
+
+    /** 来源编码（如 自产 / 外购；码表未定，先按字符串存储） */
+    private String source;
+
+    /** 危化等级：由 web-options 下发，前端只做展示映射 */
+    private HazardLevel hazardLevel;
+
+    /** 长（mm） */
+    private BigDecimal length;
+
+    /** 宽（mm） */
+    private BigDecimal width;
+
+    /** 高（mm） */
+    private BigDecimal height;
+
+    /** 体积（cm³），独立维护，不由长宽高自动推导 */
+    private BigDecimal volume;
+
+    /** 重量（kg），口径为「1 个基础计量单位」的净重 */
+    private BigDecimal weight;
+
+    private MaterialType materialType;
+
+    /** 所属分类 md_material_category.id */
+    private Long categoryId;
+
+    /** 基础计量单位 md_unit.code */
+    private String baseUnitCode;
+
+    /** 保质期（天），NULL 表示不管理 */
+    private Integer shelfLifeDays;
+
+    private Boolean batchManaged;
+
+    private Boolean expiryManaged;
+
+    private EnableEnum status;
+
+    /** 乐观锁版本号：更新（含仅改子表）必须回传列表/详情拿到的值 */
+    private Integer version;
+
+    /** 危化等级：常见危化分类码表，由 web-options 下发，可按业务调整。 */
+    @Getter
+    @AllArgsConstructor
+    public enum HazardLevel {
+        NON_HAZARDOUS("非危化品"),
+        EXPLOSIVE("爆炸品"),
+        FLAMMABLE_GAS("易燃气体"),
+        FLAMMABLE_LIQUID("易燃液体"),
+        FLAMMABLE_SOLID("易燃固体"),
+        OXIDIZING("氧化剂"),
+        ORGANIC_PEROXIDE("有机过氧化物"),
+        TOXIC("毒害品"),
+        RADIOACTIVE("放射性物品"),
+        CORROSIVE("腐蚀品"),
+        ;
+
+        private final String desc;
+    }
+
+    /** 物料类型：由 web-options 下发，前端只做展示映射，不作为唯一真源。 */
+    @Getter
+    @AllArgsConstructor
+    public enum MaterialType {
+        RAW("原料"),
+        WIP("半成品"),
+        FG("成品"),
+        PACK("包材"),
+        CONSUMABLE("耗材"),
+        ;
+
+        private final String desc;
+    }
+}

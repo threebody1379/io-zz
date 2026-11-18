@@ -24,4 +24,6 @@
 | 编号 | 标题 | 状态 | 日期 |
 | --- | --- | --- | --- |
 | [ADR-0001](./ADR-0001-ai-context-layering.md) | AI 上下文资产分层：agent / rules / skills | 已接受 | 2026-10-23 |
-| [ADR-0002](./master-data/ADR-0002-material-master-data.md) | 物料主数据建模（独立服务，主数据专题） | 提议 | 2026-11-18 |
+| [ADR-0002](./master-data/ADR-0002-material-master-data.md) | 物料主数据建模（独立服务，主数据专题） | 已被 ADR-0003 取代 | 2026-11-18 |
+| [ADR-0003](./master-data/ADR-0003-material-master-data-landed-scope.md) | 物料主数据落地口径（条码回表、换算单源、编码走发号器） | 已接受 | 2026-11-18 |
+| [ADR-0004](./master-data/ADR-0004-material-master-data-phase2.md) | 物料主数据二期（条码包装层级、聚合乐观锁、变更历史、检索与子表越权防护） | 已接受 | 2026-11-18 |

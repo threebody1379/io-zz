@@ -21,6 +21,16 @@ provider:
 
 **不需要 `tenant_id` 的表**：只有能独立检索 / 独立管理的主档与主单据才做租户隔离。从属于主表的子表、关联表，以及 append-only 日志 / 流水表（如 `order_item`、`order_log`、`*_trans`、`*_request_log`），可见性由已隔离的父表通过 `xxxId` 间接决定，不重复隔离：这类表**不建 `tenant_id` 列**，实体继承 `UpsertEntity` / `InsertEntity`，`TenantHandler` 会自动跳过。列与基类必须同时成对调整，否则插件会向不存在的列注入条件导致 SQL 报错。
 
+**无 `tenant_id` 子表的越权防护（强制）**：子表被 `TenantHandler` 跳过后，任何**以子表为入口**的查询（独立列表 / 详情 / 统计接口）都必须先用父表（或全局唯一的 `xxxId`）确认归属，否则可凭他人的 `categoryId` / `materialId` 读到跨租户数据：
+
+```java
+// 按父 ID 查询子表前，先经父表确认归属（父表查询自带租户过滤）
+Zssert.checkNonNull(getById(materialId), ResultCode.ENTITY_NOT_FOUND, "物料不存在");
+List<Xxx> rows = xxxMapper.selectList(req.toQueryWrapper());
+```
+
+只按「全局唯一的属性/定义 ID」（如 `attr_id`）查询时，若写入路径已校验该 ID 属于当前租户，可视为安全；**仅按 `xxxId`（父表自增 ID）查询则必须校验**。父表批量查询同理：先用父表 `selectBatchIds` 过滤出本租户 ID 集合，再据此裁剪子表结果，禁止直接把子表结果返回给前端。
+
 注解五件套（示例为默认的可更新业务表）：
 
 ```java
