@@ -114,6 +114,9 @@ export default defineConfig(async () => {
 
           // 对接本地 ticket-server 后端（工单系统业务域，前缀 /api/ticket）
           '/api/ticket': createServerProxy('/api/ticket', 'http://localhost:8097'),
+
+          // 对接本地 mdm-server 后端（主数据业务域，前缀 /api/mdm）
+          '/api/mdm': createServerProxy('/api/mdm', 'http://localhost:8098'),
         },
       },
     },

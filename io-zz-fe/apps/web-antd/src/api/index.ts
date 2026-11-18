@@ -20,5 +20,9 @@ export * from './report';
 
 // 工单系统模块（与 /ticket/** 页面一一对应，对接 ticket-server /api/ticket）
 export * from './ticket';
+
+// 主数据业务域模块（与 /mdm/** 页面一一对应，对接 mdm-server /api/mdm）
+export * from './mdm';
+
 // 报表对外分享（对接 report-server /share/**，含免登录公开端点）
 export * from './report/share';

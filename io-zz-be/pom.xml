@@ -18,6 +18,7 @@
         <module>zz-server-ecs</module>
         <module>zz-server-ticket</module>
         <module>zz-server-report</module>
+        <module>zz-server-mdm</module>
     </modules>
 
     <properties>

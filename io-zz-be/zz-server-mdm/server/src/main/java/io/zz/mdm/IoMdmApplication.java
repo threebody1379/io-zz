@@ -1,0 +1,13 @@
+package io.zz.mdm;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class IoMdmApplication {
+
+    static void main(String[] args) {
+        SpringApplication.run(IoMdmApplication.class, args);
+    }
+
+}
