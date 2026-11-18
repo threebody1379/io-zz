@@ -33,7 +33,7 @@
 | 物料 | `md_material` | `UpsertTenantEntity` | `code`（租户内唯一、创建后不可变）、`name`、`spec`、`material_type`、`category_id` → 分类、`base_unit_code` → 单位、`shelf_life_days`、`batch_managed`、`expiry_managed`、`status`；`uk(tenant_id, code)`，普通索引 `(tenant_id, material_type)`、`(tenant_id, category_id)`。**不存 `barcode`**，条码统一在子表 |
 | 物料分类 | `md_material_category` | `UpsertTenantEntity` | `code`、`name`、`parent_id`（根为 NULL）、`id_path`（如 `;1;5;`）、`priority`、`status`；`uk(tenant_id, code)`、`idx(parent_id)` |
 | 计量单位 | `md_unit` | `UpsertTenantEntity` | `code`、`name`、`symbol`、`dimension`（`COUNT`/`WEIGHT`/`LENGTH`/`VOLUME`）、`decimal_places`、`status`；`uk(tenant_id, code)` |
-| 物料附件 | `md_material_attachment` | `UpsertEntity` | `material_id`、`name`、`url`、`file_type`（`IMAGE`/`VIDEO`/`DOC`/`OTHER`）、`priority`；`idx(material_id)`；从属对象，可物理删除 |
+| 物料附件 | `md_attachment`（与供应商附件合一，foundation 包） | `UpsertEntity` | `ref_type = MATERIAL`、`ref_id`（原 `material_id`）、`name`、`url`、`file_type`（`IMAGE`/`VIDEO`/`DOC`/`OTHER`）、`priority`；`idx(ref_type, ref_id)`；从属对象，可物理删除 |
 | 物料扩展属性 | `md_material_attr`（定义）+ `md_material_attr_value`（取值） | 定义 `UpsertTenantEntity`；取值 `UpsertEntity` | 定义：`code`、`name`、`type`（`INPUT`/`SELECT`/`MULTI_SELECT`/`NUMBER`/`DATE`）、`options` JSON、`is_required`、`priority`、`status`，`uk(tenant_id, code)`；适用范围由 `md_material_category_attr` 表达，定义表不存 `category_id`。取值：`material_id`、`attr_id`、`attr_code` / `attr_name` 冗余、`attr_value`，`uk(material_id, attr_id)` |
 | 物料单位换算 | `md_material_unit_conversion` | `UpsertEntity` | `material_id`、`from_unit_code`、`factor decimal(20,6) > 0`；**不存 `to_unit_code`**，恒为物料的 `base_unit_code`；`uk(material_id, from_unit_code)` |
 | 物料条码 | `md_material_barcode` | `UpsertEntity` | `material_id`、`code`、`type`（`EAN13`/`UPC`/`INTERNAL`/`OTHER`）、`is_primary`；`uk(material_id, code)`；同一物料仅一条主条码由服务层保证 |
@@ -168,13 +168,14 @@ CREATE TABLE `md_unit`
 ) COMMENT ='计量单位';
 ```
 
-### md_material_attachment
+### md_attachment（物料/供应商附件合一）
 
 ```sql
-CREATE TABLE `md_material_attachment`
+CREATE TABLE `md_attachment`
 (
     `id`          bigint unsigned primary key auto_increment,
-    `material_id` bigint unsigned not null comment '物料ID',
+    `ref_type`    varchar(16)   not null comment '归属对象类型：MATERIAL 物料 / SUPPLIER 供应商',
+    `ref_id`      bigint unsigned not null comment '归属对象ID（material_id / supplier_id）',
     `name`        varchar(255) not null default '' comment '附件名称',
     `file_type`   varchar(16)  not null default 'IMAGE' comment '文件类型：IMAGE / VIDEO / DOC / OTHER',
     `url`         varchar(512) not null default '' comment '访问地址（OSS 等）',
@@ -188,8 +189,8 @@ CREATE TABLE `md_material_attachment`
     `modifier_id` bigint         null comment '更新者id',
     `modifier`    varchar(64)    null comment '更新者',
     `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
-    KEY `idx_md_material_attachment_material` (`material_id`)
-) COMMENT ='物料附件（从属物料，可物理删除）';
+    KEY `idx_md_attachment_ref` (`ref_type`, `ref_id`)
+) COMMENT ='MDM 通用附件（物料/供应商合一，靠 ref_type + ref_id 隔离，可物理删除）';
 ```
 
 ### md_material_attr

@@ -32,10 +32,10 @@
 - 仅改子表的请求同样推进版本，保证「聚合粒度」的并发安全。
 - 未引入 MyBatis-Plus `@Version` 插件（避免影响其它模块），用显式 CAS 语句表达；分类 / 单位 / 属性没有子表聚合，本期不加版本号。
 
-### 3. 变更历史（`md_material_log`）
+### 3. 变更历史（`md_log`，物料/供应商日志合一）
 
-- append-only 表，无 `tenant_id`（按规范从属父表），字段：`material_id / action(CREATE|UPDATE) / changed_fields(JSON) / old_value(JSON) / new_value(JSON)`。
-- 只在**实际发生变更**时追加（与事件同条件），`changed_fields` 由前后快照 diff 得出，包含 `barcodes / attrValues / unitConversions / attachments` 这类子表键。
+- append-only 表，无 `tenant_id`（按规范从属父表），字段：`ref_type = MATERIAL`、`ref_id`（原 `material_id`）、`action(CREATE|UPDATE)`、`summary`（人类可读摘要）、`old_value(JSON)` / `new_value(JSON)`；不再存 `changed_fields`。
+- 只在**实际发生变更**时追加（与事件同条件），`summary` 由前后快照 diff 得出（忽略技术字段），子表键（`barcodes / attrValues / unitConversions / attachments`）差异也会体现在摘要中。
 - 快照为完整 `MaterialDTO`（含已装配子表），用于追溯与问题排查；不单独提供查询接口，由 `ListReq.needLogs = true` 在列表 / 详情中随物料装配（倒序，最多 10000 条），入口天然带租户隔离。
 - 不替代事件：事件用于跨服务集成，历史表用于治理审计。
 

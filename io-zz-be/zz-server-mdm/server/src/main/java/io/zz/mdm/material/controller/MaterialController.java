@@ -1,8 +1,8 @@
 package io.zz.mdm.material.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import io.zz.mdm.foundation.entity.Attachment;
 import io.zz.mdm.material.entity.Material;
-import io.zz.mdm.material.entity.MaterialAttachment;
 import io.zz.mdm.material.entity.Material.MaterialType;
 import io.zz.mdm.material.entity.MaterialAttrValue;
 import io.zz.mdm.material.entity.MaterialBarcode;
@@ -126,7 +126,7 @@ public class MaterialController {
         /** 单位换算行：null 不修改，空列表清空 */
         List<MaterialUnitConversion> unitConversions;
         /** 附件：null 不修改，空列表清空 */
-        List<MaterialAttachment> attachments;
+        List<Attachment> attachments;
         /** 需要显式置空的实体属性名，如 ["categoryId", "shelfLifeDays"] */
         List<String> updateNullFields;
 

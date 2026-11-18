@@ -19,7 +19,7 @@
 ### 1. 归属与边界
 
 - 在 `zz-server-mdm` 新增包 `io.zz.mdm.supplier`，服务内路径 `/supplier/**` 与 `/supplier-category/**`，网关对外路径 `/mdm/supplier/**`、`/mdm/supplier-category/**`，前端代理 `/api/mdm/**`。前端 API 追加 `api/mdm/supplier.ts`，管理页放 `views/mdm/supplier/`，菜单路径 `/mdm/supplier`。
-- 6 张表统一使用 `md_` 前缀：`md_supplier`、`md_supplier_contact`、`md_supplier_bank`、`md_supplier_attachment`、`md_supplier_category`、`md_supplier_log`。与物料 / 区划主档保持一致；`mdm` 仅作为服务名、根包与 URL 前缀出现，不进入表名。后续新增主档沿用 `md_`，变更前缀需另开 ADR。
+- 供应商专属表统一使用 `md_` 前缀：`md_supplier`、`md_supplier_contact`、`md_supplier_bank`、`md_supplier_category`；附件与日志改用 foundation 通用表 `md_attachment` / `md_log`（`ref_type = SUPPLIER` 区分归属），与物料共用。与物料 / 区划主档保持一致；`mdm` 仅作为服务名、根包与 URL 前缀出现，不进入表名。后续新增主档沿用 `md_`，变更前缀需另开 ADR。
 - 不修改、不迁移、不复用 `tms_supplier` / `LogisticsSupplier` / `tms_express_order.supplier_id`。物流承运商档案继续归 ECS TMS 域；供应商主数据即使存在 `LOGISTICS` 类型，也只是主数据自持的身份记录，不代表已与物流域打通。两者的映射或替代需另开 ADR。
 - 不在物料、行政区划或其他主档上加供应商字段；不引入 `org_id` / `org_name` / `store_id` 作为供应商身份或隔离维度（延续 `ADR-0002` §7 的范围口径）。
 - 跨系统消费只承诺稳定的 `id` / `code`；不发领域事件，也不在本 ADR 内定义 Feign 契约或 SQL 外键。
@@ -31,9 +31,9 @@
 | 供应商主表 | `md_supplier` | `UpsertTenantEntity` | `code` 租户内唯一且创建后不可变；`tax_no` 租户内非空唯一；`category_id` → 分类；`status` 启停；`version` 聚合乐观锁 |
 | 联系人 | `md_supplier_contact` | `UpsertEntity` | `supplier_id`；`name` / `department` / `phone` / `email` / `priority`；`feature` 位 `PRIMARY` 标记主联系人，每供应商最多一条（服务层保证） |
 | 银行账户 | `md_supplier_bank` | `UpsertEntity` | `supplier_id`；`bank_name` / `bank_branch` / `account_name` / `account_no` / `account_type` / `priority`；`feature` 位 `DEFAULT` 标记默认账户，每供应商最多一条（服务层保证） |
-| 附件 | `md_supplier_attachment` | `UpsertEntity` | `supplier_id`；`name` / `file_type`（文件格式）/ `url` / `priority`；可物理删除 |
+| 附件 | `md_attachment`（与物料附件合一，foundation 包） | `UpsertEntity` | `ref_type = SUPPLIER`、`ref_id`（原 `supplier_id`）；`name` / `file_type`（文件格式）/ `url` / `priority`；可物理删除 |
 | 供应商分类字典 | `md_supplier_category` | `UpsertTenantEntity` | `code` 租户内唯一；`name` / `priority` / `status`；**树形**：`parent_id`（根为 NULL，创建后不可修改）+ `id_path`（分号包裹、含自身，如 `;1;5;`）；仅层级归属，不承载属性继承 / 子树汇总 |
-| 变更日志 | `md_supplier_log` | `InsertEntity` | append-only；`supplier_id` / `action` / `changed_fields` / `old_value` / `new_value`；无 `tenant_id`、无 `modifier*` 列 |
+| 变更日志 | `md_log`（与物料日志合一，foundation 包） | `InsertEntity` | append-only；`ref_type = SUPPLIER`、`ref_id`（原 `supplier_id`）/ `action` / `summary` / `old_value` / `new_value`；无 `tenant_id`、无 `modifier*` 列 |
 
 主表与分类字典建 `tenant_id` 并用 `status = ENABLE / DISABLE` 启停、不物理删除；三张从表与日志表**不建 `tenant_id`**，靠 `supplier_id` 间接隔离，从表随主对象维护或物理删除，不设 `status`。
 
@@ -51,7 +51,7 @@
 - 在现有 `io.zz.mdm.material.MdmSceneCode` 中新增 `SUPPLIER = "MD_SUPPLIER"` 与 `SUPPLIER_CATEGORY = "MD_SUPPLIER_CATEGORY"`，与物料场景共用该文件（该接口仍带 `material` 包名属已知技术债，重构到公共包另开 ADR）。
 - infra 侧 `seqno_scene` 需配置：`MD_SUPPLIER` → `pattern = MDS${seq:6}`；`MD_SUPPLIER_CATEGORY` → `pattern = MDSC${seq:6}`；两者 `owner = ["mdm-server"]`、`reset_type = NONE`。未配置或取号失败时创建接口显式失败，不降级为雪花 ID 或伪造编码。
 - `supplier_type`：`GOODS` 物料供应商 / `SERVICE` 服务供应商 / `LOGISTICS` 物流承运商 / `OTHER` 其他，未指定默认 `OTHER`。
-- `md_supplier_attachment.file_type`：文件格式 `IMAGE` 图片 / `VIDEO` 视频 / `DOC` 文档 / `OTHER` 其它，未指定默认 `IMAGE`；与物料附件 `MaterialAttachment.FileTypeEnum` 保持一致，不承载资质类型语义。
+- `md_attachment.file_type`：文件格式 `IMAGE` 图片 / `VIDEO` 视频 / `DOC` 文档 / `OTHER` 其它，未指定默认 `IMAGE`；与物料附件共用 foundation `Attachment.FileTypeEnum`，不承载资质类型语义。
 - `md_supplier_bank.account_type`：`PUBLIC` 对公账户 / `PRIVATE` 私人账户，未指定默认 `PUBLIC`。
 - 枚举（`supplier_type` / `file_type` / `account_type` / `status`）由 `/supplier/web-options` 与 `/supplier-category/web-options` 下发，前端只做展示映射，不作为唯一真源。
 
@@ -60,7 +60,7 @@
 - 联系人 / 银行账户 / 附件随主表 upsert 全量维护：`null` 表示不改、空列表表示清空；唯一键异常与并发冲突统一翻译为业务错误，不暴露数据库异常。
 - 主联系人 / 默认账户用 `feature` 位表达（与 `md_material_barcode.feature` 的 `PRIMARY` 写法一致），每供应商最多一条由服务层保证；MySQL 无部分唯一索引，这是已知代价。
 - `detail` 默认装配联系人 / 银行账户 / 附件；`list` / `page` 默认不装配，按需传 `needContacts` / `needBanks` / `needAttachments`。变更日志只在 `needLogs = true` 时装配。所有从表批量查询 `.last("limit 10000")` 且先经主表确认归属。
-- `md_supplier_log` 只在**实际发生变更**时追加：`action = CREATE | UPDATE`，`changed_fields` 由前后快照 diff 得出并包含 `contacts` / `banks` / `attachments` 这类从表键。快照为完整供应商 DTO，但 `taxNo`、联系人 `phone` / `email`、银行账户 `accountNo` 必须先按 `MaskType` 掩码再序列化，日志表不存这些明文。
+- `md_log`（`ref_type = SUPPLIER`）只在**实际发生变更**时追加：`action = CREATE | UPDATE`，`summary` 由前后快照 diff 得出（忽略技术字段），`contacts` / `banks` / `attachments` 这类从表键差异也会体现在摘要中，不再存 `changed_fields`。快照为完整供应商 DTO，但 `taxNo`、联系人 `phone` / `email`、银行账户 `accountNo` 必须先按 `MaskType` 掩码再序列化，日志表不存这些明文。
 - 日志不提供独立查询接口，也不替代集成事件：它用于治理审计与排障，跨系统变更通知另开 ADR。
 
 ### 6. 写入校验与检索
@@ -157,25 +157,7 @@ CREATE TABLE `md_supplier_bank`
     KEY `idx_md_supplier_bank_supplier` (`supplier_id`)
 ) COMMENT ='供应商银行账户（从属供应商，随主表全量维护）';
 
-CREATE TABLE `md_supplier_attachment`
-(
-    `id`          bigint unsigned primary key auto_increment,
-    `supplier_id` bigint unsigned not null comment '供应商ID（md_supplier.id）',
-    `name`        varchar(255)  not null default '' comment '附件名称',
-    `file_type`   varchar(16)   not null default 'IMAGE' comment '文件格式：IMAGE 图片 / VIDEO 视频 / DOC 文档 / OTHER 其它',
-    `url`         varchar(512)  not null default '' comment '访问地址（OSS 等）',
-    `priority`    int           not null default 0 comment '显示顺序（升序）',
-
-    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
-    `ext`         json           null comment '额外信息，使用 json 便于查询',
-    `creator_id`  bigint         not null comment '创建者id',
-    `creator`     varchar(64)    not null comment '创建者',
-    `create_time` datetime(3)    not null default current_timestamp(3),
-    `modifier_id` bigint         null comment '更新者id',
-    `modifier`    varchar(64)    null comment '更新者',
-    `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
-    KEY `idx_md_supplier_attachment_supplier` (`supplier_id`)
-) COMMENT ='供应商附件（从属供应商，可物理删除）';
+-- 附件改用通用表 md_attachment（见 ADR-0002），ref_type = SUPPLIER，DDL 不再在此重复
 
 CREATE TABLE `md_supplier_category`
 (
@@ -202,22 +184,7 @@ CREATE TABLE `md_supplier_category`
     KEY `idx_md_supplier_category_tenant_status` (`tenant_id`, `status`)
 ) COMMENT ='供应商分类字典（树形，按租户隔离）';
 
-CREATE TABLE `md_supplier_log`
-(
-    `id`             bigint unsigned primary key auto_increment,
-    `supplier_id`    bigint unsigned not null comment '供应商ID（md_supplier.id）',
-    `action`         varchar(16)  not null comment '动作：CREATE / UPDATE',
-    `changed_fields` json         null comment '变更字段名数组，包含 contacts / banks / attachments 等从表键',
-    `old_value`      json         null comment '变更前快照（敏感字段已按 MaskType 掩码）',
-    `new_value`      json         null comment '变更后快照（敏感字段已按 MaskType 掩码）',
-
-    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
-    `ext`         json           null comment '额外信息，使用 json 便于查询',
-    `creator_id`  bigint         not null comment '操作者id（继承 InsertEntity）',
-    `creator`     varchar(64)    not null comment '操作者',
-    `create_time` datetime(3)    not null default current_timestamp(3),
-    KEY `idx_md_supplier_log_supplier` (`supplier_id`, `id`)
-) COMMENT ='供应商变更日志（append-only，无 tenant_id，靠 supplier_id 隔离）';
+-- 日志改用通用表 md_log（见 ADR-0004），ref_type = SUPPLIER，DDL 不再在此重复
 ```
 
 ## 后果

@@ -5,20 +5,22 @@ import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import io.zz.mdm.foundation.dao.AttachmentMapper;
+import io.zz.mdm.foundation.dao.LogMapper;
+import io.zz.mdm.foundation.entity.Attachment;
+import io.zz.mdm.foundation.entity.Attachment.FileTypeEnum;
+import io.zz.mdm.foundation.entity.Log;
+import io.zz.mdm.foundation.entity.RefType;
 import io.zz.mdm.material.MdmSceneCode;
-import io.zz.mdm.material.dao.MaterialAttachmentMapper;
 import io.zz.mdm.material.dao.MaterialAttrMapper;
 import io.zz.mdm.material.dao.MaterialAttrValueMapper;
 import io.zz.mdm.material.dao.MaterialBarcodeMapper;
 import io.zz.mdm.material.dao.MaterialCategoryAttrMapper;
 import io.zz.mdm.material.dao.MaterialCategoryMapper;
-import io.zz.mdm.material.dao.MaterialLogMapper;
 import io.zz.mdm.material.dao.MaterialMapper;
 import io.zz.mdm.material.dao.MaterialUnitConversionMapper;
 import io.zz.mdm.material.dao.UnitMapper;
 import io.zz.mdm.material.entity.Material;
-import io.zz.mdm.material.entity.MaterialAttachment;
-import io.zz.mdm.material.entity.MaterialAttachment.FileTypeEnum;
 import io.zz.mdm.material.entity.Material.HazardLevel;
 import io.zz.mdm.material.entity.Material.MaterialType;
 import io.zz.mdm.material.entity.MaterialAttr;
@@ -28,7 +30,6 @@ import io.zz.mdm.material.entity.MaterialBarcode;
 import io.zz.mdm.material.entity.MaterialBarcode.BarcodeTypeEnum;
 import io.zz.mdm.material.entity.MaterialCategory;
 import io.zz.mdm.material.entity.MaterialCategoryAttr;
-import io.zz.mdm.material.entity.MaterialLog;
 import io.zz.mdm.material.entity.MaterialUnitConversion;
 import io.zz.mdm.material.entity.Unit;
 import io.zz.mdm.material.event.inner.MdmEventCode;
@@ -96,9 +97,9 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
     private final MaterialCategoryAttrMapper categoryAttrMapper;
     private final MaterialAttrValueMapper attrValueMapper;
     private final MaterialUnitConversionMapper conversionMapper;
-    private final MaterialAttachmentMapper attachmentMapper;
+    private final AttachmentMapper attachmentMapper;
     private final MaterialBarcodeMapper barcodeMapper;
-    private final MaterialLogMapper logMapper;
+    private final LogMapper logMapper;
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
@@ -298,7 +299,7 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
                     .filter(value -> !outOfScopeAttrValueIds.contains(value.getId())).toList();
             isChanged = removed || isChanged;
         }
-        List<MaterialAttachment> afterAttachments = null;
+        List<Attachment> afterAttachments = null;
         if (req.getAttachments() != null) {
             boolean changed = saveAttachments(material.getId(), req.getAttachments(), req.getOperator(), before);
             afterAttachments = changed || before == null ? req.getAttachments() : before.getAttachments();
@@ -325,23 +326,27 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
         return UpsertDTO.builder().material(upserted).build();
     }
 
-    /** 变更历史：字段级 diff + 前后快照；ignore 技术字段，子表键（barcodes 等）差异也会被记录 */
+    /** 变更历史：人类可读摘要 + 前后快照；ignore 技术字段，子表键（barcodes 等）差异也会被记录 */
     private void saveLog(MaterialDTO before, MaterialDTO after, WebOperator operator) {
-        List<String> changedFields = null;
-        if (before != null) {
+        String summary;
+        if (before == null) {
+            summary = "创建物料";
+        } else {
             Map<?, ?> oldMap = JsonUtil.convert(before, Map.class);
             Map<?, ?> newMap = JsonUtil.convert(after, Map.class);
-            changedFields = newMap.keySet().stream()
+            String changed = newMap.keySet().stream()
                     .map(String::valueOf)
                     .filter(field -> !DIFF_IGNORED_FIELDS.contains(field))
                     .filter(field -> !Objects.equals(oldMap.get(field), newMap.get(field)))
                     .sorted()
-                    .toList();
+                    .collect(Collectors.joining("、"));
+            summary = changed.isEmpty() ? "更新物料" : "更新字段：" + changed;
         }
-        logMapper.insert(MaterialLog.builder()
-                .materialId(after.getId())
+        logMapper.insert(Log.builder()
+                .refType(RefType.MATERIAL)
+                .refId(after.getId())
                 .action(before == null ? "CREATE" : "UPDATE")
-                .changedFields(changedFields)
+                .summary(summary)
                 .oldValue(before == null ? null : JsonUtil.toJsonString(before))
                 .newValue(JsonUtil.toJsonString(after))
                 .creator(operator.getOperatorName())
@@ -740,25 +745,26 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
     }
 
     /** 附件全量覆盖：缺失的旧附件物理删除；fileType / priority 有默认值 */
-    private boolean saveAttachments(Long materialId, List<MaterialAttachment> attachments, WebOperator operator,
+    private boolean saveAttachments(Long materialId, List<Attachment> attachments, WebOperator operator,
                                     MaterialDTO before) {
-        List<MaterialAttachment> existing = attachmentMapper.selectList(
-                Wrappers.<MaterialAttachment>lambdaQuery()
-                        .eq(MaterialAttachment::getMaterialId, materialId).last("limit 10000"));
+        List<Attachment> existing = attachmentMapper.selectList(
+                Wrappers.<Attachment>lambdaQuery()
+                        .eq(Attachment::getRefType, RefType.MATERIAL)
+                        .eq(Attachment::getRefId, materialId).last("limit 10000"));
         // 旧行就地回填快照：不额外查询，变更历史与事件 oldValue 用
         if (before != null) {
             before.setAttachments(existing);
         }
-        Map<Long, MaterialAttachment> existingById = existing.stream()
-                .collect(Collectors.toMap(MaterialAttachment::getId, Function.identity(), (a, b) -> a));
-        Set<Long> keepIds = attachments.stream().map(MaterialAttachment::getId)
+        Map<Long, Attachment> existingById = existing.stream()
+                .collect(Collectors.toMap(Attachment::getId, Function.identity(), (a, b) -> a));
+        Set<Long> keepIds = attachments.stream().map(Attachment::getId)
                 .filter(Objects::nonNull).collect(Collectors.toSet());
-        List<Long> toDelete = existing.stream().map(MaterialAttachment::getId)
+        List<Long> toDelete = existing.stream().map(Attachment::getId)
                 .filter(id -> !keepIds.contains(id)).toList();
 
-        List<MaterialAttachment> inserts = new ArrayList<>();
-        List<MaterialAttachment> updates = new ArrayList<>();
-        for (MaterialAttachment attachment : attachments) {
+        List<Attachment> inserts = new ArrayList<>();
+        List<Attachment> updates = new ArrayList<>();
+        for (Attachment attachment : attachments) {
             Zssert.checkStringNotEmpty(attachment.getName(), "附件名称不能为空");
             Zssert.checkStringNotEmpty(attachment.getUrl(), "附件地址不能为空");
             Zssert.check(attachment.getName().length() <= 255, ResultCode.INVALID_PARAMS, "附件名称不能超过 255 字符");
@@ -771,7 +777,8 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
             }
             if (attachment.getId() == null) {
                 inserts.add(attachment.toBuilder()
-                        .materialId(materialId)
+                        .refType(RefType.MATERIAL)
+                        .refId(materialId)
                         .creator(operator.getOperatorName())
                         .creatorId(operator.getOperatorId())
                         .modifier(operator.getOperatorName())
@@ -781,7 +788,8 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
                 Zssert.check(existingById.containsKey(attachment.getId()),
                         ResultCode.INVALID_PARAMS, "附件不属于当前物料");
                 updates.add(attachment.toBuilder()
-                        .materialId(materialId)
+                        .refType(RefType.MATERIAL)
+                        .refId(materialId)
                         .modifier(operator.getOperatorName())
                         .modifierId(operator.getOperatorId())
                         .build());
@@ -923,21 +931,23 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
             records.forEach(e -> e.setUnitConversions(conversions.get(e.getId())));
         }
         if (Boolean.TRUE.equals(req.getNeedAttachments())) {
-            Map<Long, List<MaterialAttachment>> attachments = attachmentMapper.selectList(
-                            Wrappers.<MaterialAttachment>lambdaQuery()
-                                    .in(MaterialAttachment::getMaterialId, materialIds)
+            Map<Long, List<Attachment>> attachments = attachmentMapper.selectList(
+                            Wrappers.<Attachment>lambdaQuery()
+                                    .eq(Attachment::getRefType, RefType.MATERIAL)
+                                    .in(Attachment::getRefId, materialIds)
                                     .last("limit 10000")
-                                    .orderByAsc(MaterialAttachment::getPriority)).stream()
-                    .collect(Collectors.groupingBy(MaterialAttachment::getMaterialId));
+                                    .orderByAsc(Attachment::getPriority)).stream()
+                    .collect(Collectors.groupingBy(Attachment::getRefId));
             records.forEach(e -> e.setAttachments(attachments.get(e.getId())));
         }
         if (Boolean.TRUE.equals(req.getNeedLogs())) {
-            Map<Long, List<MaterialLog>> logs = logMapper.selectList(
-                            Wrappers.<MaterialLog>lambdaQuery()
-                                    .in(MaterialLog::getMaterialId, materialIds)
+            Map<Long, List<Log>> logs = logMapper.selectList(
+                            Wrappers.<Log>lambdaQuery()
+                                    .eq(Log::getRefType, RefType.MATERIAL)
+                                    .in(Log::getRefId, materialIds)
                                     .last("limit 10000")
-                                    .orderByDesc(MaterialLog::getId)).stream()
-                    .collect(Collectors.groupingBy(MaterialLog::getMaterialId));
+                                    .orderByDesc(Log::getId)).stream()
+                    .collect(Collectors.groupingBy(Log::getRefId));
             records.forEach(e -> e.setLogs(logs.get(e.getId())));
         }
     }

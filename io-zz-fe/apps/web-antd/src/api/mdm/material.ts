@@ -46,7 +46,7 @@ export type MaterialHazardLevel =
 /** 条码编码体系（对应后端 MaterialBarcode.BarcodeTypeEnum） */
 export type MaterialBarcodeType = 'EAN13' | 'INTERNAL' | 'OTHER' | 'UPC';
 
-/** 附件文件类型（对应后端 MaterialAttachment.FileTypeEnum） */
+/** 附件文件类型（对应后端 foundation Attachment.FileTypeEnum） */
 export type MaterialFileType = 'DOC' | 'IMAGE' | 'OTHER' | 'VIDEO';
 
 /** 物料类型内置兜底字典（与后端 MaterialType 中文 desc 对齐） */
@@ -140,15 +140,17 @@ export interface MaterialAttachmentInput {
   priority?: number;
 }
 
-/** 物料变更日志（append-only，needLogs=true 时倒序返回） */
+/** MDM 通用变更日志（append-only，needLogs=true 时倒序返回） */
 export interface MaterialLogDTO {
   id: number;
-  /** 所属物料 ID */
-  materialId?: number;
+  /** 归属对象类型：MATERIAL / SUPPLIER */
+  refType?: 'MATERIAL' | 'SUPPLIER';
+  /** 归属对象 ID */
+  refId?: number;
   /** 变更类型：CREATE / UPDATE */
   action?: string;
-  /** 发生变化的字段名（含 barcodes / attrValues 等子表键） */
-  changedFields?: string[];
+  /** 变更摘要（人类可读） */
+  summary?: string;
   /** 变更前快照（JSON，创建时为空） */
   oldValue?: string;
   /** 变更后快照（JSON） */

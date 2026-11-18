@@ -4,14 +4,14 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
+import io.zz.mdm.foundation.entity.Attachment;
+import io.zz.mdm.foundation.entity.Log;
 import io.zz.mdm.material.dao.MaterialAttrValueMapper;
 import io.zz.mdm.material.dao.MaterialBarcodeMapper;
 import io.zz.mdm.material.entity.Material;
-import io.zz.mdm.material.entity.MaterialAttachment;
 import io.zz.mdm.material.entity.Material.MaterialType;
 import io.zz.mdm.material.entity.MaterialAttrValue;
 import io.zz.mdm.material.entity.MaterialBarcode;
-import io.zz.mdm.material.entity.MaterialLog;
 import io.zz.mdm.material.entity.MaterialUnitConversion;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.web.WebOperator;
@@ -176,7 +176,7 @@ public interface MaterialService {
         /** 单位换算行：null 表示不修改，空列表表示清空，传入列表表示全量覆盖 */
         List<MaterialUnitConversion> unitConversions;
         /** 附件：null 表示不修改，空列表表示清空，传入列表表示全量覆盖 */
-        List<MaterialAttachment> attachments;
+        List<Attachment> attachments;
         /** 需要显式置空的实体属性名（如 categoryId / shelfLifeDays） */
         List<String> updateNullFields;
         /** 特性位：本次开启（与 disableFeatures 一起按库中旧值叠加） */
@@ -236,8 +236,8 @@ public interface MaterialService {
         private List<MaterialBarcode> barcodes;
         private List<MaterialAttrValue> attrValues;
         private List<MaterialUnitConversion> unitConversions;
-        private List<MaterialAttachment> attachments;
+        private List<Attachment> attachments;
         /** 变更日志：needLogs 为 true 时装配（倒序） */
-        private List<MaterialLog> logs;
+        private List<Log> logs;
     }
 }

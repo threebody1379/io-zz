@@ -1,0 +1,18 @@
+package io.zz.mdm.foundation.entity;
+
+import lombok.Getter;
+import lombok.AllArgsConstructor;
+
+/**
+ * MDM 通用引用对象类型：标识附件 / 日志归属的主档类型。
+ * 与 md_attachment / md_log 的 ref_type 列值一致（存枚举名）。
+ */
+@Getter
+@AllArgsConstructor
+public enum RefType {
+    MATERIAL("物料"),
+    SUPPLIER("供应商"),
+    ;
+
+    private final String desc;
+}

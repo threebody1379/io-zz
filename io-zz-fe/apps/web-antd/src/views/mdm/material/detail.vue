@@ -146,7 +146,7 @@ const conversionColumns = [
 /** 日志列 */
 const logColumns = [
   { dataIndex: 'action', key: 'action', title: '类型', width: 90 },
-  { dataIndex: 'changedFields', key: 'changedFields', title: '变更字段', minWidth: 220 },
+  { dataIndex: 'summary', key: 'summary', title: '变更摘要', minWidth: 220 },
   { dataIndex: 'creator', key: 'creator', title: '操作人', width: 110 },
   { dataIndex: 'createTime', key: 'createTime', title: '操作时间', width: 170 },
 ];
@@ -464,8 +464,8 @@ getMaterialBarcodeTypeOptions().then((options) => {
                   {{ logActionText(record.action) }}
                 </Tag>
               </template>
-              <template v-if="column.key === 'changedFields'">
-                <span class="break-all">{{ (record.changedFields ?? []).join('、') || '-' }}</span>
+              <template v-if="column.key === 'summary'">
+                <span class="break-all">{{ record.summary || '-' }}</span>
               </template>
               <template v-if="column.key === 'creator'">
                 {{ record.creator || '-' }}

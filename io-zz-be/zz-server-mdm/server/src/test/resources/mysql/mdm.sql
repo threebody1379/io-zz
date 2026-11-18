@@ -2,11 +2,13 @@
 -- 该服务尚未发布，脚本即当前全量基线，不含存量库迁移语句
 -- 主档：md_material / md_material_category / md_unit / md_material_attr / md_region / md_supplier / md_supplier_category（tenant_id + status 启停）
 -- 条码：md_material_barcode 独立成表并建 tenant_id —— 扫码反查是主数据的主要消费方式，需要索引与库级唯一
--- 子表：md_material_attachment / md_material_attr_value / md_material_unit_conversion / md_material_category_attr
+-- 通用子表：md_attachment（物料/供应商附件合一，ref_type + ref_id 隔离，可物理删除）
+-- 子表：md_material_attr_value / md_material_unit_conversion / md_material_category_attr
 --      不建 tenant_id，靠父表 ID 隔离，可物理删除
--- 供应商从表：md_supplier_contact / md_supplier_bank / md_supplier_attachment
+-- 供应商从表：md_supplier_contact / md_supplier_bank
 --      不建 tenant_id，靠 supplier_id 隔离，随主表 upsert 全量维护，可物理删除
--- 历史：md_material_log / md_supplier_log（append-only，无 tenant_id，靠主表 ID 间接隔离）
+-- 历史：md_log（append-only，无 tenant_id，靠 ref_type + ref_id 间接隔离）
+--      物料/供应商变更日志合一，summary 为人类可读摘要
 --
 -- 0/1 语义统一用基类 feature 位维护，不单独建列（对应实体内的 Feature 枚举）：
 --   md_material.feature            BATCH_MANAGED = 1<<0 / EXPIRY_MANAGED = 1<<1
@@ -165,10 +167,11 @@ CREATE TABLE `md_region`
     KEY `idx_md_region_tenant_name` (`tenant_id`, `name`)
 ) COMMENT ='行政区划（按租户隔离，租户可自行扩展镇/街道）';
 
-CREATE TABLE `md_material_attachment`
+CREATE TABLE `md_attachment`
 (
     `id`          bigint unsigned primary key auto_increment,
-    `material_id` bigint unsigned not null comment '物料ID',
+    `ref_type`    varchar(16)   not null comment '归属对象类型：MATERIAL 物料 / SUPPLIER 供应商',
+    `ref_id`      bigint unsigned not null comment '归属对象ID（material_id / supplier_id）',
     `name`        varchar(255) not null default '' comment '附件名称',
     `file_type`   varchar(16)  not null default 'IMAGE' comment '文件类型：IMAGE / VIDEO / DOC / OTHER',
     `url`         varchar(512) not null default '' comment '访问地址（OSS 等）',
@@ -182,8 +185,8 @@ CREATE TABLE `md_material_attachment`
     `modifier_id` bigint         null comment '更新者id',
     `modifier`    varchar(64)    null comment '更新者',
     `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
-    KEY `idx_md_material_attachment_material` (`material_id`)
-) COMMENT ='物料附件（从属物料，可物理删除）';
+    KEY `idx_md_attachment_ref` (`ref_type`, `ref_id`)
+) COMMENT ='MDM 通用附件（物料/供应商合一，靠 ref_type + ref_id 隔离，可物理删除）';
 
 CREATE TABLE `md_material_attr`
 (
@@ -268,23 +271,24 @@ CREATE TABLE `md_material_category_attr`
     KEY `idx_md_material_category_attr_attr` (`attr_id`)
 ) COMMENT ='分类-属性绑定（未绑定分类的属性全局可用；绑定后在该分类及子树生效）';
 
-CREATE TABLE `md_material_log`
+CREATE TABLE `md_log`
 (
     `id`             bigint unsigned primary key auto_increment,
-    `material_id`    bigint unsigned not null comment '物料ID',
-    `action`         varchar(16)  not null default 'UPDATE' comment '变更类型：CREATE / UPDATE',
-    `changed_fields` json         null comment '发生变化的字段名数组（含 barcodes/attrValues 等子表键）',
-    `old_value`      json         null comment '变更前快照（创建时为空）',
-    `new_value`      json         null comment '变更后快照',
+    `ref_type`       varchar(16)   not null comment '归属对象类型：MATERIAL 物料 / SUPPLIER 供应商',
+    `ref_id`         bigint unsigned not null comment '归属对象ID（material_id / supplier_id）',
+    `action`         varchar(16)  not null comment '变更类型：CREATE / UPDATE',
+    `summary`        varchar(2048) not null default '' comment '变更摘要（人类可读，敏感字段已掩码）',
+    `old_value`      json         null comment '变更前快照（敏感字段已掩码，创建时为空）',
+    `new_value`      json         null comment '变更后快照（敏感字段已掩码）',
 
-    -- append-only 日志表：不建 tenant_id，靠 material_id 间接隔离，查询接口必须经主表校验归属
+    -- append-only 日志表：不建 tenant_id，靠 ref_type + ref_id 间接隔离，查询接口必须经主表校验归属
     `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
     `ext`         json           null comment '额外信息，使用 json 便于查询',
-    `creator_id`  bigint         not null comment '创建者id',
-    `creator`     varchar(64)    not null comment '创建者',
+    `creator_id`  bigint         not null comment '操作者id',
+    `creator`     varchar(64)    not null comment '操作者',
     `create_time` datetime(3)    not null default current_timestamp(3),
-    KEY `idx_md_material_log_material` (`material_id`)
-) COMMENT ='物料主档变更历史（append-only）';
+    KEY `idx_md_log_ref` (`ref_type`, `ref_id`, `id`)
+) COMMENT ='MDM 通用变更日志（物料/供应商合一，append-only，靠 ref_type + ref_id 隔离）';
 
 -- 供应商（ADR-0006）：六表聚合，不复用 ECS tms_supplier 物流承运商档案。
 -- 主表与分类字典按 tenant_id 隔离、status 启停、不物理删除；三张从表与日志表不建 tenant_id，靠 supplier_id 间接隔离。
@@ -366,26 +370,6 @@ CREATE TABLE `md_supplier_bank`
     KEY `idx_md_supplier_bank_supplier` (`supplier_id`)
 ) COMMENT ='供应商银行账户（从属供应商，随主表全量维护）';
 
-CREATE TABLE `md_supplier_attachment`
-(
-    `id`          bigint unsigned primary key auto_increment,
-    `supplier_id` bigint unsigned not null comment '供应商ID（md_supplier.id）',
-    `name`        varchar(255)  not null default '' comment '附件名称',
-    `file_type`   varchar(16)   not null default 'IMAGE' comment '文件格式：IMAGE 图片 / VIDEO 视频 / DOC 文档 / OTHER 其它',
-    `url`         varchar(512)  not null default '' comment '访问地址（OSS 等）',
-    `priority`    int           not null default 0 comment '显示顺序（升序）',
-
-    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
-    `ext`         json           null comment '额外信息，使用 json 便于查询',
-    `creator_id`  bigint         not null comment '创建者id',
-    `creator`     varchar(64)    not null comment '创建者',
-    `create_time` datetime(3)    not null default current_timestamp(3),
-    `modifier_id` bigint         null comment '更新者id',
-    `modifier`    varchar(64)    null comment '更新者',
-    `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
-    KEY `idx_md_supplier_attachment_supplier` (`supplier_id`)
-) COMMENT ='供应商附件（从属供应商，可物理删除）';
-
 CREATE TABLE `md_supplier_category`
 (
     `id`        bigint unsigned primary key auto_increment,
@@ -411,19 +395,3 @@ CREATE TABLE `md_supplier_category`
     KEY `idx_md_supplier_category_tenant_status` (`tenant_id`, `status`)
 ) COMMENT ='供应商分类字典（树形，按租户隔离）';
 
-CREATE TABLE `md_supplier_log`
-(
-    `id`             bigint unsigned primary key auto_increment,
-    `supplier_id`    bigint unsigned not null comment '供应商ID（md_supplier.id）',
-    `action`         varchar(16)  not null comment '动作：CREATE / UPDATE',
-    `changed_fields` json         null comment '变更字段名数组，包含 contacts / banks / attachments 等从表键',
-    `old_value`      json         null comment '变更前快照（敏感字段已按 MaskType 掩码）',
-    `new_value`      json         null comment '变更后快照（敏感字段已按 MaskType 掩码）',
-
-    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
-    `ext`         json           null comment '额外信息，使用 json 便于查询',
-    `creator_id`  bigint         not null comment '操作者id（继承 InsertEntity）',
-    `creator`     varchar(64)    not null comment '操作者',
-    `create_time` datetime(3)    not null default current_timestamp(3),
-    KEY `idx_md_supplier_log_supplier` (`supplier_id`, `id`)
-) COMMENT ='供应商变更日志（append-only，无 tenant_id，靠 supplier_id 隔离）';
