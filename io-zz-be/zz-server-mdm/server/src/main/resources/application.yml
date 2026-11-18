@@ -5,7 +5,7 @@ spring:
     ## 应用编码, 自定义属性, 注入到appRuntime
     code: "007"
     version: 1.0.0
-    description: '主数据服务（mdm）：物料、分类、计量单位、条码、扩展属性与单位换算'
+    description: '主数据服务（mdm）：物料、分类、计量单位、条码、扩展属性、单位换算与行政区划'
   profiles:
     active: local
   datasource:

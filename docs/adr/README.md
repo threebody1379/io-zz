@@ -27,3 +27,4 @@
 | [ADR-0002](./master-data/ADR-0002-material-master-data.md) | 物料主数据建模（独立服务，主数据专题） | 已被 ADR-0003 取代 | 2026-11-18 |
 | [ADR-0003](./master-data/ADR-0003-material-master-data-landed-scope.md) | 物料主数据落地口径（条码回表、换算单源、编码走发号器） | 已接受 | 2026-11-18 |
 | [ADR-0004](./master-data/ADR-0004-material-master-data-phase2.md) | 物料主数据二期（条码包装层级、聚合乐观锁、变更历史、检索与子表越权防护） | 已接受 | 2026-11-18 |
+| [ADR-0005](./master-data/ADR-0005-region-master-data.md) | 行政区划主数据（从 infra 迁入 mdm、按租户隔离、镇级租户可扩展、取消变更事件） | 已接受 | 2026-11-18 |

@@ -332,7 +332,7 @@ agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新
 
 主数据域对接 mdm-server。代理前缀 `/api/mdm` → `http://localhost:8098`（网关 `/mdm/**` 剥前缀后落到服务内路径）；鉴权复用 uc 登录令牌。约定与 system/uc 一致：POST + JSON body、upsert 幂等、审计字段由后端登录上下文注入、前端不传。
 
-- 前端封装位置：`apps/web-antd/src/api/mdm/`（material / material-category / material-attr / unit）；页面位置：`apps/web-antd/src/views/mdm/{material,category,attr,unit}/`；本地开发路由：`src/router/routes/modules/mdm.ts`（生产菜单由后端 `/mine/resource` 下发）。
+- 前端封装位置：`apps/web-antd/src/api/mdm/`（material / material-category / material-attr / unit / region）；页面位置：`apps/web-antd/src/views/mdm/{material,category,attr,unit,region}/`（生产菜单由后端 `/mine/resource` 下发，region 菜单路径 `/mdm/region`、权限码 `mdm:region`）。
 - 物料主档（`/material/{web-options,page,list,detail,resolve-barcode,upsert}`，`views/mdm/material/`）：
   - 列表/详情：`code/name/spec/source/hazardLevel/materialType/categoryId/baseUnitCode/status`；`keyword` 同时模糊匹配 code/name/spec，`barcode` 精确反查（子表先查 materialId），`categoryId` 为精确匹配（不含下级）。
   - 详情按开关装配子表：`needBarcodes / needPrimaryBarcode / needAttrValues / needUnitConversions / needAttachments / needLogs`（日志倒序，最多 10000 条）；列表页只传 `needPrimaryBarcode`。
@@ -344,6 +344,7 @@ agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新
 - 扩展属性（`/material-attr/{web-options,page,list,detail,upsert}`，`views/mdm/attr/`）：`type` 为 `INPUT/SELECT/MULTI_SELECT/NUMBER/DATE`，`options`（`{value,label}`）仅选项型可用且必须非空；被分类绑定或已有物料取值时禁止禁用。
 - 计量单位（`/unit/{web-options,page,list,detail,upsert}`，`views/mdm/unit/`）：`dimension` 为 `COUNT/WEIGHT/LENGTH/VOLUME`，换算只在物料维度维护（辅助单位与基础单位量纲必须一致）；单位被物料设为基础单位或被换算行引用时禁止禁用、禁止改量纲。
 - 编码均由后端发号器生成（场景 `MD_MATERIAL / MD_MATERIAL_CATEGORY / MD_UNIT / MD_MATERIAL_ATTR`），前端新增时留空即可。
+- 行政区划（`/region/{web-options,page,list,tree,detail,stat,upsert}`，`views/mdm/region/`；ADR-0005 从 infra 迁入）：`md_region` 按 `tenant_id` 隔离，租户可自行添加镇/街道；省/市/区县标准数据由租户初始化导入。标准区划沿用国家标准行政区划代码，租户自定义镇使用租户内唯一编码；`code` 创建后不可修改（编辑态禁用），`id` 为自增代理键且不再等于 `code`。`parentId` 指向同租户父节点，层级 `level` 为 0国家/1省/2市/3县/4乡镇（前端顶级按 1 起）。不发送变更事件，禁用父级不会自动级联禁用子级；业务侧继续冗余存 `region.code`。通用组件 `RegionPicker` 经 `#/api` 调用本域接口，ECS/ flow 表单里的省市区联动不受迁移影响。
 
 
 ---

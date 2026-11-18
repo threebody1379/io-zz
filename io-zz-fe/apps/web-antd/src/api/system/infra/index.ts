@@ -16,7 +16,6 @@ export * from './job-log';
 export * from './mcs';
 export * from './oplog';
 export * from './oss';
-export * from './region';
 export * from './seqno';
 export * from './short-url';
 export * from './sms';

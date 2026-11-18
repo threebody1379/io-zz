@@ -1,6 +1,6 @@
--- 物料主数据建表脚本（ADR-0002 + ADR-0003 基线，全新环境初始化用）
+-- 主数据建表脚本（ADR-0002 + ADR-0003 + ADR-0004 + ADR-0005 基线，全新环境初始化用）
 -- 该服务尚未发布，脚本即当前全量基线，不含存量库迁移语句
--- 主档：md_material / md_material_category / md_unit / md_material_attr（tenant_id + status 启停）
+-- 主档：md_material / md_material_category / md_unit / md_material_attr / md_region（tenant_id + status 启停）
 -- 条码：md_material_barcode 独立成表并建 tenant_id —— 扫码反查是主数据的主要消费方式，需要索引与库级唯一
 -- 子表：md_material_attachment / md_material_attr_value / md_material_unit_conversion / md_material_category_attr
 --      不建 tenant_id，靠父表 ID 隔离，可物理删除
@@ -124,6 +124,37 @@ CREATE TABLE `md_unit`
     UNIQUE KEY `uk_md_unit_tenant_code` (`tenant_id`, `code`),
     KEY `idx_md_unit_tenant_dimension` (`tenant_id`, `dimension`)
 ) COMMENT ='计量单位（换算只在物料维度维护）';
+
+-- 行政区划（ADR-0005：从 infra.region 迁入，按租户隔离）
+-- 每个租户一份省/市/区县基础数据（标准行政区划代码由导入脚本写入），镇/街道可由租户自行添加；
+-- code 为租户内业务身份（uk(tenant_id, code)），创建后不可变；id 为库内自增代理键，不再等于行政区划代码。
+-- 无领域事件：层级与启停状态由管理端显式维护，不做上下级级联。
+CREATE TABLE `md_region`
+(
+    `id`          bigint unsigned primary key auto_increment,
+    `code`        varchar(64)     not null default '' comment '行政区划编码（租户内唯一；标准区划沿用国家标准代码，租户自定义镇自行编码，创建后不可变）',
+    `name`        varchar(128)    not null default '' comment '行政区划名称',
+    `parent_id`   bigint unsigned not null default 0 comment '父级ID（同一租户内的父节点 id；0 表示根节点）',
+    `level`       smallint        not null default 0 comment '层级：0国家 / 1省 / 2市 / 3县 / 4乡镇',
+    `lng`         decimal(10, 7)  null comment '经度（东经正、西经负，范围[-180,180]）',
+    `lat`         decimal(10, 7)  null comment '纬度（北纬正、南纬负，范围[-90,90]）',
+    `geo_hash`    varchar(16)     not null default '' comment 'geohash 编码（由 lng/lat 自动计算）',
+    `status`      varchar(16)     not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
+
+    `tenant_id`   bigint          not null default 0 comment '租户',
+    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
+    `ext`         json            null comment '额外信息，使用 json 便于查询',
+    `creator_id`  bigint          not null comment '创建者id',
+    `creator`     varchar(64)     not null comment '创建者',
+    `create_time` datetime(3)     not null default current_timestamp(3),
+    `modifier_id` bigint          null comment '更新者id',
+    `modifier`    varchar(64)     null comment '更新者',
+    `modify_time` datetime(3)     not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `uk_md_region_tenant_code` (`tenant_id`, `code`),
+    KEY `idx_md_region_tenant_parent` (`tenant_id`, `parent_id`),
+    KEY `idx_md_region_tenant_level` (`tenant_id`, `level`),
+    KEY `idx_md_region_tenant_name` (`tenant_id`, `name`)
+) COMMENT ='行政区划（按租户隔离，租户可自行扩展镇/街道）';
 
 CREATE TABLE `md_material_attachment`
 (

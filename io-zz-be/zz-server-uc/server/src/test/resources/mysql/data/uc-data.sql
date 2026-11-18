@@ -48,7 +48,7 @@ values
     ('BASIC', '2026-09-16 02:56:26.916', 'admin', 1, 'SELF', NULL, NULL, 0, 1, ';1;', 'admin', 1, '2026-09-16 03:09:28.011', '基础角色', NULL, 1, 'ENABLE', 1),
     ('ADMIN', '2026-09-01 02:24:29.552', 'system', 1, 'ALL', 1, NULL, 1, 2, ';1;2;', 'admin', 1, '2026-09-16 03:08:53.754', '超级管理员', 1, 1, 'ENABLE', 1);
 
--- 菜单 / 资源（共 64 条；M 目录 / C 菜单，id=97 报表中心为目录，其下挂报表/数据源/分类/数据集；id=102 发号器为目录；id=105 工单中心为目录，其下挂工单/分类/类型/SLA配置）
+-- 菜单 / 资源（M 目录 / C 菜单；id=97 报表中心为目录，其下挂报表/数据源/分类/数据集；id=102 发号器为目录；id=105 工单中心为目录；id=110 主数据为目录，其下挂行政区划；ADR-0005 将 region 从基础设施迁入主数据）
 insert into `uc_resource`
     (`app_id`, `create_time`, `creator`, `creator_id`, `ext`, `feature`, `icon`, `id`, `id_path`, `modifier`, `modifier_id`, `modify_time`, `name`, `params`, `parent_id`, `path`, `permission`, `priority`, `resource_type`, `status`, `tenant_id`)
 values
@@ -88,7 +88,7 @@ values
     (1, '2026-09-06 01:33:53.984', 'admin', 1, NULL, 0, 'lucide:rectangle-ellipsis', 34, ';4;19;32;34;', 'admin', 1, '2026-09-16 04:10:30.919', '验证记录', NULL, 32, '/system/infra/captcha/record', 'system:infra:captcha:record', 2, 'C', 'ENABLE', 1),
     (1, '2026-09-08 08:31:21.974', 'admin', 1, NULL, 0, 'lucide:bot-message-square', 35, ';4;19;35;', 'admin', 1, '2026-09-16 04:10:30.919', '消息中心', NULL, 19, '/system/infra/mcs', 'system:infra:mcs', 6, 'M', 'ENABLE', 1),
     (1, '2026-09-08 08:32:04.743', 'admin', 1, NULL, 0, 'lucide:message-square-code', 36, ';4;19;35;36;', 'admin', 1, '2026-09-16 04:10:30.919', '消息规则', NULL, 35, '/system/infra/mcs/rule', 'system:infra:mcs:rule', 1, 'C', 'ENABLE', 1),
-    (1, '2026-09-05 11:42:12.893', 'admin', 1, NULL, 0, 'lucide:earth', 37, ';4;19;37;', 'admin', 1, '2026-09-05 11:42:12.893', 'Region', NULL, 19, '/system/infra/region', 'system:infra:region', 7, 'C', 'ENABLE', 1),
+    (1, '2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:earth', 37, ';110;37;', 'admin', 1, '2026-11-18 00:00:00.000', '行政区划', NULL, 110, '/mdm/region', 'mdm:region', 1, 'C', 'ENABLE', 1),
     (1, '2026-09-10 15:35:29.615', 'admin', 1, NULL, 0, 'lucide:bot', 38, ';38;', 'admin', 1, '2026-09-10 15:35:29.615', 'Ai', NULL, NULL, '/agent', 'agent', 3, 'M', 'ENABLE', 1),
     (1, '2026-09-10 15:36:56.124', 'admin', 1, NULL, 0, 'lucide:panel-bottom-dashed', 39, ';38;39;', 'admin', 1, '2026-09-19 09:23:13.499', '供应商', NULL, 38, '/agent/model/vendor', 'agent:model:vendor', 1, 'C', 'ENABLE', 1),
     (1, '2026-09-11 03:11:51.345', 'admin', 1, NULL, 0, 'lucide:robot-arm', 40, ';38;40;', 'admin', 1, '2026-09-22 06:32:20.565', 'MCP', NULL, 38, '/agent/mcp/server', 'agent:mcp:server', 3, 'C', 'ENABLE', 1),
@@ -116,7 +116,9 @@ values
     (1, '2026-11-17 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:ticket', 106, ';105;106;', 'admin', 1, '2026-11-17 00:00:00.000', '工单列表', NULL, 105, '/ticket/ticket', 'ticket:ticket', 1, 'C', 'ENABLE', 1),
     (1, '2026-11-17 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:folder-tree', 107, ';105;107;', 'admin', 1, '2026-11-17 00:00:00.000', '工单分类', NULL, 105, '/ticket/category', 'ticket:category', 2, 'C', 'ENABLE', 1),
     (1, '2026-11-17 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:list-tree', 108, ';105;108;', 'admin', 1, '2026-11-17 00:00:00.000', '工单类型', NULL, 105, '/ticket/type', 'ticket:type', 3, 'C', 'ENABLE', 1),
-    (1, '2026-11-17 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:timer', 109, ';105;109;', 'admin', 1, '2026-11-17 00:00:00.000', 'SLA配置', NULL, 105, '/ticket/sla-config', 'ticket:sla-config', 4, 'C', 'ENABLE', 1);
+    (1, '2026-11-17 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:timer', 109, ';105;109;', 'admin', 1, '2026-11-17 00:00:00.000', 'SLA配置', NULL, 105, '/ticket/sla-config', 'ticket:sla-config', 4, 'C', 'ENABLE', 1),
+    -- 主数据（ADR-0005：region 从 /system/infra/region 迁入 /mdm/region）
+    (1, '2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:database', 110, ';110;', 'admin', 1, '2026-11-18 00:00:00.000', '主数据', NULL, NULL, '/mdm', 'mdm', 8, 'M', 'ENABLE', 1);
 
 -- 角色-资源授权
 -- BASIC（基础角色）：仅 Dashboard 工作台相关 3 个菜单
