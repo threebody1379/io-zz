@@ -113,9 +113,9 @@ public interface UserApi {
          */
         private Long orgId;
         /**
-         * 岗位ID集合，全量替换
+         * 岗位编码集合（主数据 md_post.code），全量替换
          */
-        private Set<Long> postIds;
+        private Set<String> postCodes;
         /**
          * 角色ID集合，全量替换
          */

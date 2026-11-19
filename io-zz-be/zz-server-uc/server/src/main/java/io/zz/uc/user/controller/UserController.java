@@ -173,7 +173,7 @@ public class UserController {
          */
         String appCode;
         Long orgId;
-        Set<Long> postIds;
+        Set<String> postCodes;
         EnableEnum status;
         List<Long> roleIds;
         Map<UserProfile.ProfileType, UserProfile> profiles;
@@ -192,7 +192,7 @@ public class UserController {
                             .phone(phone)
                             .appId(resolvedAppId)
                             .orgId(orgId)
-                            .postIds(postIds)
+                            .postCodes(postCodes)
                             .status(status)
                             .build())
                     .roleIds(roleIds)

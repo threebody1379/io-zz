@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import com.google.common.collect.Sets;
+import io.zz.mdm.org.PostApi;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.enums.GenderEnum;
 import io.zz.support.common.web.WebOperator;
@@ -14,7 +15,6 @@ import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import io.zz.support.dao.support.wrapper.CriteriaField;
 import io.zz.support.dao.support.wrapper.Operator;
 import io.zz.uc.org.entity.Org;
-import io.zz.uc.org.entity.Post;
 import io.zz.uc.permission.entity.Role;
 import io.zz.uc.user.entity.User;
 import io.zz.uc.user.entity.UserProfile;
@@ -62,8 +62,9 @@ public interface UserService {
         String email;
         String phone;
         Long appId;
+        /** 岗位编码过滤：仅返回 post_codes 含该编码的用户 */
         @CriteriaField(ignore = true)
-        Long postIdsContains;
+        String postCodesContains;
         Long orgId;
         EnableEnum status;
 
@@ -92,8 +93,8 @@ public interface UserService {
 
         public QueryWrapper<User> toQueryWrapper() {
             QueryWrapper<User> query = QueryWrapperHelper.fromBean(this, User.class);
-            if (postIdsContains != null) {
-                MysqlJsonHelper.buildJsonContains(query, "post_ids", "$", Sets.newHashSet(postIdsContains));
+            if (StringUtils.isNotBlank(postCodesContains)) {
+                MysqlJsonHelper.buildJsonContains(query, "post_codes", "$", Sets.newHashSet(postCodesContains));
             }
             // 关键字展开为 (username like %keyNo% or nick_name like %keyNo%)，
             // 用 and(...) 包裹，避免 OR 破坏其它等值条件
@@ -175,9 +176,9 @@ public interface UserService {
          */
         Org org;
         /**
-         * 岗位列表
+         * 岗位列表（needPosts=true 时按 post_codes 从主数据装配）
          */
-        List<Post> posts;
+        List<PostApi.PostVO> posts;
         /**
          * 用户资料
          */

@@ -74,10 +74,10 @@ public class User extends UpsertTenantEntity {
     private Long orgId;
 
     /**
-     * 岗位ID
+     * 岗位编码集合（主数据 md_post.code；存量不迁移、已清空）
      */
     @TableField(typeHandler = Jackson3TypeHandler.class)
-    private Set<Long> postIds;
+    private Set<String> postCodes;
 
     /**
      * 状态：ENABLE / DISABLE

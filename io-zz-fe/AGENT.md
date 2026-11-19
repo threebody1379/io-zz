@@ -1,6 +1,6 @@
 # AGENT.md
 
-本文件沉淀 `apps/web-antd` 中 **system/uc 业务域**（组织/用户/角色/岗位/资源/应用）与 **system/infra 业务域**（验证码/邮件等）的页面结构与 API 编码规范。
+本文件沉淀 `apps/web-antd` 中 **system/uc 业务域**（组织/用户/角色/资源/应用；岗位主档在 system/mdm）与 **system/infra 业务域**（验证码/邮件等）的页面结构与 API 编码规范。
 新增、修改、评审同类页面时，以本文约定为基准，保持风格统一。
 
 ## 0. AI 上下文资产（docs/vibe）
@@ -153,7 +153,7 @@ function submitExport() {
 ```
 
 - 分组间用**虚线分隔**（顶部写 `<div class="my-5 border-t border-dashed border-border"></div>`，首个分组前不加）。
-- 常见分组顺序：业务信息（名称/编码/状态等）→ 授权/关联信息（角色：权限信息；用户：机构/角色/岗位等）→ **系统信息**。
+- 常见分组顺序：业务信息（名称/编码/状态等）→ 授权/关联信息（角色：权限信息；用户：机构/岗位/角色等）→ **系统信息**。
 
 ### 4.2 约定清单（已在 uc 各详情页统一执行）
 
@@ -173,10 +173,10 @@ function submitExport() {
   按钮区 `Space`：保存（`:loading="saving"` type=primary）+ 取消；或右上右下 flex justify-end。
 - 校验 `editRules: Record<string, RuleObject | RuleObject[]>`（`required` + `trigger: 'blur'/'change'`）；
   **编辑模式密码等字段可放宽为非必填**（computed 按 `isEdit` 生成 rules）。
-- 说明性文字用两种方式：表单上方 `a-alert`（show-icon info + `#description` 无序列表，如 post/org 的岗位说明）；字段 `#extra` 放 `text-xs text-text-tertiary` 提示（如“登录账号创建后不可修改”）。
+- 说明性文字用两种方式：表单上方 `a-alert`（show-icon info + `#description` 无序列表，如 `mdm/org/post` 的岗位说明）；字段 `#extra` 放 `text-xs text-text-tertiary` 提示（如“登录账号创建后不可修改”）。
 - 业务标识字段（编码/用户名/账号）**编辑模式禁用**（`:disabled="isEdit"`），并在 #extra 说明“创建后不可修改”。
 - 候选数据（应用/机构树/岗位/角色下拉）在 watch 内 `Promise.all` 并发加载，各自 try/catch，失败不影响主流程；加载中给 Select `:loading`。
-- 关联多选：机构树用 `a-tree-select`（递归转 `{ title: name, value: id, children }`，`tree-default-expand-all`）；岗位/角色量级不同分别用分页拉前 N 条或平铺全量做 `a-select mode="multiple"`。
+- 关联多选：机构树用 `a-tree-select`（递归转 `{ title: name, value: id, children }`，`tree-default-expand-all`）；岗位走主数据岗位列表（提交 code）、角色用平铺全量做 `a-select mode="multiple"`。
 
 ## 6. API 风格（src/api/system/uc/<domain>.ts）
 
@@ -204,7 +204,7 @@ function submitExport() {
 ### 6.4 审计字段与请求体
 
 - **新增/修改请求一律只含业务字段 + 可选 id**；严禁回传 `creator/createTime/modifier/modifyTime` 等审计字段（后端登录上下文注入）。
-- 多对多关联（postIds/roleIds/resourceIds）为**全量覆盖语义**：调用方固定携带并提交，传空数组表示“清空”。单值关联（如用户直属部门 `orgId`）为**按需覆盖语义**：有值则更新，传 null/缺省表示不更新（保持现状）。不要写“不传则保持”的假设。
+- 多对多关联（postCodes/roleIds/resourceIds）为**全量覆盖语义**：调用方固定携带并提交，传空数组表示“清空”。单值关联（如用户直属部门 `orgId`）为**按需覆盖语义**：有值则更新，传 null/缺省表示不更新（保持现状）。不要写“不传则保持”的假设。
 - detail 接口通过开关参数控制返回载荷，如 `needRoles/needPosts/needResources`；展示需要哪些明细就传哪些。
 
 ### 6.5 参数发送约定（页面侧）
@@ -246,7 +246,7 @@ function submitExport() {
 - 详情/表单均不展示 ID、租户等内部编号；系统审计字段只保留 创建人/创建时间/修改人/修改时间。
 - 行内操作：`Button size="small" type="link"`，多入口时用 `Space size="small"` 平铺。
 - 异步导出：一律复用 `#/components/async-export/AsyncExportButton.vue`（`submit` 传提交函数即可），文案与「去下载中心」跳转由组件统一处理，禁止页面内各自实现提示（详见 §3.1）。
-- 参照文件优先级：需要新写同风格页面时，先看同模块已有实现——列表布局 `ecs/**/index.vue`、`report/**/index.vue`、`flow/**/index.vue`、`agent/**/index.vue`、`system/infra/**/index.vue`；简单列表 `post/index.vue`、双栏 `user/index.vue`、树表多抽屉 `role/index.vue`、详情 `role/detail.vue`、表单 `post/upsert.vue` 与 `user/upsert.vue`。
+- 参照文件优先级：需要新写同风格页面时，先看同模块已有实现——列表布局 `ecs/**/index.vue`、`report/**/index.vue`、`flow/**/index.vue`、`agent/**/index.vue`、`system/infra/**/index.vue`；简单列表 `mdm/org/post/index.vue`、双栏 `user/index.vue`、树表多抽屉 `role/index.vue`、详情 `role/detail.vue`、表单 `mdm/org/post/upsert.vue` 与 `user/upsert.vue`。
 
 ---
 

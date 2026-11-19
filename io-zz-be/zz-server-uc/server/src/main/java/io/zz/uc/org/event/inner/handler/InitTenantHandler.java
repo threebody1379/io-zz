@@ -39,7 +39,7 @@ import java.util.Set;
  * - 以 uc-data.sql 中 SYS 租户为模板，为每个租户初始化一套独立数据：
  *   1 个根组织（超管用户归属，SSO 签发令牌依赖 orgId）
  *   1 个管理应用（appCode = 租户编码）
- *   一套资源菜单：系统管理(目录) / 用户管理 / 角色管理 / 应用管理 / 组织管理 / 岗位管理 / 菜单管理
+ *   一套资源菜单：系统管理(目录) / 用户管理 / 角色管理 / 应用管理 / 组织管理 / 菜单管理
  *   1 个超管角色（SUPER_ADMIN 特性 + 全量资源）
  *   1 个超管用户 admin（默认密码 admin123）
  * <p>
@@ -198,9 +198,7 @@ public class InitTenantHandler {
                 createResource(tenantId, appId, root.getId(),
                         "组织管理", 4, "org", "/system/org", Resource.ResourceType.C, "uc:org:list", operator),
                 createResource(tenantId, appId, root.getId(),
-                        "岗位管理", 5, "post", "/system/post", Resource.ResourceType.C, "uc:post:list", operator),
-                createResource(tenantId, appId, root.getId(),
-                        "菜单管理", 6, "menu", "/system/menu", Resource.ResourceType.C, "uc:resource:list", operator));
+                        "菜单管理", 5, "menu", "/system/menu", Resource.ResourceType.C, "uc:resource:list", operator));
     }
 
     private ResourceService.ResourceDTO createResource(Long tenantId, Long appId, Long parentId, String name,

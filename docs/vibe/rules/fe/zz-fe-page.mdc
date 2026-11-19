@@ -8,7 +8,7 @@ provider:
 
 # 列表页（index.vue）
 
-> 证据来源：`src/components/list-page/QueryCard.vue`、`src/components/list-page/TableCard.vue`、`src/views/ecs/**/index.vue`（统一布局参照实现）、`src/views/report/**/index.vue`（已按统一布局改造）、`src/views/system/uc/post/index.vue`（简单列表）、`src/views/system/uc/user/index.vue`（左右分栏）、`src/views/system/uc/role/index.vue`（树表 + 多抽屉）、`io-zz-fe/AGENT.md` §3。
+> 证据来源：`src/components/list-page/QueryCard.vue`、`src/components/list-page/TableCard.vue`、`src/views/ecs/**/index.vue`（统一布局参照实现）、`src/views/report/**/index.vue`（已按统一布局改造）、`src/views/mdm/org/post/index.vue`（简单列表）、`src/views/system/uc/user/index.vue`（左右分栏）、`src/views/system/uc/role/index.vue`（树表 + 多抽屉）、`io-zz-fe/AGENT.md` §3。
 
 ## 通用骨架（强制：查询与表格拆成两个卡片）
 

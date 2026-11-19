@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.google.common.base.Strings;
+import io.zz.mdm.org.PostApi;
 import io.zz.support.common.isolation.DataIsolationContext;
 import io.zz.support.common.isolation.OrgDataIsolation;
 import io.zz.support.common.enums.DataScopeEnum;
@@ -17,9 +18,7 @@ import io.zz.support.dao.support.mysql.MybatisPlusHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import io.zz.support.event.producer.EventProducer;
 import io.zz.uc.org.dao.OrgMapper;
-import io.zz.uc.org.dao.PostMapper;
 import io.zz.uc.org.entity.Org;
-import io.zz.uc.org.entity.Post;
 import io.zz.uc.permission.dao.RoleMapper;
 import io.zz.uc.permission.dao.UserRoleMapper;
 import io.zz.uc.permission.entity.Role;
@@ -64,7 +63,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     private final UserRoleMapper userRoleMapper;
     private final RoleMapper roleMapper;
     private final OrgMapper orgMapper;
-    private final PostMapper postMapper;
+    private final PostApi postApi;
     private final UserProfileMapper userProfileMapper;
 
     @Override
@@ -302,19 +301,20 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             }
         }
 
-        // 岗位列表
+        // 岗位列表：按 post_codes 从主数据批量回显
         if (BooleanUtils.isTrue(req.getNeedPosts())) {
-            Set<Long> postIds = records.stream()
-                    .map(User::getPostIds)
+            Set<String> codes = records.stream()
+                    .map(User::getPostCodes)
                     .filter(Objects::nonNull)
                     .flatMap(Set::stream)
                     .collect(Collectors.toSet());
-            if (!postIds.isEmpty()) {
-                Map<Long, Post> postMap = postMapper.selectList(Wrappers.<Post>lambdaQuery()
-                                .in(Post::getId, postIds)
-                                .last("limit 10000")).stream()
-                        .collect(Collectors.toMap(Post::getId, Function.identity()));
-                records.forEach(e -> e.setPosts(e.getPostIds() == null ? null : e.getPostIds().stream()
+            if (!codes.isEmpty()) {
+                Map<String, PostApi.PostVO> postMap = postApi.list(PostApi.ListReq.builder()
+                                .codes(codes)
+                                .limitSize(codes.size())
+                                .build()).stream()
+                        .collect(Collectors.toMap(PostApi.PostVO::getCode, Function.identity()));
+                records.forEach(e -> e.setPosts(e.getPostCodes() == null ? null : e.getPostCodes().stream()
                         .map(postMap::get)
                         .filter(Objects::nonNull)
                         .collect(Collectors.toList())));

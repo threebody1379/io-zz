@@ -10,7 +10,6 @@ import type {
   WebOptionGroup,
 } from '../../common';
 
-import type { PostDTO } from './post';
 import type { RoleDTO } from './role';
 
 import type { UserInfo } from '@vben/types';
@@ -36,13 +35,20 @@ import { cachedWebOptions, GENDER_OPTIONS } from '../../common';
  *   新增必填 username/appId/password（同应用下 username 唯一）；
  *   编辑时 password 留空表示不修改；
  *   orgId 为单值直属部门：有值则更新，null/缺省表示不更新（保持现状）；
- *   postIds/roleIds 均为全量覆盖：调用方固定携带，传空数组即清空对应关系
+ *   postCodes/roleIds 均为全量覆盖：调用方固定携带，传空数组即清空对应关系
  * - 用户量统计走 POST /user/stat：请求体为「过滤条件 + stat 聚合配置」，
  *   过滤字段（appId/orgId/status/username 等）取值语义与 UserPageQuery 一致，
  *   stat 为分组聚合配置（groupByFields + items），用法同 /user-session/stat
  * - 用户导出走 POST /user/export/async：请求体为 ListReq（过滤条件，不含分页），
  *   接口立即返回（不阻塞下载），后台生成文件，请到「下载中心」查看
  */
+
+/** 用户岗位回显（来自主数据 md_post，按 post_codes 装配） */
+export interface UserPostDTO {
+  id?: number;
+  code?: string;
+  name?: string;
+}
 
 /** 用户实体/DTO（POST /user/page 返回记录） */
 export interface UserDTO extends BaseDTO {
@@ -62,14 +68,14 @@ export interface UserDTO extends BaseDTO {
   appId?: number;
   /** 直属部门（实线部门）ID；单部门模型，可空 */
   orgId?: number;
-  /** 岗位 ID 集合 */
-  postIds?: number[];
+  /** 岗位编码集合（主数据 md_post.code；存量为空） */
+  postCodes?: string[];
   /** 状态（EnableEnum：启用/禁用） */
   status?: EnableStatus;
   /** 角色列表（needRoles=true 时返回） */
   roles?: RoleDTO[];
-  /** 岗位列表（needPosts=true 时返回） */
-  posts?: PostDTO[];
+  /** 岗位列表（needPosts=true 时按 postCodes 从主数据装配） */
+  posts?: UserPostDTO[];
 }
 
 /** 用户分页查询参数（对应后端 UserService.PageReq） */
@@ -101,7 +107,7 @@ export interface UserPageQuery extends PageParams {
   status?: EnableStatus;
   /** 是否携带角色列表（roles） */
   needRoles?: boolean;
-  /** 是否携带岗位列表（posts） */
+  /** 是否携带岗位列表（posts，按 postCodes 从主数据装配） */
   needPosts?: boolean;
   /** 排序（如 ["id__DESC"]，不传后端默认 id__DESC） */
   sort?: string[];
@@ -115,7 +121,7 @@ export interface UserPageQuery extends PageParams {
  * - 编辑传 id；password 留空表示不修改；username 建议不可变（登录账号）
  * - orgId 为单值直属部门：有值则更新为所选部门；
  *   null/缺省表示不更新（保持现状），即表单清空选择不会解除原部门
- * - postIds/roleIds 均全量覆盖：传空数组即清空对应关系
+ * - postCodes/roleIds 均全量覆盖：传空数组即清空对应关系
  * - 空字符串会触发后端参数校验失败，字符串字段仅传有值内容
  */
 export interface UserUpsertParams extends BaseUpsertParams {
@@ -150,8 +156,8 @@ export interface UserUpsertParams extends BaseUpsertParams {
   phone?: string;
   /** 直属部门（实线部门）ID；有值则更新，null/缺省表示不更新（保持现状） */
   orgId?: null | number;
-  /** 岗位 ID 集合（全量覆盖） */
-  postIds?: number[];
+  /** 岗位编码集合（主数据 md_post.code，全量覆盖；存量为空） */
+  postCodes?: string[];
   /** 角色 ID 集合（全量替换，空数组清空） */
   roleIds?: number[];
   /** 状态（EnableEnum），不传默认启用 */
@@ -262,8 +268,8 @@ export interface UserStatParams {
   gender?: GenderType;
   /** 用户 ID 集合（IN 查询） */
   ids?: number[];
-  /** 岗位 ID（仅统计含该岗位的用户） */
-  postIdsContains?: number;
+  /** 岗位编码：仅统计 post_codes 含该编码的用户 */
+  postCodesContains?: string;
   /** 直属部门 ID：仅统计该部门的直属用户 */
   orgId?: number;
   /** 状态（EnableEnum） */
@@ -293,7 +299,7 @@ export async function getUserStatApi(params: UserStatParams) {
 /**
  * 用户详情
  * @description POST /user/detail（ListReq 结构）；默认携带
- * needRoles/needPosts，返回角色/岗位明细；直属部门以单值 orgId 返回，
+ * needPosts/needRoles，返回岗位/角色明细；直属部门以单值 orgId 返回，
  * 供详情展示与编辑回填使用（机构名称由前端按机构树映射）
  */
 export async function getUserDetailApi(id: number) {
@@ -320,7 +326,7 @@ export interface UserUpsertResult {
 /**
  * 新增/修改用户（幂等 upsert）
  * @description POST /user/upsert：带 id 更新，不带 id 新增；
- * orgId 单值直属部门（有值则更新，null/缺省不更新）；postIds/roleIds 全量覆盖（空数组清空）；
+ * orgId 单值直属部门（有值则更新，null/缺省不更新）；postCodes/roleIds 全量覆盖（空数组清空）；
  * 请求体仅含业务字段，审计字段由后端注入；
  * 返回值见 UserUpsertResult（含可选的 rawPassword，需前端提示）
  */

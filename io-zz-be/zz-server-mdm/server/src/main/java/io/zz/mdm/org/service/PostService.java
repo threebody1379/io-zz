@@ -40,6 +40,10 @@ public interface PostService {
         @CriteriaField(field = "id", operator = Operator.IN)
         Set<Long> ids;
 
+        /** 按岗位编码批量查询（跨服务按 code 回显岗位时使用） */
+        @CriteriaField(field = "code", operator = Operator.IN)
+        Set<String> codes;
+
         String code;
 
         @CriteriaField(field = "code", operator = Operator.LIKE)

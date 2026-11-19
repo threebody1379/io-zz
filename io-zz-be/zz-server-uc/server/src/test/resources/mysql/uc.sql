@@ -30,28 +30,6 @@ create table `uc_org`
     KEY           `idx_uc_org_leader_id` (`leader_id`)
 ) comment = '组织部门';
 
--- 岗位
-create table `uc_post`
-(
-    `id`          bigint unsigned primary key auto_increment,
-    `code`        varchar(64)  not null default '' comment '岗位编码',
-    `name`        varchar(128) not null default '' comment '岗位名称',
-    `priority`    int          not null default 0 comment '显示顺序',
-    `status`      varchar(16)  not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
-
-    `tenant_id`   bigint not null default 0 comment '租户',
-
-    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
-    `ext`         json null comment '额外信息, 使用json便于查询',
-    `creator_id`  bigint       not null comment '创建者id',
-    `creator`     varchar(64)  not null comment '创建者',
-    `create_time` datetime(3)         not null default current_timestamp(3),
-    `modifier_id` bigint null comment '更新者id',
-    `modifier`    varchar(64) null comment '更新者',
-    `modify_time` datetime(3)         not null default current_timestamp(3) on update current_timestamp(3),
-    UNIQUE KEY `uc_post_code` (`code`, `tenant_id`)
-) comment = '岗位';
-
 -- 租户
 create table `uc_tenant`
 (
@@ -148,7 +126,7 @@ create table `uc_user`
     `phone`       varchar(64)  not null default '' comment '手机号（@EncryptField 加密存储，列长已按密文预留）',
     `app_id`      bigint unsigned not null default 0 comment '所属应用ID，一个用户在一个应用下唯一',
     `org_id`      bigint unsigned not null default 0 comment '所属部门ID',
-    `post_ids`    json null comment '岗位ID列表',
+    `post_codes`  json null comment '岗位编码集合（主数据 md_post.code），存量不迁移、已清空',
     `status`      varchar(16)  not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
 
     `tenant_id`   bigint not null default 0 comment '租户',

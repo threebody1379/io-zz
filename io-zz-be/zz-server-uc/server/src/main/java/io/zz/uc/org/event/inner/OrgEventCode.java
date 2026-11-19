@@ -11,7 +11,6 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum OrgEventCode implements IEventCode {
     ORG_UPSERTED("org-upserted", "组织变更"),
-    POST_UPSERTED("post-upserted", "岗位变更"),
     TENANT_UPSERTED("tenant-upserted", "租户变更"),
     ;
 

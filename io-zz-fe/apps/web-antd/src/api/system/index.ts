@@ -5,7 +5,6 @@ export * from './menu';
 export * from './uc/agreement';
 export * from './uc/app';
 export * from './uc/org';
-export * from './uc/post';
 export * from './uc/resource';
 export * from './uc/role';
 export * from './uc/session';

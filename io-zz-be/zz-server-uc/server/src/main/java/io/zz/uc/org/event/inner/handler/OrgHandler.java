@@ -4,7 +4,6 @@ import io.zz.support.event.Event;
 import io.zz.support.event.consumer.EventConsumer;
 import io.zz.uc.org.event.inner.OrgEventCode;
 import io.zz.uc.org.event.inner.payload.OrgUpsertedPayload;
-import io.zz.uc.org.event.inner.payload.PostUpsertedPayload;
 import io.zz.uc.org.event.inner.payload.TenantUpsertedPayload;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
@@ -22,11 +21,6 @@ public class OrgHandler {
         log.info("org upserted: {}", payload);
     }
 
-    public void onPostEvent(Event event, EventConsumer.Context context) {
-        PostUpsertedPayload payload = event.normalize(PostUpsertedPayload.class);
-        log.info("post upserted: {}", payload);
-    }
-
     public void onTenantEvent(Event event, EventConsumer.Context context) {
         TenantUpsertedPayload payload = event.normalize(TenantUpsertedPayload.class);
         log.info("tenant upserted: {}", payload);
@@ -35,7 +29,6 @@ public class OrgHandler {
     @PostConstruct
     public void register() {
         eventConsumer.registerHandler(OrgEventCode.ORG_UPSERTED, this::onOrgEvent, "onOrgEvent@OrgHandler");
-        eventConsumer.registerHandler(OrgEventCode.POST_UPSERTED, this::onPostEvent, "onPostEvent@OrgHandler");
         eventConsumer.registerHandler(OrgEventCode.TENANT_UPSERTED, this::onTenantEvent, "onTenantEvent@OrgHandler");
     }
 }

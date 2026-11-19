@@ -165,7 +165,7 @@ watch(
             <div class="mt-1">
               <template v-if="detailData.posts?.length">
                 <div class="flex flex-wrap gap-1">
-                  <Tag v-for="post in detailData.posts" :key="post.id" color="cyan">
+                  <Tag v-for="post in detailData.posts" :key="post.code ?? post.id" color="cyan">
                     {{ post.name }}
                   </Tag>
                 </div>

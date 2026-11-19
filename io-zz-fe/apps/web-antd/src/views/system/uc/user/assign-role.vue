@@ -173,8 +173,8 @@ async function handleSave() {
       appId: detail.appId,
       // orgId 单值直属部门：null 表示不更新（保持原部门）
       orgId: null,
-      // 岗位为全量覆盖语义，原值回填避免被清空
-      postIds: detail.postIds ?? [],
+      // 岗位编码全量覆盖：原值回填避免被清空
+      postCodes: detail.postCodes ?? [],
       // 角色全量覆盖：受控值为纯数字 ID（已为祖先闭包）
       roleIds: roleIds.value,
       status: detail.status ?? 'ENABLE',

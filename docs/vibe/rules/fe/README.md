@@ -11,7 +11,7 @@
 | `zz-fe-page.mdc` | 列表页统一布局（`QueryCard` + `TableCard` 两卡片）、`#actions` 内异步导出按钮、三种形态、分页与抽屉编排 | §3、§7 | false |
 | `zz-fe-detail-form.mdc` | 详情分组展示、表单 props/emit/校验/候选加载 | §4、§5 | false |
 
-> 这些 `*.mdc` 是从 `src/views/system/uc/{post,user,role}`、`src/views/ecs/**` 与 `src/views/report/**`（列表页统一布局）、`src/components/list-page/{QueryCard,TableCard}.vue`、`src/api/{request,common,system/uc/post}.ts` 等既有实现中提炼的**通用**模式；域特有细节（agent/flow 域、左右分栏/树表变体）仍以 `io-zz-fe/AGENT.md` §8/§9 与参照文件为准。
+> 这些 `*.mdc` 是从 `src/views/system/uc/{user,role}`、`src/views/mdm/org/post`、`src/views/ecs/**` 与 `src/views/report/**`（列表页统一布局）、`src/components/list-page/{QueryCard,TableCard}.vue`、`src/api/{request,common}.ts`、`src/api/mdm/org.ts` 等既有实现中提炼的**通用**模式；域特有细节（agent/flow 域、左右分栏/树表变体）仍以 `io-zz-fe/AGENT.md` §8/§9 与参照文件为准。
 
 ## 1. Agent 关联链路
 

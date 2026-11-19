@@ -4,8 +4,8 @@ import type { RuleObject } from 'ant-design-vue/es/form';
 import type {
   EnableStatus,
   GenderType,
+  MdmPostDTO,
   OrgTreeNode,
-  PostDTO,
   RoleDTO,
   UserUpsertParams,
   WebOption,
@@ -19,8 +19,8 @@ import {
   ENABLE_STATUS_OPTIONS,
   GENDER_OPTIONS,
   getAppListApi,
+  getMdmPostListApi,
   getOrgTreeApi,
-  getPostPageApi,
   getRoleListApi,
   getUserDetailApi,
   getUserGenderOptions,
@@ -57,7 +57,7 @@ const editForm = reactive<{
   password?: string;
   orgId?: number;
   phone?: string;
-  postIds: number[];
+  postCodes: string[];
   roleIds: number[];
   status?: EnableStatus;
   username: string;
@@ -70,7 +70,7 @@ const editForm = reactive<{
   password: undefined,
   orgId: undefined,
   phone: undefined,
-  postIds: [],
+  postCodes: [],
   roleIds: [],
   status: 'ENABLE',
   username: '',
@@ -105,9 +105,9 @@ const orgTreeData = ref<
   { children?: unknown[]; title: string; value: number }[]
 >([]);
 
-/** ---------- 岗位多选（分页拉取前 100 条作为候选） ---------- */
+/** ---------- 岗位多选（主数据岗位，提交 code） ---------- */
 const postLoading = ref(false);
-const postOptions = ref<{ label: string; value: number }[]>([]);
+const postOptions = ref<{ label: string; value: string }[]>([]);
 
 /** ---------- 角色多选（角色量不大，平铺全量拉取） ---------- */
 const roleLoading = ref(false);
@@ -168,15 +168,17 @@ async function loadOrgTree() {
   }
 }
 
-/** 加载岗位候选 */
+/** 加载主数据岗位候选（保存时提交岗位编码） */
 async function loadPosts() {
   postLoading.value = true;
   try {
-    const res = await getPostPageApi({ page: 1, pageSize: 100 });
-    postOptions.value = res.records.map((item: PostDTO) => ({
-      label: item.name,
-      value: item.id,
-    }));
+    const list = await getMdmPostListApi({});
+    postOptions.value = list
+      .filter((item: MdmPostDTO) => !!item.code)
+      .map((item: MdmPostDTO) => ({
+        label: `${item.name}（${item.code}）`,
+        value: item.code as string,
+      }));
   } catch {
     postOptions.value = [];
   } finally {
@@ -210,7 +212,7 @@ function resetForm() {
   editForm.password = undefined;
   editForm.orgId = undefined;
   editForm.phone = undefined;
-  editForm.postIds = [];
+  editForm.postCodes = [];
   editForm.roleIds = [];
   editForm.status = 'ENABLE';
   editForm.username = '';
@@ -245,7 +247,7 @@ watch(
         editForm.email = detail.email || undefined;
         editForm.phone = detail.phone || undefined;
         editForm.orgId = detail.orgId ?? undefined;
-        editForm.postIds = detail.postIds ?? [];
+        editForm.postCodes = detail.postCodes ?? [];
         editForm.roleIds = detail.roles?.map((item) => item.id) ?? [];
         editForm.status = detail.status ?? 'ENABLE';
       } catch {
@@ -288,7 +290,7 @@ async function submit(): Promise<boolean> {
       // orgId 单值直属部门：新增/编辑均必选，校验通过后必定有值
       orgId: editForm.orgId,
       // 关联集合全量提交：空数组表示清空（与后端全量替换语义一致）
-      postIds: editForm.postIds,
+      postCodes: editForm.postCodes,
       roleIds: editForm.roleIds,
       status: editForm.status ?? 'ENABLE',
       username,
@@ -416,14 +418,14 @@ defineExpose({ saving, submit });
           tree-node-filter-prop="title"
         />
       </Form.Item>
-      <Form.Item label="岗位" name="postIds">
+      <Form.Item label="岗位" name="postCodes">
         <Select
-          v-model:value="editForm.postIds"
+          v-model:value="editForm.postCodes"
           allow-clear
           :loading="postLoading"
           :options="postOptions"
           mode="multiple"
-          placeholder="请选择岗位（可多选）"
+          placeholder="请选择岗位（来自主数据，可多选）"
         />
       </Form.Item>
       <Form.Item label="角色" name="roleIds">

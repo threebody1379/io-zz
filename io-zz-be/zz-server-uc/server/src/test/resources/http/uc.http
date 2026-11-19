@@ -80,39 +80,6 @@ Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":
   "status": "ENABLE"
 }
 
-### 岗位 web-options
-POST {{host}}/post/web-options
-Accept: application/json
-Content-Type: application/json
-Authorization: Raw {}
-
-{}
-
-### 岗位 新增
-POST {{host}}/post/upsert
-Accept: application/json
-Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
-
-{
-  "code": "DEV",
-  "name": "开发工程师",
-  "priority": 1,
-  "status": "ENABLE"
-}
-
-### 岗位 分页（按状态筛选）
-POST {{host}}/post/page
-Accept: application/json
-Content-Type: application/json
-Authorization: Raw {}
-
-{
-  "page": 1,
-  "pageSize": 10,
-  "status": "ENABLE"
-}
-
 ### 租户 web-options
 POST {{host}}/tenant/web-options
 Accept: application/json
@@ -380,7 +347,7 @@ Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":
   "phone": "13800000000",
   "appId": 1,
   "orgId": 1,
-  "postIds": [1],
+  "postCodes": [],
   "roleIds": [1]
 }
 

@@ -33,14 +33,6 @@ values
     ('', 'SALE', '2026-09-04 14:24:07.183', 'admin',  1, '', NULL, 0, 3, ';1;3;', '', 'admin', 1, '2026-09-16 03:03:22.009', '销售部', 1, 1, 'ENABLE', 1),
     ('', 'DEV',  '2026-09-04 14:24:17.996', 'admin',  1, '', NULL, 0, 4, ';1;2;4;', '', 'admin', 1, '2026-09-16 03:03:21.997', '研发部', 2, 1, 'ENABLE', 1);
 
--- 岗位
-insert into `uc_post`
-    (`code`, `create_time`, `creator`, `creator_id`, `ext`, `feature`, `id`, `modifier`, `modifier_id`, `modify_time`, `name`, `priority`, `status`, `tenant_id`)
-values
-    ('CEO', '2026-09-04 13:11:02.831', 'admin', 1, NULL, 0, 1, 'admin', 1, '2026-09-16 03:02:33.382', 'CEO', 1, 'ENABLE', 1),
-    ('CFO', '2026-09-06 06:26:02.977', 'admin', 1, NULL, 0, 2, 'admin', 1, '2026-09-16 03:02:33.362', 'CFO', 2, 'ENABLE', 1),
-    ('COO', '2026-09-08 11:59:34.161', 'admin', 1, NULL, 0, 3, 'admin', 1, '2026-09-16 03:02:33.376', 'COO', 3, 'ENABLE', 1);
-
 -- 角色（BASIC 基础角色 / ADMIN 超级管理员）
 insert into `uc_role`
     (`code`, `create_time`, `creator`, `creator_id`, `data_scope`, `data_scope_org_ids`, `ext`, `feature`, `id`, `id_path`, `modifier`, `modifier_id`, `modify_time`, `name`, `parent_id`, `priority`, `status`, `tenant_id`)
@@ -61,7 +53,6 @@ values
     (1, '2026-09-01 02:24:29.537', 'system', 1, NULL, 0, 'role', 7, ';4;5;7;', NULL, NULL, '2026-09-16 04:10:30.919', '角色管理', NULL, 5, '/system/uc/role', 'system:uc:role', 2, 'C', 'ENABLE', 1),
     (1, '2026-09-01 02:24:29.537', 'system', 1, NULL, 0, 'lucide:airplay', 8, ';4;5;8;', 'admin', 1, '2026-09-16 04:10:30.919', '菜单管理', NULL, 5, '/system/uc/resource', 'system:uc:resource', 3, 'C', 'ENABLE', 1),
     (1, '2026-09-01 02:24:29.537', 'system', 1, NULL, 0, 'org', 9, ';4;5;9;', NULL, NULL, '2026-09-16 04:10:30.919', '组织管理', NULL, 5, '/system/uc/org', 'system:uc:org', 4, 'C', 'ENABLE', 1),
-    (1, '2026-09-01 02:24:29.537', 'system', 1, NULL, 0, 'post', 10, ';4;5;10;', NULL, NULL, '2026-09-16 04:10:30.919', '岗位管理', NULL, 5, '/system/uc/post', 'system:uc:post', 5, 'C', 'ENABLE', 1),
     (1, '2026-09-01 02:24:29.537', 'system', 1, NULL, 0, 'lucide:monitor', 11, ';4;5;11;', 'admin', 1, '2026-09-16 04:10:30.919', '应用管理', NULL, 5, '/system/uc/app', 'system:uc:app', 6, 'C', 'ENABLE', 1),
     (1, '2026-09-04 23:05:07.796', 'admin', 1, NULL, 0, 'lucide:logs', 12, ';4;12;', 'admin', 1, '2026-09-16 04:10:30.919', '系统运营', NULL, 4, '/system/op', 'system:op', 2, 'M', 'ENABLE', 1),
     (1, '2026-09-07 15:44:07.774', 'admin', 1, NULL, 0, 'lucide:briefcase-medical', 13, ';4;12;13;', 'admin', 1, '2026-09-16 04:10:30.919', '字典', NULL, 12, '/system/infra/dict', 'system:infra:dict', 1, 'C', 'ENABLE', 1),
@@ -227,9 +218,9 @@ values
     ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 881, 119, 2, 1),
     ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 882, 121, 2, 1);
 
--- 用户（admin 超级管理员，密码已加密；post_ids 为空置 NULL）
+-- 用户（admin 超级管理员，密码已加密；post_codes 为空置 NULL）
 insert into `uc_user`
-    (`app_id`, `avatar`, `create_time`, `creator`, `creator_id`, `email`, `ext`, `feature`, `gender`, `id`, `modifier`, `modifier_id`, `modify_time`, `nick_name`, `org_id`, `password`, `phone`, `post_ids`, `status`, `tenant_id`, `username`)
+    (`app_id`, `avatar`, `create_time`, `creator`, `creator_id`, `email`, `ext`, `feature`, `gender`, `id`, `modifier`, `modifier_id`, `modify_time`, `nick_name`, `org_id`, `password`, `phone`, `post_codes`, `status`, `tenant_id`, `username`)
 values
     (1, 'http://127.0.0.1:8091/static/public/avatar/1789783939277_cropped-1789783937211.png', '2026-09-01 02:24:29.579', 'system', 1, '8A5bGUBirSocfbNS9eJimuJcGKqQOw1sZKeCRVa7/uUAodld', NULL, 0, 'OTHER', 1, 'admin', 1, '2026-09-19 02:12:48.825', '管理员1', 1, '$2a$10$FafnlXVflBThWOtJPFJX7.i9qffiQsnh9tbNzrYMcUa1BqpYyaOi2', '', NULL, 'ENABLE', 1, 'admin');
 

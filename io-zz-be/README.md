@@ -8,7 +8,7 @@
 
 - **统一技术底座**：Java 25、Spring Boot 4.1、MyBatis-Plus 3.5.17、MapStruct 1.6.3、Lombok 1.18.46。
 - **网关层**（`zz-gateway`）：基于 Spring Cloud Gateway（WebFlux）做 JWT 解析、Trace、限流/熔断（Sentinel）、`lb://` 负载均衡与服务发现（Nacos）。
-- **用户中心**（`zz-server-uc`）：用户、角色、菜单、岗位、应用、组织架构、登录日志、SSO（手机号/邮箱登录）。
+- **用户中心**（`zz-server-uc`）：用户、角色、菜单、应用、组织架构、登录日志、SSO（手机号/邮箱登录）；岗位由主数据维护。
 - **基础设施**（`zz-server-infra`）：OSS、邮件、短信、验证码、数据字典、配置中心、公告、消息中心（MCS）、操作日志、短链、DTS、区域（省市区镇）等。
 - **智能体**（`zz-server-agent`）：Agent 形态编排（ReAct / Flow / Sequential / Parallel / LlmRouting / Supervisor / Loop / A2A）、技能/工具关联、模型配置、RAG 知识库（基于 Qdrant 向量库），基于 Spring AI（OpenAI 兼容协议）。
 - **敏感字段加密**：实体字段标注 `@EncryptField` 即由 MyBatis 拦截器统一 AES 加解密。
@@ -44,7 +44,7 @@ io-zz-be
 | --- | --- | --- | --- |
 | `zz-gateway` | `zz-gateway` | 8080 | JWT 鉴权、Trace、Sentinel 限流/熔断、静态/`lb://` 路由 |
 | `zz-server-infra` | `zz-infra-server` | 8091 | OSS / 邮件 / 短信 / 验证码 / 字典 / 配置 / 公告 / MCS / 操作日志 / 短链 / 区域 |
-| `zz-server-uc` | `zz-uc-server` | 8092 | 用户 / 角色 / 菜单 / 岗位 / 应用 / 组织 / 登录日志 / SSO |
+| `zz-server-uc` | `zz-uc-server` | 8092 | 用户 / 角色 / 菜单 / 应用 / 组织 / 登录日志 / SSO |
 | `zz-server-agent` | `zz-agent-server` | 8093 | Agent / MCP / Skill / Tool / RAG（Qdrant） |
 | `zz-server-report` | `zz-report-server` | 8096 | 报表数据集（DSL→SPL，可复用）/ 报表定义（列表、大屏展示配置）/ JDBC 数据源维护 |
 
