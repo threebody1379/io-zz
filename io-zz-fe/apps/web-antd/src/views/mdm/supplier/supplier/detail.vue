@@ -2,6 +2,7 @@
 import type { TableColumnsType } from 'ant-design-vue';
 
 import type {
+  SupplierAddressInput,
   SupplierCategoryTreeNode,
   SupplierDTO,
   SupplierFileType,
@@ -27,7 +28,7 @@ const props = defineProps<{
 const detailData = ref<SupplierDTO | null>(null);
 const loading = ref(false);
 
-/** 子域 Tab：contact / bank / attachment / log */
+/** 子域 Tab：contact / bank / address / attachment / log */
 const activeTab = ref('contact');
 
 const typeOptions = ref<WebOption[]>([]);
@@ -71,6 +72,18 @@ function yesNoText(value?: boolean) {
   return value ? '是' : '否';
 }
 
+/** 地址所在地区拼接（省/市/区/镇） */
+function addressRegionText(row: SupplierAddressInput) {
+  return [row.province, row.city, row.district, row.town].filter(Boolean).join(' / ') || '-';
+}
+
+/** 地址编码拼接（省/市/区/镇） */
+function addressRegionCodeText(row: SupplierAddressInput) {
+  return [row.provinceCode, row.cityCode, row.districtCode, row.townCode]
+    .filter(Boolean)
+    .join(' / ') || '-';
+}
+
 function fileTypeText(fileType?: SupplierFileType) {
   if (fileType === 'IMAGE') return '图片';
   if (fileType === 'VIDEO') return '视频';
@@ -104,6 +117,16 @@ const bankColumns: TableColumnsType = [
   { dataIndex: 'priority', key: 'priority', title: '排序', width: 70 },
 ];
 
+const addressColumns: TableColumnsType = [
+  { dataIndex: 'contactName', key: 'contactName', title: '联系人', width: 90 },
+  { dataIndex: 'contactPhone', key: 'contactPhone', title: '联系电话', width: 120 },
+  { key: 'region', title: '所在地区', minWidth: 200 },
+  { key: 'regionCode', title: '地区编码', minWidth: 180 },
+  { dataIndex: 'detail', key: 'detail', title: '详细地址', minWidth: 160 },
+  { dataIndex: 'isDefault', key: 'isDefault', title: '默认', width: 70 },
+  { dataIndex: 'priority', key: 'priority', title: '排序', width: 70 },
+];
+
 const attachmentColumns: TableColumnsType = [
   { dataIndex: 'name', key: 'name', title: '附件名称', minWidth: 160 },
   { dataIndex: 'fileType', key: 'fileType', title: '格式', width: 90 },
@@ -132,6 +155,7 @@ watch(
         getSupplierDetailApi(id, {
           needContacts: true,
           needBanks: true,
+          needAddresses: true,
           needAttachments: true,
           needLogs: true,
         }),
@@ -261,6 +285,22 @@ getSupplierFileTypeOptions().then((options) => { fileTypeOptions.value = options
               </template>
             </template>
             <template #emptyText><span class="text-xs text-muted-foreground">暂未维护银行账户</span></template>
+          </Table>
+        </TabPane>
+        <TabPane key="address" tab="地址">
+          <Table :columns="addressColumns" :data-source="detailData.addresses ?? []" :pagination="false" row-key="id" size="small">
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'region'">
+                {{ addressRegionText(record as SupplierAddressInput) }}
+              </template>
+              <template v-if="column.key === 'regionCode'">
+                <span class="text-xs text-muted-foreground">{{ addressRegionCodeText(record as SupplierAddressInput) }}</span>
+              </template>
+              <template v-if="column.key === 'isDefault'">
+                {{ yesNoText(Boolean(record.isDefault)) }}
+              </template>
+            </template>
+            <template #emptyText><span class="text-xs text-muted-foreground">暂未维护地址</span></template>
           </Table>
         </TabPane>
         <TabPane key="attachment" tab="附件">

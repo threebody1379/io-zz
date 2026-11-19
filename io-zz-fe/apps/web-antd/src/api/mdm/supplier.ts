@@ -4,11 +4,12 @@
 // 关键语义：
 // - 编码 code 租户内唯一、创建后不可变，未传时由 infra 发号器按场景 MD_SUPPLIER 生成；
 // - 更新（含仅改子表）必须回传列表/详情拿到的 version（聚合乐观锁）；
-// - 子表 contacts / banks / attachments 在 upsert 中全量覆盖：
+// - 子表 contacts / banks / addresses / attachments 在 upsert 中全量覆盖：
 //   传 null 不修改，传空数组清空，传列表即最终集合；
 // - 可置空列仅 categoryId / taxNo，清除已有值时通过 updateNullFields 显式声明；
-// - taxNo 空串规范化为 NULL；主联系人 / 默认账户各最多一条（feature 位）；
-// - taxNo / phone / email / accountNo 加密存储，只支持等值检索，变更日志快照自动掩码。
+// - taxNo 空串规范化为 NULL；主联系人 / 默认账户 / 默认地址各最多一条（feature 位）；
+// - taxNo / phone / email / accountNo / contactPhone 加密存储，只支持等值检索，变更日志快照自动掩码；
+// - addresses 为通用地址子表（refType=SUPPLIER），省市区镇名称与编码来自 /region。
 import type {
   BaseDTO,
   BaseUpsertParams,
@@ -95,6 +96,38 @@ export interface SupplierBankInput {
   priority?: number;
 }
 
+/** 供应商地址（复用 foundation 地址表，refType=SUPPLIER，字段参照 MemberAddress） */
+export interface SupplierAddressInput {
+  /** 地址行 ID：修改时透传，新增不传 */
+  id?: number;
+  /** 联系人（必填） */
+  contactName: string;
+  /** 联系电话（加密存储） */
+  contactPhone?: string;
+  /** 省 */
+  province?: string;
+  /** 省编码（region.code） */
+  provinceCode?: string;
+  /** 市 */
+  city?: string;
+  /** 市编码（region.code） */
+  cityCode?: string;
+  /** 区/县 */
+  district?: string;
+  /** 区/县编码（region.code） */
+  districtCode?: string;
+  /** 镇/乡/街道 */
+  town?: string;
+  /** 镇编码（region.code） */
+  townCode?: string;
+  /** 详细地址（必填） */
+  detail: string;
+  /** 是否默认地址（每供应商最多一条） */
+  isDefault?: boolean;
+  /** 显示顺序 */
+  priority?: number;
+}
+
 /** 供应商附件（复用 foundation 附件表，refType=SUPPLIER） */
 export interface SupplierAttachmentInput {
   id?: number;
@@ -143,6 +176,8 @@ export interface SupplierDTO extends BaseDTO {
   contacts?: SupplierContactInput[];
   /** 银行账户（needBanks=true 时装配） */
   banks?: SupplierBankInput[];
+  /** 地址（needAddresses=true 时装配） */
+  addresses?: SupplierAddressInput[];
   /** 附件（needAttachments=true 时装配） */
   attachments?: SupplierAttachmentInput[];
   /** 变更日志（needLogs=true 时装配） */
@@ -166,6 +201,8 @@ export interface SupplierQuery {
   needContacts?: boolean;
   /** 是否装配银行账户 */
   needBanks?: boolean;
+  /** 是否装配地址 */
+  needAddresses?: boolean;
   /** 是否装配附件 */
   needAttachments?: boolean;
   /** 是否装配变更日志 */
@@ -197,6 +234,8 @@ export interface SupplierUpsertParams extends BaseUpsertParams {
   contacts?: SupplierContactInput[];
   /** 银行账户：同上 */
   banks?: SupplierBankInput[];
+  /** 地址：同上 */
+  addresses?: SupplierAddressInput[];
   /** 附件：同上 */
   attachments?: SupplierAttachmentInput[];
   /** 需要显式置空的实体属性名（仅 categoryId / taxNo） */

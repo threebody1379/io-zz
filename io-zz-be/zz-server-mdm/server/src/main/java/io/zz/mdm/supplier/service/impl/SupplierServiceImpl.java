@@ -5,11 +5,13 @@ import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import io.zz.mdm.foundation.dao.AddressMapper;
 import io.zz.mdm.foundation.dao.AttachmentMapper;
 import io.zz.mdm.foundation.dao.BankMapper;
 import io.zz.mdm.foundation.dao.CategoryMapper;
 import io.zz.mdm.foundation.dao.ContactMapper;
 import io.zz.mdm.foundation.dao.LogMapper;
+import io.zz.mdm.foundation.entity.Address;
 import io.zz.mdm.foundation.entity.Attachment;
 import io.zz.mdm.foundation.entity.Attachment.FileTypeEnum;
 import io.zz.mdm.foundation.entity.Bank;
@@ -69,13 +71,15 @@ public class SupplierServiceImpl extends ServiceImpl<SupplierMapper, Supplier> i
             "taxNo", MaskType.TAXPAYER_NO,
             "phone", MaskType.MOBILE,
             "email", MaskType.EMAIL,
-            "accountNo", MaskType.BANK_CARD);
+            "accountNo", MaskType.BANK_CARD,
+            "contactPhone", MaskType.MOBILE);
 
     private final BeanConverter beanConverter;
     private final SeqnoClient seqnoClient;
     private final CategoryMapper categoryMapper;
     private final ContactMapper contactMapper;
     private final BankMapper bankMapper;
+    private final AddressMapper addressMapper;
     private final AttachmentMapper attachmentMapper;
     private final LogMapper logMapper;
 
@@ -130,7 +134,8 @@ public class SupplierServiceImpl extends ServiceImpl<SupplierMapper, Supplier> i
 
         // 本次请求是否涉及子表或显式置空：决定聚合乐观锁是否抢占
         boolean childPayload = req.getContacts() != null || req.getBanks() != null
-                || req.getAttachments() != null || !CollectionUtils.isEmpty(req.getUpdateNullFields());
+                || req.getAddresses() != null || req.getAttachments() != null
+                || !CollectionUtils.isEmpty(req.getUpdateNullFields());
 
         SupplierDTO before = exist;
         boolean isChanged;
@@ -199,6 +204,12 @@ public class SupplierServiceImpl extends ServiceImpl<SupplierMapper, Supplier> i
             afterBanks = changed || before == null ? req.getBanks() : before.getBanks();
             isChanged = changed || isChanged;
         }
+        List<Address> afterAddresses = null;
+        if (req.getAddresses() != null) {
+            boolean changed = saveAddresses(supplier.getId(), req.getAddresses(), req.getOperator(), before);
+            afterAddresses = changed || before == null ? req.getAddresses() : before.getAddresses();
+            isChanged = changed || isChanged;
+        }
         List<Attachment> afterAttachments = null;
         if (req.getAttachments() != null) {
             boolean changed = saveAttachments(supplier.getId(), req.getAttachments(), req.getOperator(), before);
@@ -212,6 +223,7 @@ public class SupplierServiceImpl extends ServiceImpl<SupplierMapper, Supplier> i
         if (isChanged) {
             upserted.setContacts(afterContacts);
             upserted.setBanks(afterBanks);
+            upserted.setAddresses(afterAddresses);
             upserted.setAttachments(afterAttachments);
             saveLog(before, upserted, req.getOperator());
         }
@@ -348,6 +360,73 @@ public class SupplierServiceImpl extends ServiceImpl<SupplierMapper, Supplier> i
             }
             if (!updates.isEmpty()) {
                 bankMapper.updateById(updates);
+            }
+        }
+        return changed;
+    }
+
+    /** 地址全量覆盖：复用 foundation 地址表，refType=SUPPLIER；最多一条默认地址，feature 位 DEFAULT 落库 */
+    private boolean saveAddresses(Long supplierId, List<Address> addresses,
+                                  WebOperator operator, SupplierDTO before) {
+        List<Address> existing = addressMapper.selectList(Wrappers.<Address>lambdaQuery()
+                .eq(Address::getRefType, RefType.SUPPLIER)
+                .eq(Address::getRefId, supplierId).last("limit 10000"));
+        if (before != null) {
+            before.setAddresses(existing);
+        }
+        Map<Long, Address> existingById = existing.stream()
+                .collect(Collectors.toMap(Address::getId, Function.identity(), (a, b) -> a));
+        Set<Long> keepIds = addresses.stream().map(Address::getId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        List<Long> toDelete = existing.stream().map(Address::getId)
+                .filter(id -> !keepIds.contains(id)).toList();
+
+        Zssert.check(addresses.stream().filter(a -> Boolean.TRUE.equals(a.getIsDefault())).count() <= 1,
+                ResultCode.INVALID_PARAMS, "一个供应商最多只能有一条默认地址");
+        for (Address address : addresses) {
+            Zssert.checkStringNotEmpty(address.getContactName(), ResultCode.INVALID_PARAMS, "联系人不能为空");
+            Zssert.checkStringNotEmpty(address.getDetail(), ResultCode.INVALID_PARAMS, "详细地址不能为空");
+            address.setFeature(BitMask.toggle(null, Address.Feature.DEFAULT,
+                    Boolean.TRUE.equals(address.getIsDefault())));
+            if (address.getPriority() == null) {
+                address.setPriority(0);
+            }
+        }
+
+        boolean changed = !toDelete.isEmpty();
+        if (changed) {
+            addressMapper.deleteBatchIds(toDelete);
+        }
+        List<Address> inserts = new ArrayList<>();
+        List<Address> updates = new ArrayList<>();
+        for (Address address : addresses) {
+            if (address.getId() == null) {
+                inserts.add(address.toBuilder()
+                        .refType(RefType.SUPPLIER)
+                        .refId(supplierId)
+                        .creator(operator.getOperatorName())
+                        .creatorId(operator.getOperatorId())
+                        .modifier(operator.getOperatorName())
+                        .modifierId(operator.getOperatorId())
+                        .build());
+            } else {
+                Zssert.check(existingById.containsKey(address.getId()),
+                        ResultCode.INVALID_PARAMS, "地址不属于当前供应商");
+                updates.add(address.toBuilder()
+                        .refType(RefType.SUPPLIER)
+                        .refId(supplierId)
+                        .modifier(operator.getOperatorName())
+                        .modifierId(operator.getOperatorId())
+                        .build());
+            }
+        }
+        if (!inserts.isEmpty() || !updates.isEmpty()) {
+            changed = true;
+            if (!inserts.isEmpty()) {
+                addressMapper.insert(inserts);
+            }
+            if (!updates.isEmpty()) {
+                addressMapper.updateById(updates);
             }
         }
         return changed;
@@ -499,7 +578,7 @@ public class SupplierServiceImpl extends ServiceImpl<SupplierMapper, Supplier> i
         return list;
     }
 
-    /** 联系人 / 银行账户 / 附件 / 日志按 refType=SUPPLIER + refId 批量装配，禁止循环内查库 */
+    /** 联系人 / 银行账户 / 地址 / 附件 / 日志按 refType=SUPPLIER + refId 批量装配，禁止循环内查库 */
     private void assemble(List<SupplierDTO> records, ListReq req) {
         if (CollectionUtils.isEmpty(records)) {
             return;
@@ -524,6 +603,16 @@ public class SupplierServiceImpl extends ServiceImpl<SupplierMapper, Supplier> i
                                     .orderByAsc(Bank::getPriority)).stream()
                     .collect(Collectors.groupingBy(Bank::getRefId));
             records.forEach(e -> e.setBanks(banks.get(e.getId())));
+        }
+        if (Boolean.TRUE.equals(req.getNeedAddresses())) {
+            Map<Long, List<Address>> addresses = addressMapper.selectList(
+                            Wrappers.<Address>lambdaQuery()
+                                    .eq(Address::getRefType, RefType.SUPPLIER)
+                                    .in(Address::getRefId, supplierIds)
+                                    .last("limit 10000")
+                                    .orderByAsc(Address::getPriority)).stream()
+                    .collect(Collectors.groupingBy(Address::getRefId));
+            records.forEach(e -> e.setAddresses(addresses.get(e.getId())));
         }
         if (Boolean.TRUE.equals(req.getNeedAttachments())) {
             Map<Long, List<Attachment>> attachments = attachmentMapper.selectList(

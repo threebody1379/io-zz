@@ -5,6 +5,7 @@ import type { RuleObject } from 'ant-design-vue/es/form';
 import type {
   EnableStatus,
   SupplierAccountType,
+  SupplierAddressInput,
   SupplierAttachmentInput,
   SupplierBankInput,
   SupplierCategoryTreeNode,
@@ -14,6 +15,7 @@ import type {
   SupplierUpsertParams,
   WebOption,
 } from '#/api';
+import type { RegionValue } from '#/components/region-picker/RegionPicker.vue';
 
 import { computed, reactive, ref, watch } from 'vue';
 
@@ -28,6 +30,7 @@ import {
   getSupplierTypeOptions,
   upsertSupplierApi,
 } from '#/api';
+import RegionPicker from '#/components/region-picker/RegionPicker.vue';
 import BackendUploader from '#/components/uploader/BackendUploader.vue';
 
 const props = defineProps<{
@@ -48,6 +51,22 @@ function genKey() {
 type ContactRow = SupplierContactInput & { key: string };
 type BankRow = SupplierBankInput & { key: string };
 type AttachmentRow = SupplierAttachmentInput & { key: string };
+/** 地址行：region 为级联控件持有值，提交时展开为省市区镇平铺字段 */
+type AddressRow = SupplierAddressInput & { key: string; region: RegionValue };
+
+/** 由平铺字段还原 RegionPicker 所需的级联值 */
+function toRegionValue(row: SupplierAddressInput): RegionValue {
+  return {
+    province: row.province,
+    provinceCode: row.provinceCode,
+    city: row.city,
+    cityCode: row.cityCode,
+    district: row.district,
+    districtCode: row.districtCode,
+    town: row.town,
+    townCode: row.townCode,
+  };
+}
 
 /** 允许显式置空的实体属性（与后端 SUPPLIER_NULLABLE_FIELDS 对齐） */
 type NullableField = 'categoryId' | 'taxNo';
@@ -59,7 +78,7 @@ const saving = ref(false);
 const detailReady = ref(true);
 /** 附件上传面板是否展开（默认收起，避免表单过长） */
 const uploaderOpen = ref(false);
-/** 子表 Tab：contact / bank / attachment */
+/** 子表 Tab：contact / bank / address / attachment */
 const activeTab = ref('contact');
 
 const editFormRef = ref();
@@ -96,6 +115,7 @@ const initialNullable = ref<Record<NullableField, string | number | undefined>>(
 /** 子表数据 */
 const contacts = ref<ContactRow[]>([]);
 const banks = ref<BankRow[]>([]);
+const addresses = ref<AddressRow[]>([]);
 const attachments = ref<AttachmentRow[]>([]);
 
 /** 字典 */
@@ -163,6 +183,7 @@ function resetForm() {
   initialNullable.value = { categoryId: undefined, taxNo: undefined };
   contacts.value = [];
   banks.value = [];
+  addresses.value = [];
   attachments.value = [];
   uploaderOpen.value = false;
   activeTab.value = 'contact';
@@ -181,6 +202,7 @@ watch(
       const detail = await getSupplierDetailApi(id as number, {
         needContacts: true,
         needBanks: true,
+        needAddresses: true,
         needAttachments: true,
       });
       editForm.id = detail.id;
@@ -200,6 +222,11 @@ watch(
       };
       contacts.value = (detail.contacts ?? []).map((item) => ({ ...item, key: genKey() }));
       banks.value = (detail.banks ?? []).map((item) => ({ ...item, key: genKey() }));
+      addresses.value = (detail.addresses ?? []).map((item) => ({
+        ...item,
+        key: genKey(),
+        region: toRegionValue(item),
+      }));
       attachments.value = (detail.attachments ?? []).map((item) => ({ ...item, key: genKey() }));
     } catch {
       detailReady.value = false;
@@ -261,6 +288,29 @@ function removeBank(index: number) {
 /** 默认账户互斥 */
 function setDefaultBank(index: number, checked: boolean) {
   banks.value.forEach((row, i) => {
+    row.isDefault = i === index ? checked : false;
+  });
+}
+
+function addAddress() {
+  addresses.value.push({
+    key: genKey(),
+    region: {},
+    contactName: '',
+    contactPhone: undefined,
+    detail: '',
+    isDefault: addresses.value.length === 0,
+    priority: addresses.value.length,
+  });
+}
+
+function removeAddress(index: number) {
+  addresses.value.splice(index, 1);
+}
+
+/** 默认地址互斥 */
+function setDefaultAddress(index: number, checked: boolean) {
+  addresses.value.forEach((row, i) => {
     row.isDefault = i === index ? checked : false;
   });
 }
@@ -339,6 +389,16 @@ function validateBeforeSubmit(): string {
   for (const row of banks.value) {
     if (!row.accountNo?.trim()) return '银行账号不能为空';
   }
+
+  const defaultAddresses = addresses.value.filter((row) => row.isDefault).length;
+  if (defaultAddresses > 1) return '一个供应商最多只能有一条默认地址';
+  for (const row of addresses.value) {
+    if (!row.contactName?.trim()) return '联系人不能为空';
+    if (!row.region.province || !row.region.city || !row.region.district) {
+      return '地址请选择省 / 市 / 区(县)';
+    }
+    if (!row.detail?.trim()) return '详细地址不能为空';
+  }
   return '';
 }
 
@@ -402,6 +462,24 @@ async function submit(): Promise<boolean> {
       priority: row.priority ?? 0,
     }));
 
+    // 地址：全量覆盖（RegionPicker 值展开为省市区镇平铺字段）
+    params.addresses = addresses.value.map((row) => ({
+      ...(row.id ? { id: row.id } : {}),
+      contactName: row.contactName.trim(),
+      contactPhone: row.contactPhone?.trim() || undefined,
+      province: row.region.province,
+      provinceCode: row.region.provinceCode,
+      city: row.region.city,
+      cityCode: row.region.cityCode,
+      district: row.region.district,
+      districtCode: row.region.districtCode,
+      town: row.region.town,
+      townCode: row.region.townCode,
+      detail: row.detail.trim(),
+      isDefault: Boolean(row.isDefault),
+      priority: row.priority ?? 0,
+    }));
+
     // 附件：全量覆盖
     params.attachments = attachments.value
       .filter((row) => row.url)
@@ -440,6 +518,15 @@ const bankColumns: TableColumnsType = [
   { title: '账户类型', key: 'accountType', dataIndex: 'accountType', width: 100 },
   { title: '默认', key: 'isDefault', dataIndex: 'isDefault', width: 60 },
   { title: '排序', key: 'priority', dataIndex: 'priority', width: 70 },
+  { title: '操作', key: 'operation', width: 60 },
+];
+const addressColumns: TableColumnsType = [
+  { title: '联系人', key: 'contactName', dataIndex: 'contactName', width: 90 },
+  { title: '联系电话', key: 'contactPhone', dataIndex: 'contactPhone', width: 120 },
+  { title: '省/市/区(县)/镇', key: 'region', dataIndex: 'region', minWidth: 260 },
+  { title: '详细地址', key: 'detail', dataIndex: 'detail', width: 140 },
+  { title: '默认', key: 'isDefault', dataIndex: 'isDefault', width: 60 },
+  { title: '排序', key: 'priority', dataIndex: 'priority', width: 60 },
   { title: '操作', key: 'operation', width: 60 },
 ];
 const attachmentColumns: TableColumnsType = [
@@ -623,6 +710,50 @@ defineExpose({ saving, submit });
             </template>
             <template #emptyText>
               <span class="text-xs text-muted-foreground">暂未维护银行账户</span>
+            </template>
+          </Table>
+        </TabPane>
+
+        <TabPane key="address" tab="地址">
+          <div class="mb-2 flex justify-end">
+            <Button size="small" type="dashed" @click="addAddress">+ 添加地址</Button>
+          </div>
+          <Table
+            :columns="addressColumns"
+            :data-source="addresses"
+            :pagination="false"
+            row-key="key"
+            size="small"
+          >
+            <template #bodyCell="{ column, record, index }">
+              <template v-if="column.key === 'contactName'">
+                <Input v-model:value="record.contactName" placeholder="联系人（必填）" />
+              </template>
+              <template v-if="column.key === 'contactPhone'">
+                <Input v-model:value="record.contactPhone" placeholder="联系电话" />
+              </template>
+              <template v-if="column.key === 'region'">
+                <RegionPicker v-model="record.region" class="w-full" />
+              </template>
+              <template v-if="column.key === 'detail'">
+                <Input v-model:value="record.detail" placeholder="详细地址（必填）" />
+              </template>
+              <template v-if="column.key === 'isDefault'">
+                <Switch
+                  :checked="Boolean(record.isDefault)"
+                  size="small"
+                  @change="(checked: any) => setDefaultAddress(index, Boolean(checked))"
+                />
+              </template>
+              <template v-if="column.key === 'priority'">
+                <InputNumber v-model:value="record.priority" class="w-14" :min="0" />
+              </template>
+              <template v-if="column.key === 'operation'">
+                <Button size="small" type="link" danger @click="removeAddress(index)">删除</Button>
+              </template>
+            </template>
+            <template #emptyText>
+              <span class="text-xs text-muted-foreground">暂未维护地址，点击右上角添加</span>
             </template>
           </Table>
         </TabPane>

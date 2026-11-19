@@ -1,6 +1,7 @@
 package io.zz.mdm.supplier.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import io.zz.mdm.foundation.entity.Address;
 import io.zz.mdm.foundation.entity.Attachment;
 import io.zz.mdm.foundation.entity.Attachment.FileTypeEnum;
 import io.zz.mdm.foundation.entity.Bank;
@@ -73,6 +74,9 @@ public class SupplierController {
         if (req.getNeedBanks() == null) {
             req.setNeedBanks(true);
         }
+        if (req.getNeedAddresses() == null) {
+            req.setNeedAddresses(true);
+        }
         if (req.getNeedAttachments() == null) {
             req.setNeedAttachments(true);
         }
@@ -103,6 +107,8 @@ public class SupplierController {
         List<Contact> contacts;
         /** 银行账户：null 不修改，空列表清空 */
         List<Bank> banks;
+        /** 地址：null 不修改，空列表清空（最多一条默认地址） */
+        List<Address> addresses;
         /** 附件：null 不修改，空列表清空 */
         List<Attachment> attachments;
         /** 需要显式置空的实体属性名，如 ["categoryId", "taxNo"] */
@@ -125,6 +131,7 @@ public class SupplierController {
                             .build())
                     .contacts(contacts)
                     .banks(banks)
+                    .addresses(addresses)
                     .attachments(attachments)
                     .updateNullFields(updateNullFields)
                     .operator(operator)

@@ -277,9 +277,9 @@ CREATE TABLE `md_log`
 -- 供应商（ADR-0006）：主表 + 分类字典 + 通用从表聚合，不复用 ECS tms_supplier 物流承运商档案。
 -- 主表与分类字典按 tenant_id 隔离、status 启停、不物理删除；联系人 / 银行账户 / 附件 / 日志不建 tenant_id，靠 ref_type + ref_id 间接隔离。
 -- 主表 code / tax_no 租户内唯一（tax_no 加密存储，空串由服务层规范化为 NULL 后再落库，唯一键只约束非空值）；
--- version 为聚合乐观锁：主表及联系人 / 银行账户 / 附件变更都会推进，更新须回传列表/详情拿到的值。
--- 联系人 / 银行账户 / 附件随主表 upsert 全量维护：null 不改、空列表清空；主联系人 / 默认账户由 feature 位表达，服务层保证唯一。
--- 变更日志 append-only，仅在发生实际变更时追加，快照中 taxNo / 联系人 phone,email / 银行账户 accountNo 已按 MaskType 掩码。
+-- version 为聚合乐观锁：主表及联系人 / 银行账户 / 地址 / 附件变更都会推进，更新须回传列表/详情拿到的值。
+-- 联系人 / 银行账户 / 地址 / 附件随主表 upsert 全量维护：null 不改、空列表清空；主联系人 / 默认账户 / 默认地址由 feature 位表达，服务层保证唯一。
+-- 变更日志 append-only，仅在发生实际变更时追加，快照中 taxNo / 联系人 phone,email / 银行账户 accountNo / 地址 contactPhone 已按 MaskType 掩码。
 
 CREATE TABLE `md_supplier`
 (
@@ -355,6 +355,35 @@ CREATE TABLE `md_bank`
     `modify_time`  datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
     KEY `idx_md_bank_ref` (`ref_type`, `ref_id`)
 ) COMMENT ='MDM 通用银行账户（当前仅供应商使用，靠 ref_type + ref_id 隔离，随主表全量维护）';
+
+CREATE TABLE `md_address`
+(
+    `id`             bigint unsigned primary key auto_increment,
+    `ref_type`       varchar(16)   not null comment '归属对象类型：当前仅 SUPPLIER 供应商',
+    `ref_id`         bigint unsigned not null comment '归属对象ID（当前为 supplier_id）',
+    `contact_name`   varchar(64)   not null default '' comment '联系人',
+    `contact_phone`  varchar(128)  not null default '' comment '联系电话（加密存储，密文预留长度）',
+    `province`       varchar(64)   not null default '' comment '省',
+    `province_code`  varchar(64)   not null default '' comment '省编码（region.code）',
+    `city`           varchar(64)   not null default '' comment '市',
+    `city_code`      varchar(64)   not null default '' comment '市编码（region.code）',
+    `district`       varchar(64)   not null default '' comment '区/县',
+    `district_code`  varchar(64)   not null default '' comment '区/县编码（region.code）',
+    `town`           varchar(64)   not null default '' comment '镇/乡/街道（选填）',
+    `town_code`      varchar(64)   not null default '' comment '镇编码（region.code，选填）',
+    `detail`         varchar(256)  not null default '' comment '详细地址',
+    `priority`       int           not null default 0 comment '显示顺序（升序）',
+
+    `feature`     bigint unsigned not null default 0 comment '特性标识：DEFAULT = 1<<0（默认地址，每主档最多一条，服务层保证）',
+    `ext`         json           null comment '额外信息，使用 json 便于查询',
+    `creator_id`  bigint         not null comment '创建者id',
+    `creator`     varchar(64)    not null comment '创建者',
+    `create_time` datetime(3)    not null default current_timestamp(3),
+    `modifier_id` bigint         null comment '更新者id',
+    `modifier`    varchar(64)    null comment '更新者',
+    `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
+    KEY `idx_md_address_ref` (`ref_type`, `ref_id`)
+) COMMENT ='MDM 通用地址（当前仅供应商使用，字段参照 MemberAddress；靠 ref_type + ref_id 隔离，随主表全量维护）';
 
 -- 供应商分类字典已并入 md_category（type = SUPPLIER），DDL 不再在此重复
 

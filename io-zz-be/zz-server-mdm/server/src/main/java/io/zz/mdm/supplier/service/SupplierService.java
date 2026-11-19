@@ -3,6 +3,7 @@ package io.zz.mdm.supplier.service;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
+import io.zz.mdm.foundation.entity.Address;
 import io.zz.mdm.foundation.entity.Attachment;
 import io.zz.mdm.foundation.entity.Bank;
 import io.zz.mdm.foundation.entity.Contact;
@@ -24,7 +25,7 @@ import java.util.Set;
 
 /**
  * 供应商主档：page / list / detail / upsert；status 启停，不物理删除。
- * 联系人 / 银行账户 / 附件作为子表在 upsert 中全量维护；tax_no 加密后仅支持等值过滤。
+ * 联系人 / 银行账户 / 地址 / 附件作为子表在 upsert 中全量维护；tax_no 加密后仅支持等值过滤。
  */
 public interface SupplierService {
 
@@ -69,6 +70,10 @@ public interface SupplierService {
         /** 是否装配银行账户 */
         @CriteriaField(ignore = true)
         Boolean needBanks;
+
+        /** 是否装配地址 */
+        @CriteriaField(ignore = true)
+        Boolean needAddresses;
 
         /** 是否装配附件 */
         @CriteriaField(ignore = true)
@@ -118,6 +123,8 @@ public interface SupplierService {
         List<Contact> contacts;
         /** 银行账户：null 表示不修改，空列表表示清空，传入列表表示全量覆盖 */
         List<Bank> banks;
+        /** 地址：null 表示不修改，空列表表示清空，传入列表表示全量覆盖 */
+        List<Address> addresses;
         /** 附件：null 表示不修改，空列表表示清空，传入列表表示全量覆盖 */
         List<Attachment> attachments;
         /** 需要显式置空的实体属性名（如 categoryId / taxNo） */
@@ -142,6 +149,7 @@ public interface SupplierService {
     class SupplierDTO extends Supplier {
         private List<Contact> contacts;
         private List<Bank> banks;
+        private List<Address> addresses;
         private List<Attachment> attachments;
         /** 变更日志：needLogs 为 true 时装配（倒序） */
         private List<Log> logs;
