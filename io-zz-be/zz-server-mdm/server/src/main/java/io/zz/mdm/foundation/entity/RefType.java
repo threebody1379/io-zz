@@ -12,6 +12,7 @@ import lombok.AllArgsConstructor;
 public enum RefType {
     MATERIAL("物料"),
     SUPPLIER("供应商"),
+    CUSTOMER("客户"),
     ;
 
     private final String desc;

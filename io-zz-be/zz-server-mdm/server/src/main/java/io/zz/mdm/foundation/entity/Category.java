@@ -55,6 +55,7 @@ public class Category extends UpsertTenantEntity {
     public enum CategoryType {
         MATERIAL("物料分类", "MD_MATERIAL_CATEGORY"),
         SUPPLIER("供应商分类", "MD_SUPPLIER_CATEGORY"),
+        CUSTOMER("客户分类", "MD_CUSTOMER_CATEGORY"),
         ;
 
         private final String desc;

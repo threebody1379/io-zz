@@ -16,7 +16,7 @@ import lombok.experimental.SuperBuilder;
 
 /**
  * MDM 通用地址：从属主档的子表，无 tenant_id，靠 ref_type + ref_id 隔离，随主表 upsert 全量维护。
- * 字段参照 ECS MemberAddress（联系人 / 联系电话 / 省市区编码 / 详细地址），当前仅 SUPPLIER 使用；
+ * 字段参照 ECS MemberAddress（联系人 / 联系电话 / 省市区编码 / 详细地址），当前为 SUPPLIER / CUSTOMER 使用；
  * feature 位 DEFAULT 标记默认地址，每主档最多一条（服务层保证）。
  */
 @Data
@@ -30,10 +30,10 @@ public class Address extends UpsertEntity {
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    /** 归属对象类型：当前仅 SUPPLIER */
+    /** 归属对象类型：SUPPLIER / CUSTOMER */
     private RefType refType;
 
-    /** 归属对象ID（当前为 supplier_id） */
+    /** 归属对象ID（supplier_id / customer_id） */
     private Long refId;
 
     /** 联系人 */

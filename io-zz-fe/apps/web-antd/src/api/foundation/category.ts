@@ -20,8 +20,8 @@ import { cachedWebOptions, ENABLE_STATUS_OPTIONS } from '../common';
 const OPTIONS_PATH = '/mdm/category/web-options';
 const BASE_PATH = '/mdm/category';
 
-/** 分类域：物料 / 供应商 */
-export type CategoryType = 'MATERIAL' | 'SUPPLIER';
+/** 分类域：物料 / 供应商 / 客户 */
+export type CategoryType = 'CUSTOMER' | 'MATERIAL' | 'SUPPLIER';
 
 export interface CategoryDTO extends BaseDTO {
   code?: string;
@@ -100,10 +100,12 @@ export function getCategoryTypeOptions(): Promise<WebOption[]> {
     .then((groups) => groups.types?.length ? groups.types : [
       { code: 'MATERIAL', name: '物料分类' },
       { code: 'SUPPLIER', name: '供应商分类' },
+      { code: 'CUSTOMER', name: '客户分类' },
     ])
     .catch(() => [
       { code: 'MATERIAL', name: '物料分类' },
       { code: 'SUPPLIER', name: '供应商分类' },
+      { code: 'CUSTOMER', name: '客户分类' },
     ]);
 }
 
@@ -150,3 +152,23 @@ export const getSupplierCategoryDetailApi = (id: number, params?: SupplierCatego
 export const upsertSupplierCategoryApi = (params: SupplierCategoryUpsertParams) =>
   upsertCategoryApi({ ...params, type: 'SUPPLIER' });
 export const getSupplierCategoryStatusOptions = getCategoryStatusOptions;
+
+// 客户页面入口：底层统一走 /category，由 type = CUSTOMER 区分
+export type CustomerCategoryDTO = CategoryDTO;
+export type CustomerCategoryTreeNode = CategoryTreeNode;
+export type CustomerCategoryQuery = CategoryQuery;
+export type CustomerCategoryPageQuery = CategoryPageQuery;
+export type CustomerCategoryTreeQuery = CategoryTreeQuery;
+export type CustomerCategoryUpsertParams = Omit<CategoryUpsertParams, 'type'> & { type?: CategoryType };
+
+export const getCustomerCategoryPageApi = (params: CustomerCategoryPageQuery) =>
+  getCategoryPageApi({ ...params, type: 'CUSTOMER' });
+export const getCustomerCategoryListApi = (params?: CustomerCategoryQuery) =>
+  getCategoryListApi({ ...params, type: 'CUSTOMER' });
+export const getCustomerCategoryTreeApi = (params?: CustomerCategoryTreeQuery) =>
+  getCategoryTreeApi({ ...params, type: 'CUSTOMER' });
+export const getCustomerCategoryDetailApi = (id: number, params?: CustomerCategoryQuery) =>
+  getCategoryDetailApi(id, { ...params, type: 'CUSTOMER' });
+export const upsertCustomerCategoryApi = (params: CustomerCategoryUpsertParams) =>
+  upsertCategoryApi({ ...params, type: 'CUSTOMER' });
+export const getCustomerCategoryStatusOptions = getCategoryStatusOptions;

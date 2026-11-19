@@ -29,3 +29,4 @@
 | [ADR-0004](./master-data/ADR-0004-material-master-data-phase2.md) | 物料主数据二期（条码包装层级、聚合乐观锁、变更历史、检索与子表越权防护） | 已接受 | 2026-11-18 |
 | [ADR-0005](./master-data/ADR-0005-region-master-data.md) | 行政区划主数据（从 infra 迁入 mdm、按租户隔离、镇级租户可扩展、取消变更事件） | 已接受 | 2026-11-18 |
 | [ADR-0006](./master-data/ADR-0006-supplier-master-data.md) | 供应商主数据（六表聚合、树形分类与变更日志、不复用物流承运商档案） | 提议 | 2026-11-18 |
+| [ADR-0007](./master-data/ADR-0007-customer-master-data.md) | 客户主数据（独立主表 + 复用通用从表，不复用 ECS 会员/商户档案） | 提议 | 2026-11-19 |

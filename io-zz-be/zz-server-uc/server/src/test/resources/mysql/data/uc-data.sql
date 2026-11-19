@@ -127,7 +127,10 @@ values
     (1, '2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:ruler', 115, ';111;116;115;', 'admin', 1, '2026-11-18 00:00:00.000', '计量单位', NULL, 116, '/mdm/material/unit', 'mdm:material:unit', 4, 'C', 'ENABLE', 1),
     -- 供应商主数据（ADR-0006）：分组 + 供应商主档；分类改由「通用 > 分类」页按 type = SUPPLIER 维护
     (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:truck', 117, ';111;117;', 'admin', 1, '2026-11-19 00:00:00.000', '供应商', NULL, 111, '/mdm/supplier-group', 'mdm:supplier-group', 2, 'M', 'ENABLE', 1),
-    (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:truck', 118, ';111;117;118;', 'admin', 1, '2026-11-19 00:00:00.000', '供应商主档', NULL, 117, '/mdm/supplier/supplier', 'mdm:supplier:supplier', 1, 'C', 'ENABLE', 1);
+    (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:truck', 118, ';111;117;118;', 'admin', 1, '2026-11-19 00:00:00.000', '供应商主档', NULL, 117, '/mdm/supplier/supplier', 'mdm:supplier:supplier', 1, 'C', 'ENABLE', 1),
+    -- 客户主数据（ADR-0007）：分组 + 客户主档；分类改由「通用 > 分类」页按 type = CUSTOMER 维护
+    (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:users', 119, ';111;119;', 'admin', 1, '2026-11-19 00:00:00.000', '客户', NULL, 111, '/mdm/customer-group', 'mdm:customer-group', 3, 'M', 'ENABLE', 1),
+    (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:contact', 121, ';111;119;121;', 'admin', 1, '2026-11-19 00:00:00.000', '客户主档', NULL, 119, '/mdm/customer/customer', 'mdm:customer:customer', 1, 'C', 'ENABLE', 1);
 
 -- 角色-资源授权
 -- BASIC（基础角色）：仅 Dashboard 工作台相关 3 个菜单
@@ -215,7 +218,10 @@ values
     -- 通用分类 / 属性 与供应商主数据授权给 ADMIN
     ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 880, 120, 2, 1),
     ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 877, 117, 2, 1),
-    ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 878, 118, 2, 1);
+    ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 878, 118, 2, 1),
+    -- 客户主数据授权给 ADMIN
+    ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 881, 119, 2, 1),
+    ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 882, 121, 2, 1);
 
 -- 用户（admin 超级管理员，密码已加密；post_ids 为空置 NULL）
 insert into `uc_user`

@@ -1,16 +1,16 @@
--- 主数据建表脚本（ADR-0002 + ADR-0003 + ADR-0004 + ADR-0005 + ADR-0006 基线，全新环境初始化用）
+-- 主数据建表脚本（ADR-0002 + ADR-0003 + ADR-0004 + ADR-0005 + ADR-0006 + ADR-0007 基线，全新环境初始化用）
 -- 该服务尚未发布，脚本即当前全量基线，不含存量库迁移语句
--- 主档：md_material / md_category / md_attr / md_unit / md_region / md_supplier（tenant_id + status 启停）
+-- 主档：md_material / md_category / md_attr / md_unit / md_region / md_supplier / md_customer（tenant_id + status 启停）
 -- 条码：md_material_barcode 独立成表并建 tenant_id —— 扫码反查是主数据的主要消费方式，需要索引与库级唯一
--- 通用子表：md_attachment / md_contact / md_bank（靠 ref_type + ref_id 隔离，可物理删除）
---      ref_type 当前取值：附件 = MATERIAL|SUPPLIER，联系人 / 银行账户 = SUPPLIER
--- 通用分类：md_category（物料 / 供应商分类合一，type = MATERIAL / SUPPLIER，树形按 type 隔离）
+-- 通用子表：md_attachment / md_contact / md_bank / md_address（靠 ref_type + ref_id 隔离，可物理删除）
+--      ref_type 当前取值：MATERIAL / SUPPLIER / CUSTOMER
+-- 通用分类：md_category（物料 / 供应商 / 客户分类合一，type = MATERIAL / SUPPLIER / CUSTOMER，树形按 type 隔离）
 -- 通用属性：md_attr（仅物料属性，type = MATERIAL，全局可用不绑定分类）
 -- 子表：md_material_attr_value / md_material_unit_conversion
 --      不建 tenant_id，靠父表 ID 隔离，可物理删除
 -- 联系人 / 银行账户从表随主表 upsert 全量维护，不建 tenant_id，靠 ref_type + ref_id 间接隔离
 -- 历史：md_log（append-only，无 tenant_id，靠 ref_type + ref_id 间接隔离）
---      物料/供应商变更日志合一，summary 为人类可读摘要
+--      物料/供应商/客户变更日志合一，summary 为人类可读摘要
 --
 -- 0/1 语义统一用基类 feature 位维护，不单独建列（对应实体内的 Feature 枚举）：
 --   md_material.feature            BATCH_MANAGED = 1<<0 / EXPIRY_MANAGED = 1<<1
@@ -19,7 +19,7 @@
 --   md_contact.feature             PRIMARY       = 1<<0（主联系人，每主档最多一条，服务层保证）
 --   md_bank.feature                DEFAULT       = 1<<0（默认账户，每主档最多一条，服务层保证）
 --
--- 编码：物料 / 分类 / 单位 / 属性 / 供应商 / 供应商分类编码在未传时由 infra 发号器生成（SeqnoClient），
+-- 编码：物料 / 分类 / 单位 / 属性 / 供应商 / 供应商分类 / 客户 / 客户分类编码在未传时由 infra 发号器生成（SeqnoClient），
 --      需先在 infra 库的 seqno_scene 配置以下场景（owner 建议 mdm-server）：
 --        MD_MATERIAL          pattern=MD${date}${seq:6}   reset_type=DAILY
 --        MD_MATERIAL_CATEGORY pattern=MDC${seq:6}         reset_type=NONE
@@ -27,9 +27,11 @@
 --        MD_MATERIAL_ATTR     pattern=MDA${seq:6}         reset_type=NONE
 --        MD_SUPPLIER          pattern=MDS${seq:6}         reset_type=NONE
 --        MD_SUPPLIER_CATEGORY pattern=MDSC${seq:6}        reset_type=NONE
+--        MD_CUSTOMER          pattern=MDCU${seq:6}        reset_type=NONE
+--        MD_CUSTOMER_CATEGORY pattern=MDCUC${seq:6}       reset_type=NONE
 --
 -- 敏感字段加密（@EncryptField，确定性密文，列宽按约 2 倍预留，只支持 = / IN 等值检索，不纳入 keyword）：
---   md_supplier.tax_no / md_contact.phone,email / md_bank.account_no
+--   md_supplier.tax_no / md_customer.tax_no / md_contact.phone,email / md_bank.account_no
 
 CREATE TABLE `md_material`
 (
@@ -386,4 +388,42 @@ CREATE TABLE `md_address`
 ) COMMENT ='MDM 通用地址（当前仅供应商使用，字段参照 MemberAddress；靠 ref_type + ref_id 隔离，随主表全量维护）';
 
 -- 供应商分类字典已并入 md_category（type = SUPPLIER），DDL 不再在此重复
+
+-- 客户（ADR-0007）：主表 + 通用从表聚合，不复用 ECS 会员 / 商户档案。
+-- 主表按 tenant_id 隔离、status 启停、不物理删除；联系人 / 银行账户 / 地址 / 附件 / 日志不建 tenant_id，靠 ref_type = CUSTOMER + ref_id 间接隔离。
+-- 主表 code 租户内唯一（创建后不可变）；tax_no 可空唯一（空串由服务层规范化为 NULL 后落库，唯一键只约束非空值）且加密存储。
+-- version 为聚合乐观锁：主表及通用从表变更都会推进，更新须回传列表/详情拿到的值。
+-- 联系人 / 银行账户 / 地址 / 附件随主表 upsert 全量维护：null 不改、空列表清空（后续 service 层实现）。
+-- 分类字典复用 md_category（type = CUSTOMER），不单独建表；变更日志复用 md_log（ref_type = CUSTOMER），快照敏感字段须掩码。
+CREATE TABLE `md_customer`
+(
+    `id`            bigint unsigned primary key auto_increment,
+    `code`          varchar(64)   not null default '' comment '客户编码（租户内唯一，创建后不可变，缺省由发号器生成）',
+    `name`          varchar(255)  not null default '' comment '客户全称',
+    `short_name`    varchar(128)  not null default '' comment '客户简称',
+    `customer_type` varchar(16)   not null default 'ENTERPRISE' comment '客户类型：ENTERPRISE 企业 / INDIVIDUAL 个人 / GOVERNMENT 政府 / OTHER 其他',
+    `category_id`   bigint unsigned null default null comment '客户分类ID（md_category.id，type = CUSTOMER）',
+    `tax_no`        varchar(128)  null default null comment '统一社会信用代码/税号（加密存储，租户内可空唯一；密文预留长度）',
+    `address`       varchar(512)  not null default '' comment '经营/联系地址（纯文本，不关联 md_region）',
+    `remark`        varchar(512)  not null default '' comment '备注',
+    `status`        varchar(16)   not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
+    `version`       int unsigned  not null default 0 comment '聚合乐观锁版本号（主表与通用从表变更都会推进）',
+
+    `tenant_id`   bigint          not null default 0 comment '租户',
+    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性（首期无已登记位）',
+    `ext`         json           null comment '额外信息，使用 json 便于查询',
+    `creator_id`  bigint         not null comment '创建者id',
+    `creator`     varchar(64)    not null comment '创建者',
+    `create_time` datetime(3)    not null default current_timestamp(3),
+    `modifier_id` bigint         null comment '更新者id',
+    `modifier`    varchar(64)    null comment '更新者',
+    `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `uk_md_customer_tenant_code` (`tenant_id`, `code`),
+    UNIQUE KEY `uk_md_customer_tenant_tax_no` (`tenant_id`, `tax_no`),
+    KEY `idx_md_customer_tenant_category` (`tenant_id`, `category_id`),
+    KEY `idx_md_customer_tenant_type` (`tenant_id`, `customer_type`),
+    KEY `idx_md_customer_tenant_name` (`tenant_id`, `name`)
+) COMMENT ='客户主数据（租户内统一身份）';
+
+-- 客户分类字典已并入 md_category（type = CUSTOMER），DDL 不再在此重复
 

@@ -1,6 +1,7 @@
-// 主数据业务域中仅物料相关的接口（对接 mdm-server /api/mdm）
+// 主数据业务域接口（对接 mdm-server /api/mdm）：客户 / 物料 / 行政区划 / 供应商 / 计量单位
 // 通用分类 / 属性已迁至 api/foundation，仍可通过 #/api 根桶统一导入
+export * from './customer';
 export * from './material';
 export * from './region';
-export * from './unit';
 export * from './supplier';
+export * from './unit';

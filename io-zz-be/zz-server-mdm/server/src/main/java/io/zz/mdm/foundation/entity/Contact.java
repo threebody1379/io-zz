@@ -16,7 +16,7 @@ import lombok.experimental.SuperBuilder;
 
 /**
  * MDM 通用联系人：从属主档的子表，无 tenant_id，靠 ref_type + ref_id 隔离，随主表 upsert 全量维护。
- * ref_type 当前仅 SUPPLIER，后续其它主档可复用；feature 位 PRIMARY 标记主联系人，每主档最多一条（服务层保证）。
+ * ref_type 当前为 SUPPLIER / CUSTOMER，后续其它主档可复用；feature 位 PRIMARY 标记主联系人，每主档最多一条（服务层保证）。
  */
 @Data
 @SuperBuilder(toBuilder = true)
@@ -29,10 +29,10 @@ public class Contact extends UpsertEntity {
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    /** 归属对象类型：当前仅 SUPPLIER */
+    /** 归属对象类型：SUPPLIER / CUSTOMER */
     private RefType refType;
 
-    /** 归属对象ID（material_id / supplier_id） */
+    /** 归属对象ID（supplier_id / customer_id） */
     private Long refId;
 
     /** 联系人姓名 */

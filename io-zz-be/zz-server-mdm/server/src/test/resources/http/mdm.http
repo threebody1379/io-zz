@@ -427,3 +427,143 @@ Authorization: Raw {}
   "name": "原材料供应商",
   "priority": 20
 }
+
+# ============================ 客户主数据（ADR-0007） ============================
+### 说明：
+### 1) 编码不传时由 infra 发号器生成（MD_CUSTOMER / MD_CUSTOMER_CATEGORY），需先在 infra 的 seqno_scene 配置
+### 2) 更新客户必须回传列表/详情的 version；仅改联系人 / 银行账户 / 地址 / 附件也要回传（聚合乐观锁）
+### 3) 联系人 / 银行账户 / 地址 / 附件：null 不改、空列表清空、有值全量覆盖；主联系人 / 默认账户 / 默认地址各最多一条
+### 4) taxNo / phone / email / accountNo / contactPhone 加密存储只支持等值过滤；变更日志快照自动掩码，不存明文
+
+### 客户下拉选项（customerTypes / accountTypes / fileTypes / statuses）
+POST {{host}}/customer/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 客户分页（needContacts / needBanks / needAddresses / needAttachments 按需装配；keyword 匹配 code/name/short_name）
+POST {{host}}/customer/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "status": "ENABLE"
+}
+
+### 客户列表（税号等值过滤，加密列走等值检索）
+POST {{host}}/customer/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "customerType": "ENTERPRISE",
+  "status": "ENABLE"
+}
+
+### 客户详情（默认装配联系人 / 银行账户 / 地址 / 附件；needLogs 按需）
+POST {{host}}/customer/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needLogs": true
+}
+
+### 新建客户（编码省略走发号器；子表随主表一次提交；version 不传）
+POST {{host}}/customer/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "华东电子科技有限公司",
+  "shortName": "华东电子",
+  "customerType": "ENTERPRISE",
+  "categoryId": 1,
+  "taxNo": "91310000MA1FL0X456",
+  "address": "上海市浦东新区某某路 200 号",
+  "remark": "战略客户",
+  "status": "ENABLE",
+  "contacts": [
+    { "name": "王五", "department": "采购部", "phone": "13700000000", "email": "wangwu@example.com", "isPrimary": true, "priority": 0 }
+  ],
+  "banks": [
+    { "bankName": "工商银行", "bankBranch": "上海浦东支行", "accountName": "华东电子科技有限公司", "accountNo": "6222021234567890456", "accountType": "PUBLIC", "isDefault": true, "priority": 0 }
+  ],
+  "addresses": [
+    { "contactName": "王五", "contactPhone": "13700000000", "province": "上海市", "provinceCode": "31", "city": "上海市", "cityCode": "3101", "district": "浦东新区", "districtCode": "310115", "town": "张江镇", "townCode": "310115103", "detail": "某某路 200 号", "isDefault": true, "priority": 0 }
+  ],
+  "attachments": [
+    { "name": "营业执照", "fileType": "IMAGE", "url": "https://oss.example.com/license.png", "priority": 0 }
+  ]
+}
+
+### 更新客户（必须回传 version；传子表即全量覆盖，id 为详情返回的子表 ID）
+POST {{host}}/customer/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "version": 0,
+  "name": "华东电子科技有限公司",
+  "shortName": "华东电子",
+  "customerType": "ENTERPRISE",
+  "categoryId": 1,
+  "taxNo": "91310000MA1FL0X456",
+  "status": "ENABLE",
+  "contacts": [
+    { "id": 1, "name": "王五", "department": "采购部", "phone": "13700000000", "email": "wangwu@example.com", "isPrimary": true, "priority": 0 },
+    { "name": "赵六", "department": "财务部", "phone": "13600000000", "email": "zhaoliu@example.com", "isPrimary": false, "priority": 1 }
+  ]
+}
+
+### 显式置空 taxNo / categoryId（更新时也可直接传空 taxNo 清空；updateNullFields 只允许 categoryId / taxNo）
+POST {{host}}/customer/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "version": 1,
+  "name": "华东电子科技有限公司",
+  "updateNullFields": ["categoryId", "taxNo"]
+}
+
+### 客户分类树（rootId + direction=DESCENDANTS/ASCENDANT；不传 direction 则按 rootId 建树）
+POST {{host}}/category/tree
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "type": "CUSTOMER",
+  "direction": "DESCENDANTS",
+  "rootId": 1
+}
+
+### 新建客户根分类 / 子分类（parentId 创建后不可修改；被启用客户引用的分类禁止禁用）
+POST {{host}}/category/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "type": "CUSTOMER",
+  "name": "企业客户",
+  "parentId": null,
+  "priority": 10,
+  "status": "ENABLE"
+}
