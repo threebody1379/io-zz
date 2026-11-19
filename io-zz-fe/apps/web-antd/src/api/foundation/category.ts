@@ -1,5 +1,5 @@
 // MDM 通用分类（md_category）模块接口
-// 对接 mdm-server /category/**（网关前缀 /mdm）；物料 / 供应商共用一套接口，由 type 区分
+// 对接 mdm-server /category/**（网关前缀 /mdm）；物料 / 供应商 / 客户 / 岗位共用一套接口，由 type 区分
 // 约定：POST + JSON body；upsert 幂等（带 id 更新、不带新增）；审计字段由后端注入
 // 关键语义：树形基础数据，parentId 指向上级（根节点为空），idPath 由后端维护；
 // 上级分类创建后不可修改；分类只做分类管理，不绑定扩展属性
@@ -20,8 +20,8 @@ import { cachedWebOptions, ENABLE_STATUS_OPTIONS } from '../common';
 const OPTIONS_PATH = '/mdm/category/web-options';
 const BASE_PATH = '/mdm/category';
 
-/** 分类域：物料 / 供应商 / 客户 */
-export type CategoryType = 'CUSTOMER' | 'MATERIAL' | 'SUPPLIER';
+/** 分类域：物料 / 供应商 / 客户 / 岗位 */
+export type CategoryType = 'CUSTOMER' | 'MATERIAL' | 'POST' | 'SUPPLIER';
 
 export interface CategoryDTO extends BaseDTO {
   code?: string;
@@ -101,11 +101,13 @@ export function getCategoryTypeOptions(): Promise<WebOption[]> {
       { code: 'MATERIAL', name: '物料分类' },
       { code: 'SUPPLIER', name: '供应商分类' },
       { code: 'CUSTOMER', name: '客户分类' },
+      { code: 'POST', name: '岗位分类' },
     ])
     .catch(() => [
       { code: 'MATERIAL', name: '物料分类' },
       { code: 'SUPPLIER', name: '供应商分类' },
       { code: 'CUSTOMER', name: '客户分类' },
+      { code: 'POST', name: '岗位分类' },
     ]);
 }
 

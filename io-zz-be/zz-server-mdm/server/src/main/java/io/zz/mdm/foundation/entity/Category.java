@@ -9,7 +9,7 @@ import lombok.*;
 import lombok.experimental.SuperBuilder;
 
 /**
- * MDM 通用分类（树形）：物料 / 供应商共用一张表，由 type 区分，租户隔离。
+ * MDM 通用分类（树形）：物料 / 供应商 / 客户 / 岗位共用一张表，由 type 区分，租户隔离。
  * <p>
  * code 租户内按 type 唯一，缺省由发号器按 type 对应场景生成；parent_id 指向同租户同类型的上级，
  * 根节点为 NULL 且创建后不可修改；id_path 为分号包裹且含自身的祖先链，如 ;1;5;，由服务层维护。
@@ -47,8 +47,8 @@ public class Category extends UpsertTenantEntity {
     private EnableEnum status;
 
     /**
-     * 分类类型：物料分类与供应商分类共用 md_category，type 列存枚举名。
-     * seqnoScene 保留两域各自的发号场景，编码前缀（MDC / MDSC）不变。
+     * 分类类型：物料 / 供应商 / 客户 / 岗位分类共用 md_category，type 列存枚举名。
+     * seqnoScene 保留各域自己的发号场景，编码前缀不随共用改变。
      */
     @Getter
     @AllArgsConstructor
@@ -56,6 +56,7 @@ public class Category extends UpsertTenantEntity {
         MATERIAL("物料分类", "MD_MATERIAL_CATEGORY"),
         SUPPLIER("供应商分类", "MD_SUPPLIER_CATEGORY"),
         CUSTOMER("客户分类", "MD_CUSTOMER_CATEGORY"),
+        POST("岗位分类", "MD_POST_CATEGORY"),
         ;
 
         private final String desc;

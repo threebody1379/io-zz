@@ -130,7 +130,11 @@ values
     (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:truck', 118, ';111;117;118;', 'admin', 1, '2026-11-19 00:00:00.000', '供应商主档', NULL, 117, '/mdm/supplier/supplier', 'mdm:supplier:supplier', 1, 'C', 'ENABLE', 1),
     -- 客户主数据（ADR-0007）：分组 + 客户主档；分类改由「通用 > 分类」页按 type = CUSTOMER 维护
     (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:users', 119, ';111;119;', 'admin', 1, '2026-11-19 00:00:00.000', '客户', NULL, 111, '/mdm/customer-group', 'mdm:customer-group', 3, 'M', 'ENABLE', 1),
-    (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:contact', 121, ';111;119;121;', 'admin', 1, '2026-11-19 00:00:00.000', '客户主档', NULL, 119, '/mdm/customer/customer', 'mdm:customer:customer', 1, 'C', 'ENABLE', 1);
+    (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:contact', 121, ';111;119;121;', 'admin', 1, '2026-11-19 00:00:00.000', '客户主档', NULL, 119, '/mdm/customer/customer', 'mdm:customer:customer', 1, 'C', 'ENABLE', 1),
+    -- 组织架构主数据：分组 + 组织主档 + 岗位主档；岗位分类由「通用 > 分类」页按 type = POST 维护
+    (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:network', 122, ';111;122;', 'admin', 1, '2026-11-19 00:00:00.000', '组织架构', NULL, 111, '/mdm/org-group', 'mdm:org-group', 4, 'M', 'ENABLE', 1),
+    (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:network', 123, ';111;122;123;', 'admin', 1, '2026-11-19 00:00:00.000', '组织主档', NULL, 122, '/mdm/org/org', 'mdm:org:org', 1, 'C', 'ENABLE', 1),
+    (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:id-card', 124, ';111;122;124;', 'admin', 1, '2026-11-19 00:00:00.000', '岗位主档', NULL, 122, '/mdm/org/post', 'mdm:org:post', 2, 'C', 'ENABLE', 1);
 
 -- 角色-资源授权
 -- BASIC（基础角色）：仅 Dashboard 工作台相关 3 个菜单
@@ -235,3 +239,11 @@ insert into `uc_user_role`
 values
     ('2026-09-09 14:31:02.797', 'admin', 1, NULL, 0, 1, 1, 1, 1),
     ('2026-09-09 14:31:02.797', 'admin', 1, NULL, 0, 2, 2, 1, 1);
+
+-- 组织架构菜单授权（ADMIN 角色）
+insert into `uc_role_resource`
+    (`create_time`, `creator`, `creator_id`, `ext`, `feature`, `id`, `resource_id`, `role_id`, `tenant_id`)
+values
+    ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 883, 122, 2, 1),
+    ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 884, 123, 2, 1),
+    ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 885, 124, 2, 1);

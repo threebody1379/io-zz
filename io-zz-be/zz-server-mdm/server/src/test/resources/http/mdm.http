@@ -567,3 +567,133 @@ Authorization: Raw {}
   "priority": 10,
   "status": "ENABLE"
 }
+
+### 组织下拉选项（orgTypes / statuses）
+POST {{host}}/org/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{}
+
+### 组织树（rootId + direction 取祖先链 / 子孙）
+POST {{host}}/org/tree
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "needPosts": true,
+  "limitSize": 2000
+}
+
+### 新建公司（根节点，orgType=COMPANY；idPath 由后端维护）
+POST {{host}}/org/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "ORG001",
+  "name": "示例集团",
+  "orgType": "COMPANY",
+  "parentId": null,
+  "priority": 10,
+  "status": "ENABLE"
+}
+
+### 新建部门并挂接岗位（postIds 全量覆盖：null 不改、空数组清空）
+POST {{host}}/org/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "ORG002",
+  "name": "研发部",
+  "orgType": "DEPARTMENT",
+  "parentId": 1,
+  "priority": 10,
+  "leaderId": null,
+  "postIds": [1, 2],
+  "status": "ENABLE"
+}
+
+### 组织分页 / 详情（detail 默认装配 posts）
+POST {{host}}/org/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "orgType": "DEPARTMENT"
+}
+
+POST {{host}}/org/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 2
+}
+
+### 岗位下拉选项（statuses）
+POST {{host}}/post/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{}
+
+### 新建岗位分类（通用分类 type = POST）
+POST {{host}}/category/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "type": "POST",
+  "name": "技术类",
+  "parentId": null,
+  "priority": 10,
+  "status": "ENABLE"
+}
+
+### 新建岗位（分类须为 type = POST 且启用）
+POST {{host}}/post/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "POST001",
+  "name": "高级工程师",
+  "categoryId": 1,
+  "priority": 10,
+  "status": "ENABLE"
+}
+
+### 岗位分页 / 详情
+POST {{host}}/post/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "needCategory": true
+}
+
+POST {{host}}/post/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}

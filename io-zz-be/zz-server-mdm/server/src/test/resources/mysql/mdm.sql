@@ -1,10 +1,12 @@
--- 主数据建表脚本（ADR-0002 + ADR-0003 + ADR-0004 + ADR-0005 + ADR-0006 + ADR-0007 基线，全新环境初始化用）
+-- 主数据建表脚本（ADR-0002 + ADR-0003 + ADR-0004 + ADR-0005 + ADR-0006 + ADR-0007 + 组织域基线，全新环境初始化用）
 -- 该服务尚未发布，脚本即当前全量基线，不含存量库迁移语句
--- 主档：md_material / md_category / md_attr / md_unit / md_region / md_supplier / md_customer（tenant_id + status 启停）
+-- 主档：md_material / md_category / md_attr / md_unit / md_region / md_supplier / md_customer / md_org / md_post（tenant_id + status 启停）
+-- 组织域：md_org_post 为组织-岗位纯关联表（无 tenant_id，靠 org_id / post_id 隔离，物理删除）
+--        岗位分类复用通用 md_category（type = POST），岗位实体保持扁平，不建岗位树
 -- 条码：md_material_barcode 独立成表并建 tenant_id —— 扫码反查是主数据的主要消费方式，需要索引与库级唯一
 -- 通用子表：md_attachment / md_contact / md_bank / md_address（靠 ref_type + ref_id 隔离，可物理删除）
 --      ref_type 当前取值：MATERIAL / SUPPLIER / CUSTOMER
--- 通用分类：md_category（物料 / 供应商 / 客户分类合一，type = MATERIAL / SUPPLIER / CUSTOMER，树形按 type 隔离）
+-- 通用分类：md_category（物料 / 供应商 / 客户 / 岗位分类合一，type = MATERIAL / SUPPLIER / CUSTOMER / POST，树形按 type 隔离）
 -- 通用属性：md_attr（仅物料属性，type = MATERIAL，全局可用不绑定分类）
 -- 子表：md_material_attr_value / md_material_unit_conversion
 --      不建 tenant_id，靠父表 ID 隔离，可物理删除
@@ -19,7 +21,7 @@
 --   md_contact.feature             PRIMARY       = 1<<0（主联系人，每主档最多一条，服务层保证）
 --   md_bank.feature                DEFAULT       = 1<<0（默认账户，每主档最多一条，服务层保证）
 --
--- 编码：物料 / 分类 / 单位 / 属性 / 供应商 / 供应商分类 / 客户 / 客户分类编码在未传时由 infra 发号器生成（SeqnoClient），
+-- 编码：物料 / 分类 / 单位 / 属性 / 供应商 / 供应商分类 / 客户 / 客户分类 / 岗位分类编码在未传时由 infra 发号器生成（SeqnoClient），
 --      需先在 infra 库的 seqno_scene 配置以下场景（owner 建议 mdm-server）：
 --        MD_MATERIAL          pattern=MD${date}${seq:6}   reset_type=DAILY
 --        MD_MATERIAL_CATEGORY pattern=MDC${seq:6}         reset_type=NONE
@@ -29,6 +31,7 @@
 --        MD_SUPPLIER_CATEGORY pattern=MDSC${seq:6}        reset_type=NONE
 --        MD_CUSTOMER          pattern=MDCU${seq:6}        reset_type=NONE
 --        MD_CUSTOMER_CATEGORY pattern=MDCUC${seq:6}       reset_type=NONE
+--        MD_POST_CATEGORY     pattern=MDP${seq:6}         reset_type=NONE
 --
 -- 敏感字段加密（@EncryptField，确定性密文，列宽按约 2 倍预留，只支持 = / IN 等值检索，不纳入 keyword）：
 --   md_supplier.tax_no / md_customer.tax_no / md_contact.phone,email / md_bank.account_no
@@ -96,7 +99,7 @@ CREATE TABLE `md_category`
     `id`        bigint unsigned primary key auto_increment,
     `code`      varchar(64)     not null default '' comment '分类编码（租户内按 type 唯一，缺省由发号器生成）',
     `name`      varchar(128)    not null default '' comment '分类名称',
-    `type`      varchar(16)     not null default 'MATERIAL' comment '分类类型：MATERIAL 物料 / SUPPLIER 供应商',
+    `type`      varchar(16)     not null default 'MATERIAL' comment '分类类型：MATERIAL 物料 / SUPPLIER 供应商 / CUSTOMER 客户 / POST 岗位',
     `parent_id` bigint unsigned null default null comment '上级分类ID（同租户同类型，根节点为 NULL；创建后不可修改）',
     `id_path`   varchar(512)    not null default '' comment '祖先id链（分号包裹、含自身），如 ;1;5;；由服务层维护',
     `priority`  int             not null default 0 comment '显示顺序（升序）',
@@ -426,4 +429,83 @@ CREATE TABLE `md_customer`
 ) COMMENT ='客户主数据（租户内统一身份）';
 
 -- 客户分类字典已并入 md_category（type = CUSTOMER），DDL 不再在此重复
+
+-- 组织架构域（主数据自持，与 uc.org 暂时独立：不复用 uc_org / uc_post，不引用 uc 的用户对象）。
+-- md_org / md_post 按 tenant_id 隔离、status 启停、不物理删除；code 租户内唯一且创建后不可变，由调用方显式传入。
+-- md_org.id_path 为分号包裹、含自身的祖先链（如 ;1;2;），由服务层维护。
+-- md_org.org_type 区分 COMPANY 公司 / DEPARTMENT 部门，未指定默认 DEPARTMENT。
+-- 岗位分类复用 md_category（type = POST），md_post.category_id 关联，岗位本身不建树。
+CREATE TABLE `md_org`
+(
+    `id`          bigint unsigned primary key auto_increment,
+    `code`        varchar(64)   not null default '' comment '组织编码（租户内唯一，创建后不可变）',
+    `name`        varchar(128)  not null default '' comment '组织名称',
+    `org_type`    varchar(16)   not null default 'DEPARTMENT' comment '组织类型：COMPANY 公司 / DEPARTMENT 部门',
+    `parent_id`   bigint unsigned null default null comment '上级组织ID（md_org.id，根节点为 NULL）',
+    `id_path`     varchar(512)  not null default '' comment '祖先id链（分号包裹、含自身），如 ;1;2;；由服务层维护',
+    `priority`    int           not null default 0 comment '显示顺序（升序）',
+    `mobile`      varchar(64)   not null default '' comment '联系电话',
+    `email`       varchar(128)  not null default '' comment '邮箱',
+    `address`     varchar(512)  not null default '' comment '地址（纯文本，不关联 md_region）',
+    `leader_id`   bigint unsigned null default null comment '组织主管用户ID（仅存ID，不在本域装配用户信息）',
+    `status`      varchar(16)   not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
+
+    `tenant_id`   bigint          not null default 0 comment '租户',
+    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性（首期无已登记位）',
+    `ext`         json           null comment '额外信息，使用 json 便于查询',
+    `creator_id`  bigint         not null comment '创建者id',
+    `creator`     varchar(64)    not null comment '创建者',
+    `create_time` datetime(3)    not null default current_timestamp(3),
+    `modifier_id` bigint         null comment '更新者id',
+    `modifier`    varchar(64)    null comment '更新者',
+    `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `uk_md_org_tenant_code` (`tenant_id`, `code`),
+    KEY `idx_md_org_tenant_type` (`tenant_id`, `org_type`),
+    KEY `idx_md_org_tenant_parent` (`tenant_id`, `parent_id`),
+    KEY `idx_md_org_tenant_path` (`tenant_id`, `id_path`),
+    KEY `idx_md_org_tenant_name` (`tenant_id`, `name`)
+) COMMENT ='组织主数据（租户内统一组织身份；与 uc.org 暂时独立）';
+
+CREATE TABLE `md_post`
+(
+    `id`          bigint unsigned primary key auto_increment,
+    `code`        varchar(64)   not null default '' comment '岗位编码（租户内唯一，创建后不可变）',
+    `name`        varchar(128)  not null default '' comment '岗位名称',
+    `category_id` bigint unsigned null default null comment '岗位分类ID（md_category.id，type = POST）',
+    `priority`    int           not null default 0 comment '显示顺序（升序）',
+    `status`      varchar(16)   not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
+
+    `tenant_id`   bigint          not null default 0 comment '租户',
+    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性（首期无已登记位）',
+    `ext`         json           null comment '额外信息，使用 json 便于查询',
+    `creator_id`  bigint         not null comment '创建者id',
+    `creator`     varchar(64)    not null comment '创建者',
+    `create_time` datetime(3)    not null default current_timestamp(3),
+    `modifier_id` bigint         null comment '更新者id',
+    `modifier`    varchar(64)    null comment '更新者',
+    `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `uk_md_post_tenant_code` (`tenant_id`, `code`),
+    KEY `idx_md_post_tenant_category` (`tenant_id`, `category_id`),
+    KEY `idx_md_post_tenant_name` (`tenant_id`, `name`)
+) COMMENT ='岗位主数据（租户内统一岗位身份；与 uc.org.Post 暂时独立）';
+
+CREATE TABLE `md_org_post`
+(
+    `id`          bigint unsigned primary key auto_increment,
+    `org_id`      bigint unsigned not null comment '组织ID（md_org.id）',
+    `post_id`     bigint unsigned not null comment '岗位ID（md_post.id）',
+    `priority`    int             not null default 0 comment '显示顺序（升序）',
+
+    -- 纯关联表：不建 tenant_id，靠 org_id / post_id 间接隔离，物理删除、不设 status
+    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性（首期无已登记位）',
+    `ext`         json           null comment '额外信息，使用 json 便于查询',
+    `creator_id`  bigint         not null comment '创建者id',
+    `creator`     varchar(64)    not null comment '创建者',
+    `create_time` datetime(3)    not null default current_timestamp(3),
+    `modifier_id` bigint         null comment '更新者id',
+    `modifier`    varchar(64)    null comment '更新者',
+    `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `uk_md_org_post_org_post` (`org_id`, `post_id`),
+    KEY `idx_md_org_post_post` (`post_id`)
+) COMMENT ='组织-岗位关联（纯关联表，不建 tenant_id，靠 org_id / post_id 隔离）';
 
