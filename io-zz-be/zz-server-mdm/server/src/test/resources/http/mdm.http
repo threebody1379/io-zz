@@ -697,3 +697,114 @@ Authorization: Raw {}
 {
   "id": 1
 }
+
+### 人员字典（genders / idTypes / statuses）
+POST {{host}}/person/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{}
+
+### 人员分页（keyword 只匹配 code / name；orgIds / postIds 经关联表反查，任一匹配；orgs / posts 批量装配）
+POST {{host}}/person/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "keyword": "张",
+  "orgIds": [1, 2],
+  "postIds": [1]
+}
+
+### 新建人员（code 留空由 MD_PERSON 场景发号；orgIds / postIds 可多选，须指向启用组织 / 岗位）
+POST {{host}}/person/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "张三",
+  "gender": "MALE",
+  "birthday": "1990-05-20",
+  "mobile": "13800138000",
+  "email": "zhangsan@example.com",
+  "idType": "ID_CARD",
+  "idNo": "110101199005201234",
+  "orgIds": [1, 2],
+  "postIds": [1, 3],
+  "status": "ENABLE"
+}
+
+### 修改人员（orgIds / postIds 全量覆盖：空数组清空；其它可选字段清空用 updateNullFields）
+POST {{host}}/person/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "name": "张三",
+  "gender": "MALE",
+  "status": "ENABLE",
+  "orgIds": [1],
+  "postIds": [],
+  "updateNullFields": ["remark"]
+}
+
+### 人员详情
+POST {{host}}/person/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 人员资料更新：预校验（ENSURE，只校验不落库；与 uc /mine/profile/update/ensure 同构）
+### action(s) 与业务字段平铺在请求体中；UPDATE_MOBILE / UPDATE_EMAIL 校验格式，UPDATE_ORG / UPDATE_POST 校验存在且启用
+POST {{host}}/person/profile/update/ensure
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "actions": ["UPDATE_MOBILE", "UPDATE_ORG"],
+  "mobile": "13900139000",
+  "orgIds": [1, 2]
+}
+
+### 人员资料更新：执行（PROCESS，可一次提交多个 action，按 priority 顺序执行；返回每个 action 的结果）
+POST {{host}}/person/profile/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "action": "UPDATE_BASIC",
+  "name": "张三",
+  "gender": "MALE",
+  "birthday": "1990-05-20",
+  "remark": "资料更新示例"
+}
+
+### 人员资料更新：多动作组合（同时改手机号 / 邮箱 / 组织 / 岗位；组织岗位全量覆盖）
+POST {{host}}/person/profile/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "actions": ["UPDATE_MOBILE", "UPDATE_EMAIL", "UPDATE_ORG", "UPDATE_POST"],
+  "mobile": "13900139000",
+  "email": "zhangsan@example.com",
+  "orgIds": [1],
+  "postIds": [2, 3]
+}

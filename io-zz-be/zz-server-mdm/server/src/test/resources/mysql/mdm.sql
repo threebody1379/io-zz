@@ -1,8 +1,10 @@
 -- 主数据建表脚本（ADR-0002 + ADR-0003 + ADR-0004 + ADR-0005 + ADR-0006 + ADR-0007 + 组织域基线，全新环境初始化用）
 -- 该服务尚未发布，脚本即当前全量基线，不含存量库迁移语句
--- 主档：md_material / md_category / md_attr / md_unit / md_region / md_supplier / md_customer / md_org / md_post（tenant_id + status 启停）
+-- 主档：md_material / md_category / md_attr / md_unit / md_region / md_supplier / md_customer / md_person / md_org / md_post（tenant_id + status 启停）
 -- 组织域：md_org_post 为组织-岗位纯关联表（无 tenant_id，靠 org_id / post_id 隔离，物理删除）
 --        岗位分类复用通用 md_category（type = POST），岗位实体保持扁平，不建岗位树
+-- 人员域：md_person_org / md_person_post 为人员-组织 / 人员-岗位纯关联表（无 tenant_id，靠 person_id 隔离，物理删除），
+--        一人可多组织多岗位，随人员 upsert 全量覆盖
 -- 条码：md_material_barcode 独立成表并建 tenant_id —— 扫码反查是主数据的主要消费方式，需要索引与库级唯一
 -- 通用子表：md_attachment / md_contact / md_bank / md_address（靠 ref_type + ref_id 隔离，可物理删除）
 --      ref_type 当前取值：MATERIAL / SUPPLIER / CUSTOMER
@@ -32,9 +34,11 @@
 --        MD_CUSTOMER          pattern=MDCU${seq:6}        reset_type=NONE
 --        MD_CUSTOMER_CATEGORY pattern=MDCUC${seq:6}       reset_type=NONE
 --        MD_POST_CATEGORY     pattern=MDP${seq:6}         reset_type=NONE
+--        MD_PERSON            pattern=MDPR${seq:6}        reset_type=NONE
 --
 -- 敏感字段加密（@EncryptField，确定性密文，列宽按约 2 倍预留，只支持 = / IN 等值检索，不纳入 keyword）：
 --   md_supplier.tax_no / md_customer.tax_no / md_contact.phone,email / md_bank.account_no
+--   md_person.mobile / md_person.email / md_person.id_no（人员基本信息暂不与 uc 用户打通）
 
 CREATE TABLE `md_material`
 (
@@ -508,4 +512,77 @@ CREATE TABLE `md_org_post`
     UNIQUE KEY `uk_md_org_post_org_post` (`org_id`, `post_id`),
     KEY `idx_md_org_post_post` (`post_id`)
 ) COMMENT ='组织-岗位关联（纯关联表，不建 tenant_id，靠 org_id / post_id 隔离）';
+
+-- 人员主数据：仅维护人员基本信息，暂不与 uc 用户打通（不存 user_id、不建登录账号）；变更发 mdm-person-upserted 事件。
+-- 一人可多组织 / 多岗位，关联走 md_person_org / md_person_post 纯关联表（无 tenant_id，靠 person_id 间接隔离），
+-- 后续打通 uc 时再做与 uc 组织 / 岗位的映射。
+CREATE TABLE `md_person`
+(
+    `id`          bigint unsigned primary key auto_increment,
+    `code`        varchar(64)   not null default '' comment '人员编码/工号（租户内唯一，创建后不可变，缺省由发号器生成）',
+    `name`        varchar(128)  not null default '' comment '人员姓名',
+    `gender`      varchar(16)   not null default 'OTHER' comment '性别：MALE 男 / FEMALE 女 / OTHER 其他',
+    `birthday`    date          null default null comment '出生日期',
+    `mobile`      varchar(128)  null default null comment '手机号（加密存储，密文预留长度）',
+    `email`       varchar(128)  null default null comment '邮箱（加密存储，密文预留长度）',
+    `id_type`     varchar(16)   not null default 'ID_CARD' comment '证件类型：ID_CARD 身份证 / PASSPORT 护照 / OTHER 其他',
+    `id_no`       varchar(128)  null default null comment '证件号码（加密存储，密文预留长度）',
+    `remark`      varchar(512)  null default null comment '备注',
+    `status`      varchar(16)   not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
+
+    `tenant_id`   bigint          not null default 0 comment '租户',
+    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性（首期无已登记位）',
+    `ext`         json           null comment '额外信息，使用 json 便于查询',
+    `creator_id`  bigint         not null comment '创建者id',
+    `creator`     varchar(64)    not null comment '创建者',
+    `create_time` datetime(3)    not null default current_timestamp(3),
+    `modifier_id` bigint         null comment '更新者id',
+    `modifier`    varchar(64)    null comment '更新者',
+    `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `uk_md_person_tenant_code` (`tenant_id`, `code`),
+    KEY `idx_md_person_tenant_name` (`tenant_id`, `name`),
+    KEY `idx_md_person_tenant_gender` (`tenant_id`, `gender`)
+) COMMENT ='人员主数据（租户内统一身份，基本信息暂不与 uc 用户打通）';
+
+-- 人员-组织关联：一人可属多组织，一组织可有多人；随人员 upsert 全量覆盖
+CREATE TABLE `md_person_org`
+(
+    `id`          bigint unsigned primary key auto_increment,
+    `person_id`   bigint unsigned not null comment '人员ID（md_person.id）',
+    `org_id`      bigint unsigned not null comment '组织ID（md_org.id）',
+    `priority`    int             not null default 0 comment '显示顺序（升序）',
+
+    -- 纯关联表：不建 tenant_id，靠 person_id 间接隔离，物理删除、不设 status
+    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性（首期无已登记位）',
+    `ext`         json           null comment '额外信息，使用 json 便于查询',
+    `creator_id`  bigint         not null comment '创建者id',
+    `creator`     varchar(64)    not null comment '创建者',
+    `create_time` datetime(3)    not null default current_timestamp(3),
+    `modifier_id` bigint         null comment '更新者id',
+    `modifier`    varchar(64)    null comment '更新者',
+    `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `uk_md_person_org_person_org` (`person_id`, `org_id`),
+    KEY `idx_md_person_org_org` (`org_id`)
+) COMMENT ='人员-组织关联（纯关联表，不建 tenant_id，靠 person_id 隔离）';
+
+-- 人员-岗位关联：一人可任多岗位，一岗位可有多人；随人员 upsert 全量覆盖
+CREATE TABLE `md_person_post`
+(
+    `id`          bigint unsigned primary key auto_increment,
+    `person_id`   bigint unsigned not null comment '人员ID（md_person.id）',
+    `post_id`     bigint unsigned not null comment '岗位ID（md_post.id）',
+    `priority`    int             not null default 0 comment '显示顺序（升序）',
+
+    -- 纯关联表：不建 tenant_id，靠 person_id 间接隔离，物理删除、不设 status
+    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性（首期无已登记位）',
+    `ext`         json           null comment '额外信息，使用 json 便于查询',
+    `creator_id`  bigint         not null comment '创建者id',
+    `creator`     varchar(64)    not null comment '创建者',
+    `create_time` datetime(3)    not null default current_timestamp(3),
+    `modifier_id` bigint         null comment '更新者id',
+    `modifier`    varchar(64)    null comment '更新者',
+    `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `uk_md_person_post_person_post` (`person_id`, `post_id`),
+    KEY `idx_md_person_post_post` (`post_id`)
+) COMMENT ='人员-岗位关联（纯关联表，不建 tenant_id，靠 person_id 隔离）';
 
