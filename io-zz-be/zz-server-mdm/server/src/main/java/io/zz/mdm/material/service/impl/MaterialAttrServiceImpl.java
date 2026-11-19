@@ -5,7 +5,6 @@ import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
-import io.zz.mdm.material.MdmSceneCode;
 import io.zz.mdm.material.dao.MaterialAttrMapper;
 import io.zz.mdm.material.dao.MaterialAttrValueMapper;
 import io.zz.mdm.material.dao.MaterialCategoryAttrMapper;
@@ -113,7 +112,7 @@ public class MaterialAttrServiceImpl extends ServiceImpl<MaterialAttrMapper, Mat
 
         if (exist == null) {
             if (StringUtils.isBlank(attr.getCode())) {
-                attr.setCode(seqnoClient.next(MdmSceneCode.MATERIAL_ATTR));
+                attr.setCode(seqnoClient.next(MaterialAttr.SEQNO_SCENE));
             }
             Zssert.check(count(Wrappers.<MaterialAttr>lambdaQuery().eq(MaterialAttr::getCode, attr.getCode())) == 0,
                     ResultCode.INVALID_PARAMS, "属性编码[{}]已存在", attr.getCode());

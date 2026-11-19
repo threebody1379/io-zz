@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
-import io.zz.mdm.material.MdmSceneCode;
 import io.zz.mdm.material.dao.MaterialAttrMapper;
 import io.zz.mdm.material.dao.MaterialCategoryAttrMapper;
 import io.zz.mdm.material.dao.MaterialCategoryMapper;
@@ -104,7 +103,7 @@ public class MaterialCategoryServiceImpl
 
         if (exist == null) {
             if (StringUtils.isBlank(category.getCode())) {
-                category.setCode(seqnoClient.next(MdmSceneCode.MATERIAL_CATEGORY));
+                category.setCode(seqnoClient.next(MaterialCategory.SEQNO_SCENE));
             }
             Zssert.check(count(Wrappers.<MaterialCategory>lambdaQuery().eq(MaterialCategory::getCode, category.getCode())) == 0,
                     ResultCode.INVALID_PARAMS, "分类编码[{}]已存在", category.getCode());

@@ -10,8 +10,9 @@ import org.mapstruct.Mapper;
 
 /**
  * 物料域唯一 BeanConverter（铁律 #14）：所有 Entity → DTO 映射集中在此。
+ * 注意：implementationName 必须唯一，否则与其它域的 BeanConverterImpl 冲突。
  */
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring", implementationName = "MaterialBeanConverterImpl")
 public interface BeanConverter {
 
     @BeanMapping(builder = @Builder(disableBuilder = true))

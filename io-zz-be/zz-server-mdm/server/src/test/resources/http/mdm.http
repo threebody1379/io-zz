@@ -265,3 +265,159 @@ Authorization: Raw {}
   "needAttachments": true,
   "needAttrValues": true
 }
+
+# ============================ 供应商主数据（ADR-0006） ============================
+### 说明：
+### 1) 编码不传时由 infra 发号器生成（MD_SUPPLIER / MD_SUPPLIER_CATEGORY），需先在 infra 的 seqno_scene 配置
+### 2) 更新供应商必须回传列表/详情的 version；仅改联系人 / 银行账户 / 附件也要回传（聚合乐观锁）
+### 3) 联系人 / 银行账户 / 附件：null 不改、空列表清空、有值全量覆盖；主联系人 / 默认账户各最多一条
+### 4) taxNo / phone / email / accountNo 加密存储只支持等值过滤；变更日志快照自动掩码，不存明文
+
+### 供应商下拉选项（supplierTypes / accountTypes / fileTypes / statuses）
+POST {{host}}/supplier/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 供应商分页（needContacts / needBanks / needAttachments 按需装配；keyword 匹配 code/name/short_name）
+POST {{host}}/supplier/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "status": "ENABLE"
+}
+
+### 供应商列表（税号等值过滤，加密列走等值检索）
+POST {{host}}/supplier/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "supplierType": "GOODS",
+  "status": "ENABLE"
+}
+
+### 供应商详情（默认装配联系人 / 银行账户 / 附件；needLogs 按需）
+POST {{host}}/supplier/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needLogs": true
+}
+
+### 新建供应商（编码省略走发号器；子表随主表一次提交；version 不传）
+POST {{host}}/supplier/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "华东金属材料有限公司",
+  "shortName": "华东金属",
+  "supplierType": "GOODS",
+  "categoryId": 1,
+  "taxNo": "91310000MA1FL0X123",
+  "address": "上海市浦东新区某某路 100 号",
+  "remark": "战略供应商",
+  "status": "ENABLE",
+  "contacts": [
+    { "name": "张三", "department": "销售部", "phone": "13800000000", "email": "zhangsan@example.com", "isPrimary": true, "priority": 0 }
+  ],
+  "banks": [
+    { "bankName": "中国银行", "bankBranch": "上海浦东支行", "accountName": "华东金属材料有限公司", "accountNo": "6222021234567890123", "accountType": "PUBLIC", "isDefault": true, "priority": 0 }
+  ],
+  "attachments": [
+    { "name": "营业执照", "fileType": "IMAGE", "url": "https://oss.example.com/license.png", "priority": 0 }
+  ]
+}
+
+### 更新供应商（必须回传 version；传子表即全量覆盖，id 为详情返回的子表 ID）
+POST {{host}}/supplier/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "version": 0,
+  "name": "华东金属材料有限公司",
+  "shortName": "华东金属",
+  "supplierType": "GOODS",
+  "categoryId": 1,
+  "taxNo": "91310000MA1FL0X123",
+  "status": "ENABLE",
+  "contacts": [
+    { "id": 1, "name": "张三", "department": "销售部", "phone": "13800000000", "email": "zhangsan@example.com", "isPrimary": true, "priority": 0 },
+    { "name": "李四", "department": "采购部", "phone": "13900000000", "email": "lisi@example.com", "isPrimary": false, "priority": 1 }
+  ]
+}
+
+### 显式置空 taxNo / categoryId（更新时也可直接传空 taxNo 清空；updateNullFields 只允许 categoryId / taxNo）
+POST {{host}}/supplier/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "version": 1,
+  "name": "华东金属材料有限公司",
+  "updateNullFields": ["categoryId", "taxNo"]
+}
+
+### 供应商分类下拉选项（statuses）
+POST {{host}}/supplier-category/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 供应商分类树（rootId + direction=DESCENDANTS/ASCENDANT；不传 direction 则按 rootId 建树）
+POST {{host}}/supplier-category/tree
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "direction": "DESCENDANTS",
+  "rootId": 1
+}
+
+### 新建根分类 / 子分类（parentId 创建后不可修改；被启用供应商引用的分类禁止禁用）
+POST {{host}}/supplier-category/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "原材料",
+  "parentId": null,
+  "priority": 10,
+  "status": "ENABLE"
+}
+
+### 更新分类（分类无可置空业务列，updateNullFields 传值会报错）
+POST {{host}}/supplier-category/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "name": "原材料供应商",
+  "priority": 20
+}

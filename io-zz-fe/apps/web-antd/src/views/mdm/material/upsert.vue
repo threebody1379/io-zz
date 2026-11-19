@@ -24,6 +24,7 @@ import { computed, reactive, ref, watch } from 'vue';
 import {
   Button,
   DatePicker,
+  Divider,
   Form,
   Input,
   InputNumber,
@@ -31,7 +32,9 @@ import {
   Select,
   Spin,
   Switch,
+  TabPane,
   Table,
+  Tabs,
   TreeSelect,
 } from 'ant-design-vue';
 
@@ -90,6 +93,10 @@ const isEdit = ref(false);
 /** 详情回填/保存中标记 */
 const loading = ref(false);
 const saving = ref(false);
+/** 子表 Tab：barcode / conversion / attr / attachment */
+const activeTab = ref('barcode');
+/** 附件上传面板是否展开（默认收起，避免表单过长） */
+const uploaderOpen = ref(false);
 
 const editFormRef = ref();
 const editForm = reactive<{
@@ -383,8 +390,8 @@ const barcodeColumns = [
 
 /** 表格列：单位换算 */
 const conversionColumns = [
-  { key: 'fromUnitCode', title: '辅助单位', width: 240 },
-  { key: 'factor', title: '换算系数（= 基础单位数量）', minWidth: 200 },
+  { key: 'fromUnitCode', title: '辅助单位', width: 320 },
+  { key: 'factor', title: '换算系数（= 基础单位数量）', minWidth: 240 },
   { key: 'operation', title: '操作', width: 80 },
 ];
 
@@ -635,6 +642,8 @@ function resetForm() {
   attachments.value = [];
   attrInputs.value = [];
   attrRowIds.value = new Map();
+  activeTab.value = 'barcode';
+  uploaderOpen.value = false;
 }
 
 /** 详情是否加载成功（编辑态失败时禁止提交，避免把子表当成空集合清空） */
@@ -1084,235 +1093,232 @@ defineExpose({ saving, submit });
         </Form.Item>
       </div>
 
-      <div class="my-5 border-t border-dashed border-border"></div>
+      <Divider class="my-5" />
 
-      <!-- 条码 -->
-      <div class="mb-3 flex items-center justify-between">
-        <div class="flex items-center gap-2">
-          <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
-          <span class="text-sm font-semibold">条码</span>
-        </div>
-        <Button size="small" type="dashed" @click="addBarcode">+ 添加条码</Button>
-      </div>
-      <Table
-        :columns="barcodeColumns"
-        :data-source="barcodes"
-        :pagination="false"
-        row-key="key"
-      >
-        <template #bodyCell="{ column, record, index }">
-          <template v-if="column.key === 'code'">
-            <Input v-model:value="record.code" placeholder="条码值（必填）" />
-          </template>
-          <template v-if="column.key === 'type'">
-            <Select
-              v-model:value="record.type"
-              :options="
-                barcodeTypeOptions.map((item) => ({
-                  label: item.name,
-                  value: item.code,
-                }))
-              "
-            />
-          </template>
-          <template v-if="column.key === 'unitCode'">
-            <Select
-              v-model:value="record.unitCode"
-              :options="barcodeUnitOptions"
-              placeholder="默认基础单位"
-              show-search
-              option-filter-prop="label"
-            />
-          </template>
-          <template v-if="column.key === 'isPrimary'">
-            <Switch
-              :checked="Boolean(record.isPrimary)"
+      <!-- 子表：条码 / 单位换算 / 扩展属性 / 附件 -->
+      <Tabs v-model:active-key="activeTab" size="small">
+        <TabPane key="barcode" tab="条码">
+          <div class="mb-2 flex justify-end">
+            <Button size="small" type="dashed" @click="addBarcode">+ 添加条码</Button>
+          </div>
+          <Table
+            :columns="barcodeColumns"
+            :data-source="barcodes"
+            :pagination="false"
+            row-key="key"
+          >
+            <template #bodyCell="{ column, record, index }">
+              <template v-if="column.key === 'code'">
+                <Input v-model:value="record.code" placeholder="条码值（必填）" />
+              </template>
+              <template v-if="column.key === 'type'">
+                <Select
+                  v-model:value="record.type"
+                  :options="
+                    barcodeTypeOptions.map((item) => ({
+                      label: item.name,
+                      value: item.code,
+                    }))
+                  "
+                />
+              </template>
+              <template v-if="column.key === 'unitCode'">
+                <Select
+                  v-model:value="record.unitCode"
+                  :options="barcodeUnitOptions"
+                  placeholder="默认基础单位"
+                  show-search
+                  option-filter-prop="label"
+                />
+              </template>
+              <template v-if="column.key === 'isPrimary'">
+                <Switch
+                  :checked="Boolean(record.isPrimary)"
+                  size="small"
+                  @change="(checked: any) => setPrimaryBarcode(index, Boolean(checked))"
+                />
+              </template>
+              <template v-if="column.key === 'operation'">
+                <Button size="small" type="link" danger @click="removeBarcode(index)">
+                  删除
+                </Button>
+              </template>
+            </template>
+            <template #emptyText>
+              <span class="text-xs text-muted-foreground">暂未维护条码</span>
+            </template>
+          </Table>
+        </TabPane>
+
+        <TabPane key="conversion" tab="单位换算">
+          <div class="mb-2 flex justify-end">
+            <Button
               size="small"
-              @change="(checked: any) => setPrimaryBarcode(index, Boolean(checked))"
-            />
-          </template>
-          <template v-if="column.key === 'operation'">
-            <Button size="small" type="link" danger @click="removeBarcode(index)">
-              删除
+              type="dashed"
+              :disabled="!editForm.baseUnitCode"
+              @click="addConversion"
+            >
+              + 添加换算
             </Button>
-          </template>
-        </template>
-        <template #emptyText>
-          <span class="text-xs text-muted-foreground">暂未维护条码</span>
-        </template>
-      </Table>
+          </div>
+          <div v-if="!editForm.baseUnitCode" class="mb-2 text-xs text-text-tertiary">
+            请先选择基础计量单位，再维护辅助单位换算。
+          </div>
+          <Table
+            :columns="conversionColumns"
+            :data-source="conversions"
+            :pagination="false"
+            row-key="key"
+          >
+            <template #bodyCell="{ column, record, index }">
+              <template v-if="column.key === 'fromUnitCode'">
+                <Select
+                  v-model:value="record.fromUnitCode"
+                  class="w-full"
+                  :options="conversionUnitOptions"
+                  placeholder="辅助单位（与基础单位同量纲）"
+                  show-search
+                  option-filter-prop="label"
+                />
+              </template>
+              <template v-if="column.key === 'factor'">
+                <div class="flex items-center gap-2">
+                  <span class="shrink-0 text-xs text-muted-foreground">
+                    1 {{ record.fromUnitCode || '辅助单位' }} =
+                  </span>
+                  <InputNumber
+                    v-model:value="record.factor"
+                    class="w-28"
+                    :min="0"
+                    :precision="6"
+                  />
+                  <span class="shrink-0 text-xs text-muted-foreground">
+                    {{ editForm.baseUnitCode || '基础单位' }}
+                  </span>
+                </div>
+              </template>
+              <template v-if="column.key === 'operation'">
+                <Button size="small" type="link" danger @click="removeConversion(index)">
+                  删除
+                </Button>
+              </template>
+            </template>
+            <template #emptyText>
+              <span class="text-xs text-muted-foreground">暂未维护单位换算</span>
+            </template>
+          </Table>
+        </TabPane>
 
-      <div class="my-5 border-t border-dashed border-border"></div>
-
-      <!-- 单位换算 -->
-      <div class="mb-3 flex items-center justify-between">
-        <div class="flex items-center gap-2">
-          <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
-          <span class="text-sm font-semibold">单位换算</span>
-        </div>
-        <Button
-          size="small"
-          type="dashed"
-          :disabled="!editForm.baseUnitCode"
-          @click="addConversion"
-        >
-          + 添加换算
-        </Button>
-      </div>
-      <div v-if="!editForm.baseUnitCode" class="mb-2 text-xs text-text-tertiary">
-        请先选择基础计量单位，再维护辅助单位换算。
-      </div>
-      <Table
-        :columns="conversionColumns"
-        :data-source="conversions"
-        :pagination="false"
-        row-key="key"
-      >
-        <template #bodyCell="{ column, record, index }">
-          <template v-if="column.key === 'fromUnitCode'">
-            <Select
-              v-model:value="record.fromUnitCode"
-              :options="conversionUnitOptions"
-              placeholder="辅助单位（与基础单位同量纲）"
-              show-search
-              option-filter-prop="label"
-            />
-          </template>
-          <template v-if="column.key === 'factor'">
-            <div class="flex items-center gap-2">
-              <span class="shrink-0 text-xs text-muted-foreground">
-                1 {{ record.fromUnitCode || '辅助单位' }} =
-              </span>
-              <InputNumber
-                v-model:value="record.factor"
-                class="w-28"
-                :min="0"
-                :precision="6"
+        <TabPane key="attr" tab="扩展属性">
+          <div v-if="attrInputs.length" class="grid grid-cols-2 gap-x-6">
+            <Form.Item
+              v-for="row in attrInputs"
+              :key="row.attrId"
+              :required="attrScope.get(row.attrId)?.required"
+            >
+              <template #label>
+                <span>
+                  {{ attrScope.get(row.attrId)?.attr.name }}
+                  <span v-if="attrScope.get(row.attrId)?.required" class="text-red-500">
+                    *
+                  </span>
+                </span>
+              </template>
+              <Input
+                v-if="attrTypeOf(attrScope.get(row.attrId)?.attr) === 'INPUT'"
+                v-model:value="row.value"
+                :placeholder="`请输入${attrScope.get(row.attrId)?.attr.name}`"
               />
-              <span class="shrink-0 text-xs text-muted-foreground">
-                {{ editForm.baseUnitCode || '基础单位' }}
-              </span>
-            </div>
-          </template>
-          <template v-if="column.key === 'operation'">
-            <Button size="small" type="link" danger @click="removeConversion(index)">
-              删除
+              <Select
+                v-else-if="attrTypeOf(attrScope.get(row.attrId)?.attr) === 'SELECT'"
+                v-model:value="row.value"
+                allow-clear
+                :options="attrOptionsOf(row.attrId)"
+                :placeholder="`请选择${attrScope.get(row.attrId)?.attr.name}`"
+              />
+              <Select
+                v-else-if="attrTypeOf(attrScope.get(row.attrId)?.attr) === 'MULTI_SELECT'"
+                v-model:value="row.value"
+                allow-clear
+                mode="multiple"
+                :options="attrOptionsOf(row.attrId)"
+                :placeholder="`请选择${attrScope.get(row.attrId)?.attr.name}`"
+              />
+              <InputNumber
+                v-else-if="attrTypeOf(attrScope.get(row.attrId)?.attr) === 'NUMBER'"
+                v-model:value="row.value"
+                class="w-full"
+                :placeholder="`请输入${attrScope.get(row.attrId)?.attr.name}`"
+              />
+              <DatePicker
+                v-else-if="attrTypeOf(attrScope.get(row.attrId)?.attr) === 'DATE'"
+                v-model:value="row.value"
+                class="w-full"
+                value-format="YYYY-MM-DD"
+              />
+              <Input v-else v-model:value="row.value" />
+            </Form.Item>
+          </div>
+          <div v-else class="text-xs text-muted-foreground">
+            当前分类下没有可用的扩展属性（可在「扩展属性」与「物料分类」中维护绑定关系）。
+          </div>
+        </TabPane>
+
+        <TabPane key="attachment" tab="附件">
+          <div class="mb-2 flex justify-end">
+            <Button size="small" type="dashed" @click="uploaderOpen = !uploaderOpen">
+              {{ uploaderOpen ? '收起上传' : '+ 上传附件' }}
             </Button>
-          </template>
-        </template>
-        <template #emptyText>
-          <span class="text-xs text-muted-foreground">暂未维护单位换算</span>
-        </template>
-      </Table>
-
-      <div class="my-5 border-t border-dashed border-border"></div>
-
-      <!-- 扩展属性 -->
-      <div class="mb-3 flex items-center gap-2">
-        <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
-        <span class="text-sm font-semibold">扩展属性</span>
-      </div>
-      <div v-if="attrInputs.length" class="grid grid-cols-2 gap-x-6">
-        <Form.Item
-          v-for="row in attrInputs"
-          :key="row.attrId"
-          :required="attrScope.get(row.attrId)?.required"
-        >
-          <template #label>
-            <span>
-              {{ attrScope.get(row.attrId)?.attr.name }}
-              <span v-if="attrScope.get(row.attrId)?.required" class="text-red-500">
-                *
-              </span>
-            </span>
-          </template>
-          <Input
-            v-if="attrTypeOf(attrScope.get(row.attrId)?.attr) === 'INPUT'"
-            v-model:value="row.value"
-            :placeholder="`请输入${attrScope.get(row.attrId)?.attr.name}`"
-          />
-          <Select
-            v-else-if="attrTypeOf(attrScope.get(row.attrId)?.attr) === 'SELECT'"
-            v-model:value="row.value"
-            allow-clear
-            :options="attrOptionsOf(row.attrId)"
-            :placeholder="`请选择${attrScope.get(row.attrId)?.attr.name}`"
-          />
-          <Select
-            v-else-if="attrTypeOf(attrScope.get(row.attrId)?.attr) === 'MULTI_SELECT'"
-            v-model:value="row.value"
-            allow-clear
-            mode="multiple"
-            :options="attrOptionsOf(row.attrId)"
-            :placeholder="`请选择${attrScope.get(row.attrId)?.attr.name}`"
-          />
-          <InputNumber
-            v-else-if="attrTypeOf(attrScope.get(row.attrId)?.attr) === 'NUMBER'"
-            v-model:value="row.value"
-            class="w-full"
-            :placeholder="`请输入${attrScope.get(row.attrId)?.attr.name}`"
-          />
-          <DatePicker
-            v-else-if="attrTypeOf(attrScope.get(row.attrId)?.attr) === 'DATE'"
-            v-model:value="row.value"
-            class="w-full"
-            value-format="YYYY-MM-DD"
-          />
-          <Input v-else v-model:value="row.value" />
-        </Form.Item>
-      </div>
-      <div v-else class="text-xs text-muted-foreground">
-        当前分类下没有可用的扩展属性（可在「扩展属性」与「物料分类」中维护绑定关系）。
-      </div>
-
-      <div class="my-5 border-t border-dashed border-border"></div>
-
-      <!-- 附件 -->
-      <div class="mb-3 flex items-center gap-2">
-        <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
-        <span class="text-sm font-semibold">附件</span>
-      </div>
-      <Table
-        v-if="attachments.length"
-        class="mb-3"
-        :columns="attachmentColumns"
-        :data-source="attachments"
-        :pagination="false"
-        row-key="key"
-      >
-        <template #bodyCell="{ column, record, index }">
-          <template v-if="column.key === 'name'">
-            <Input v-model:value="record.name" placeholder="附件名称" />
-          </template>
-          <template v-if="column.key === 'fileType'">
-            <Select v-model:value="record.fileType" :options="fileTypeOptions" />
-          </template>
-          <template v-if="column.key === 'url'">
-            <a :href="record.url" class="break-all text-xs" target="_blank">
-              {{ record.url }}
-            </a>
-          </template>
-          <template v-if="column.key === 'priority'">
-            <InputNumber
-              v-model:value="record.priority"
-              class="w-20"
-              :min="0"
+          </div>
+          <Table
+            :columns="attachmentColumns"
+            :data-source="attachments"
+            :pagination="false"
+            row-key="key"
+          >
+            <template #bodyCell="{ column, record, index }">
+              <template v-if="column.key === 'name'">
+                <Input v-model:value="record.name" placeholder="附件名称" />
+              </template>
+              <template v-if="column.key === 'fileType'">
+                <Select v-model:value="record.fileType" :options="fileTypeOptions" />
+              </template>
+              <template v-if="column.key === 'url'">
+                <a :href="record.url" class="break-all text-xs" target="_blank">
+                  {{ record.url }}
+                </a>
+              </template>
+              <template v-if="column.key === 'priority'">
+                <InputNumber
+                  v-model:value="record.priority"
+                  class="w-20"
+                  :min="0"
+                />
+              </template>
+              <template v-if="column.key === 'operation'">
+                <Button size="small" type="link" danger @click="removeAttachment(index)">
+                  删除
+                </Button>
+              </template>
+            </template>
+            <template #emptyText>
+              <span class="text-xs text-muted-foreground">暂未维护附件，点击右上角上传</span>
+            </template>
+          </Table>
+          <div
+            v-show="uploaderOpen"
+            class="mt-3 rounded border border-dashed border-border bg-muted/20 p-3"
+          >
+            <BackendUploader
+              allow-no-bucket
+              biz-type="material-attachment"
+              multiple
+              :before-select="captureFile"
+              @success="handleAttachmentUploaded"
             />
-          </template>
-          <template v-if="column.key === 'operation'">
-            <Button size="small" type="link" danger @click="removeAttachment(index)">
-              删除
-            </Button>
-          </template>
-        </template>
-      </Table>
-      <BackendUploader
-        allow-no-bucket
-        biz-type="material-attachment"
-        multiple
-        :before-select="captureFile"
-        @success="handleAttachmentUploaded"
-      />
+          </div>
+        </TabPane>
+      </Tabs>
     </Form>
   </Spin>
 </template>

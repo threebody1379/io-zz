@@ -25,6 +25,9 @@ import java.util.List;
 @TableName(value = "md_material_attr", autoResultMap = true)
 public class MaterialAttr extends UpsertTenantEntity {
 
+    /** infra 发号器场景码：code 未传时使用 */
+    public static final String SEQNO_SCENE = "MD_MATERIAL_ATTR";
+
     @TableId(type = IdType.AUTO)
     private Long id;
 

@@ -11,7 +11,6 @@ import io.zz.mdm.foundation.entity.Attachment;
 import io.zz.mdm.foundation.entity.Attachment.FileTypeEnum;
 import io.zz.mdm.foundation.entity.Log;
 import io.zz.mdm.foundation.entity.RefType;
-import io.zz.mdm.material.MdmSceneCode;
 import io.zz.mdm.material.dao.MaterialAttrMapper;
 import io.zz.mdm.material.dao.MaterialAttrValueMapper;
 import io.zz.mdm.material.dao.MaterialBarcodeMapper;
@@ -209,7 +208,7 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
         boolean isChanged;
         if (exist == null) {
             if (StringUtils.isBlank(material.getCode())) {
-                material.setCode(seqnoClient.next(MdmSceneCode.MATERIAL));
+                material.setCode(seqnoClient.next(Material.SEQNO_SCENE));
             }
             Zssert.check(count(Wrappers.<Material>lambdaQuery().eq(Material::getCode, material.getCode())) == 0,
                     ResultCode.INVALID_PARAMS, "物料编码[{}]已存在", material.getCode());

@@ -1,0 +1,538 @@
+package io.zz.mdm.supplier.service.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import io.zz.mdm.foundation.dao.AttachmentMapper;
+import io.zz.mdm.foundation.dao.LogMapper;
+import io.zz.mdm.foundation.entity.Attachment;
+import io.zz.mdm.foundation.entity.Attachment.FileTypeEnum;
+import io.zz.mdm.foundation.entity.Log;
+import io.zz.mdm.foundation.entity.RefType;
+import io.zz.mdm.supplier.dao.SupplierBankMapper;
+import io.zz.mdm.supplier.dao.SupplierCategoryMapper;
+import io.zz.mdm.supplier.dao.SupplierContactMapper;
+import io.zz.mdm.supplier.dao.SupplierMapper;
+import io.zz.mdm.supplier.domain.Supplier;
+import io.zz.mdm.supplier.domain.Supplier.SupplierType;
+import io.zz.mdm.supplier.domain.SupplierBank;
+import io.zz.mdm.supplier.domain.SupplierCategory;
+import io.zz.mdm.supplier.domain.SupplierContact;
+import io.zz.mdm.supplier.service.BeanConverter;
+import io.zz.mdm.supplier.service.SupplierService;
+import io.zz.support.common.cloud.SeqnoClient;
+import io.zz.support.common.enums.EnableEnum;
+import io.zz.support.common.exception.ResultCode;
+import io.zz.support.common.exception.Zssert;
+import io.zz.support.common.json.JsonUtil;
+import io.zz.support.common.mask.MaskType;
+import io.zz.support.common.web.WebOperator;
+import io.zz.support.dao.support.converter.PageConverter;
+import io.zz.support.dao.support.mysql.EntityColumnUtils;
+import io.zz.support.dao.support.mysql.MybatisPlusHelper;
+import io.zz.support.dao.support.utils.BitMask;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.collections4.CollectionUtils;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class SupplierServiceImpl extends ServiceImpl<SupplierMapper, Supplier> implements SupplierService {
+
+    /** 允许显式置空的属性（与 md_supplier 可空列一一对应） */
+    private static final Set<String> SUPPLIER_NULLABLE_FIELDS = Set.of("categoryId", "taxNo");
+
+    /** 变更历史 diff 时忽略的技术字段 */
+    private static final Set<String> DIFF_IGNORED_FIELDS = Set.of(
+            "id", "version", "tenantId", "feature", "ext",
+            "creatorId", "creator", "createTime", "modifierId", "modifier", "modifyTime");
+
+    /** 日志快照中的敏感字段及掩码规则（ADR-0006 §5：日志不存明文） */
+    private static final Map<String, MaskType> LOG_SENSITIVE_FIELDS = Map.of(
+            "taxNo", MaskType.TAXPAYER_NO,
+            "phone", MaskType.MOBILE,
+            "email", MaskType.EMAIL,
+            "accountNo", MaskType.BANK_CARD);
+
+    private final BeanConverter beanConverter;
+    private final SeqnoClient seqnoClient;
+    private final SupplierCategoryMapper categoryMapper;
+    private final SupplierContactMapper contactMapper;
+    private final SupplierBankMapper bankMapper;
+    private final AttachmentMapper attachmentMapper;
+    private final LogMapper logMapper;
+
+    @Override
+    @Transactional(rollbackFor = Throwable.class)
+    public UpsertDTO upsert(UpsertReq req) {
+        Supplier supplier = req.getSupplier();
+        Zssert.checkNonNull(supplier, "供应商不能为空");
+        Zssert.checkNonNull(req.getOperator(), "操作人不能为空");
+        Zssert.check(StringUtils.isNotBlank(supplier.getName()), ResultCode.INVALID_PARAMS, "供应商名称不能为空");
+        supplier.setName(supplier.getName().trim());
+
+        SupplierDTO exist = supplier.getId() == null ? null
+                : list(ListReq.builder().id(supplier.getId()).build()).stream().findFirst().orElse(null);
+        Zssert.check(supplier.getId() == null || exist != null, ResultCode.ENTITY_NOT_FOUND, "供应商不存在");
+
+        // tax_no 空串规范化为 NULL；更新场景需通过 updateNullFields 显式置空，否则 updateById 会忽略 null
+        if (supplier.getTaxNo() != null && StringUtils.isBlank(supplier.getTaxNo())) {
+            supplier.setTaxNo(null);
+            if (exist != null) {
+                if (req.getUpdateNullFields() == null) {
+                    req.setUpdateNullFields(new ArrayList<>());
+                }
+                if (!req.getUpdateNullFields().contains("taxNo")) {
+                    req.getUpdateNullFields().add("taxNo");
+                }
+            }
+        }
+
+        // 税号租户内唯一：加密列走等值条件（拦截器自动加密），先查后插 + 唯一键兜底
+        String taxNo = supplier.getTaxNo();
+        if (StringUtils.isNotBlank(taxNo) && (exist == null || !Objects.equals(taxNo, exist.getTaxNo()))) {
+            Zssert.check(count(Wrappers.<Supplier>lambdaQuery()
+                            .eq(Supplier::getTaxNo, taxNo)
+                            .ne(exist != null, Supplier::getId, exist == null ? null : exist.getId())) == 0,
+                    ResultCode.INVALID_PARAMS, "税号[{}]已存在", taxNo);
+        }
+
+        // 分类须存在且启用；显式置空 categoryId 时按「无分类」处理
+        boolean clearingCategory = req.getUpdateNullFields() != null
+                && req.getUpdateNullFields().contains("categoryId");
+        Long effectiveCategoryId = clearingCategory ? null : Optional.ofNullable(supplier.getCategoryId())
+                .orElseGet(() -> Optional.ofNullable(exist).map(Supplier::getCategoryId).orElse(null));
+        if (effectiveCategoryId != null) {
+            SupplierCategory category = categoryMapper.selectById(effectiveCategoryId);
+            Zssert.checkNonNull(category, ResultCode.INVALID_PARAMS, "供应商分类不存在");
+            Zssert.check(category.getStatus() == EnableEnum.ENABLE,
+                    ResultCode.INVALID_PARAMS, "供应商分类[{}]已禁用", category.getName());
+        }
+
+        // 本次请求是否涉及子表或显式置空：决定聚合乐观锁是否抢占
+        boolean childPayload = req.getContacts() != null || req.getBanks() != null
+                || req.getAttachments() != null || !CollectionUtils.isEmpty(req.getUpdateNullFields());
+
+        SupplierDTO before = exist;
+        boolean isChanged;
+        if (exist == null) {
+            if (StringUtils.isBlank(supplier.getCode())) {
+                supplier.setCode(seqnoClient.next(Supplier.SEQNO_SCENE));
+            }
+            Zssert.check(count(Wrappers.<Supplier>lambdaQuery().eq(Supplier::getCode, supplier.getCode())) == 0,
+                    ResultCode.INVALID_PARAMS, "供应商编码[{}]已存在", supplier.getCode());
+            if (supplier.getSupplierType() == null) {
+                supplier.setSupplierType(SupplierType.OTHER);
+            }
+            if (supplier.getStatus() == null) {
+                supplier.setStatus(EnableEnum.ENABLE);
+            }
+            supplier.setVersion(null);
+            supplier.setCreator(req.getOperator().getOperatorName());
+            supplier.setCreatorId(req.getOperator().getOperatorId());
+            supplier.setModifier(req.getOperator().getOperatorName());
+            supplier.setModifierId(req.getOperator().getOperatorId());
+            try {
+                save(supplier);
+            } catch (DuplicateKeyException e) {
+                throw ResultCode.INVALID_PARAMS.toException("供应商编码[{}]或税号已存在", supplier.getCode());
+            }
+            isChanged = true;
+        } else {
+            // 必须在回填 code / modifier 之前判定，否则任何请求都会被视为「有内容需要更新」
+            boolean nonNullContent = MybatisPlusHelper.nonNullContent(supplier, "id", "version");
+            // 聚合乐观锁：主表字段或任一子表变更都先抢占版本号，在写从表之前拦截并发
+            if (nonNullContent || childPayload) {
+                Zssert.checkNonNull(supplier.getVersion(), ResultCode.INVALID_PARAMS,
+                        "更新供应商必须携带 version（列表/详情返回的乐观锁版本号）");
+                boolean locked = update(Wrappers.<Supplier>lambdaUpdate()
+                        .eq(Supplier::getId, supplier.getId())
+                        .eq(Supplier::getVersion, supplier.getVersion())
+                        .set(Supplier::getVersion, supplier.getVersion() + 1));
+                Zssert.check(locked, ResultCode.INVALID_PARAMS, "供应商已被他人修改，请刷新后重试");
+            }
+            supplier.setVersion(null);
+            supplier.setCode(exist.getCode());
+            supplier.setModifier(req.getOperator().getOperatorName());
+            supplier.setModifierId(req.getOperator().getOperatorId());
+            isChanged = nonNullContent && updateById(supplier);
+            if (!CollectionUtils.isEmpty(req.getUpdateNullFields())) {
+                UpdateWrapper<Supplier> nullUpdater = Wrappers.<Supplier>update().eq("id", supplier.getId());
+                req.getUpdateNullFields().forEach(field -> {
+                    Zssert.check(SUPPLIER_NULLABLE_FIELDS.contains(field), ResultCode.INVALID_PARAMS,
+                            "字段[{}]不允许置空", field);
+                    nullUpdater.set(EntityColumnUtils.columnOf(Supplier.class, field), null);
+                });
+                isChanged = update(nullUpdater) || isChanged;
+            }
+        }
+
+        // 子表全量维护：传 null 不改动，传空列表清空；任一侧有增删改都算「实际变更」
+        List<SupplierContact> afterContacts = null;
+        if (req.getContacts() != null) {
+            boolean changed = saveContacts(supplier.getId(), req.getContacts(), req.getOperator(), before);
+            afterContacts = changed || before == null ? req.getContacts() : before.getContacts();
+            isChanged = changed || isChanged;
+        }
+        List<SupplierBank> afterBanks = null;
+        if (req.getBanks() != null) {
+            boolean changed = saveBanks(supplier.getId(), req.getBanks(), req.getOperator(), before);
+            afterBanks = changed || before == null ? req.getBanks() : before.getBanks();
+            isChanged = changed || isChanged;
+        }
+        List<Attachment> afterAttachments = null;
+        if (req.getAttachments() != null) {
+            boolean changed = saveAttachments(supplier.getId(), req.getAttachments(), req.getOperator(), before);
+            afterAttachments = changed || before == null ? req.getAttachments() : before.getAttachments();
+            isChanged = changed || isChanged;
+        }
+
+        // 回查只查主表；子表快照用各子域刚处理过的数据组装，不再为返回体额外装配
+        SupplierDTO upserted = list(ListReq.builder().id(supplier.getId()).build()).stream().findFirst()
+                .orElseThrow(ResultCode.INVALID_PARAMS::toException);
+        if (isChanged) {
+            upserted.setContacts(afterContacts);
+            upserted.setBanks(afterBanks);
+            upserted.setAttachments(afterAttachments);
+            saveLog(before, upserted, req.getOperator());
+        }
+        return UpsertDTO.builder().supplier(upserted).build();
+    }
+
+    /** 联系人全量覆盖：最多一条主联系人；feature 位 PRIMARY 落库，未标记时清除该位 */
+    private boolean saveContacts(Long supplierId, List<SupplierContact> contacts,
+                                 WebOperator operator, SupplierDTO before) {
+        List<SupplierContact> existing = contactMapper.selectList(Wrappers.<SupplierContact>lambdaQuery()
+                .eq(SupplierContact::getSupplierId, supplierId).last("limit 10000"));
+        if (before != null) {
+            before.setContacts(existing);
+        }
+        Map<Long, SupplierContact> existingById = existing.stream()
+                .collect(Collectors.toMap(SupplierContact::getId, Function.identity(), (a, b) -> a));
+        Set<Long> keepIds = contacts.stream().map(SupplierContact::getId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        List<Long> toDelete = existing.stream().map(SupplierContact::getId)
+                .filter(id -> !keepIds.contains(id)).toList();
+
+        Zssert.check(contacts.stream().filter(c -> Boolean.TRUE.equals(c.getIsPrimary())).count() <= 1,
+                ResultCode.INVALID_PARAMS, "一个供应商最多只能有一条主联系人");
+        for (SupplierContact contact : contacts) {
+            Zssert.checkStringNotEmpty(contact.getName(), ResultCode.INVALID_PARAMS, "联系人姓名不能为空");
+            contact.setFeature(BitMask.toggle(null, SupplierContact.Feature.PRIMARY,
+                    Boolean.TRUE.equals(contact.getIsPrimary())));
+            if (contact.getPriority() == null) {
+                contact.setPriority(0);
+            }
+        }
+
+        boolean changed = !toDelete.isEmpty();
+        if (changed) {
+            contactMapper.deleteBatchIds(toDelete);
+        }
+        List<SupplierContact> inserts = new ArrayList<>();
+        List<SupplierContact> updates = new ArrayList<>();
+        for (SupplierContact contact : contacts) {
+            if (contact.getId() == null) {
+                inserts.add(contact.toBuilder()
+                        .supplierId(supplierId)
+                        .creator(operator.getOperatorName())
+                        .creatorId(operator.getOperatorId())
+                        .modifier(operator.getOperatorName())
+                        .modifierId(operator.getOperatorId())
+                        .build());
+            } else {
+                Zssert.check(existingById.containsKey(contact.getId()),
+                        ResultCode.INVALID_PARAMS, "联系人不属于当前供应商");
+                updates.add(contact.toBuilder()
+                        .supplierId(supplierId)
+                        .modifier(operator.getOperatorName())
+                        .modifierId(operator.getOperatorId())
+                        .build());
+            }
+        }
+        if (!inserts.isEmpty() || !updates.isEmpty()) {
+            changed = true;
+            if (!inserts.isEmpty()) {
+                contactMapper.insert(inserts);
+            }
+            if (!updates.isEmpty()) {
+                contactMapper.updateById(updates);
+            }
+        }
+        return changed;
+    }
+
+    /** 银行账户全量覆盖：最多一条默认账户；feature 位 DEFAULT 落库 */
+    private boolean saveBanks(Long supplierId, List<SupplierBank> banks,
+                              WebOperator operator, SupplierDTO before) {
+        List<SupplierBank> existing = bankMapper.selectList(Wrappers.<SupplierBank>lambdaQuery()
+                .eq(SupplierBank::getSupplierId, supplierId).last("limit 10000"));
+        if (before != null) {
+            before.setBanks(existing);
+        }
+        Map<Long, SupplierBank> existingById = existing.stream()
+                .collect(Collectors.toMap(SupplierBank::getId, Function.identity(), (a, b) -> a));
+        Set<Long> keepIds = banks.stream().map(SupplierBank::getId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        List<Long> toDelete = existing.stream().map(SupplierBank::getId)
+                .filter(id -> !keepIds.contains(id)).toList();
+
+        Zssert.check(banks.stream().filter(b -> Boolean.TRUE.equals(b.getIsDefault())).count() <= 1,
+                ResultCode.INVALID_PARAMS, "一个供应商最多只能有一条默认账户");
+        for (SupplierBank bank : banks) {
+            Zssert.checkStringNotEmpty(bank.getAccountNo(), ResultCode.INVALID_PARAMS, "银行账号不能为空");
+            if (bank.getAccountType() == null) {
+                bank.setAccountType(SupplierBank.AccountType.PUBLIC);
+            }
+            bank.setFeature(BitMask.toggle(null, SupplierBank.Feature.DEFAULT,
+                    Boolean.TRUE.equals(bank.getIsDefault())));
+            if (bank.getPriority() == null) {
+                bank.setPriority(0);
+            }
+        }
+
+        boolean changed = !toDelete.isEmpty();
+        if (changed) {
+            bankMapper.deleteBatchIds(toDelete);
+        }
+        List<SupplierBank> inserts = new ArrayList<>();
+        List<SupplierBank> updates = new ArrayList<>();
+        for (SupplierBank bank : banks) {
+            if (bank.getId() == null) {
+                inserts.add(bank.toBuilder()
+                        .supplierId(supplierId)
+                        .creator(operator.getOperatorName())
+                        .creatorId(operator.getOperatorId())
+                        .modifier(operator.getOperatorName())
+                        .modifierId(operator.getOperatorId())
+                        .build());
+            } else {
+                Zssert.check(existingById.containsKey(bank.getId()),
+                        ResultCode.INVALID_PARAMS, "银行账户不属于当前供应商");
+                updates.add(bank.toBuilder()
+                        .supplierId(supplierId)
+                        .modifier(operator.getOperatorName())
+                        .modifierId(operator.getOperatorId())
+                        .build());
+            }
+        }
+        if (!inserts.isEmpty() || !updates.isEmpty()) {
+            changed = true;
+            if (!inserts.isEmpty()) {
+                bankMapper.insert(inserts);
+            }
+            if (!updates.isEmpty()) {
+                bankMapper.updateById(updates);
+            }
+        }
+        return changed;
+    }
+
+    /** 附件全量覆盖：复用 foundation 附件表，refType=SUPPLIER；fileType / priority 有默认值 */
+    private boolean saveAttachments(Long supplierId, List<Attachment> attachments,
+                                    WebOperator operator, SupplierDTO before) {
+        List<Attachment> existing = attachmentMapper.selectList(
+                Wrappers.<Attachment>lambdaQuery()
+                        .eq(Attachment::getRefType, RefType.SUPPLIER)
+                        .eq(Attachment::getRefId, supplierId).last("limit 10000"));
+        if (before != null) {
+            before.setAttachments(existing);
+        }
+        Map<Long, Attachment> existingById = existing.stream()
+                .collect(Collectors.toMap(Attachment::getId, Function.identity(), (a, b) -> a));
+        Set<Long> keepIds = attachments.stream().map(Attachment::getId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        List<Long> toDelete = existing.stream().map(Attachment::getId)
+                .filter(id -> !keepIds.contains(id)).toList();
+
+        List<Attachment> inserts = new ArrayList<>();
+        List<Attachment> updates = new ArrayList<>();
+        for (Attachment attachment : attachments) {
+            Zssert.checkStringNotEmpty(attachment.getName(), "附件名称不能为空");
+            Zssert.checkStringNotEmpty(attachment.getUrl(), "附件地址不能为空");
+            Zssert.check(attachment.getName().length() <= 255, ResultCode.INVALID_PARAMS, "附件名称不能超过 255 字符");
+            Zssert.check(attachment.getUrl().length() <= 512, ResultCode.INVALID_PARAMS, "附件地址不能超过 512 字符");
+            if (attachment.getFileType() == null) {
+                attachment.setFileType(FileTypeEnum.IMAGE);
+            }
+            if (attachment.getPriority() == null) {
+                attachment.setPriority(0);
+            }
+            if (attachment.getId() == null) {
+                inserts.add(attachment.toBuilder()
+                        .refType(RefType.SUPPLIER)
+                        .refId(supplierId)
+                        .creator(operator.getOperatorName())
+                        .creatorId(operator.getOperatorId())
+                        .modifier(operator.getOperatorName())
+                        .modifierId(operator.getOperatorId())
+                        .build());
+            } else {
+                Zssert.check(existingById.containsKey(attachment.getId()),
+                        ResultCode.INVALID_PARAMS, "附件不属于当前供应商");
+                updates.add(attachment.toBuilder()
+                        .refType(RefType.SUPPLIER)
+                        .refId(supplierId)
+                        .modifier(operator.getOperatorName())
+                        .modifierId(operator.getOperatorId())
+                        .build());
+            }
+        }
+        if (toDelete.isEmpty() && inserts.isEmpty() && updates.isEmpty()) {
+            return false;
+        }
+        if (!toDelete.isEmpty()) {
+            attachmentMapper.deleteBatchIds(toDelete);
+        }
+        if (!inserts.isEmpty()) {
+            attachmentMapper.insert(inserts);
+        }
+        if (!updates.isEmpty()) {
+            attachmentMapper.updateById(updates);
+        }
+        return true;
+    }
+
+    /** 变更历史：人类可读摘要 + 前后快照；快照中敏感字段按 MaskType 掩码后再序列化 */
+    private void saveLog(SupplierDTO before, SupplierDTO after, WebOperator operator) {
+        String summary;
+        if (before == null) {
+            summary = "创建供应商";
+        } else {
+            Map<?, ?> oldMap = JsonUtil.convert(before, Map.class);
+            Map<?, ?> newMap = JsonUtil.convert(after, Map.class);
+            String changed = newMap.keySet().stream()
+                    .map(String::valueOf)
+                    .filter(field -> !DIFF_IGNORED_FIELDS.contains(field))
+                    .filter(field -> !Objects.equals(oldMap.get(field), newMap.get(field)))
+                    .sorted()
+                    .collect(Collectors.joining("、"));
+            summary = changed.isEmpty() ? "更新供应商" : "更新字段：" + changed;
+        }
+        logMapper.insert(Log.builder()
+                .refType(RefType.SUPPLIER)
+                .refId(after.getId())
+                .action(before == null ? "CREATE" : "UPDATE")
+                .summary(summary)
+                .oldValue(toMaskedJson(before))
+                .newValue(toMaskedJson(after))
+                .creator(operator.getOperatorName())
+                .creatorId(operator.getOperatorId())
+                .build());
+    }
+
+    /** 深拷贝为 Map 树后递归掩码，避免污染返回给前端的 DTO */
+    private String toMaskedJson(SupplierDTO dto) {
+        if (dto == null) {
+            return null;
+        }
+        Object tree = JsonUtil.convert(dto, Object.class);
+        maskSensitive(tree);
+        return JsonUtil.toJsonString(tree);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void maskSensitive(Object node) {
+        if (node instanceof Map<?, ?> rawMap) {
+            Map<String, Object> map = (Map<String, Object>) rawMap;
+            for (Map.Entry<String, Object> entry : map.entrySet()) {
+                MaskType maskType = LOG_SENSITIVE_FIELDS.get(entry.getKey());
+                if (maskType != null && entry.getValue() instanceof String raw && !raw.isEmpty()) {
+                    map.put(entry.getKey(), maskType.mask(raw).getMasked());
+                } else {
+                    maskSensitive(entry.getValue());
+                }
+            }
+        } else if (node instanceof Iterable<?> iterable) {
+            iterable.forEach(this::maskSensitive);
+        }
+    }
+
+    @Override
+    public IPage<SupplierDTO> page(PageReq req) {
+        if (CollectionUtils.isEmpty(req.getSort())) {
+            req.setSort(List.of("id__DESC"));
+        }
+        QueryWrapper<Supplier> wrapper = req.toQueryWrapper();
+        IPage<SupplierDTO> res = page(PageConverter.toMybatis(req, Supplier.class), wrapper)
+                .convert(beanConverter::fromSupplier);
+        if (!res.getRecords().isEmpty()) {
+            assemble(res.getRecords(), req);
+        }
+        return res;
+    }
+
+    @Override
+    public List<SupplierDTO> list(ListReq req) {
+        QueryWrapper<Supplier> wrapper = req.toQueryWrapper()
+                .last("limit " + Optional.ofNullable(req.getLimitSize()).orElse(200));
+        if (!CollectionUtils.isEmpty(req.getOrderByAsc())) {
+            req.getOrderByAsc().forEach(wrapper.lambda()::orderByAsc);
+        }
+        List<SupplierDTO> list = list(wrapper).stream().map(beanConverter::fromSupplier).toList();
+        assemble(list, req);
+        return list;
+    }
+
+    /** 联系人 / 银行账户 / 附件 / 日志按 supplierId 批量装配，禁止循环内查库 */
+    private void assemble(List<SupplierDTO> records, ListReq req) {
+        if (CollectionUtils.isEmpty(records)) {
+            return;
+        }
+        Set<Long> supplierIds = records.stream().map(Supplier::getId).collect(Collectors.toSet());
+        if (Boolean.TRUE.equals(req.getNeedContacts())) {
+            Map<Long, List<SupplierContact>> contacts = contactMapper.selectList(
+                            Wrappers.<SupplierContact>lambdaQuery()
+                                    .in(SupplierContact::getSupplierId, supplierIds)
+                                    .last("limit 10000")
+                                    .orderByAsc(SupplierContact::getPriority)).stream()
+                    .collect(Collectors.groupingBy(SupplierContact::getSupplierId));
+            records.forEach(e -> e.setContacts(contacts.get(e.getId())));
+        }
+        if (Boolean.TRUE.equals(req.getNeedBanks())) {
+            Map<Long, List<SupplierBank>> banks = bankMapper.selectList(
+                            Wrappers.<SupplierBank>lambdaQuery()
+                                    .in(SupplierBank::getSupplierId, supplierIds)
+                                    .last("limit 10000")
+                                    .orderByAsc(SupplierBank::getPriority)).stream()
+                    .collect(Collectors.groupingBy(SupplierBank::getSupplierId));
+            records.forEach(e -> e.setBanks(banks.get(e.getId())));
+        }
+        if (Boolean.TRUE.equals(req.getNeedAttachments())) {
+            Map<Long, List<Attachment>> attachments = attachmentMapper.selectList(
+                            Wrappers.<Attachment>lambdaQuery()
+                                    .eq(Attachment::getRefType, RefType.SUPPLIER)
+                                    .in(Attachment::getRefId, supplierIds)
+                                    .last("limit 10000")
+                                    .orderByAsc(Attachment::getPriority)).stream()
+                    .collect(Collectors.groupingBy(Attachment::getRefId));
+            records.forEach(e -> e.setAttachments(attachments.get(e.getId())));
+        }
+        if (Boolean.TRUE.equals(req.getNeedLogs())) {
+            Map<Long, List<Log>> logs = logMapper.selectList(
+                            Wrappers.<Log>lambdaQuery()
+                                    .eq(Log::getRefType, RefType.SUPPLIER)
+                                    .in(Log::getRefId, supplierIds)
+                                    .last("limit 10000")
+                                    .orderByDesc(Log::getId)).stream()
+                    .collect(Collectors.groupingBy(Log::getRefId));
+            records.forEach(e -> e.setLogs(logs.get(e.getId())));
+        }
+    }
+}

@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
-import io.zz.mdm.material.MdmSceneCode;
 import io.zz.mdm.material.dao.MaterialMapper;
 import io.zz.mdm.material.dao.MaterialUnitConversionMapper;
 import io.zz.mdm.material.dao.UnitMapper;
@@ -76,7 +75,7 @@ public class UnitServiceImpl extends ServiceImpl<UnitMapper, Unit> implements Un
 
         if (exist == null) {
             if (StringUtils.isBlank(unit.getCode())) {
-                unit.setCode(seqnoClient.next(MdmSceneCode.UNIT));
+                unit.setCode(seqnoClient.next(Unit.SEQNO_SCENE));
             }
             Zssert.check(count(Wrappers.<Unit>lambdaQuery().eq(Unit::getCode, unit.getCode())) == 0,
                     ResultCode.INVALID_PARAMS, "单位编码[{}]已存在", unit.getCode());

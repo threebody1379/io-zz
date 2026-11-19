@@ -21,10 +21,13 @@ import lombok.experimental.SuperBuilder;
 @TableName(value = "md_unit", autoResultMap = true)
 public class Unit extends UpsertTenantEntity {
 
+    /** infra 发号器场景码：code 未传时使用 */
+    public static final String SEQNO_SCENE = "MD_UNIT";
+
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    /** 单位编码，租户内唯一，如 PCS/BOX/KG/M（未传时由 infra 发号器按场景 MD_UNIT 生成） */
+    /** 单位编码，租户内唯一，如 PCS/BOX/KG/M（未传时由 infra 发号器按场景 {@link #SEQNO_SCENE} 生成） */
     private String code;
 
     private String name;

@@ -19,6 +19,9 @@ import lombok.experimental.SuperBuilder;
 @TableName(value = "md_material_category", autoResultMap = true)
 public class MaterialCategory extends UpsertTenantEntity {
 
+    /** infra 发号器场景码：code 未传时使用 */
+    public static final String SEQNO_SCENE = "MD_MATERIAL_CATEGORY";
+
     @TableId(type = IdType.AUTO)
     private Long id;
 

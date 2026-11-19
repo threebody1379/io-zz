@@ -25,10 +25,13 @@ import lombok.experimental.SuperBuilder;
 @TableName(value = "md_supplier_category", autoResultMap = true)
 public class SupplierCategory extends UpsertTenantEntity {
 
+    /** infra 发号器场景码：code 未传时使用 */
+    public static final String SEQNO_SCENE = "MD_SUPPLIER_CATEGORY";
+
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    /** 分类编码：租户内唯一（未传时由 infra 发号器按场景 MD_SUPPLIER_CATEGORY 生成） */
+    /** 分类编码：租户内唯一（未传时由 infra 发号器按场景 {@link #SEQNO_SCENE} 生成） */
     private String code;
 
     /** 分类名称 */

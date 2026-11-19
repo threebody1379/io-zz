@@ -23,10 +23,13 @@ import java.math.BigDecimal;
 @TableName(value = "md_material", autoResultMap = true)
 public class Material extends UpsertTenantEntity {
 
+    /** infra 发号器场景码：code 未传时使用 {@link #SEQNO_SCENE} 取号 */
+    public static final String SEQNO_SCENE = "MD_MATERIAL";
+
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    /** 物料编码：租户内唯一，创建后不可变（未传时由 infra 发号器按场景 MD_MATERIAL 生成） */
+    /** 物料编码：租户内唯一，创建后不可变（未传时由 infra 发号器按场景 {@link #SEQNO_SCENE} 生成） */
     private String code;
 
     private String name;

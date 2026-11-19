@@ -123,7 +123,11 @@ values
     (1, '2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:package', 112, ';111;116;112;', 'admin', 1, '2026-11-18 00:00:00.000', '物料主档', NULL, 116, '/mdm/material', 'mdm:material', 1, 'C', 'ENABLE', 1),
     (1, '2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:folder-tree', 113, ';111;116;113;', 'admin', 1, '2026-11-18 00:00:00.000', '物料分类', NULL, 116, '/mdm/category', 'mdm:category', 2, 'C', 'ENABLE', 1),
     (1, '2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:list-checks', 114, ';111;116;114;', 'admin', 1, '2026-11-18 00:00:00.000', '扩展属性', NULL, 116, '/mdm/attr', 'mdm:attr', 3, 'C', 'ENABLE', 1),
-    (1, '2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:ruler', 115, ';111;116;115;', 'admin', 1, '2026-11-18 00:00:00.000', '计量单位', NULL, 116, '/mdm/unit', 'mdm:unit', 4, 'C', 'ENABLE', 1);
+    (1, '2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:ruler', 115, ';111;116;115;', 'admin', 1, '2026-11-18 00:00:00.000', '计量单位', NULL, 116, '/mdm/unit', 'mdm:unit', 4, 'C', 'ENABLE', 1),
+    -- 供应商主数据（ADR-0006）：分组 + 两个菜单，path 与前端 views/mdm/{supplier,supplier-category}/ 严格对应
+    (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:truck', 117, ';111', 'admin', 1, '2026-11-19 00:00:00.000', '供应商', NULL, 111, '/mdm/supplier-group', 'mdm:supplier-group', 2, 'M', 'ENABLE', 1),
+    (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:truck', 118, ';111;117', 'admin', 1, '2026-11-19 00:00:00.000', '供应商主档', NULL, 117, '/mdm/supplier', 'mdm:supplier', 1, 'C', 'ENABLE', 1),
+    (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:folder-tree', 119, ';111;117', 'admin', 1, '2026-11-19 00:00:00.000', '供应商分类', NULL, 117, '/mdm/supplier-category', 'mdm:supplier-category', 2, 'C', 'ENABLE', 1);
 
 -- 角色-资源授权
 -- BASIC（基础角色）：仅 Dashboard 工作台相关 3 个菜单
@@ -207,7 +211,11 @@ values
     ('2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 873, 113, 2, 1),
     ('2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 874, 114, 2, 1),
     ('2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 875, 115, 2, 1),
-    ('2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 876, 116, 2, 1);
+    ('2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 876, 116, 2, 1),
+    -- 供应商主数据（ADR-0006）授权给 ADMIN
+    ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 877, 117, 2, 1),
+    ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 878, 118, 2, 1),
+    ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 879, 119, 2, 1);
 
 -- 用户（admin 超级管理员，密码已加密；post_ids 为空置 NULL）
 insert into `uc_user`
