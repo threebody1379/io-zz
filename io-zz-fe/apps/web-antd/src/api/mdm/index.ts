@@ -1,9 +1,6 @@
-// 主数据业务域（与 /mdm/** 页面一一对应，对接 mdm-server /api/mdm）
-// 网关 /mdm/** 剥掉前缀后落到服务内路径：/material/**、/material-category/**、/material-attr/**、/unit/**、/region/**、/supplier/**、/supplier-category/**。
+// 主数据业务域中仅物料相关的接口（对接 mdm-server /api/mdm）
+// 通用分类 / 属性已迁至 api/foundation，仍可通过 #/api 根桶统一导入
 export * from './material';
 export * from './region';
-export * from './material-attr';
-export * from './material-category';
 export * from './unit';
 export * from './supplier';
-export * from './supplier-category';

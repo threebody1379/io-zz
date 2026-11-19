@@ -332,18 +332,18 @@ agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新
 
 主数据域对接 mdm-server。代理前缀 `/api/mdm` → `http://localhost:8098`（网关 `/mdm/**` 剥前缀后落到服务内路径）；鉴权复用 uc 登录令牌。约定与 system/uc 一致：POST + JSON body、upsert 幂等、审计字段由后端登录上下文注入、前端不传。
 
-- 前端封装位置：`apps/web-antd/src/api/mdm/`（material / material-category / material-attr / unit / region）；页面位置：`apps/web-antd/src/views/mdm/{material,category,attr,unit,region}/`（生产菜单由后端 `/mine/resource` 下发，region 菜单路径 `/mdm/region`、权限码 `mdm:region`）。
-- 物料主档（`/material/{web-options,page,list,detail,resolve-barcode,upsert}`，`views/mdm/material/`）：
+- 前端封装位置：`apps/web-antd/src/api/foundation/`（通用分类 / 属性）与 `apps/web-antd/src/api/mdm/`（material / unit / region / supplier）；页面位置与后端包一致：`apps/web-antd/src/views/mdm/foundation/{category,attr}/`、`views/mdm/material/{material,unit}/`、`views/mdm/supplier/supplier/`、`views/mdm/region/`。生产菜单由后端 `/mine/resource` 下发，C 菜单 `path` 严格等于页面目录，`component` 由 `{path}/index` 派生，已无兼容转发页。菜单结构为「主数据 > 通用 / 物料 / 供应商」：「通用」(M, `/mdm/foundation`) 下挂「分类」「属性」两个通用页，页内以 `type = MATERIAL / SUPPLIER` 切换域，供应商分类 / 物料分类共用同一页；物料组含物料主档、计量单位，供应商组含供应商主档。`api/foundation/{category,attr}.ts` 中的 Material*/Supplier* 名称是兼容层（物料/供应商主档表单仍用于加载分类树与属性列表），底层统一调用 `/category`、`/attr`。
+- 物料主档（`/material/{web-options,page,list,detail,resolve-barcode,upsert}`，`views/mdm/material/material/`）：
   - 列表/详情：`code/name/spec/source/hazardLevel/materialType/categoryId/baseUnitCode/status`；`keyword` 同时模糊匹配 code/name/spec，`barcode` 精确反查（子表先查 materialId），`categoryId` 为精确匹配（不含下级）。
   - 详情按开关装配子表：`needBarcodes / needPrimaryBarcode / needAttrValues / needUnitConversions / needAttachments / needLogs`（日志倒序，最多 10000 条）；列表页只传 `needPrimaryBarcode`。
   - upsert 语义：更新（含仅改子表）**必须回传 `version`**（聚合乐观锁）；`barcodes / attrValues / unitConversions / attachments` 为全量覆盖（不传不改、空数组清空）；可置空列仅 `length/width/height/volume/weight/categoryId/shelfLifeDays`，清空已有值时通过 `updateNullFields` 声明实体属性名。
   - 条码 `unitCode` 必须等于基础单位或已配置换算的辅助单位；主条码每个物料最多一条；基础单位已有换算行时，须先清空换算才能改基础单位（前端提交前已做同样校验）。
-  - 属性取值 `attrValue` 是业务原文：`MULTI_SELECT` 存 JSON 数组文本、`DATE` 存 `yyyy-MM-dd`、`NUMBER` 存数值文本；取值必须落在「当前分类适用范围内」（未绑定任何分类的属性全局可用，绑定后只在该分类及子树生效，路径上最近一级绑定覆盖必填），适用范围由分类树 `needAttrs=true` + 属性定义在前端同口径推导（见 `views/mdm/material/upsert.vue` 的 `attrScope`）。
+  - 属性取值 `attrValue` 是业务原文：`MULTI_SELECT` 存 JSON 数组文本、`DATE` 存 `yyyy-MM-dd`、`NUMBER` 存数值文本；分类不绑定属性，所有启用的属性定义全局可用，必填写在属性定义上，前端按属性定义推导录入行（见 `views/mdm/material/material/upsert.vue` 的 `attrScope`）。
   - 前端保护：分类树/属性定义加载失败时**不下发 `attrValues`**（避免误清空已有取值）；详情加载失败时禁止提交（避免把子表当空集合清空）。
-- 物料分类（`/material-category/{web-options,page,list,tree,detail,upsert}`，`views/mdm/category/`）：树形基础数据，`tree` 不传 `direction` 返回全量森林、传 `rootId + direction(ASCENDANT|DESCENDANTS)` 取祖先链/子树；`detail` 默认装配 `attrs`（分类-属性绑定）。`parentId` 创建后不可修改（编辑态禁用且不提交），编码创建后不可变；绑定关系随 upsert 全量覆盖，`isRequired` 为空表示继承属性定义、只有显式 false 才覆盖为非必填。
-- 扩展属性（`/material-attr/{web-options,page,list,detail,upsert}`，`views/mdm/attr/`）：`type` 为 `INPUT/SELECT/MULTI_SELECT/NUMBER/DATE`，`options`（`{value,label}`）仅选项型可用且必须非空；被分类绑定或已有物料取值时禁止禁用。
-- 计量单位（`/unit/{web-options,page,list,detail,upsert}`，`views/mdm/unit/`）：`dimension` 为 `COUNT/WEIGHT/LENGTH/VOLUME`，换算只在物料维度维护（辅助单位与基础单位量纲必须一致）；单位被物料设为基础单位或被换算行引用时禁止禁用、禁止改量纲。
-- 编码均由后端发号器生成（场景 `MD_MATERIAL / MD_MATERIAL_CATEGORY / MD_UNIT / MD_MATERIAL_ATTR`），前端新增时留空即可。
+- 分类（`/category/{web-options,page,list,tree,detail,upsert}`，`views/mdm/foundation/category/`，菜单「通用 > 分类」）：物料与供应商分类共用 `md_category` 与同一页面，表格上方页签切换 `type = MATERIAL / SUPPLIER`，CRUD 全部在 foundation 的 `CategoryService`，请求体必须传 `type`；类型创建后不可改。树形基础数据，`tree` 不传 `direction` 返回全量森林、传 `rootId + direction(ASCENDANT|DESCENDANTS)` 取祖先链/子树。分类只做分类管理：不绑定扩展属性、不装配 `attrs`；`parentId` 创建后不可修改（编辑态禁用且不提交），编码创建后不可变。
+- 属性（`/attr/{web-options,page,list,detail,upsert}`，`views/mdm/foundation/attr/`，菜单「通用 > 属性」）：仅物料属性（`type = MATERIAL`，创建后不可改），表格页签展示属性域；`valueType` 为 `INPUT/SELECT/MULTI_SELECT/NUMBER/DATE`，`options`（`{value,label}`）仅选项型可用且必须非空；属性全局可用不绑定分类，已有取值时禁止禁用。
+- 计量单位（`/unit/{web-options,page,list,detail,upsert}`，`views/mdm/material/unit/`）：`dimension` 为 `COUNT/WEIGHT/LENGTH/VOLUME`，换算只在物料维度维护（辅助单位与基础单位量纲必须一致）；单位被物料设为基础单位或被换算行引用时禁止禁用、禁止改量纲。
+- 编码均由后端发号器生成（场景 `MD_MATERIAL / MD_MATERIAL_CATEGORY / MD_UNIT / MD_MATERIAL_ATTR / MD_SUPPLIER / MD_SUPPLIER_CATEGORY`），前端新增时留空即可；分类按 type 共用 `md_category` 且发号场景各自保留，`md_attr` 仅物料属性。
 - 行政区划（`/region/{web-options,page,list,tree,detail,stat,upsert}`，`views/mdm/region/`；ADR-0005 从 infra 迁入）：`md_region` 按 `tenant_id` 隔离，租户可自行添加镇/街道；省/市/区县标准数据由租户初始化导入。标准区划沿用国家标准行政区划代码，租户自定义镇使用租户内唯一编码；`code` 创建后不可修改（编辑态禁用），`id` 为自增代理键且不再等于 `code`。`parentId` 指向同租户父节点，层级 `level` 为 0国家/1省/2市/3县/4乡镇（前端顶级按 1 起）。不发送变更事件，禁用父级不会自动级联禁用子级；业务侧继续冗余存 `region.code`。通用组件 `RegionPicker` 经 `#/api` 调用本域接口，ECS/ flow 表单里的省市区联动不受迁移影响。
 
 

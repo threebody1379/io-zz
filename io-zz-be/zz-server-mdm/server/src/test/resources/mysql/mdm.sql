@@ -1,22 +1,23 @@
 -- 主数据建表脚本（ADR-0002 + ADR-0003 + ADR-0004 + ADR-0005 + ADR-0006 基线，全新环境初始化用）
 -- 该服务尚未发布，脚本即当前全量基线，不含存量库迁移语句
--- 主档：md_material / md_material_category / md_unit / md_material_attr / md_region / md_supplier / md_supplier_category（tenant_id + status 启停）
+-- 主档：md_material / md_category / md_attr / md_unit / md_region / md_supplier（tenant_id + status 启停）
 -- 条码：md_material_barcode 独立成表并建 tenant_id —— 扫码反查是主数据的主要消费方式，需要索引与库级唯一
--- 通用子表：md_attachment（物料/供应商附件合一，ref_type + ref_id 隔离，可物理删除）
--- 子表：md_material_attr_value / md_material_unit_conversion / md_material_category_attr
+-- 通用子表：md_attachment / md_contact / md_bank（靠 ref_type + ref_id 隔离，可物理删除）
+--      ref_type 当前取值：附件 = MATERIAL|SUPPLIER，联系人 / 银行账户 = SUPPLIER
+-- 通用分类：md_category（物料 / 供应商分类合一，type = MATERIAL / SUPPLIER，树形按 type 隔离）
+-- 通用属性：md_attr（仅物料属性，type = MATERIAL，全局可用不绑定分类）
+-- 子表：md_material_attr_value / md_material_unit_conversion
 --      不建 tenant_id，靠父表 ID 隔离，可物理删除
--- 供应商从表：md_supplier_contact / md_supplier_bank
---      不建 tenant_id，靠 supplier_id 隔离，随主表 upsert 全量维护，可物理删除
+-- 联系人 / 银行账户从表随主表 upsert 全量维护，不建 tenant_id，靠 ref_type + ref_id 间接隔离
 -- 历史：md_log（append-only，无 tenant_id，靠 ref_type + ref_id 间接隔离）
 --      物料/供应商变更日志合一，summary 为人类可读摘要
 --
 -- 0/1 语义统一用基类 feature 位维护，不单独建列（对应实体内的 Feature 枚举）：
 --   md_material.feature            BATCH_MANAGED = 1<<0 / EXPIRY_MANAGED = 1<<1
 --   md_material_barcode.feature    PRIMARY       = 1<<0（主条码）
---   md_material_attr.feature       REQUIRED      = 1<<0
---   md_supplier_contact.feature    PRIMARY       = 1<<0（主联系人，每供应商最多一条，服务层保证）
---   md_supplier_bank.feature       DEFAULT       = 1<<0（默认账户，每供应商最多一条，服务层保证）
--- 例外：md_material_category_attr.is_required 是三态（NULL 继承 / 0 / 1），保留为列
+--   md_attr.feature                REQUIRED      = 1<<0
+--   md_contact.feature             PRIMARY       = 1<<0（主联系人，每主档最多一条，服务层保证）
+--   md_bank.feature                DEFAULT       = 1<<0（默认账户，每主档最多一条，服务层保证）
 --
 -- 编码：物料 / 分类 / 单位 / 属性 / 供应商 / 供应商分类编码在未传时由 infra 发号器生成（SeqnoClient），
 --      需先在 infra 库的 seqno_scene 配置以下场景（owner 建议 mdm-server）：
@@ -28,7 +29,7 @@
 --        MD_SUPPLIER_CATEGORY pattern=MDSC${seq:6}        reset_type=NONE
 --
 -- 敏感字段加密（@EncryptField，确定性密文，列宽按约 2 倍预留，只支持 = / IN 等值检索，不纳入 keyword）：
---   md_supplier.tax_no / md_supplier_contact.phone,email / md_supplier_bank.account_no
+--   md_supplier.tax_no / md_contact.phone,email / md_bank.account_no
 
 CREATE TABLE `md_material`
 (
@@ -44,7 +45,7 @@ CREATE TABLE `md_material`
     `volume`          decimal(20, 6) null comment '体积（cm³），独立维护',
     `weight`          decimal(20, 6) null comment '重量（kg），1 个基础计量单位的净重',
     `material_type`   varchar(16)   not null default 'FG' comment '物料类型：RAW 原料 / WIP 半成品 / FG 成品 / PACK 包材 / CONSUMABLE 耗材',
-    `category_id`     bigint unsigned null default null comment '所属分类ID（md_material_category.id）',
+    `category_id`     bigint unsigned null default null comment '所属分类ID（md_category.id，type = MATERIAL）',
     `base_unit_code`  varchar(64)   not null default '' comment '基础计量单位编码（md_unit.code）',
     `shelf_life_days` int           null default null comment '保质期（天），NULL 表示不管理',
     `status`          varchar(16)   not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
@@ -88,13 +89,14 @@ CREATE TABLE `md_material_barcode`
     KEY `idx_md_material_barcode_material` (`material_id`)
 ) COMMENT ='物料条码（一物多码，租户内跨物料唯一）';
 
-CREATE TABLE `md_material_category`
+CREATE TABLE `md_category`
 (
     `id`        bigint unsigned primary key auto_increment,
-    `code`      varchar(64)     not null default '' comment '分类编码（租户内唯一，缺省由发号器生成）',
+    `code`      varchar(64)     not null default '' comment '分类编码（租户内按 type 唯一，缺省由发号器生成）',
     `name`      varchar(128)    not null default '' comment '分类名称',
-    `parent_id` bigint unsigned null default null comment '上级分类ID，根节点为 NULL；创建后不可修改',
-    `id_path`   varchar(512)    not null default '' comment '祖先id链（分号包裹、含自身），如 ;1;5;',
+    `type`      varchar(16)     not null default 'MATERIAL' comment '分类类型：MATERIAL 物料 / SUPPLIER 供应商',
+    `parent_id` bigint unsigned null default null comment '上级分类ID（同租户同类型，根节点为 NULL；创建后不可修改）',
+    `id_path`   varchar(512)    not null default '' comment '祖先id链（分号包裹、含自身），如 ;1;5;；由服务层维护',
     `priority`  int             not null default 0 comment '显示顺序（升序）',
     `status`    varchar(16)     not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
 
@@ -107,11 +109,11 @@ CREATE TABLE `md_material_category`
     `modifier_id` bigint         null comment '更新者id',
     `modifier`    varchar(64)    null comment '更新者',
     `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
-    UNIQUE KEY `uk_md_material_category_tenant_code` (`tenant_id`, `code`),
-    KEY `idx_md_material_category_tenant_parent` (`tenant_id`, `parent_id`),
-    KEY `idx_md_material_category_tenant_path` (`tenant_id`, `id_path`),
-    KEY `idx_md_material_category_tenant_status` (`tenant_id`, `status`)
-) COMMENT ='物料分类（树形）';
+    UNIQUE KEY `uk_md_category_tenant_type_code` (`tenant_id`, `type`, `code`),
+    KEY `idx_md_category_tenant_type_parent` (`tenant_id`, `type`, `parent_id`),
+    KEY `idx_md_category_tenant_type_path` (`tenant_id`, `type`, `id_path`),
+    KEY `idx_md_category_tenant_type_status` (`tenant_id`, `type`, `status`)
+) COMMENT ='MDM 通用分类（物料/供应商合一，树形，按 type 隔离）';
 
 CREATE TABLE `md_unit`
 (
@@ -188,12 +190,13 @@ CREATE TABLE `md_attachment`
     KEY `idx_md_attachment_ref` (`ref_type`, `ref_id`)
 ) COMMENT ='MDM 通用附件（物料/供应商合一，靠 ref_type + ref_id 隔离，可物理删除）';
 
-CREATE TABLE `md_material_attr`
+CREATE TABLE `md_attr`
 (
     `id`          bigint unsigned primary key auto_increment,
     `code`        varchar(64)  not null default '' comment '属性编码（租户内唯一，缺省由发号器生成）',
     `name`        varchar(128) not null default '' comment '属性名称',
-    `type`        varchar(16)  not null default 'INPUT' comment '录入方式：INPUT / SELECT / MULTI_SELECT / NUMBER / DATE',
+    `type`        varchar(16)  not null default 'MATERIAL' comment '属性域：MATERIAL 物料属性',
+    `value_type`  varchar(24)  not null default 'INPUT' comment '录入方式：INPUT / SELECT / MULTI_SELECT / NUMBER / DATE',
     `options`     json         null comment 'SELECT/MULTI_SELECT 选项，JSON 数组，每项含 value/label',
     `priority`    int          not null default 0 comment '显示顺序（升序）',
     `status`      varchar(16)  not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
@@ -207,15 +210,15 @@ CREATE TABLE `md_material_attr`
     `modifier_id` bigint         null comment '更新者id',
     `modifier`    varchar(64)    null comment '更新者',
     `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
-    UNIQUE KEY `uk_md_material_attr_tenant_code` (`tenant_id`, `code`),
-    KEY `idx_md_material_attr_tenant_type` (`tenant_id`, `type`)
-) COMMENT ='物料扩展属性定义（适用范围由 md_material_category_attr 决定）';
+    UNIQUE KEY `uk_md_attr_tenant_type_code` (`tenant_id`, `type`, `code`),
+    KEY `idx_md_attr_tenant_type_value_type` (`tenant_id`, `type`, `value_type`)
+) COMMENT ='MDM 通用扩展属性（物料/供应商合一，按 type 隔离，全局可用不绑定分类）';
 
 CREATE TABLE `md_material_attr_value`
 (
     `id`          bigint unsigned primary key auto_increment,
     `material_id` bigint unsigned not null comment '物料ID',
-    `attr_id`     bigint unsigned not null comment '属性定义ID（md_material_attr.id）',
+    `attr_id`     bigint unsigned not null comment '属性定义ID（md_attr.id，type = MATERIAL）',
     `attr_code`   varchar(64)  not null default '' comment '属性编码（冗余，便于展示/过滤）',
     `attr_name`   varchar(128) not null default '' comment '属性名称（冗余）',
     `attr_value`  varchar(2048) not null default '' comment '属性值（业务原文）：SELECT 存选项 value；MULTI_SELECT 存 JSON 数组；NUMBER/DATE 存格式化文本',
@@ -250,26 +253,7 @@ CREATE TABLE `md_material_unit_conversion`
     UNIQUE KEY `uk_md_material_unit_conversion_material_unit` (`material_id`, `from_unit_code`)
 ) COMMENT ='物料单位换算（辅助单位 → 基础单位，单向）';
 
-CREATE TABLE `md_material_category_attr`
-(
-    `id`          bigint unsigned primary key auto_increment,
-    `category_id` bigint unsigned not null comment '分类ID（md_material_category.id）',
-    `attr_id`     bigint unsigned not null comment '属性定义ID（md_material_attr.id）',
-    -- 三态（NULL 继承 / 0 非必填 / 1 必填），无法用单个 feature 位表达，保留为列
-    `is_required` tinyint        null default null comment 'NULL 继承属性定义的必填设置；0 / 1 覆盖',
-    `priority`    int            not null default 0 comment '显示顺序（升序）',
-
-    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
-    `ext`         json           null comment '额外信息，使用 json 便于查询',
-    `creator_id`  bigint         not null comment '创建者id',
-    `creator`     varchar(64)    not null comment '创建者',
-    `create_time` datetime(3)    not null default current_timestamp(3),
-    `modifier_id` bigint         null comment '更新者id',
-    `modifier`    varchar(64)    null comment '更新者',
-    `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
-    UNIQUE KEY `uk_md_material_category_attr_cat_attr` (`category_id`, `attr_id`),
-    KEY `idx_md_material_category_attr_attr` (`attr_id`)
-) COMMENT ='分类-属性绑定（未绑定分类的属性全局可用；绑定后在该分类及子树生效）';
+-- 分类不再绑定属性：属性定义全局可用，原分类属性绑定表已移除
 
 CREATE TABLE `md_log`
 (
@@ -290,8 +274,8 @@ CREATE TABLE `md_log`
     KEY `idx_md_log_ref` (`ref_type`, `ref_id`, `id`)
 ) COMMENT ='MDM 通用变更日志（物料/供应商合一，append-only，靠 ref_type + ref_id 隔离）';
 
--- 供应商（ADR-0006）：六表聚合，不复用 ECS tms_supplier 物流承运商档案。
--- 主表与分类字典按 tenant_id 隔离、status 启停、不物理删除；三张从表与日志表不建 tenant_id，靠 supplier_id 间接隔离。
+-- 供应商（ADR-0006）：主表 + 分类字典 + 通用从表聚合，不复用 ECS tms_supplier 物流承运商档案。
+-- 主表与分类字典按 tenant_id 隔离、status 启停、不物理删除；联系人 / 银行账户 / 附件 / 日志不建 tenant_id，靠 ref_type + ref_id 间接隔离。
 -- 主表 code / tax_no 租户内唯一（tax_no 加密存储，空串由服务层规范化为 NULL 后再落库，唯一键只约束非空值）；
 -- version 为聚合乐观锁：主表及联系人 / 银行账户 / 附件变更都会推进，更新须回传列表/详情拿到的值。
 -- 联系人 / 银行账户 / 附件随主表 upsert 全量维护：null 不改、空列表清空；主联系人 / 默认账户由 feature 位表达，服务层保证唯一。
@@ -304,7 +288,7 @@ CREATE TABLE `md_supplier`
     `name`          varchar(255)  not null default '' comment '供应商全称',
     `short_name`    varchar(128)  not null default '' comment '供应商简称',
     `supplier_type` varchar(16)   not null default 'OTHER' comment '供应商类型：GOODS 物料 / SERVICE 服务 / LOGISTICS 物流 / OTHER 其他',
-    `category_id`   bigint unsigned null default null comment '供应商分类ID（md_supplier_category.id）',
+    `category_id`   bigint unsigned null default null comment '供应商分类ID（md_category.id，type = SUPPLIER）',
     `tax_no`        varchar(128)  null default null comment '统一社会信用代码/税号（加密存储，租户内非空唯一；密文预留长度）',
     `address`       varchar(512)  not null default '' comment '经营/联系地址（纯文本，不关联 md_region）',
     `remark`        varchar(512)  not null default '' comment '备注',
@@ -327,17 +311,18 @@ CREATE TABLE `md_supplier`
     KEY `idx_md_supplier_tenant_name` (`tenant_id`, `name`)
 ) COMMENT ='供应商主数据（租户内统一身份）';
 
-CREATE TABLE `md_supplier_contact`
+CREATE TABLE `md_contact`
 (
     `id`          bigint unsigned primary key auto_increment,
-    `supplier_id` bigint unsigned not null comment '供应商ID（md_supplier.id）',
+    `ref_type`    varchar(16)   not null comment '归属对象类型：当前仅 SUPPLIER 供应商',
+    `ref_id`      bigint unsigned not null comment '归属对象ID（当前为 supplier_id）',
     `name`        varchar(64)   not null default '' comment '联系人姓名',
     `department`  varchar(64)   not null default '' comment '所属部门',
     `phone`       varchar(128)  not null default '' comment '联系电话（加密存储，密文预留长度）',
     `email`       varchar(256)  not null default '' comment '联系邮箱（加密存储，密文预留长度）',
     `priority`    int           not null default 0 comment '显示顺序（升序）',
 
-    `feature`     bigint unsigned not null default 0 comment '特性标识：PRIMARY = 1<<0（主联系人，每供应商最多一条，服务层保证）',
+    `feature`     bigint unsigned not null default 0 comment '特性标识：PRIMARY = 1<<0（主联系人，每主档最多一条，服务层保证）',
     `ext`         json           null comment '额外信息，使用 json 便于查询',
     `creator_id`  bigint         not null comment '创建者id',
     `creator`     varchar(64)    not null comment '创建者',
@@ -345,13 +330,14 @@ CREATE TABLE `md_supplier_contact`
     `modifier_id` bigint         null comment '更新者id',
     `modifier`    varchar(64)    null comment '更新者',
     `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
-    KEY `idx_md_supplier_contact_supplier` (`supplier_id`)
-) COMMENT ='供应商联系人（从属供应商，随主表全量维护）';
+    KEY `idx_md_contact_ref` (`ref_type`, `ref_id`)
+) COMMENT ='MDM 通用联系人（当前仅供应商使用，靠 ref_type + ref_id 隔离，随主表全量维护）';
 
-CREATE TABLE `md_supplier_bank`
+CREATE TABLE `md_bank`
 (
     `id`           bigint unsigned primary key auto_increment,
-    `supplier_id`  bigint unsigned not null comment '供应商ID（md_supplier.id）',
+    `ref_type`     varchar(16)   not null comment '归属对象类型：当前仅 SUPPLIER 供应商',
+    `ref_id`       bigint unsigned not null comment '归属对象ID（当前为 supplier_id）',
     `bank_name`    varchar(128)  not null default '' comment '开户银行',
     `bank_branch`  varchar(128)  not null default '' comment '开户支行',
     `account_name` varchar(128)  not null default '' comment '账户名称',
@@ -359,39 +345,16 @@ CREATE TABLE `md_supplier_bank`
     `account_type` varchar(16)   not null default 'PUBLIC' comment '账户类型：PUBLIC 对公 / PRIVATE 私人',
     `priority`     int           not null default 0 comment '显示顺序（升序）',
 
-    `feature`     bigint unsigned not null default 0 comment '特性标识：DEFAULT = 1<<0（默认账户，每供应商最多一条，服务层保证）',
-    `ext`         json           null comment '额外信息，使用 json 便于查询',
-    `creator_id`  bigint         not null comment '创建者id',
-    `creator`     varchar(64)    not null comment '创建者',
-    `create_time` datetime(3)    not null default current_timestamp(3),
-    `modifier_id` bigint         null comment '更新者id',
-    `modifier`    varchar(64)    null comment '更新者',
-    `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
-    KEY `idx_md_supplier_bank_supplier` (`supplier_id`)
-) COMMENT ='供应商银行账户（从属供应商，随主表全量维护）';
+    `feature`      bigint unsigned not null default 0 comment '特性标识：DEFAULT = 1<<0（默认账户，每主档最多一条，服务层保证）',
+    `ext`          json           null comment '额外信息，使用 json 便于查询',
+    `creator_id`   bigint         not null comment '创建者id',
+    `creator`      varchar(64)    not null comment '创建者',
+    `create_time`  datetime(3)    not null default current_timestamp(3),
+    `modifier_id`  bigint         null comment '更新者id',
+    `modifier`     varchar(64)    null comment '更新者',
+    `modify_time`  datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
+    KEY `idx_md_bank_ref` (`ref_type`, `ref_id`)
+) COMMENT ='MDM 通用银行账户（当前仅供应商使用，靠 ref_type + ref_id 隔离，随主表全量维护）';
 
-CREATE TABLE `md_supplier_category`
-(
-    `id`        bigint unsigned primary key auto_increment,
-    `code`      varchar(64)     not null default '' comment '分类编码（租户内唯一，缺省由发号器生成）',
-    `name`      varchar(128)    not null default '' comment '分类名称',
-    `parent_id` bigint unsigned null default null comment '上级分类ID（同一租户内，根节点为 NULL；创建后不可修改）',
-    `id_path`   varchar(512)    not null default '' comment '祖先id链（分号包裹、含自身），如 ;1;5;；由服务层维护',
-    `priority`  int             not null default 0 comment '显示顺序（升序）',
-    `status`    varchar(16)     not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
-
-    `tenant_id`   bigint          not null default 0 comment '租户',
-    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
-    `ext`         json           null comment '额外信息，使用 json 便于查询',
-    `creator_id`  bigint         not null comment '创建者id',
-    `creator`     varchar(64)    not null comment '创建者',
-    `create_time` datetime(3)    not null default current_timestamp(3),
-    `modifier_id` bigint         null comment '更新者id',
-    `modifier`    varchar(64)    not null comment '更新者',
-    `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
-    UNIQUE KEY `uk_md_supplier_category_tenant_code` (`tenant_id`, `code`),
-    KEY `idx_md_supplier_category_tenant_parent` (`tenant_id`, `parent_id`),
-    KEY `idx_md_supplier_category_tenant_path` (`tenant_id`, `id_path`),
-    KEY `idx_md_supplier_category_tenant_status` (`tenant_id`, `status`)
-) COMMENT ='供应商分类字典（树形，按租户隔离）';
+-- 供应商分类字典已并入 md_category（type = SUPPLIER），DDL 不再在此重复
 

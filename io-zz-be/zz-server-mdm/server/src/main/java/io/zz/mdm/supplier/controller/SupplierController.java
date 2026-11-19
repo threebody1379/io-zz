@@ -3,11 +3,11 @@ package io.zz.mdm.supplier.controller;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import io.zz.mdm.foundation.entity.Attachment;
 import io.zz.mdm.foundation.entity.Attachment.FileTypeEnum;
+import io.zz.mdm.foundation.entity.Bank;
+import io.zz.mdm.foundation.entity.Bank.AccountType;
+import io.zz.mdm.foundation.entity.Contact;
 import io.zz.mdm.supplier.domain.Supplier;
 import io.zz.mdm.supplier.domain.Supplier.SupplierType;
-import io.zz.mdm.supplier.domain.SupplierBank;
-import io.zz.mdm.supplier.domain.SupplierBank.AccountType;
-import io.zz.mdm.supplier.domain.SupplierContact;
 import io.zz.mdm.supplier.service.SupplierService;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
@@ -100,9 +100,9 @@ public class SupplierController {
         /** 乐观锁版本号：更新必须回传列表/详情拿到的值 */
         Integer version;
         /** 联系人：null 不修改，空列表清空 */
-        List<SupplierContact> contacts;
+        List<Contact> contacts;
         /** 银行账户：null 不修改，空列表清空 */
-        List<SupplierBank> banks;
+        List<Bank> banks;
         /** 附件：null 不修改，空列表清空 */
         List<Attachment> attachments;
         /** 需要显式置空的实体属性名，如 ["categoryId", "taxNo"] */

@@ -4,11 +4,11 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import io.zz.mdm.foundation.entity.Attachment;
+import io.zz.mdm.foundation.entity.Bank;
+import io.zz.mdm.foundation.entity.Contact;
 import io.zz.mdm.foundation.entity.Log;
 import io.zz.mdm.supplier.domain.Supplier;
 import io.zz.mdm.supplier.domain.Supplier.SupplierType;
-import io.zz.mdm.supplier.domain.SupplierBank;
-import io.zz.mdm.supplier.domain.SupplierContact;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.req.IPageReq;
@@ -115,9 +115,9 @@ public interface SupplierService {
     class UpsertReq {
         Supplier supplier;
         /** 联系人：null 表示不修改，空列表表示清空，传入列表表示全量覆盖 */
-        List<SupplierContact> contacts;
+        List<Contact> contacts;
         /** 银行账户：null 表示不修改，空列表表示清空，传入列表表示全量覆盖 */
-        List<SupplierBank> banks;
+        List<Bank> banks;
         /** 附件：null 表示不修改，空列表表示清空，传入列表表示全量覆盖 */
         List<Attachment> attachments;
         /** 需要显式置空的实体属性名（如 categoryId / taxNo） */
@@ -140,8 +140,8 @@ public interface SupplierService {
     @NoArgsConstructor
     @EqualsAndHashCode(callSuper = true)
     class SupplierDTO extends Supplier {
-        private List<SupplierContact> contacts;
-        private List<SupplierBank> banks;
+        private List<Contact> contacts;
+        private List<Bank> banks;
         private List<Attachment> attachments;
         /** 变更日志：needLogs 为 true 时装配（倒序） */
         private List<Log> logs;

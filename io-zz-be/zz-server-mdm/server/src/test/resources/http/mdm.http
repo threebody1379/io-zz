@@ -169,39 +169,38 @@ Authorization: Raw {}
 }
 
 ### 分类树（rootId + direction 取祖先/子孙）
-POST {{host}}/material-category/tree
+POST {{host}}/category/tree
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
 
 {
+  "type": "MATERIAL",
   "rootId": 1,
   "direction": "DESCENDANTS"
 }
 
-### 新增分类（上级创建后不可修改；isRequired 传 null 表示继承属性定义）
-POST {{host}}/material-category/upsert
+### 新增分类（上级创建后不可修改；分类不绑定属性）
+POST {{host}}/category/upsert
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
 
 {
+  "type": "MATERIAL",
   "name": "原材料",
-  "priority": 10,
-  "attrs": [
-    { "attrId": 1, "priority": 10 }
-  ]
+  "priority": 10
 }
 
-### 分类详情（needAttrs=true 时装配绑定的属性，不再有独立绑定查询接口）
-POST {{host}}/material-category/detail
+### 分类详情
+POST {{host}}/category/detail
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
 
 {
-  "id": 1,
-  "needAttrs": true
+  "type": "MATERIAL",
+  "id": 1
 }
 
 ### 计量单位下拉选项（dimensions / statuses）
@@ -227,8 +226,8 @@ Authorization: Raw {}
   "decimalPlaces": 3
 }
 
-### 扩展属性下拉选项（types / statuses）
-POST {{host}}/material-attr/web-options
+### 扩展属性下拉选项（types / valueTypes / statuses）
+POST {{host}}/attr/web-options
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
@@ -236,15 +235,16 @@ Authorization: Raw {}
 {
 }
 
-### 新增扩展属性（SELECT / MULTI_SELECT 必须配 options）
-POST {{host}}/material-attr/upsert
+### 新增扩展属性（type 指定域；valueType=SELECT / MULTI_SELECT 必须配 options）
+POST {{host}}/attr/upsert
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
 
 {
+  "type": "MATERIAL",
   "name": "包装形式",
-  "type": "SELECT",
+  "valueType": "SELECT",
   "isRequired": true,
   "priority": 10,
   "options": [
@@ -378,7 +378,7 @@ Authorization: Raw {}
 }
 
 ### 供应商分类下拉选项（statuses）
-POST {{host}}/supplier-category/web-options
+POST {{host}}/category/web-options
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
@@ -387,36 +387,39 @@ Authorization: Raw {}
 }
 
 ### 供应商分类树（rootId + direction=DESCENDANTS/ASCENDANT；不传 direction 则按 rootId 建树）
-POST {{host}}/supplier-category/tree
+POST {{host}}/category/tree
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
 
 {
+  "type": "SUPPLIER",
   "direction": "DESCENDANTS",
   "rootId": 1
 }
 
 ### 新建根分类 / 子分类（parentId 创建后不可修改；被启用供应商引用的分类禁止禁用）
-POST {{host}}/supplier-category/upsert
+POST {{host}}/category/upsert
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
 
 {
-  "name": "原材料",
+  "type": "SUPPLIER",
+  "name": "原材料供应商",
   "parentId": null,
   "priority": 10,
   "status": "ENABLE"
 }
 
 ### 更新分类（分类无可置空业务列，updateNullFields 传值会报错）
-POST {{host}}/supplier-category/upsert
+POST {{host}}/category/upsert
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
 
 {
+  "type": "SUPPLIER",
   "id": 1,
   "name": "原材料供应商",
   "priority": 20

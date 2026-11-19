@@ -117,17 +117,17 @@ values
     (1, '2026-11-17 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:folder-tree', 107, ';105;107;', 'admin', 1, '2026-11-17 00:00:00.000', '工单分类', NULL, 105, '/ticket/category', 'ticket:category', 2, 'C', 'ENABLE', 1),
     (1, '2026-11-17 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:list-tree', 108, ';105;108;', 'admin', 1, '2026-11-17 00:00:00.000', '工单类型', NULL, 105, '/ticket/type', 'ticket:type', 3, 'C', 'ENABLE', 1),
     (1, '2026-11-17 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:timer', 109, ';105;109;', 'admin', 1, '2026-11-17 00:00:00.000', 'SLA配置', NULL, 105, '/ticket/sla-config', 'ticket:sla-config', 4, 'C', 'ENABLE', 1),
-    -- 主数据（id 与现网一致；ADR-0005：region 从 /system/infra/region 迁入 /mdm/region，挂在主数据目录下）
+    -- 主数据（id 与现网一致；ADR-0005：region 从 /system/infra/region 迁入 /mdm/region；C 菜单 path 与后端包目录对齐：foundation / material / supplier / region；foundation 下「通用」目录收纳通用分类 / 属性，分类与属性页内按 type 切换物料 / 供应商域）
     (1, '2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:database', 111, ';111;', 'admin', 1, '2026-11-18 00:00:00.000', '主数据', NULL, NULL, '/mdm', 'mdm', 8, 'M', 'ENABLE', 1),
+    (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:boxes', 120, ';111;120;', 'admin', 1, '2026-11-19 00:00:00.000', '通用', NULL, 111, '/mdm/foundation', 'mdm:foundation', 0, 'M', 'ENABLE', 1),
+    (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:folder-tree', 113, ';111;120;113;', 'admin', 1, '2026-11-19 00:00:00.000', '分类', NULL, 120, '/mdm/foundation/category', 'mdm:foundation:category', 1, 'C', 'ENABLE', 1),
+    (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:list-checks', 114, ';111;120;114;', 'admin', 1, '2026-11-19 00:00:00.000', '属性', NULL, 120, '/mdm/foundation/attr', 'mdm:foundation:attr', 2, 'C', 'ENABLE', 1),
     (1, '2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:package', 116, ';111;116;', 'admin', 1, '2026-11-18 00:00:00.000', '物料', NULL, 111, '/mdm/material-group', 'mdm:material-group', 1, 'M', 'ENABLE', 1),
-    (1, '2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:package', 112, ';111;116;112;', 'admin', 1, '2026-11-18 00:00:00.000', '物料主档', NULL, 116, '/mdm/material', 'mdm:material', 1, 'C', 'ENABLE', 1),
-    (1, '2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:folder-tree', 113, ';111;116;113;', 'admin', 1, '2026-11-18 00:00:00.000', '物料分类', NULL, 116, '/mdm/category', 'mdm:category', 2, 'C', 'ENABLE', 1),
-    (1, '2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:list-checks', 114, ';111;116;114;', 'admin', 1, '2026-11-18 00:00:00.000', '扩展属性', NULL, 116, '/mdm/attr', 'mdm:attr', 3, 'C', 'ENABLE', 1),
-    (1, '2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:ruler', 115, ';111;116;115;', 'admin', 1, '2026-11-18 00:00:00.000', '计量单位', NULL, 116, '/mdm/unit', 'mdm:unit', 4, 'C', 'ENABLE', 1),
-    -- 供应商主数据（ADR-0006）：分组 + 两个菜单，path 与前端 views/mdm/{supplier,supplier-category}/ 严格对应
-    (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:truck', 117, ';111', 'admin', 1, '2026-11-19 00:00:00.000', '供应商', NULL, 111, '/mdm/supplier-group', 'mdm:supplier-group', 2, 'M', 'ENABLE', 1),
-    (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:truck', 118, ';111;117', 'admin', 1, '2026-11-19 00:00:00.000', '供应商主档', NULL, 117, '/mdm/supplier', 'mdm:supplier', 1, 'C', 'ENABLE', 1),
-    (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:folder-tree', 119, ';111;117', 'admin', 1, '2026-11-19 00:00:00.000', '供应商分类', NULL, 117, '/mdm/supplier-category', 'mdm:supplier-category', 2, 'C', 'ENABLE', 1);
+    (1, '2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:package', 112, ';111;116;112;', 'admin', 1, '2026-11-18 00:00:00.000', '物料主档', NULL, 116, '/mdm/material/material', 'mdm:material:material', 1, 'C', 'ENABLE', 1),
+    (1, '2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:ruler', 115, ';111;116;115;', 'admin', 1, '2026-11-18 00:00:00.000', '计量单位', NULL, 116, '/mdm/material/unit', 'mdm:material:unit', 4, 'C', 'ENABLE', 1),
+    -- 供应商主数据（ADR-0006）：分组 + 供应商主档；分类改由「通用 > 分类」页按 type = SUPPLIER 维护
+    (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:truck', 117, ';111;117;', 'admin', 1, '2026-11-19 00:00:00.000', '供应商', NULL, 111, '/mdm/supplier-group', 'mdm:supplier-group', 2, 'M', 'ENABLE', 1),
+    (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:truck', 118, ';111;117;118;', 'admin', 1, '2026-11-19 00:00:00.000', '供应商主档', NULL, 117, '/mdm/supplier/supplier', 'mdm:supplier:supplier', 1, 'C', 'ENABLE', 1);
 
 -- 角色-资源授权
 -- BASIC（基础角色）：仅 Dashboard 工作台相关 3 个菜单
@@ -212,10 +212,10 @@ values
     ('2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 874, 114, 2, 1),
     ('2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 875, 115, 2, 1),
     ('2026-11-18 00:00:00.000', 'admin', 1, NULL, 0, 876, 116, 2, 1),
-    -- 供应商主数据（ADR-0006）授权给 ADMIN
+    -- 通用分类 / 属性 与供应商主数据授权给 ADMIN
+    ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 880, 120, 2, 1),
     ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 877, 117, 2, 1),
-    ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 878, 118, 2, 1),
-    ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 879, 119, 2, 1);
+    ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 878, 118, 2, 1);
 
 -- 用户（admin 超级管理员，密码已加密；post_ids 为空置 NULL）
 insert into `uc_user`

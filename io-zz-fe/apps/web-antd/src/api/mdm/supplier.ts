@@ -29,7 +29,7 @@ const OPTIONS_PATH = '/mdm/supplier/web-options';
 /** 供应商类型（对应后端 Supplier.SupplierType） */
 export type SupplierType = 'GOODS' | 'LOGISTICS' | 'OTHER' | 'SERVICE';
 
-/** 账户类型（对应后端 SupplierBank.AccountType） */
+/** 账户类型（对应后端 foundation Bank.AccountType） */
 export type SupplierAccountType = 'PRIVATE' | 'PUBLIC';
 
 /** 附件文件类型（对应后端 foundation Attachment.FileTypeEnum，与物料共用） */
@@ -127,7 +127,7 @@ export interface SupplierDTO extends BaseDTO {
   shortName?: string;
   /** 供应商类型 */
   supplierType?: SupplierType;
-  /** 供应商分类 ID（md_supplier_category.id） */
+  /** 供应商分类 ID（md_category.id，type = SUPPLIER） */
   categoryId?: number;
   /** 统一社会信用代码/税号（加密，脱敏展示） */
   taxNo?: string;

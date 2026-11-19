@@ -1,7 +1,6 @@
 package io.zz.mdm.supplier.service;
 
 import io.zz.mdm.supplier.domain.Supplier;
-import io.zz.mdm.supplier.domain.SupplierCategory;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Builder;
 import org.mapstruct.Mapper;
@@ -16,9 +15,4 @@ public interface BeanConverter {
     @BeanMapping(builder = @Builder(disableBuilder = true))
     SupplierService.SupplierDTO fromSupplier(Supplier supplier);
 
-    @BeanMapping(builder = @Builder(disableBuilder = true))
-    SupplierCategoryService.SupplierCategoryDTO fromCategory(SupplierCategory category);
-
-    @BeanMapping(builder = @Builder(disableBuilder = true))
-    SupplierCategoryService.SupplierCategoryTreeNodeDTO categoryToTreeNode(SupplierCategory category);
 }

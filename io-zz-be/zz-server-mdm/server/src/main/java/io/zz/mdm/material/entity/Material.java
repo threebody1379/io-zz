@@ -59,7 +59,7 @@ public class Material extends UpsertTenantEntity {
 
     private MaterialType materialType;
 
-    /** 所属分类 md_material_category.id */
+    /** 所属分类 md_category.id（type = MATERIAL） */
     private Long categoryId;
 
     /** 基础计量单位 md_unit.code */

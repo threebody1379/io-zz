@@ -43,7 +43,7 @@
 
 子表不建 `tenant_id` 时 `TenantHandler` 会跳过隔离，因此**以子表为入口**的查询必须先经父表确认归属，否则可凭他人 `materialId / categoryId` 跨租户读取：
 
-- 条码 / 属性值 / 换算行 / 附件 / 变更日志 / 分类-属性绑定**都不提供独立查询接口**，统一由 `needBarcodes / needAttrValues / needUnitConversions / needAttachments / needLogs / needAttrs` 随物料或分类装配，入口天然带租户隔离（`detail` 默认装配，日志按需）。
+- 条码 / 属性值 / 换算行 / 附件 / 变更日志**都不提供独立查询接口**，统一由 `needBarcodes / needAttrValues / needUnitConversions / needAttachments / needLogs` 随物料装配，入口天然带租户隔离（`detail` 默认装配，日志按需）。分类只做分类管理，不装配属性绑定。
 
 该规则已同步写入 `docs/vibe/rules/be/zz-persistence.mdc`（「无 `tenant_id` 子表的越权防护」）。
 

@@ -46,7 +46,7 @@ ADR-0002 处于「提议」状态时，`zz-server-mdm` 首版实现与设计产�
 | `MD_MATERIAL` | 物料 | `MD${date}${seq:6}` |
 | `MD_MATERIAL_CATEGORY` | 分类 | `MDC${seq:6}` |
 | `MD_UNIT` | 计量单位 | `MDU${seq:6}` |
-| `MD_MATERIAL_ATTR` | 扩展属性 | `MDA${seq:6}` |
+| `MD_MATERIAL_ATTR` | 物料扩展属性 | `MDA${seq:6}` |
 
 场景需在 infra 侧配置 `pattern` / `owner`（建议 `mdm-server`），未配置时创建接口按 `NETWORK_FAILURE` 失败——这是显式失败而不是降级。请求体仍允许传 `code`（历史数据导入/外部编码接入），创建后不可变，唯一性由 `uk(tenant_id, code)` 保证。
 
@@ -54,8 +54,8 @@ ADR-0002 处于「提议」状态时，`zz-server-mdm` 首版实现与设计产�
 
 - **分类 / 单位引用**：物料只能引用 `ENABLE` 的分类与基础单位；分类的上级必须存在且启用。
 - **单位禁用 / 改量纲**：被物料设为 `base_unit_code`、或被换算行引用（经主表做租户过滤）时，禁止禁用与改 `dimension`。
-- **属性禁用**：已绑定分类或已有物料取值时禁止禁用。
-- **属性适用范围**：未被任何分类绑定 = 全局可用；绑定后只在该分类及其子树生效。路径上**最近一级**绑定的 `is_required` 覆盖属性定义，`null` 表示继承。
+- **属性禁用**：已有物料取值时禁止禁用。
+- **属性适用范围**：分类不绑定属性，所有启用的属性定义全局可用；必填口径取属性定义上的 `is_required`。
 - **属性取值**：`SELECT` 必须命中候选项，`MULTI_SELECT` 必须是候选项 JSON 数组，`NUMBER` / `DATE` 可解析，长度不超过 `attr_value` 列宽（512）。
 - **效期一致性**：`expiry_managed = 1` 时 `shelf_life_days` 必填，且不允许负数。
 

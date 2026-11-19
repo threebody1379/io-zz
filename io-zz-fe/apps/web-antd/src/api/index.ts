@@ -21,6 +21,9 @@ export * from './report';
 // 工单系统模块（与 /ticket/** 页面一一对应，对接 ticket-server /api/ticket）
 export * from './ticket';
 
+// foundation 基础主档（跨业务通用：分类 / 扩展属性，对接 mdm-server /api/mdm）
+export * from './foundation';
+
 // 主数据业务域模块（与 /mdm/** 页面一一对应，对接 mdm-server /api/mdm）
 export * from './mdm';
 

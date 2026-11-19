@@ -1,8 +1,6 @@
 package io.zz.mdm.material.service;
 
 import io.zz.mdm.material.entity.Material;
-import io.zz.mdm.material.entity.MaterialAttr;
-import io.zz.mdm.material.entity.MaterialCategory;
 import io.zz.mdm.material.entity.Unit;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Builder;
@@ -19,16 +17,8 @@ public interface BeanConverter {
     MaterialService.MaterialDTO fromMaterial(Material material);
 
     @BeanMapping(builder = @Builder(disableBuilder = true))
-    MaterialCategoryService.MaterialCategoryDTO fromCategory(MaterialCategory category);
-
-    @BeanMapping(builder = @Builder(disableBuilder = true))
-    MaterialCategoryService.MaterialCategoryTreeNodeDTO categoryToTreeNode(MaterialCategory category);
-
-    @BeanMapping(builder = @Builder(disableBuilder = true))
     UnitService.UnitDTO fromUnit(Unit unit);
 
-    @BeanMapping(builder = @Builder(disableBuilder = true))
-    MaterialAttrService.MaterialAttrDTO fromAttr(MaterialAttr attr);
 
 
 }

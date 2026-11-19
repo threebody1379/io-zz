@@ -6,20 +6,21 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import io.zz.mdm.foundation.dao.AttachmentMapper;
+import io.zz.mdm.foundation.dao.BankMapper;
+import io.zz.mdm.foundation.dao.CategoryMapper;
+import io.zz.mdm.foundation.dao.ContactMapper;
 import io.zz.mdm.foundation.dao.LogMapper;
 import io.zz.mdm.foundation.entity.Attachment;
 import io.zz.mdm.foundation.entity.Attachment.FileTypeEnum;
+import io.zz.mdm.foundation.entity.Bank;
+import io.zz.mdm.foundation.entity.Category;
+import io.zz.mdm.foundation.entity.Category.CategoryType;
+import io.zz.mdm.foundation.entity.Contact;
 import io.zz.mdm.foundation.entity.Log;
 import io.zz.mdm.foundation.entity.RefType;
-import io.zz.mdm.supplier.dao.SupplierBankMapper;
-import io.zz.mdm.supplier.dao.SupplierCategoryMapper;
-import io.zz.mdm.supplier.dao.SupplierContactMapper;
 import io.zz.mdm.supplier.dao.SupplierMapper;
 import io.zz.mdm.supplier.domain.Supplier;
 import io.zz.mdm.supplier.domain.Supplier.SupplierType;
-import io.zz.mdm.supplier.domain.SupplierBank;
-import io.zz.mdm.supplier.domain.SupplierCategory;
-import io.zz.mdm.supplier.domain.SupplierContact;
 import io.zz.mdm.supplier.service.BeanConverter;
 import io.zz.mdm.supplier.service.SupplierService;
 import io.zz.support.common.cloud.SeqnoClient;
@@ -72,9 +73,9 @@ public class SupplierServiceImpl extends ServiceImpl<SupplierMapper, Supplier> i
 
     private final BeanConverter beanConverter;
     private final SeqnoClient seqnoClient;
-    private final SupplierCategoryMapper categoryMapper;
-    private final SupplierContactMapper contactMapper;
-    private final SupplierBankMapper bankMapper;
+    private final CategoryMapper categoryMapper;
+    private final ContactMapper contactMapper;
+    private final BankMapper bankMapper;
     private final AttachmentMapper attachmentMapper;
     private final LogMapper logMapper;
 
@@ -119,8 +120,10 @@ public class SupplierServiceImpl extends ServiceImpl<SupplierMapper, Supplier> i
         Long effectiveCategoryId = clearingCategory ? null : Optional.ofNullable(supplier.getCategoryId())
                 .orElseGet(() -> Optional.ofNullable(exist).map(Supplier::getCategoryId).orElse(null));
         if (effectiveCategoryId != null) {
-            SupplierCategory category = categoryMapper.selectById(effectiveCategoryId);
+            Category category = categoryMapper.selectById(effectiveCategoryId);
             Zssert.checkNonNull(category, ResultCode.INVALID_PARAMS, "供应商分类不存在");
+            Zssert.check(category.getType() == CategoryType.SUPPLIER,
+                    ResultCode.INVALID_PARAMS, "供应商分类不存在");
             Zssert.check(category.getStatus() == EnableEnum.ENABLE,
                     ResultCode.INVALID_PARAMS, "供应商分类[{}]已禁用", category.getName());
         }
@@ -184,13 +187,13 @@ public class SupplierServiceImpl extends ServiceImpl<SupplierMapper, Supplier> i
         }
 
         // 子表全量维护：传 null 不改动，传空列表清空；任一侧有增删改都算「实际变更」
-        List<SupplierContact> afterContacts = null;
+        List<Contact> afterContacts = null;
         if (req.getContacts() != null) {
             boolean changed = saveContacts(supplier.getId(), req.getContacts(), req.getOperator(), before);
             afterContacts = changed || before == null ? req.getContacts() : before.getContacts();
             isChanged = changed || isChanged;
         }
-        List<SupplierBank> afterBanks = null;
+        List<Bank> afterBanks = null;
         if (req.getBanks() != null) {
             boolean changed = saveBanks(supplier.getId(), req.getBanks(), req.getOperator(), before);
             afterBanks = changed || before == null ? req.getBanks() : before.getBanks();
@@ -215,26 +218,27 @@ public class SupplierServiceImpl extends ServiceImpl<SupplierMapper, Supplier> i
         return UpsertDTO.builder().supplier(upserted).build();
     }
 
-    /** 联系人全量覆盖：最多一条主联系人；feature 位 PRIMARY 落库，未标记时清除该位 */
-    private boolean saveContacts(Long supplierId, List<SupplierContact> contacts,
+    /** 联系人全量覆盖：复用 foundation 联系人表，refType=SUPPLIER；最多一条主联系人，feature 位 PRIMARY 落库 */
+    private boolean saveContacts(Long supplierId, List<Contact> contacts,
                                  WebOperator operator, SupplierDTO before) {
-        List<SupplierContact> existing = contactMapper.selectList(Wrappers.<SupplierContact>lambdaQuery()
-                .eq(SupplierContact::getSupplierId, supplierId).last("limit 10000"));
+        List<Contact> existing = contactMapper.selectList(Wrappers.<Contact>lambdaQuery()
+                .eq(Contact::getRefType, RefType.SUPPLIER)
+                .eq(Contact::getRefId, supplierId).last("limit 10000"));
         if (before != null) {
             before.setContacts(existing);
         }
-        Map<Long, SupplierContact> existingById = existing.stream()
-                .collect(Collectors.toMap(SupplierContact::getId, Function.identity(), (a, b) -> a));
-        Set<Long> keepIds = contacts.stream().map(SupplierContact::getId)
+        Map<Long, Contact> existingById = existing.stream()
+                .collect(Collectors.toMap(Contact::getId, Function.identity(), (a, b) -> a));
+        Set<Long> keepIds = contacts.stream().map(Contact::getId)
                 .filter(Objects::nonNull).collect(Collectors.toSet());
-        List<Long> toDelete = existing.stream().map(SupplierContact::getId)
+        List<Long> toDelete = existing.stream().map(Contact::getId)
                 .filter(id -> !keepIds.contains(id)).toList();
 
         Zssert.check(contacts.stream().filter(c -> Boolean.TRUE.equals(c.getIsPrimary())).count() <= 1,
                 ResultCode.INVALID_PARAMS, "一个供应商最多只能有一条主联系人");
-        for (SupplierContact contact : contacts) {
+        for (Contact contact : contacts) {
             Zssert.checkStringNotEmpty(contact.getName(), ResultCode.INVALID_PARAMS, "联系人姓名不能为空");
-            contact.setFeature(BitMask.toggle(null, SupplierContact.Feature.PRIMARY,
+            contact.setFeature(BitMask.toggle(null, Contact.Feature.PRIMARY,
                     Boolean.TRUE.equals(contact.getIsPrimary())));
             if (contact.getPriority() == null) {
                 contact.setPriority(0);
@@ -245,12 +249,13 @@ public class SupplierServiceImpl extends ServiceImpl<SupplierMapper, Supplier> i
         if (changed) {
             contactMapper.deleteBatchIds(toDelete);
         }
-        List<SupplierContact> inserts = new ArrayList<>();
-        List<SupplierContact> updates = new ArrayList<>();
-        for (SupplierContact contact : contacts) {
+        List<Contact> inserts = new ArrayList<>();
+        List<Contact> updates = new ArrayList<>();
+        for (Contact contact : contacts) {
             if (contact.getId() == null) {
                 inserts.add(contact.toBuilder()
-                        .supplierId(supplierId)
+                        .refType(RefType.SUPPLIER)
+                        .refId(supplierId)
                         .creator(operator.getOperatorName())
                         .creatorId(operator.getOperatorId())
                         .modifier(operator.getOperatorName())
@@ -260,7 +265,8 @@ public class SupplierServiceImpl extends ServiceImpl<SupplierMapper, Supplier> i
                 Zssert.check(existingById.containsKey(contact.getId()),
                         ResultCode.INVALID_PARAMS, "联系人不属于当前供应商");
                 updates.add(contact.toBuilder()
-                        .supplierId(supplierId)
+                        .refType(RefType.SUPPLIER)
+                        .refId(supplierId)
                         .modifier(operator.getOperatorName())
                         .modifierId(operator.getOperatorId())
                         .build());
@@ -278,29 +284,30 @@ public class SupplierServiceImpl extends ServiceImpl<SupplierMapper, Supplier> i
         return changed;
     }
 
-    /** 银行账户全量覆盖：最多一条默认账户；feature 位 DEFAULT 落库 */
-    private boolean saveBanks(Long supplierId, List<SupplierBank> banks,
+    /** 银行账户全量覆盖：复用 foundation 银行账户表，refType=SUPPLIER；最多一条默认账户，feature 位 DEFAULT 落库 */
+    private boolean saveBanks(Long supplierId, List<Bank> banks,
                               WebOperator operator, SupplierDTO before) {
-        List<SupplierBank> existing = bankMapper.selectList(Wrappers.<SupplierBank>lambdaQuery()
-                .eq(SupplierBank::getSupplierId, supplierId).last("limit 10000"));
+        List<Bank> existing = bankMapper.selectList(Wrappers.<Bank>lambdaQuery()
+                .eq(Bank::getRefType, RefType.SUPPLIER)
+                .eq(Bank::getRefId, supplierId).last("limit 10000"));
         if (before != null) {
             before.setBanks(existing);
         }
-        Map<Long, SupplierBank> existingById = existing.stream()
-                .collect(Collectors.toMap(SupplierBank::getId, Function.identity(), (a, b) -> a));
-        Set<Long> keepIds = banks.stream().map(SupplierBank::getId)
+        Map<Long, Bank> existingById = existing.stream()
+                .collect(Collectors.toMap(Bank::getId, Function.identity(), (a, b) -> a));
+        Set<Long> keepIds = banks.stream().map(Bank::getId)
                 .filter(Objects::nonNull).collect(Collectors.toSet());
-        List<Long> toDelete = existing.stream().map(SupplierBank::getId)
+        List<Long> toDelete = existing.stream().map(Bank::getId)
                 .filter(id -> !keepIds.contains(id)).toList();
 
         Zssert.check(banks.stream().filter(b -> Boolean.TRUE.equals(b.getIsDefault())).count() <= 1,
                 ResultCode.INVALID_PARAMS, "一个供应商最多只能有一条默认账户");
-        for (SupplierBank bank : banks) {
+        for (Bank bank : banks) {
             Zssert.checkStringNotEmpty(bank.getAccountNo(), ResultCode.INVALID_PARAMS, "银行账号不能为空");
             if (bank.getAccountType() == null) {
-                bank.setAccountType(SupplierBank.AccountType.PUBLIC);
+                bank.setAccountType(Bank.AccountType.PUBLIC);
             }
-            bank.setFeature(BitMask.toggle(null, SupplierBank.Feature.DEFAULT,
+            bank.setFeature(BitMask.toggle(null, Bank.Feature.DEFAULT,
                     Boolean.TRUE.equals(bank.getIsDefault())));
             if (bank.getPriority() == null) {
                 bank.setPriority(0);
@@ -311,12 +318,13 @@ public class SupplierServiceImpl extends ServiceImpl<SupplierMapper, Supplier> i
         if (changed) {
             bankMapper.deleteBatchIds(toDelete);
         }
-        List<SupplierBank> inserts = new ArrayList<>();
-        List<SupplierBank> updates = new ArrayList<>();
-        for (SupplierBank bank : banks) {
+        List<Bank> inserts = new ArrayList<>();
+        List<Bank> updates = new ArrayList<>();
+        for (Bank bank : banks) {
             if (bank.getId() == null) {
                 inserts.add(bank.toBuilder()
-                        .supplierId(supplierId)
+                        .refType(RefType.SUPPLIER)
+                        .refId(supplierId)
                         .creator(operator.getOperatorName())
                         .creatorId(operator.getOperatorId())
                         .modifier(operator.getOperatorName())
@@ -326,7 +334,8 @@ public class SupplierServiceImpl extends ServiceImpl<SupplierMapper, Supplier> i
                 Zssert.check(existingById.containsKey(bank.getId()),
                         ResultCode.INVALID_PARAMS, "银行账户不属于当前供应商");
                 updates.add(bank.toBuilder()
-                        .supplierId(supplierId)
+                        .refType(RefType.SUPPLIER)
+                        .refId(supplierId)
                         .modifier(operator.getOperatorName())
                         .modifierId(operator.getOperatorId())
                         .build());
@@ -490,28 +499,30 @@ public class SupplierServiceImpl extends ServiceImpl<SupplierMapper, Supplier> i
         return list;
     }
 
-    /** 联系人 / 银行账户 / 附件 / 日志按 supplierId 批量装配，禁止循环内查库 */
+    /** 联系人 / 银行账户 / 附件 / 日志按 refType=SUPPLIER + refId 批量装配，禁止循环内查库 */
     private void assemble(List<SupplierDTO> records, ListReq req) {
         if (CollectionUtils.isEmpty(records)) {
             return;
         }
         Set<Long> supplierIds = records.stream().map(Supplier::getId).collect(Collectors.toSet());
         if (Boolean.TRUE.equals(req.getNeedContacts())) {
-            Map<Long, List<SupplierContact>> contacts = contactMapper.selectList(
-                            Wrappers.<SupplierContact>lambdaQuery()
-                                    .in(SupplierContact::getSupplierId, supplierIds)
+            Map<Long, List<Contact>> contacts = contactMapper.selectList(
+                            Wrappers.<Contact>lambdaQuery()
+                                    .eq(Contact::getRefType, RefType.SUPPLIER)
+                                    .in(Contact::getRefId, supplierIds)
                                     .last("limit 10000")
-                                    .orderByAsc(SupplierContact::getPriority)).stream()
-                    .collect(Collectors.groupingBy(SupplierContact::getSupplierId));
+                                    .orderByAsc(Contact::getPriority)).stream()
+                    .collect(Collectors.groupingBy(Contact::getRefId));
             records.forEach(e -> e.setContacts(contacts.get(e.getId())));
         }
         if (Boolean.TRUE.equals(req.getNeedBanks())) {
-            Map<Long, List<SupplierBank>> banks = bankMapper.selectList(
-                            Wrappers.<SupplierBank>lambdaQuery()
-                                    .in(SupplierBank::getSupplierId, supplierIds)
+            Map<Long, List<Bank>> banks = bankMapper.selectList(
+                            Wrappers.<Bank>lambdaQuery()
+                                    .eq(Bank::getRefType, RefType.SUPPLIER)
+                                    .in(Bank::getRefId, supplierIds)
                                     .last("limit 10000")
-                                    .orderByAsc(SupplierBank::getPriority)).stream()
-                    .collect(Collectors.groupingBy(SupplierBank::getSupplierId));
+                                    .orderByAsc(Bank::getPriority)).stream()
+                    .collect(Collectors.groupingBy(Bank::getRefId));
             records.forEach(e -> e.setBanks(banks.get(e.getId())));
         }
         if (Boolean.TRUE.equals(req.getNeedAttachments())) {

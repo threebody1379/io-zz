@@ -43,7 +43,7 @@ public class Supplier extends UpsertTenantEntity {
     /** 供应商类型，未指定默认 OTHER；由 web-options 下发 */
     private SupplierType supplierType;
 
-    /** 供应商分类 md_supplier_category.id；NULL 表示未分类 */
+    /** 供应商分类 md_category.id（type = SUPPLIER）；NULL 表示未分类 */
     private Long categoryId;
 
     /** 统一社会信用代码/税号：租户内非空唯一；加密存储，确定性密文仍支持等值唯一约束 */

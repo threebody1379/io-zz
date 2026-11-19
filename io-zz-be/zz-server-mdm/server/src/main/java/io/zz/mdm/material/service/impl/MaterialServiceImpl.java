@@ -6,29 +6,29 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import io.zz.mdm.foundation.dao.AttachmentMapper;
+import io.zz.mdm.foundation.dao.CategoryMapper;
 import io.zz.mdm.foundation.dao.LogMapper;
 import io.zz.mdm.foundation.entity.Attachment;
 import io.zz.mdm.foundation.entity.Attachment.FileTypeEnum;
+import io.zz.mdm.foundation.entity.Category;
+import io.zz.mdm.foundation.entity.Category.CategoryType;
 import io.zz.mdm.foundation.entity.Log;
 import io.zz.mdm.foundation.entity.RefType;
-import io.zz.mdm.material.dao.MaterialAttrMapper;
+import io.zz.mdm.foundation.dao.AttrMapper;
 import io.zz.mdm.material.dao.MaterialAttrValueMapper;
 import io.zz.mdm.material.dao.MaterialBarcodeMapper;
-import io.zz.mdm.material.dao.MaterialCategoryAttrMapper;
-import io.zz.mdm.material.dao.MaterialCategoryMapper;
 import io.zz.mdm.material.dao.MaterialMapper;
 import io.zz.mdm.material.dao.MaterialUnitConversionMapper;
 import io.zz.mdm.material.dao.UnitMapper;
 import io.zz.mdm.material.entity.Material;
 import io.zz.mdm.material.entity.Material.HazardLevel;
 import io.zz.mdm.material.entity.Material.MaterialType;
-import io.zz.mdm.material.entity.MaterialAttr;
-import io.zz.mdm.material.entity.MaterialAttr.AttrTypeEnum;
+import io.zz.mdm.foundation.entity.Attr;
+import io.zz.mdm.foundation.entity.Attr.AttrType;
+import io.zz.mdm.foundation.entity.Attr.ValueType;
 import io.zz.mdm.material.entity.MaterialAttrValue;
 import io.zz.mdm.material.entity.MaterialBarcode;
 import io.zz.mdm.material.entity.MaterialBarcode.BarcodeTypeEnum;
-import io.zz.mdm.material.entity.MaterialCategory;
-import io.zz.mdm.material.entity.MaterialCategoryAttr;
 import io.zz.mdm.material.entity.MaterialUnitConversion;
 import io.zz.mdm.material.entity.Unit;
 import io.zz.mdm.material.event.inner.MdmEventCode;
@@ -90,10 +90,9 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
     private final BeanConverter beanConverter;
     private final EventProducer eventProducer;
     private final SeqnoClient seqnoClient;
-    private final MaterialCategoryMapper categoryMapper;
+    private final CategoryMapper categoryMapper;
     private final UnitMapper unitMapper;
-    private final MaterialAttrMapper attrMapper;
-    private final MaterialCategoryAttrMapper categoryAttrMapper;
+    private final AttrMapper attrMapper;
     private final MaterialAttrValueMapper attrValueMapper;
     private final MaterialUnitConversionMapper conversionMapper;
     private final AttachmentMapper attachmentMapper;
@@ -140,10 +139,12 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
                 && req.getUpdateNullFields().contains("categoryId");
         Long effectiveCategoryId = clearingCategory ? null : Optional.ofNullable(material.getCategoryId())
                 .orElseGet(() -> Optional.ofNullable(exist).map(Material::getCategoryId).orElse(null));
-        MaterialCategory category = null;
+        Category category = null;
         if (effectiveCategoryId != null) {
             category = categoryMapper.selectById(effectiveCategoryId);
             Zssert.checkNonNull(category, ResultCode.INVALID_PARAMS, "物料分类不存在");
+            Zssert.check(category.getType() == CategoryType.MATERIAL,
+                    ResultCode.INVALID_PARAMS, "物料分类不存在");
             Zssert.check(category.getStatus() == EnableEnum.ENABLE,
                     ResultCode.INVALID_PARAMS, "物料分类[{}]已禁用", category.getName());
         }
@@ -181,15 +182,15 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
         Zssert.check(!expiryManaged || shelfLifeDays != null,
                 ResultCode.INVALID_PARAMS, "开启效期管理时必须填写保质期（天）");
 
-        // 属性适用范围只解析一次：提交 attrValues 时校验提交值，未提交时用存量值做校正
-        Map<Long, AttrScope> attrScope = resolveAttrScope(category);
+        // 属性均为全局可用：提交 attrValues 时校验提交值，未提交时用存量值做校正
+        Map<Long, AttrScope> attrScope = resolveAttrScope();
         // 存量取值只在「未提交 attrValues 且租户存在属性定义」时按需读取，未用属性的租户零额外查询
         List<MaterialAttrValue> existAttrValues = req.getAttrValues() != null || exist == null || attrScope.isEmpty()
                 ? List.of()
                 : attrValueMapper.selectList(Wrappers.<MaterialAttrValue>lambdaQuery()
                 .eq(MaterialAttrValue::getMaterialId, material.getId())
                 .last("limit 10000"));
-        // 换分类 / 清空分类 / 分类绑定变化后，存量取值可能已越界；这种删除也算聚合变更，需要走乐观锁
+        // 已删除属性定义时存量取值越界；这种删除也算聚合变更，需要走乐观锁
         List<Long> outOfScopeAttrValueIds = existAttrValues.stream()
                 .filter(value -> !attrScope.containsKey(value.getAttrId()))
                 .map(MaterialAttrValue::getId)
@@ -289,7 +290,7 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
             afterAttrValues = changed || before == null ? req.getAttrValues() : before.getAttrValues();
             isChanged = changed || isChanged;
         } else {
-            // 未提交属性值时不覆盖用户数据，只清理越界行并按当前分类校验必填（ADR-0003 §4）
+            // 未提交属性值时不覆盖用户数据，只清理越界行并按属性定义校验必填（ADR-0003 §4）
             if (before != null) {
                 before.setAttrValues(existAttrValues);
             }
@@ -482,8 +483,9 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
             Zssert.checkNonNull(value.getAttrId(), ResultCode.INVALID_PARAMS, "属性ID不能为空");
             Zssert.check(seenAttrIds.add(value.getAttrId()), ResultCode.INVALID_PARAMS,
                     "属性[{}]重复", value.getAttrId());
-            MaterialAttr attr = attrMapper.selectById(value.getAttrId());
+            Attr attr = attrMapper.selectById(value.getAttrId());
             Zssert.checkNonNull(attr, ResultCode.INVALID_PARAMS, "属性定义不存在");
+            Zssert.check(attr.getType() == AttrType.MATERIAL, ResultCode.INVALID_PARAMS, "属性类型不匹配");
 
             if (value.getId() == null) {
                 inserts.add(value.toBuilder()
@@ -526,10 +528,12 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
             Zssert.checkNonNull(value.getAttrId(), ResultCode.INVALID_PARAMS, "属性ID不能为空");
             AttrScope item = scope.get(value.getAttrId());
             if (item == null) {
-                MaterialAttr attr = attrMapper.selectById(value.getAttrId());
+                Attr attr = attrMapper.selectById(value.getAttrId());
                 Zssert.checkNonNull(attr, ResultCode.INVALID_PARAMS, "属性定义不存在");
+                Zssert.check(attr.getType() == AttrType.MATERIAL, ResultCode.INVALID_PARAMS,
+                        "属性[{}]类型不匹配", attr.getCode());
                 Zssert.check(false, ResultCode.INVALID_PARAMS,
-                        "属性[{}]不适用于当前分类", attr.getCode());
+                        "属性[{}]不适用于当前物料", attr.getCode());
             }
             Zssert.check(item.attr().getStatus() == EnableEnum.ENABLE,
                     ResultCode.INVALID_PARAMS, "属性[{}]已禁用", item.attr().getCode());
@@ -542,8 +546,8 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
     }
 
     /**
-     * 未提交 attrValues 时的聚合校正：换分类 / 清空分类 / 分类绑定变化后，
-     * 不在新适用范围内的存量取值不再合法，直接清理；必填仍按当前分类校验。
+     * 未提交 attrValues 时的聚合校正：属性定义被删除后，存量取值不再合法，直接清理；
+     * 必填仍按属性定义校验。
      * 只删越界行、不重写有效值，避免普通编辑被历史脏数据整体卡死。
      */
     private boolean reconcileAttrValues(Map<Long, AttrScope> scope, List<MaterialAttrValue> existing,
@@ -572,58 +576,27 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
     }
 
     /**
-     * 解析物料在某分类下可用的属性集合（attrId → 生效必填）。
-     * 未被任何分类绑定的属性全局可用；绑定后只在该分类及其子树生效，路径上最近一级的绑定覆盖必填。
+     * 解析可用属性集合（attrId → 生效必填）：分类不再绑定属性，所有启用的属性定义全局可用。
      */
-    private Map<Long, AttrScope> resolveAttrScope(MaterialCategory category) {
-        Map<Long, MaterialAttr> attrs = attrMapper.selectList(Wrappers.<MaterialAttr>lambdaQuery()
+    private Map<Long, AttrScope> resolveAttrScope() {
+        return attrMapper.selectList(Wrappers.<Attr>lambdaQuery()
+                        .eq(Attr::getType, AttrType.MATERIAL)
                         .last("limit 10000")).stream()
-                .collect(Collectors.toMap(MaterialAttr::getId, Function.identity(), (a, b) -> a));
-        Map<Long, List<MaterialCategoryAttr>> bindingsByAttr = attrs.isEmpty() ? Map.of()
-                : categoryAttrMapper.selectList(Wrappers.<MaterialCategoryAttr>lambdaQuery()
-                        .in(MaterialCategoryAttr::getAttrId, attrs.keySet())
-                        .last("limit 10000")).stream()
-                .collect(Collectors.groupingBy(MaterialCategoryAttr::getAttrId));
-
-        List<Long> pathIds = category == null ? List.of()
-                : new ArrayList<>(TreeUtils.pathToIds(category.getIdPath()));
-        Map<Long, AttrScope> scope = new HashMap<>();
-        for (MaterialAttr attr : attrs.values()) {
-            List<MaterialCategoryAttr> bindings = bindingsByAttr.getOrDefault(attr.getId(), List.of());
-            if (bindings.isEmpty()) {
-                scope.put(attr.getId(), new AttrScope(attr, Boolean.TRUE.equals(attr.getIsRequired())));
-                continue;
-            }
-            MaterialCategoryAttr nearest = null;
-            int nearestIndex = -1;
-            for (MaterialCategoryAttr binding : bindings) {
-                int index = pathIds.indexOf(binding.getCategoryId());
-                if (index > nearestIndex) {
-                    nearestIndex = index;
-                    nearest = binding;
-                }
-            }
-            if (nearest == null) {
-                // 只绑定在其它分类，本分类不适用
-                continue;
-            }
-            scope.put(attr.getId(), new AttrScope(attr,
-                    nearest.getIsRequired() != null ? nearest.getIsRequired()
-                            : Boolean.TRUE.equals(attr.getIsRequired())));
-        }
-        return scope;
+                .collect(Collectors.toMap(Attr::getId,
+                        attr -> new AttrScope(attr, Boolean.TRUE.equals(attr.getIsRequired())),
+                        (a, b) -> a));
     }
 
     /** 按属性类型校验取值：SELECT 命中候选项、MULTI_SELECT 为候选项数组、NUMBER / DATE 可解析、长度不超列宽 */
-    private void validateAttrContent(MaterialAttr attr, String rawValue) {
+    private void validateAttrContent(Attr attr, String rawValue) {
         if (StringUtils.isBlank(rawValue)) {
             return;
         }
         Zssert.check(rawValue.length() <= 2048, ResultCode.INVALID_PARAMS,
                 "属性[{}]取值不能超过 2048 字符", attr.getCode());
-        AttrTypeEnum type = Optional.ofNullable(attr.getType()).orElse(AttrTypeEnum.INPUT);
+        ValueType type = Optional.ofNullable(attr.getValueType()).orElse(ValueType.INPUT);
         Set<String> options = Optional.ofNullable(attr.getOptions()).orElseGet(List::of).stream()
-                .map(MaterialAttr.Option::getValue).collect(Collectors.toSet());
+                .map(Attr.Option::getValue).collect(Collectors.toSet());
         switch (type) {
             case SELECT -> Zssert.check(options.contains(rawValue), ResultCode.INVALID_PARAMS,
                     "属性[{}]取值[{}]不在候选项内", attr.getCode(), rawValue);
@@ -654,7 +627,7 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
         }
     }
 
-    private String[] parseMultiSelect(MaterialAttr attr, String rawValue) {
+    private String[] parseMultiSelect(Attr attr, String rawValue) {
         try {
             String[] selected = JsonUtil.toObject(rawValue, String[].class);
             Zssert.check(selected != null, ResultCode.INVALID_PARAMS,
@@ -952,6 +925,6 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
     }
 
     /** 属性适用范围解析结果：属性定义 + 生效必填 */
-    private record AttrScope(MaterialAttr attr, boolean required) {
+    private record AttrScope(Attr attr, boolean required) {
     }
 }
