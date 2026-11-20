@@ -12,7 +12,7 @@
         <module>zz-gateway</module>
         <module>zz-support-libs</module>
         <module>zz-server-infra</module>
-        <module>zz-server-uc</module>
+        <module>zz-server-iam</module>
         <module>zz-server-flow</module>
         <module>zz-server-agent</module>
         <module>zz-server-ecs</module>

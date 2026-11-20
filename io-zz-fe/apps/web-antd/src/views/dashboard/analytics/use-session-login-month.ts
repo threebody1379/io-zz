@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { getAccountSessionStatApi } from '#/api';
 
 /**
- * 月登录量统计（POST /uc/account-session/stat，按登录月份分组）
+ * 月登录量统计（POST /iam/account-session/stat，按登录月份分组）
  * @description 分析页「月登录量」图表使用，按 month(loginTime) 截断月份后分组、COUNT 聚合；
  * 与登录趋势（use-session-login-trend）同走 /account-session/stat，但此处按月份维度观察各月登录次数
  * - 统计参数：stat.groupByFields=[{ field: 'loginTime', function: 'month', alias: 'loginMonth' }]、

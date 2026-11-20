@@ -89,7 +89,7 @@ export const useAuthStore = defineStore('auth', () => {
           userStore.setUserInfo(userInfo);
         }
 
-        // 初始化动态路由与菜单（uc-server 无独立权限码接口，菜单已同步权限码）
+        // 初始化动态路由与菜单（iam-server 无独立权限码接口，菜单已同步权限码）
         await initDynamicAccess(userInfo.roles ?? []);
 
         if (accessStore.loginExpired) {

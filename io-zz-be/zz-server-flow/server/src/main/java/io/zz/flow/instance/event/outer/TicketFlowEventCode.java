@@ -7,7 +7,7 @@ import lombok.Getter;
 /**
  * 对外事件：流程实例审批终态（APPROVED / REJECTED / CANCELLED）通知 ticket-server。
  * <p>
- * 与 {@link UcEventCode} 同构：{@code getServerName()} 返回事件「来源」服务（flow-server），
+ * 与 {@link IamEventCode} 同构：{@code getServerName()} 返回事件「来源」服务（flow-server），
  * 订阅方（ticket-server）用相同的 (serverName, eventName) 注册 handler 即可跨服务接收。
  * 跨服务投递依赖 MQ（event-supplier=ROCKETMQ）；LOCAL 模式不跨 JVM，仅作占位。
  */

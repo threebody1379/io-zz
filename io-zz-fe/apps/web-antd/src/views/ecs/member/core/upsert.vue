@@ -42,7 +42,7 @@ const saving = ref(false);
 
 const editFormRef = ref();
 const editForm = reactive<{
-  /** 创建系统登录用户时账号所属的应用（uc 应用ID，手动选择） */
+  /** 创建系统登录用户时账号所属的应用（iam 应用ID，手动选择） */
   appId?: number;
   birthday?: string;
   /** 是否同时创建系统登录用户（仅新增生效） */
@@ -53,7 +53,7 @@ const editForm = reactive<{
   source?: MemberSource;
   status?: EnableStatus;
   tags: string[];
-  /** 关联的系统登录用户ID（uc 侧用户，编辑时可选，undefined 表示不关联） */
+  /** 关联的系统登录用户ID（iam 侧用户，编辑时可选，undefined 表示不关联） */
   userId?: number;
 }>({
   nickname: '',
@@ -80,7 +80,7 @@ const editRules: Record<string, RuleObject | RuleObject[]> = {
 const statusOptions = ref<WebOption[]>([]);
 const sourceOptions = ref<WebOption[]>([]);
 
-/** 可开通登录账号的应用（uc_app，仅启用状态） */
+/** 可开通登录账号的应用（iam_app，仅启用状态） */
 const appLoading = ref(false);
 const appOptions = ref<{ label: string; value: number }[]>([]);
 
@@ -256,7 +256,7 @@ defineExpose({ saving, submit });
           </span>
         </div>
       </Form.Item>
-      <!-- 账号必须归属某个 uc 应用（决定能登录哪个端），由使用者手动指定 -->
+      <!-- 账号必须归属某个 iam 应用（决定能登录哪个端），由使用者手动指定 -->
       <Form.Item
         v-if="!isEdit && editForm.createUser"
         label="所属应用"

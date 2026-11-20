@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 岗位主数据对外契约：供 uc 等服务按岗位编码批量回显岗位名称。
+ * 岗位主数据对外契约：供 iam 等服务按岗位编码批量回显岗位名称。
  */
 @HttpExchange("lb://mdm-server/post")
 public interface PostApi {

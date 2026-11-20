@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { getAccountSessionStatApi } from '#/api';
 
 /**
- * 用户登录趋势统计（POST /uc/account-session/stat，按登录日期分组）
+ * 用户登录趋势统计（POST /iam/account-session/stat，按登录日期分组）
  * @description 分析页「用户登录趋势」图表使用，按 date(loginTime) 截断日期后分组、COUNT 聚合；
  * 与登录量统计（use-login-stat）同走 /account-session/stat，但此处按日期维度观察每日登录次数走势
  * - 统计参数同 /account-session/stat：stat.groupByFields=[{ field: 'loginTime', function: 'date', alias: 'loginDate' }]、

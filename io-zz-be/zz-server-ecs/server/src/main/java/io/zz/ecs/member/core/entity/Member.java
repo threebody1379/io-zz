@@ -35,7 +35,7 @@ public class Member extends UpsertTenantEntity {
     @EncryptField
     private String phone;
 
-    /** 关联的用户账号ID（uc 侧用户，0 表示未关联） */
+    /** 关联的用户账号ID（iam 侧用户，0 表示未关联） */
     private Long userId;
 
     /** 生日 */

@@ -77,7 +77,7 @@ Authorization: Raw {}
 }
 
 ### 发送消息-按规则渲染并多渠道投递（accountId + params，StringSubstitutor 渲染）
-# SMS 渠道收件手机号约定由 params 携带：phone / mobile（消息中心不查用户中心，触发方提供）
+# SMS 渠道收件手机号约定由 params 携带：phone / mobile（消息中心不查IAM，触发方提供）
 POST {{host}}/mcs-msg/upsert
 Accept: application/json
 Content-Type: application/json

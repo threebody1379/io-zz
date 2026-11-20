@@ -110,7 +110,7 @@ create table `flow_template_category`
 ) comment = '流程分类';
 
 -- 工作组（用户组）：设计器「审批人规则 = 工作组」的数据来源
--- 组与成员由 flow 模块自行维护（不复用 uc 角色），运行期展开为 candidateUsers
+-- 组与成员由 flow 模块自行维护（不复用 iam 角色），运行期展开为 candidateUsers
 create table `flow_work_group`
 (
     `id`          bigint unsigned primary key auto_increment,
@@ -138,7 +138,7 @@ create table `flow_work_group_member`
 (
     `id`          bigint unsigned primary key auto_increment,
     `group_id`    bigint unsigned not null default 0 comment '所属工作组ID（flow_work_group.id）',
-    `user_id`     bigint          not null default 0 comment '成员用户ID（uc_account.id）',
+    `user_id`     bigint          not null default 0 comment '成员用户ID（iam_account.id）',
     `user_name`   varchar(128)    not null default '' comment '成员姓名快照',
 
     `tenant_id`   bigint          not null default 0 comment '租户',
@@ -245,7 +245,7 @@ create table `flow_instance_cc`
     `instance_id` bigint unsigned not null default 0 comment '流程实例ID',
     `node_id`     varchar(64)     not null default '' comment '抄送节点ID（BPMN 元素ID）',
     `node_name`   varchar(128)    not null default '' comment '抄送节点名称',
-    `cc_user_id`  bigint          not null comment '抄送人ID（uc 用户ID）',
+    `cc_user_id`  bigint          not null comment '抄送人ID（iam 用户ID）',
 
     `tenant_id`   bigint          not null default 0 comment '租户',
 

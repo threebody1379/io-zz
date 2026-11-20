@@ -12,7 +12,7 @@
  * - Gateway(Parallel)  → parallel
  * 审批人规则：指定人员 / 部门主管 / 逐级部门主管 / 指定部门主管 / 系统角色 / 工作组 / 发起人自己
  * 均可编译；其中需要运行期解析的规则（部门主管、角色、工作组成员等）编译为 ${wflowAssignee.xxx} 表达式，
- * 由 flow-server 的 WflowAssigneeExpression 结合 uc 组织数据解析；无法映射的规则以 warnings 返回，
+ * 由 flow-server 的 WflowAssigneeExpression 结合 iam 组织数据解析；无法映射的规则以 warnings 返回，
  * 由调用方拦截保存
  */
 import type {
@@ -235,7 +235,7 @@ function idsOf(list: any[] | undefined): string {
  * 审批人表达式 Bean
  * @description 「部门主管 / 逐级部门主管 / 指定部门主管 / 系统角色 / 工作组」在设计态拿不到具体人，
  * 只能交给运行时解析；后端注册同名 Spring Bean（见 zz-server-flow 的 WflowAssigneeExpression），
- * Flowable 在任务创建时调用，内部经 uc 的 /user/list、/org/tree、/org/list、/role/list 契约解析主管与角色成员，
+ * Flowable 在任务创建时调用，内部经 iam 的 /user/list、/org/tree、/org/list、/role/list 契约解析主管与角色成员，
  * 工作组则查 flow 模块自维护的 flow_work_group / flow_work_group_member（只取启用组）
  */
 const ASSIGNEE_BEAN = 'wflowAssignee';
@@ -424,7 +424,7 @@ function convertApproval(node: WflowNode, warnings: string[]): SimpleFlowNode {
     }
     case 'ASSIGN_ROLE': {
       // 系统角色：角色成员由运行期按角色（含子角色）展开为候选用户，
-      // 不使用 candidateGroups（Flowable 组身份需另建组体系，uc 侧未维护）
+      // 不使用 candidateGroups（Flowable 组身份需另建组体系，iam 侧未维护）
       const roleIds = idsOf(props.assignRole);
       if (roleIds) {
         flowNode.candidateUsers = `\${${ASSIGNEE_BEAN}.usersOfRoles(execution, '${roleIds}')}`;

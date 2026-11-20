@@ -41,7 +41,7 @@ spring:
 server:
   port: 8090
 
-# 网关鉴权：密钥必须与业务服务的 io.zz.support.web.context.secret 完全一致，否则解不开 uc 签发的令牌
+# 网关鉴权：密钥必须与业务服务的 io.zz.support.web.context.secret 完全一致，否则解不开 iam 签发的令牌
 # ignore-auth-paths（匿名路径）使用代码内置默认值，需要调整时在此覆盖（列表属性不合并，必须写全量）
 io:
   zz:
@@ -54,23 +54,23 @@ io:
           ## /ecs/pay/callback/** 为支付宝 / 微信支付回调入口：第三方渠道不可能携带我方令牌，
           ## 报文真实性由各渠道适配器的验签保证（渠道密钥在注册渠道时已配置），因此这里必须放行，
           ## 否则所有回调都会被拦成 TOKEN_EXPIRED。
-          ## /uc/agreement/published 为登录页按 appCode + 场景查询需阅读协议的入口，
+          ## /iam/agreement/published 为登录页按 appCode + 场景查询需阅读协议的入口，
           ## 此时用户尚未登录（业务侧已标 @IgnoreAuth），必须同步在网关放行。
           ignore-auth-paths:
-            - /uc/auth/**
-            - /uc/agreement/published
+            - /iam/auth/**
+            - /iam/agreement/published
             - /infra/swagger-ui/**
             - /infra/swagger-ui.html
             - /infra/v3/api-docs/**
             - /infra/v3/api-docs
             - /infra/doc.html
             - /infra/webjars/**
-            - /uc/swagger-ui/**
-            - /uc/swagger-ui.html
-            - /uc/v3/api-docs/**
-            - /uc/v3/api-docs
-            - /uc/doc.html
-            - /uc/webjars/**
+            - /iam/swagger-ui/**
+            - /iam/swagger-ui.html
+            - /iam/v3/api-docs/**
+            - /iam/v3/api-docs
+            - /iam/doc.html
+            - /iam/webjars/**
             - /ecs/pay/callback/**
             - /actuator/**
         sentinel:
@@ -85,11 +85,11 @@ io:
             degrade-data-id: zz-gateway-degrade
           # 内置兜底规则已给默认值，需要覆盖时按下面格式配置（YAML 列表不合并，必须写全量）：
           # flow:
-          #   - resource: uc-server
+          #   - resource: iam-server
           #     qps: 200
           #     client-ip-qps: 20
           # degrade:
-          #   - resource: uc-server
+          #   - resource: iam-server
           #     slow-ratio-threshold: 2000
           #     slow-ratio: 0.5
           #     time-window: 30

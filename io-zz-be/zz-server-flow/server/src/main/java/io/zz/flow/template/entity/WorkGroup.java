@@ -16,7 +16,7 @@ import lombok.experimental.SuperBuilder;
 /**
  * 工作组（用户组）：流程设计器「审批人规则 = 工作组」时选中的审批人分组。
  * <p>
- * 与 uc 组织/角色解耦：组由流程模块自行维护，成员多对多见 {@link WorkGroupMember}，
+ * 与 iam 组织/角色解耦：组由流程模块自行维护，成员多对多见 {@link WorkGroupMember}，
  * 设计态只记录组ID，运行期由 {@code WflowAssigneeExpression#usersOfGroups} 展开为候选用户，
  * 因此改组不会影响已发布的流程定义，也不会产生 Flowable 组身份（不使用 candidateGroups）。
  */

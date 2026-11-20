@@ -67,7 +67,7 @@ rebel.xml
 .DS_Store
 **/.DS_Store
 /zz-server-infra/server/infra.pid
-/zz-server-uc/server/uc.pid
+/zz-server-iam/server/iam.pid
 
 # ======================================================================
 # io-zz-fe (Node / Vue)

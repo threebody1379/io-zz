@@ -1,7 +1,7 @@
 CREATE TABLE `oplog`
 (
     `id`          bigint unsigned primary key auto_increment,
-    `server_name` varchar(64)   not null default '' comment '来源服务名（如 uc / infra）',
+    `server_name` varchar(64)   not null default '' comment '来源服务名（如 iam / infra）',
     `trace_id`    varchar(64)   not null default '' comment '链路traceId',
     `name`        varchar(128)  not null default '' comment '操作名称（接口名/业务动作）',
     `handler`     varchar(255)  not null default '' comment '处理类/handler标识',

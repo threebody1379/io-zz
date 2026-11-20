@@ -1,6 +1,6 @@
 # dao-support-lib
 
-MyBatis-Plus 支撑库：多租户 / 组织数据隔离、敏感字段加密、查询防护、查询条件构造与分页转换、位掩码与 JSON 查询等能力都在这里，业务服务（infra / uc）只依赖本模块并按需配置即可。
+MyBatis-Plus 支撑库：多租户 / 组织数据隔离、敏感字段加密、查询防护、查询条件构造与分页转换、位掩码与 JSON 查询等能力都在这里，业务服务（infra / iam）只依赖本模块并按需配置即可。
 
 - 自动装配入口：`io.zz.support.dao.config.MybatisPlusConfig`
   （`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`）
@@ -28,7 +28,7 @@ InsertEntity            feature / ext / creatorId / creator / createTime
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
-@TableName(value = "uc_account", autoResultMap = true)
+@TableName(value = "iam_account", autoResultMap = true)
 public class Account extends UpsertTenantEntity {
     @TableId(type = IdType.AUTO)
     private Long id;

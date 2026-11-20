@@ -42,7 +42,7 @@ event/inner/payload/ XxxUpsertedPayload 事件体
 
 跨服务事件放 `event/outer/`（当前仓库暂无，新增时照 inner 结构建）。
 
-每个业务模块根目录放 `package-info.java`，用 Javadoc 一句话说明模块职责（参考 `io/zz/infra/uc/package-info.java`）。
+每个业务模块根目录放 `package-info.java`，用 Javadoc 一句话说明模块职责（参考 `io/zz/iam/agreement/package-info.java`）。
 
 ## 通用编码约定
 

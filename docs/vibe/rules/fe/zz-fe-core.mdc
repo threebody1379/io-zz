@@ -8,14 +8,14 @@ provider:
 
 # 工程上下文与目录组织（核心铁律）
 
-> 证据来源：`io-zz-fe/AGENT.md` §1–§2、§7；`src/components/async-export/AsyncExportButton.vue`、`src/components/list-page/*.vue`、`src/components/uploader/*.vue` 及业务用法参照（`views/report/designer/index.vue`、`views/system/uc/account/index.vue`）。
+> 证据来源：`io-zz-fe/AGENT.md` §1–§2、§7；`src/components/async-export/AsyncExportButton.vue`、`src/components/list-page/*.vue`、`src/components/uploader/*.vue` 及业务用法参照（`views/report/designer/index.vue`、`views/system/iam/account/index.vue`）。
 
 ## 工程上下文
 
 - Monorepo（pnpm workspace），核心应用 `apps/web-antd`：Vue 3 `<script setup lang="ts">` + Ant Design Vue 4 + Vben 5 全家桶（`@vben/*`）。
 - 路径别名 `#/xxx` → `apps/web-antd/src/xxx`；接口一律 POST + JSON body，鉴权/拦截由 `src/api/request.ts` 统一封装，页面不感知。
 - 代码规范 antfu 风格（import 排序由 oxlint/eslint 保证），中文注释；时间展示统一 `#/utils/time` 的 `formatDateTime`（`yyyy-MM-dd HH:mm:ss`）。
-- 接口定义实时查后端 `v3/api-docs`（infra :8091 / uc :8092 / agent :8093 / flow :8094），不在规则里固化契约。
+- 接口定义实时查后端 `v3/api-docs`（infra :8091 / iam :8092 / agent :8093 / flow :8094），不在规则里固化契约。
 
 ## 目录组织
 

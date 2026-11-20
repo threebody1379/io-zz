@@ -1,6 +1,6 @@
 # AGENT.md
 
-本文件沉淀 `apps/web-antd` 中 **system/uc 业务域**（组织/用户/角色/资源/应用；岗位主档在 system/mdm）与 **system/infra 业务域**（验证码/邮件等）的页面结构与 API 编码规范。
+本文件沉淀 `apps/web-antd` 中 **system/iam 业务域**（组织/用户/角色/资源/应用；岗位主档在 system/mdm）与 **system/infra 业务域**（验证码/邮件等）的页面结构与 API 编码规范。
 新增、修改、评审同类页面时，以本文约定为基准，保持风格统一。
 
 ## 0. AI 上下文资产（docs/vibe）
@@ -15,8 +15,8 @@
 ## 1. 工程上下文
 
 - Monorepo（pnpm workspace），核心应用为 `apps/web-antd`，技术栈：Vue 3 `<script setup lang="ts">` + Ant Design Vue 4 + Vben 5 全家桶（`@vben/*`）。
-- 后端为多个独立服务（infra-server / uc-server），接口一律 **POST + JSON body**；鉴权/拦截由 `src/api/request.ts` 的 `requestClient` 统一封装，页面不感知。
-- **接口定义获取**：编写 `system/infra` 相关代码时访问 `http://localhost:8091/v3/api-docs` 获取后端接口定义；编写 `system/uc` 相关代码时访问 `http://localhost:8092/v3/api-docs` 获取后端接口定义。
+- 后端为多个独立服务（infra-server / iam-server），接口一律 **POST + JSON body**；鉴权/拦截由 `src/api/request.ts` 的 `requestClient` 统一封装，页面不感知。
+- **接口定义获取**：编写 `system/infra` 相关代码时访问 `http://localhost:8091/v3/api-docs` 获取后端接口定义；编写 `system/iam` 相关代码时访问 `http://localhost:8092/v3/api-docs` 获取后端接口定义。
 - 路径别名：`#/xxx` => `src/xxx`（见 `apps/web-antd/package.json` imports 与 `tsconfig.json` paths）。
 - 代码规范：antfu 风格（import 排序由 oxlint/eslint 保证），中文注释；时间展示统一 `#/utils/time` 的 `formatDateTime`（`yyyy-MM-dd HH:mm:ss`）。
 
@@ -25,9 +25,9 @@
 ```
 src/api/
   common.ts            # 通用类型/字典（EnableStatus、PageParams、PageResult、BaseDTO、WebOption、cachedWebOptions）
-  system/index.ts      # barrel：按域 re-export（uc 下各模块 + menu）
-  system/uc/<domain>.ts  # 单个业务模块的全部接口（类型 + 字典 + API 函数）
-src/views/system/uc/<domain>/
+  system/index.ts      # barrel：按域 re-export（iam 下各模块 + menu）
+  system/iam/<domain>.ts  # 单个业务模块的全部接口（类型 + 字典 + API 函数）
+src/views/system/iam/<domain>/
   index.vue            # 列表/主页面（承载查询、表格、抽屉编排）
   detail.vue           # 详情抽屉内容组件（接收 :id prop，自加载详情）
   upsert.vue           # 新增/修改表单抽屉内容组件（emit cancel/success）
@@ -78,7 +78,7 @@ src/utils/
 
 - 查询/重置按钮由 `QueryCard` 内部渲染（条件区下方右对齐），页面不再手写 `Form` 尾部按钮 `Space`；条件项按控件自身宽度自适应换行，超过两行自动「更多 / 收起」（`visibleRows` 可调）。
 - 表格级按钮统一放 `TableCard` 的 `#actions`，右侧信息放 `#extra`；页面不再手写 `<div class="mb-3 flex justify-end">` 或 `border-t border-muted pt-3` 操作行。
-- 参照实现：`views/ecs/**/index.vue`（member / goods / pay）、`views/report/**/index.vue`（designer / dataset / datasource / category），以及 `views/flow/**`、`views/agent/**`、`views/system/{uc,infra}/**` 下各列表页（均已按此布局改造）。
+- 参照实现：`views/ecs/**/index.vue`（member / goods / pay）、`views/report/**/index.vue`（designer / dataset / datasource / category），以及 `views/flow/**`、`views/agent/**`、`views/system/{iam,infra}/**` 下各列表页（均已按此布局改造）。
 - 表格不设 `size`（默认尺寸，树表同样）；行内 `Button size="small"` 保留。同一页面若有「嵌入抽屉」分支（`embedded`），该分支也用 `QueryCard` + `TableCard`，不要保留单 `Card` 旧写法。
 - **异步导出统一用 `#/components/async-export/AsyncExportButton.vue`**：页面只提供 `submit`（调后端「提交即返回」的导出接口），组件负责 `loading` 防重复提交、统一成功文案「导出任务已提交，请稍后到下载中心查看」以及提示内的「去下载中心」跳转（`/system/infra/dts-task`）。页面**不要**再自写 `exporting` ref + `message.success`；导出取数上限由服务端决定，**不要**把表格预览的 `limitSize`（如 100）透给导出接口。
 
@@ -155,7 +155,7 @@ function submitExport() {
 - 分组间用**虚线分隔**（顶部写 `<div class="my-5 border-t border-dashed border-border"></div>`，首个分组前不加）。
 - 常见分组顺序：业务信息（名称/编码/状态等）→ 授权/关联信息（角色：权限信息；用户：机构/岗位/角色等）→ **系统信息**。
 
-### 4.2 约定清单（已在 uc 各详情页统一执行）
+### 4.2 约定清单（已在 iam 各详情页统一执行）
 
 - **不展示主键 ID**，也不展示 `creatorId/modifierId/tenantId` 等内部编号；业务关联只展示**名称**（上级部门/上级资源等通过加载树/列表建 `Map<id, name>` 反查，查不到回退 `-`）。
 - 分组标题前有 4px 主色竖条（`bg-primary` 样式块），标题 `text-sm font-semibold`。
@@ -178,7 +178,7 @@ function submitExport() {
 - 候选数据（应用/机构树/岗位/角色下拉）在 watch 内 `Promise.all` 并发加载，各自 try/catch，失败不影响主流程；加载中给 Select `:loading`。
 - 关联多选：机构树用 `a-tree-select`（递归转 `{ title: name, value: id, children }`，`tree-default-expand-all`）；岗位走主数据岗位列表（提交 code）、角色用平铺全量做 `a-select mode="multiple"`。
 
-## 6. API 风格（src/api/system/uc/<domain>.ts）
+## 6. API 风格（src/api/system/iam/<domain>.ts）
 
 ### 6.1 URL 与动词
 
@@ -209,12 +209,12 @@ function submitExport() {
 
 ### 6.5 参数发送约定（页面侧）
 
-- 空字符串/空数组会触发 uc-server 参数校验失败：查询/保存前**过滤空值**，`normalize` 去首尾空格后仅拼有值字段。
+- 空字符串/空数组会触发 iam-server 参数校验失败：查询/保存前**过滤空值**，`normalize` 去首尾空格后仅拼有值字段。
 - 详情展示侧的树/列表候选加载失败不阻塞主流程：`.catch(() => [])`。
 
 ### 6.6 响应信封与取数规则
 
-- 后端（uc-server / infra-server / agent-server）所有接口统一返回信封 `{ code, msg, data }`：
+- 后端（iam-server / infra-server / agent-server）所有接口统一返回信封 `{ code, msg, data }`：
   - `code` 为业务码，`0000200` 表示成功；非 `0000200` 均为错误，`msg` 为错误描述。
   - `data` 内为业务载荷（如 `PageResult<T>`、单个 DTO、`InvitationResp`、`WebOptionGroup` 等）。
 - 请求层 `src/api/request.ts` 已用 `defaultResponseInterceptor`（`codeField:'code'`、`dataField:'data'`、`successCode:'0000200'`）统一处理信封：
@@ -225,7 +225,7 @@ function submitExport() {
   ```ts
   // 业务载荷（邀请、分页、详情、自定义结构）
   export async function inviteRegisterApi(): Promise<InvitationResp> {
-    return requestClient.post<InvitationResp>('/uc/account/register/invitation', {});
+    return requestClient.post<InvitationResp>('/iam/account/register/invitation', {});
   }
 
   // web-options 字典（loader 内同样直接返回）
@@ -255,7 +255,7 @@ function submitExport() {
 agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新，故不在此固化，编写 agent 模块代码前请实时查看：
 
 - OpenAPI 文档：`http://localhost:8093/v3/api-docs`（OpenAPI 3.1.0，agent-server）
-- 代理前缀 `/api/agent` → `http://localhost:8093`；鉴权复用 uc 登录令牌。
+- 代理前缀 `/api/agent` → `http://localhost:8093`；鉴权复用 iam 登录令牌。
 - 约定：除 `GET /skill/download`、`GET /list-apps`、`GET /apps/**/threads/**` 外均为 **POST + JSON body**；分页/列表/详情/upsert/web-options 与前端 `src/api/agent/*` 一一对应。
 - 前端封装位置：`apps/web-antd/src/api/agent/`（model / mcp / skill / **rag（knowledge）** 等子域）。
 - **知识域（rag/knowledge）**：后端路径统一前缀 `/rag/knowledge`，知识库（/rag/knowledge）→ 知识集合（/rag/knowledge/collection）→ 知识文档（/rag/knowledge/document）三级从属，知识库另关联一个向量数据源（/rag/knowledge/data-source，目前 type 仅 `QDRANT`）。
@@ -273,7 +273,7 @@ agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新
 
 ## 9. 流程业务域（flow）后端 API
 
-流程域对接 flow-server（Flowable 8 引擎）。代理前缀 `/api/flow` → `http://localhost:8094`；鉴权复用 uc 登录令牌。约定与 system/uc 一致：POST + JSON body、upsert 幂等、审计字段由后端登录上下文注入、前端不传。
+流程域对接 flow-server（Flowable 8 引擎）。代理前缀 `/api/flow` → `http://localhost:8094`；鉴权复用 iam 登录令牌。约定与 system/iam 一致：POST + JSON body、upsert 幂等、审计字段由后端登录上下文注入、前端不传。
 
 - 前端封装位置：`apps/web-antd/src/api/flow/`（category / form / template / **work-group** / **instance** / **instance-task**）。
 - 页面位置：`apps/web-antd/src/views/flow/`：
@@ -289,7 +289,7 @@ agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新
   - 「待办/已办」传 `mine=true` + `assigneeId`（当前用户），语义为 assignee = 我 **或** 公共待办（未指定审批人，任一用户可签收办理）；
   - 发起时 `formData`（按 FormItem.code 为键）同时作为流程变量，条件分支表达式可引用；
   - 实例状态 `RUNNING/APPROVED/REJECTED/CANCELLED`；任务状态 `PENDING/DONE/CANCELLED`，办理动作 `APPROVED/REJECTED`；
-  - 审批人姓名后端不存储（公共待办办理时回填办理人），展示时按 assigneeId 调 `/uc/account/page`（ids）批量反查。
+  - 审批人姓名后端不存储（公共待办办理时回填办理人），展示时按 assigneeId 调 `/iam/account/page`（ids）批量反查。
 - 流程模板（template）设计产物为 `bpmnXml`：保存（upsert 带 bpmnXml）只落库不部署，发布走 `POST /flow/template/deploy` 回写 `flowableDefId/version`；可发起列表（`/instance/startable`）只含已启用 + 已发布 + 非「只能系统发起」的流程。
 - 流程定义节点类型：审批人 / 抄送人 / 互斥条件 / 并行分支 / **延迟器**（`wflow/process/node/Delay.vue` + `config/Delay.vue`，`ProcessNodes.js` 注册 `Delay`）：延迟器支持「固定时长」（数值 + 分钟/小时/天）与「固定时间」（日期时间）两种方式，`wflow/model-adapter.ts` 映射为简易模型 `delay` 节点，`simple/compiler.ts` 编译为 BPMN 定时器中间捕获事件（`timeDuration` / `timeDate`），不产生人工任务。
 - 条件分支的落库口径：结构化条件（条件组 / 组内条件 / 组间关系）随简易模型（`SimpleBranch.conditionGroups` / `conditionLogic`）base64 内嵌到 BPMN documentation，重新打开时由 `simpleToWflow` 回填条件组供可视化编辑；`SimpleBranch.expression` 只是编译产物（进 BPMN 与流程图摘要）。手工填写的「直接表达式」存 `rawExpression`，非空时优先于条件组；旧模型（只有 `expression`）按原逻辑回填到「直接表达式」。
@@ -297,7 +297,7 @@ agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新
 - 办理人节点（`ProcessNodes.js` 的 `Handler`）：复用审批人的全部指派规则（节点仍是 `Approval`，`props.isHandler=true`），额外配置「表单字段权限」——字段来自 `wflow/form-interface.ts` 的 `_allFormFields`，权限 `READONLY`（默认，不落库）/ `EDIT` / `REQUIRED` / `HIDDEN`；模型侧记为 `SimpleFlowNode.handler` + `formPermissions`，`simple/compiler.ts` 把权限 JSON 写入 userTask 的 `flowable:field name="formPermissions"`。运行期：`/instance-task/detail` 的待办返回 `formPermissions`，待办抽屉按权限渲染可编辑表单（隐藏不渲染、只读禁用、必填校验），同意时 `formData` 随 `/instance-task/approve` 提交，后端 `AbstractInstanceTaskProcessor#applyFormData`（由 `ApproveTaskProcessor` 调用）仅接受 EDIT/REQUIRED 字段、校验必填，合并进实例 `formData` 并写入流程变量（供后续条件分支使用）。
 - 审批人规则运行期解析（设计器 `wflow/model-adapter.ts` → 后端 `WflowAssigneeExpression`）：
   - 指定人员 / 发起人自己直接写入 BPMN（`flowable:assignee` / `candidateUsers` / `${initiator}`）；
-  - 部门主管 / 逐级部门主管 / 指定部门主管 / 系统角色 / 工作组编译为 UEL 表达式 `${wflowAssignee.deptLeader(execution, level, emptySkip)}`、`deptLeaders(...)`、`deptLeadersOf(execution, 'deptIds')`、`usersOfRoles(execution, 'roleIds')`、`usersOfGroups(execution, 'groupIds')`，任务创建时经契约解析：部门主管/逐级部门主管先 `lb://uc-server/account/list` 按发起人取 `orgId`（来自人员主数据），再 `lb://mdm-server/org/tree`（rootId=orgId、direction=ASCENDANT、needLeader=true）取祖先链与部门主管；指定部门主管走 `lb://mdm-server/org/list`（按 ids 查部门后取 `leaderId` 并去重），系统角色走 `lb://uc-server/role/list`（`needAccounts=true` 查角色成员后取用户 ID 并去重），工作组由 flow-server 自行维护（`/flow/work-group/**`，`flow_work_group` + `flow_work_group_member`，只取启用组）；
+  - 部门主管 / 逐级部门主管 / 指定部门主管 / 系统角色 / 工作组编译为 UEL 表达式 `${wflowAssignee.deptLeader(execution, level, emptySkip)}`、`deptLeaders(...)`、`deptLeadersOf(execution, 'deptIds')`、`usersOfRoles(execution, 'roleIds')`、`usersOfGroups(execution, 'groupIds')`，任务创建时经契约解析：部门主管/逐级部门主管先 `lb://iam-server/account/list` 按发起人取 `orgId`（来自人员主数据），再 `lb://mdm-server/org/tree`（rootId=orgId、direction=ASCENDANT、needLeader=true）取祖先链与部门主管；指定部门主管走 `lb://mdm-server/org/list`（按 ids 查部门后取 `leaderId` 并去重），系统角色走 `lb://iam-server/role/list`（`needAccounts=true` 查角色成员后取用户 ID 并去重），工作组由 flow-server 自行维护（`/flow/work-group/**`，`flow_work_group` + `flow_work_group_member`，只取启用组）；
   - 部门主管取 `md_org.leader_id`：`level=1` 为发起人直属部门，层级按 `id_path` 拆解的祖先链向上（越界按顶级部门处理）；「未设置时跳过」= 继续向上找最近一个设置了主管的部门；逐级部门主管为「由近及远逐级收集」→ 多人生成 `candidateUsers`；系统角色 = 该角色的直接成员（不含子角色成员，不使用 Flowable `candidateGroups`）；
   - 解析失败 / 未配置时降级为空 → 任务按「公共待办」处理，不阻断流程流转；
 
@@ -305,7 +305,7 @@ agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新
 
 ## 10. 电商业务域（ecs）后端 API
 
-电商域对接 ecs-server。代理前缀 `/api/ecs` → `http://localhost:8095`；鉴权复用 uc 登录令牌。约定与 system/uc 一致：POST + JSON body、upsert 幂等、审计字段由后端登录上下文注入、前端不传。
+电商域对接 ecs-server。代理前缀 `/api/ecs` → `http://localhost:8095`；鉴权复用 iam 登录令牌。约定与 system/iam 一致：POST + JSON body、upsert 幂等、审计字段由后端登录上下文注入、前端不传。
 
 - 前端封装位置：`apps/web-antd/src/api/ecs/`（member / member-account* / member-address / member-invoice-title / member-point-rule / member-benefit / order / **goods-category** / **goods-brand**）。
 - 页面位置：`apps/web-antd/src/views/ecs/`（member / order / **goods** → benefit-rule）。
@@ -313,7 +313,7 @@ agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新
 - **会员权益（benefit，对接 `/ecs/member/benefit/**` 与 `/ecs/member/benefit/rule/**`）**：`api/ecs/member-benefit.ts`、`views/ecs/member/benefit-rule/`（列表 + 详情 + 抽屉表单）、`views/ecs/member/core/tabs/benefit-tab.vue`（会员详情「权益」Tab，含发放/修改/详情）：
   - 权益规则（`/member/benefit/rule/{web-options,page,list,detail,upsert,stat}`）：规则参数全部走 `config` JSON，字段元数据由 `web-options` 的 `types[].ext.fields` 反射下发，前端按类型动态渲染（`serviceName` 文本、`storeId` 门店下拉）；规则 `code` 后端生成、`validDays`/`useLimit` 为 NOT NULL（0 表示长期有效 / 不限次数，不能传 null）。
   - 权益实例（`/member/benefit/{web-options,page,list,detail,upsert,use,stat}`）：upsert 请求体为扁平结构，**新增即发放**（只传 `memberId + ruleId`，名称/类型/配置由后端按规则快照固化，后续改规则不影响已发放权益），修改仅限状态 / 次数 / 失效时间等可变字段；核销走 `/use`，`bizNo` 为调用方生成的幂等单号（落 `member_log.event_id`，不另建流水表）。
-  - 菜单：会员中心（id 65）下 C 类型菜单「权益规则」，`path=/ecs/member/benefit-rule`、`permission=ecs:member:benefit-rule`（数据在 `uc_resource` + `uc_role_resource`，本地开发库已录入；生产环境需在菜单管理里补录）。
+  - 菜单：会员中心（id 65）下 C 类型菜单「权益规则」，`path=/ecs/member/benefit-rule`、`permission=ecs:member:benefit-rule`（数据在 `iam_resource` + `iam_role_resource`，本地开发库已录入；生产环境需在菜单管理里补录）。
 - **商品中心（gc，对接 `/ecs/goods/**`）**：分类（category）与品牌（brand）同属后端 `io.zz.ecs.goods` 包，前端对应 `api/ecs/goods-category.ts`、`api/ecs/goods-brand.ts` 与 `views/ecs/goods/{category,brand}/`：
   - 商品分类（`/ecs/goods/category/{page,list,tree,detail,upsert,web-options}`）：树形基础数据，`parentId` 指向上级（根节点不传），`idPath` 为祖先 id 链（分号包裹、含自身，如 `;1;5;`，后端维护只读）；页面为树表（`getGoodsCategoryTreeApi` 一次性全量 + 本地名称/状态过滤 + 默认全展开），行内操作平铺「详情 / 新增下级 / 修改」；新增下级的父分类通过 `presetParentId` 预设，**上级分类创建后不可修改**（同后端 `OrgServiceImpl`，编辑态上级下拉 `disabled`，后端 `upsert` 校验不一致直接报错）。
   - 品牌（`/ecs/goods/brand/{page,detail,upsert,web-options}`）：平级基础数据，`code` 唯一且创建后不可变（编辑态禁用），`firstLetter` 留空由后端取名称首字母大写；页面为简单列表（后端分页）。
@@ -330,7 +330,7 @@ agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新
 
 ## 11. 主数据业务域（mdm）后端 API
 
-主数据域对接 mdm-server。代理前缀 `/api/mdm` → `http://localhost:8098`（网关 `/mdm/**` 剥前缀后落到服务内路径）；鉴权复用 uc 登录令牌。约定与 system/uc 一致：POST + JSON body、upsert 幂等、审计字段由后端登录上下文注入、前端不传。
+主数据域对接 mdm-server。代理前缀 `/api/mdm` → `http://localhost:8098`（网关 `/mdm/**` 剥前缀后落到服务内路径）；鉴权复用 iam 登录令牌。约定与 system/iam 一致：POST + JSON body、upsert 幂等、审计字段由后端登录上下文注入、前端不传。
 
 - 前端封装位置：`apps/web-antd/src/api/foundation/`（通用分类 / 属性）与 `apps/web-antd/src/api/mdm/`（material / unit / region / supplier）；页面位置与后端包一致：`apps/web-antd/src/views/mdm/foundation/{category,attr}/`、`views/mdm/material/{material,unit}/`、`views/mdm/supplier/supplier/`、`views/mdm/region/`。生产菜单由后端 `/mine/resource` 下发，C 菜单 `path` 严格等于页面目录，`component` 由 `{path}/index` 派生，已无兼容转发页。菜单结构为「主数据 > 通用 / 物料 / 供应商」：「通用」(M, `/mdm/foundation`) 下挂「分类」「属性」两个通用页，页内以 `type = MATERIAL / SUPPLIER` 切换域，供应商分类 / 物料分类共用同一页；物料组含物料主档、计量单位，供应商组含供应商主档。`api/foundation/{category,attr}.ts` 中的 Material*/Supplier* 名称是兼容层（物料/供应商主档表单仍用于加载分类树与属性列表），底层统一调用 `/category`、`/attr`。
 - 物料主档（`/material/{web-options,page,list,detail,resolve-barcode,upsert}`，`views/mdm/material/material/`）：

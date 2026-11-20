@@ -214,7 +214,7 @@ onMounted(() => {
     <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
       <template #tip>
         <span class="text-xs text-muted-foreground">
-          人员主档仅维护基本信息，暂不与 uc 用户打通；手机号 / 邮箱 / 证件号加密存储。
+          人员主档仅维护基本信息，暂不与 iam 用户打通；手机号 / 邮箱 / 证件号加密存储。
         </span>
       </template>
       <Form.Item label="关键字" name="keyword">

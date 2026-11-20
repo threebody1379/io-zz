@@ -15,10 +15,10 @@ spring:
                 - Path=/infra/**
               filters:
                 - StripPrefix=1
-            - id: uc-server
+            - id: iam-server
               uri: http://127.0.0.1:8092
               predicates:
-                - Path=/uc/**
+                - Path=/iam/**
               filters:
                 - StripPrefix=1
             - id: flow-server

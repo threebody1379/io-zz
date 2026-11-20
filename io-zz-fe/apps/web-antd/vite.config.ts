@@ -13,7 +13,7 @@ import type http from 'node:http';
  * @description 三处后端共用同一套规则：
  *   - changeOrigin 改写 Host 指向后端；rewrite 剥掉前缀；
  *   - 同源代理下剥掉浏览器 Origin，避免下游 Spring 应用做 CORS 校验
- *     返 403 "Invalid CORS request"（uc/infra 当前放宽，剥掉亦无害，统一处理规避差异）
+ *     返 403 "Invalid CORS request"（iam/infra 当前放宽，剥掉亦无害，统一处理规避差异）
  */
 function createServerProxy(prefix: string, target: string): ProxyOptions {
   return {
@@ -94,8 +94,8 @@ export default defineConfig(async () => {
       plugins: [rssDevProxyPlugin()],
       server: {
         proxy: {
-          // 对接本地 uc-server 后端（uc 业务域，前缀 /api/uc）
-          '/api/uc': createServerProxy('/api/uc', 'http://localhost:8092'),
+          // 对接本地 iam-server 后端（iam 业务域，前缀 /api/iam）
+          '/api/iam': createServerProxy('/api/iam', 'http://localhost:8092'),
 
           // 对接本地 infra-server 后端（infra 业务域，前缀 /api/infra）
           '/api/infra': createServerProxy('/api/infra', 'http://localhost:8091'),

@@ -25,7 +25,7 @@ public interface BeanConverter {
      * 改用无参构造 + setter 后可正常映射。
      */
     /**
-     * user 为 uc 侧数据，实体转换时无来源，由 Service 在 needUser 场景单独回填。
+     * user 为 iam 侧数据，实体转换时无来源，由 Service 在 needUser 场景单独回填。
      */
     @BeanMapping(builder = @Builder(disableBuilder = true))
     @Mapping(target = "user", ignore = true)

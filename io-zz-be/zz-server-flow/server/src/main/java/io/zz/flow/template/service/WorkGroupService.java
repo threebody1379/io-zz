@@ -26,7 +26,7 @@ import java.util.Set;
 /**
  * 工作组（用户组）：流程设计器「审批人规则 = 工作组」的数据来源。
  * <p>
- * 组与成员由 flow 模块自行维护（不复用 uc 角色）：设计态把组ID写入 BPMN，
+ * 组与成员由 flow 模块自行维护（不复用 iam 角色）：设计态把组ID写入 BPMN，
  * 运行期由 {@code WflowAssigneeExpression#usersOfGroups} 展开为候选用户。
  * 请求/返回模型一律定义在 Service 接口内部，Controller 只定义自己的 HTTP 请求体并 toReq() 转换。
  */

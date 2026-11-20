@@ -3,14 +3,14 @@
 #
 # 用法（参数以空格分隔）：
 #   全量: ./build-modules.sh                       # 构建全部模块
-#   指定: ./build-modules.sh uc infra              # 只构建 uc / infra（含其上游依赖）
-#   选项: ./build-modules.sh -c uc                 # 先 clean 再构建（干净重建）
-#   选项: ./build-modules.sh -o uc                 # 离线构建（依赖已在本地仓库时最快）
-#   选项: ./build-modules.sh -t uc                 # 执行测试（默认跳过）
-#   选项: ./build-modules.sh -j uc                 # 并行构建（-T 1C）
+#   指定: ./build-modules.sh iam infra              # 只构建 iam / infra（含其上游依赖）
+#   选项: ./build-modules.sh -c iam                 # 先 clean 再构建（干净重建）
+#   选项: ./build-modules.sh -o iam                 # 离线构建（依赖已在本地仓库时最快）
+#   选项: ./build-modules.sh -t iam                 # 执行测试（默认跳过）
+#   选项: ./build-modules.sh -j iam                 # 并行构建（-T 1C）
 #   帮助: ./build-modules.sh -h
 #
-# 可选模块：uc / infra / flow / agent / ecs / report / gateway
+# 可选模块：iam / infra / flow / agent / ecs / report / gateway
 #
 # 相比 run-modules.sh（后台起 jar），本脚本只负责“把代码编译到 target/classes 并 install 到本地仓库”，
 # 不启动进程，也不清理日志/PID。目的是让 IDEA 的 Run Application 直接跑得起来：
@@ -35,7 +35,7 @@ usage() {
   echo "用法:"
   echo "  $0 [选项] [模块 ...]"
   echo
-  echo "  不带模块则构建全部: uc infra flow agent gateway"
+  echo "  不带模块则构建全部: iam infra flow agent gateway"
   echo
   echo "选项:"
   echo "  -c, --clean       构建前先执行 mvn clean（干净重建）"
@@ -45,8 +45,8 @@ usage() {
   echo "  -h, --help        显示本帮助"
   echo
   echo "示例:"
-  echo "  $0 uc                 # 快速重建用户中心"
-  echo "  $0 -c uc infra        # 干净重建 uc + infra"
+  echo "  $0 iam                 # 快速重建IAM"
+  echo "  $0 -c iam infra        # 干净重建 iam + infra"
   echo "  $0 -o agent           # 离线快速重建 agent"
   exit 1
 }
@@ -62,7 +62,7 @@ module_dir() {
 # 模块 -> 启动类全限定名（供 IDEA Run Application 使用）
 module_main() {
   case "$1" in
-    uc)      echo "io.zz.uc.IoUcApplication" ;;
+    iam)      echo "io.zz.iam.IoIamApplication" ;;
     infra)   echo "io.zz.infra.IoInfraApplication" ;;
     flow)    echo "io.zz.flow.IoFlowApplication" ;;
     agent)   echo "io.zz.agent.IoAgentApplication" ;;

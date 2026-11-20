@@ -85,7 +85,7 @@ public interface InstanceService {
      * 按引擎当前候选人重新对齐未办理的待办（内部编排，组织变动补偿）。
      * <p>
      * 会签节点到达时一次性生成待办，之后主管/角色成员变化不会自动跟随：
-     * 由运行时补偿任务 / uc 组织变更事件按租户定点调用，补建新增候选人、取消已不在候选人中的未办理待办。
+     * 由运行时补偿任务 / iam 组织变更事件按租户定点调用，补建新增候选人、取消已不在候选人中的未办理待办。
      * 同 {@link #syncTasks(Instance, WebOperator)}，传入已加载实体避免重复查询。
      */
     void reconcileTasks(Instance instance, WebOperator operator);

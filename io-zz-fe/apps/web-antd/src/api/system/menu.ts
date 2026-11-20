@@ -5,7 +5,7 @@ import { useAccessStore } from '@vben/stores';
 import { requestClient } from '#/api/request';
 
 /**
- * uc-server /mine/resource 返回的资源树节点
+ * iam-server /mine/resource 返回的资源树节点
  * resourceType: M=目录 C=菜单 F=功能点（按钮等，不生成页面）
  * 外链菜单（EXTERNAL_LINK）：菜单管理中将资源标记为“外链”后，path 为完整外部地址
  * （如 https://github.com/xxx），前端据此识别
@@ -158,7 +158,7 @@ function convertResourceTreeToRoutes(
  */
 export async function getAllMenusApi() {
   const resourceTree =
-    await requestClient.post<ResourceTreeNode[]>('/uc/mine/resource');
+    await requestClient.post<ResourceTreeNode[]>('/iam/mine/resource');
 
   const accessStore = useAccessStore();
   accessStore.setAccessCodes(collectPermissions(resourceTree));

@@ -765,7 +765,7 @@ Authorization: Raw {}
   "id": 1
 }
 
-### 人员资料更新：预校验（ENSURE，只校验不落库；与 uc /mine/profile/update/ensure 同构）
+### 人员资料更新：预校验（ENSURE，只校验不落库；与 iam /mine/profile/update/ensure 同构）
 ### action(s) 与业务字段平铺在请求体中；UPDATE_MOBILE / UPDATE_EMAIL 校验格式，UPDATE_ORG / UPDATE_POST 校验存在且启用
 POST {{host}}/person/profile/update/ensure
 Accept: application/json

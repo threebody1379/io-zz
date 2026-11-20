@@ -8,7 +8,7 @@ provider:
 
 # 列表页（index.vue）
 
-> 证据来源：`src/components/list-page/QueryCard.vue`、`src/components/list-page/TableCard.vue`、`src/views/ecs/**/index.vue`（统一布局参照实现）、`src/views/report/**/index.vue`（已按统一布局改造）、`src/views/mdm/org/post/index.vue`（简单列表）、`src/views/system/uc/account/index.vue`（左右分栏）、`src/views/system/uc/role/index.vue`（树表 + 多抽屉）、`io-zz-fe/AGENT.md` §3。
+> 证据来源：`src/components/list-page/QueryCard.vue`、`src/components/list-page/TableCard.vue`、`src/views/ecs/**/index.vue`（统一布局参照实现）、`src/views/report/**/index.vue`（已按统一布局改造）、`src/views/mdm/org/post/index.vue`（简单列表）、`src/views/system/iam/account/index.vue`（左右分栏）、`src/views/system/iam/role/index.vue`（树表 + 多抽屉）、`io-zz-fe/AGENT.md` §3。
 
 ## 通用骨架（强制：查询与表格拆成两个卡片）
 
@@ -81,7 +81,7 @@ provider:
 
 同一个 `index.vue` 若同时提供「独立页」与「嵌入抽屉」两种渲染分支（`embedded` prop 或 `v-else` 分支，常见于 `oss/bucket`、`agent/model/model`、`agent/mcp/tool`、`mcs/msg-log`），**两个分支都要用两卡片**：查询区 → `QueryCard`，列表/统计/刷新 → `TableCard`（按钮进 `#actions`，条数等文字进 `#extra`），不要出现「独立页是新布局、嵌入分支还是单 Card」的半成品状态。
 
-已改造范围（新增页面直接照抄）：`views/ecs/**`、`views/report/**`、`views/flow/**`、`views/agent/**`、`views/system/{uc,infra}/**` 的 `index.vue`。
+已改造范围（新增页面直接照抄）：`views/ecs/**`、`views/report/**`、`views/flow/**`、`views/agent/**`、`views/system/{iam,infra}/**` 的 `index.vue`。
 
 ## 三种形态（二选一/组合）
 

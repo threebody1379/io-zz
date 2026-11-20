@@ -11,7 +11,7 @@
 | `zz-fe-page.mdc` | 列表页统一布局（`QueryCard` + `TableCard` 两卡片）、`#actions` 内异步导出按钮、三种形态、分页与抽屉编排 | §3、§7 | false |
 | `zz-fe-detail-form.mdc` | 详情分组展示、表单 props/emit/校验/候选加载 | §4、§5 | false |
 
-> 这些 `*.mdc` 是从 `src/views/system/uc/{user,role}`、`src/views/mdm/org/post`、`src/views/ecs/**` 与 `src/views/report/**`（列表页统一布局）、`src/components/list-page/{QueryCard,TableCard}.vue`、`src/api/{request,common}.ts`、`src/api/mdm/org.ts` 等既有实现中提炼的**通用**模式；域特有细节（agent/flow 域、左右分栏/树表变体）仍以 `io-zz-fe/AGENT.md` §8/§9 与参照文件为准。
+> 这些 `*.mdc` 是从 `src/views/system/iam/{user,role}`、`src/views/mdm/org/post`、`src/views/ecs/**` 与 `src/views/report/**`（列表页统一布局）、`src/components/list-page/{QueryCard,TableCard}.vue`、`src/api/{request,common}.ts`、`src/api/mdm/org.ts` 等既有实现中提炼的**通用**模式；域特有细节（agent/flow 域、左右分栏/树表变体）仍以 `io-zz-fe/AGENT.md` §8/§9 与参照文件为准。
 
 ## 1. Agent 关联链路
 
@@ -27,7 +27,7 @@
 
 | 章节 | 行号 | 主题 | 关键约束（摘要） | 适用场景 |
 | --- | --- | --- | --- | --- |
-| §1 工程上下文 | L15 | 技术栈与取数入口 | `apps/web-antd` + Vue 3 `<script setup>` + AntD Vue 4 + Vben 5；接口一律 POST + JSON；`#/` → `src/`；接口定义看 `v3/api-docs`（infra :8091 / uc :8092 / agent :8093） | 任何前端任务 |
+| §1 工程上下文 | L15 | 技术栈与取数入口 | `apps/web-antd` + Vue 3 `<script setup>` + AntD Vue 4 + Vben 5；接口一律 POST + JSON；`#/` → `src/`；接口定义看 `v3/api-docs`（infra :8091 / iam :8092 / agent :8093） | 任何前端任务 |
 | §2 目录与文件组织 | L23 | 文件落位 | `src/api/<域>/<模块>.ts` 单模块聚合、`views/<域>/<模块>/{index,detail,upsert}.vue`；只从 `#/api` 顶层 barrel 取类型/函数；**通用组件先查 `src/components/`（`async-export/AsyncExportButton.vue` 异步导出 / `uploader/BackendUploader.vue` 通用文件 / `uploader/CropBackendUploader.vue` 图片上传）** | 新建模块、调整目录、找通用组件 |
 | §3 页面形态 | L47 | `index.vue` 三种形态 | **查询与表格拆两卡片**（`QueryCard` + `TableCard`，`#actions`/`#extra`/`#tip`）；异步导出按钮放 `#actions` 并用 `AsyncExportButton`；简单列表（`Page` 无 title）、左右分栏（user）、树表 + 多抽屉（role）；后端分页、`showSizeChanger`、`共 N 条` | 写列表页 |
 | §4 详情展示 | L106 | `detail.vue` | `defineProps<{ id?: number }>` + `watch(immediate)` 自加载；分组色条 + 虚线分隔 + 信息块网格，**不用 Descriptions**；不展示 ID/租户 | 写详情抽屉 |

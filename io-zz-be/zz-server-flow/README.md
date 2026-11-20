@@ -1,7 +1,7 @@
 # 流程引擎服务（flow）
 
 基于 [Flowable 8.0.0](https://www.flowable.com/open-source) 的流程引擎模块，提供流程定义、流程实例、任务、历史等 BPM 能力。
-模块结构参考 `zz-server-uc`，划分为 `api`（对外 API 约定）与 `server`（Spring Boot 启动入口 + 业务实现）。
+模块结构参考 `zz-server-iam`，划分为 `api`（对外 API 约定）与 `server`（Spring Boot 启动入口 + 业务实现）。
 
 ## 模块结构
 
@@ -163,7 +163,7 @@ zz-server-flow/
   `${wflowAssignee.usersOfGroups(execution, 'groupIds')}`，由本服务按 `flow_work_group` /
   `flow_work_group_member`（只取 `ENABLE` 组）解析成员并展开为 candidateUsers；
   组维护走 `/work-group/{web-options,page,list,detail,upsert,stat}`（成员全量覆盖）。
-  组与 uc 组织/角色解耦：改组不影响已发布定义，也不产生 Flowable 组身份（不使用 `candidateGroups`）。
+  组与 iam 组织/角色解耦：改组不影响已发布定义，也不产生 Flowable 组身份（不使用 `candidateGroups`）。
   同一份工作组也供 ticket-server 派单/认领使用：对外契约 `WorkGroupApi#memberUserIds` →
   `POST /work-group/member-user-ids`，复用 `WorkGroupService.memberUserIds`，只取 ENABLE 组。
 - **同意**：未签收任务先签收给办理人再办结，推进流程；会签节点按审批策略累计通过人数，
@@ -191,7 +191,7 @@ zz-server-flow/
 - **并发**：办理前校验引擎任务是否仍存活，若已被其他审批人办结则提示「请刷新后查看最新进度」，
   避免会签最后几人同时提交时抛出引擎异常。
 - **撤销**：发起人终止引擎实例并取消全部待办，实例置为 `CANCELLED`。
-- **待办对齐**：`InstanceRuntimeSyncJob`（低频全量兜底）与 uc 组织变更事件（按租户定点）按引擎当前候选人重算会签待办
+- **待办对齐**：`InstanceRuntimeSyncJob`（低频全量兜底）与 iam 组织变更事件（按租户定点）按引擎当前候选人重算会签待办
   （补建新增候选人、取消已移出候选人的未办理待办，已办结记录不变），用于组织调整后的补偿；
   引擎事件链路不做这一步。
 - **运行时补偿（延迟器 / 异步节点）**：延迟器编译为 BPMN 定时器中间捕获事件，到点由 Flowable 异步执行器推进流程；
@@ -213,11 +213,11 @@ zz-server-flow/
   一个事务，抢不到锁直接跳过（由下一轮覆盖）。`flow_instance_task` 没有能兼容「撤回加签后再次加签」的唯一键
   （同一引擎任务 + 同一人会合法出现多条），因此用锁 + `(flowableTaskId, assigneeId)` 精确幂等键防并发重复插入，
   而不是加数据库唯一键；待办同步也只回查本轮活跃任务涉及的记录，不再全量拉回 JVM。
-- **组织变更事件**：`event/outer/UcEventCode` 订阅 uc-server 的 `org-upserted` / `role-upserted` / `account-upserted`
+- **组织变更事件**：`event/outer/IamEventCode` 订阅 iam-server 的 `org-upserted` / `role-upserted` / `account-upserted`
   （跨服务订阅必须显式覆写 `getServerName()`，否则会注册成 flow-server 自己的事件码）。
-  `UcOrgChangedHandler` 按事件头里的租户切上下文，定点重对齐该租户审批中实例的待办（单租户单次上限 1000 条）。
+  `IamOrgChangedHandler` 按事件头里的租户切上下文，定点重对齐该租户审批中实例的待办（单租户单次上限 1000 条）。
   注意：BPMN 审批人表达式在任务创建时求值并固化在引擎身份链接里，本链路只保证业务表与引擎当前身份链接对齐，
-  **不会重新求值 uc 组织数据**；跨服务投递依赖 MQ 消费入口（见下节）就绪后才真正生效。
+  **不会重新求值 iam 组织数据**；跨服务投递依赖 MQ 消费入口（见下节）就绪后才真正生效。
 - **可观测性**：`FlowRuntimeMetrics` 累计登记 / 发布 / 消费耗时与失败 / 全量兜底命中 / 锁竞争跳过 / 超时与组织对齐次数，
   每 60s 打一条汇总日志，工程未引入 Micrometer。可用 `published : consumed : jobFinished` 判断事件链路是否
   真正接管实时同步，再决定是否继续下调兜底频率。
@@ -278,7 +278,7 @@ zz-server-flow/
   由 `ProcessRuntimeGateway.isAutoRefused` 区分「自动驳回（REJECTED）」与「正常走完（APPROVED）」。
   旧版本编译器产出的 `${wflowAutoApprove}` / `${wflowAutoRefuse}` 定义残留在库里，必须先在设计器
   重新保存并发布，否则发起时报 `Cannot resolve identifier 'wflowAutoApprove'`。
-- 系统角色 / 部门主管的成员解析依赖 uc 组织数据，解析为空时按节点 `noUserHandler` 处理（缺省自动通过）；
+- 系统角色 / 部门主管的成员解析依赖 iam 组织数据，解析为空时按节点 `noUserHandler` 处理（缺省自动通过）；
   需要「必须有人审批」的场景应显式配置为 `TO_REFUSE` 或 `TO_ADMIN`。
 - 审批签字（`needSign`）与同人处理（`sameRoot`）尚未接入运行时，设计器侧禁止配置为非默认值。
 - `startScope`（可发起数据范围）暂未做发起权限校验。
@@ -287,14 +287,14 @@ zz-server-flow/
 - 委托是「单次委托」（针对某条待办），长期委托（某人的待办自动转给代办人）尚未实现。
 - 审批人姓名未落 `assignee_name`（仅办理时回填），列表由前端按 ID 批量反查展示。
 - 组织变更事件只做「业务待办表 ↔ 引擎当前身份链接」对齐；BPMN 审批人表达式在任务创建时求值后固化，
-  已生成任务不会因 uc 组织调整自动换人，需在引擎侧重建身份链接（尚未实现）。
+  已生成任务不会因 iam 组织调整自动换人，需在引擎侧重建身份链接（尚未实现）。
 - MQ 发送 / 消费链路尚未补齐（同步发送 Context、shardingKey、`@RocketMQMessageListener` 入口、消费失败重试）；
-  在此之前 `ROCKETMQ` 模式下跨服务订阅（uc 组织变更）与实时事件链路不真正生效，一致性由本地链路 +
+  在此之前 `ROCKETMQ` 模式下跨服务订阅（iam 组织变更）与实时事件链路不真正生效，一致性由本地链路 +
   5min 全量兜底承担。相关优化待后续补。
 
 ## 后续可扩展方向
 
 - 历史流程 / 任务查询（基于 Flowable HistoryService 的已终结实例归档）
-- 与 uc 的用户 / 组织（候选人、审批人姓名回查）打通，替换前端反查
+- 与 iam 的用户 / 组织（候选人、审批人姓名回查）打通，替换前端反查
 - 抄送（cc 节点）对接通知服务；委托 / 加签的通知提醒（转交、委托、加签已支持）
 - 委托规则化：按「长期委托」（某人的待办自动转给代办人）代替当前的单次委托

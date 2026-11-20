@@ -24,7 +24,7 @@ import java.util.Set;
  * 1. {@link InstanceRuntimeSyncJob}：低频全量补偿（兜底，覆盖事件丢失 / 服务重启）；
  * 2. 引擎事件链路：{@link FlowableInstanceEventListener} 登记并按 1s 窗口合并发布
  *    → {@link FlowableInstanceEventConsumer} 消费，按 {@link SyncHint} 只跑必要分支；
- * 3. uc 组织变更事件：只做待办对齐，不走本类全量编排。
+ * 3. iam 组织变更事件：只做待办对齐，不走本类全量编排。
  * <p>
  * 并发控制：事件消费线程、兜底任务、业务请求可能同时重放同一实例，而 {@code flow_instance_task}
  * 没有可表达加签语义的唯一键（同一引擎任务 + 同一人可能因撤回加签后再次加签产生多条记录），
@@ -80,7 +80,7 @@ public class RuntimeSyncExecutor {
         String processInstanceId = instance.getFlowableProcessInstanceId();
         boolean alive = runtimeGateway.isAlive(processInstanceId);
         if (alive) {
-            // 组织变动对齐只由全量兜底 / uc 组织变更事件驱动，事件链路不需要每轮重算
+            // 组织变动对齐只由全量兜底 / iam 组织变更事件驱动，事件链路不需要每轮重算
             if (hint.isReconcile()) {
                 instanceService.reconcileTasks(instance, WebOperator.SYS);
             }

@@ -1,7 +1,7 @@
 /**
  * wflow 设计器组织架构适配层
  * @description wflow 的人员选择器按 { id, name, type, avatar } 消费组织数据，
- * 并调用 getOrgTree / getUserByName / getRole 三个方法；这里把它们映射到项目的 UC 接口，
+ * 并调用 getOrgTree / getUserByName / getRole 三个方法；这里把它们映射到项目的 IAM 接口，
  * 保持设计器源码不变，只替换数据源。
  * 「工作组（ASSIGN_GROUP）」是 flow 模块自维护的用户组，走 /flow/work-group/list（只取启用中的组）
  */

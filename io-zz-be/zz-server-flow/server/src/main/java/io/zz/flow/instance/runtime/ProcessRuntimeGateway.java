@@ -143,7 +143,7 @@ public class ProcessRuntimeGateway {
      * <p>
      * Flowable 8 的 Task 接口不再直接暴露候选用户，统一经身份链接查询；
      * 审批人规则（部门主管/系统角色等）在 BPMN 中编译为 candidateUsers 表达式，
-     * 由 {@link WflowAssigneeExpression} 运行期向 uc 解析，因此最终仍落到身份链接上，无需解析候选组。
+     * 由 {@link WflowAssigneeExpression} 运行期向 iam 解析，因此最终仍落到身份链接上，无需解析候选组。
      */
     public List<String> candidateUserIds(String taskId) {
         return taskService.getIdentityLinksForTask(taskId).stream()

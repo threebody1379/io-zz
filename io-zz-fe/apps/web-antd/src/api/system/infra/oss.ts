@@ -36,7 +36,7 @@ import { requestClient } from '#/api/request';
  * - 凭证等差异化参数收敛到 config（Map<String, Object>），结构由 type 决定：
  *   MIN_IO / ALI_OSS 为 OssConfig（accessKey / accessSecret / region），LOCAL 为 LocalConfig（rootPath）
  * - config.accessSecret 为敏感字段：新增必填，编辑留空/缺省表示不修改
- * - 新增/编辑不传审计字段，操作人由后端从登录上下文注入（与 uc 域约定一致）
+ * - 新增/编辑不传审计字段，操作人由后端从登录上下文注入（与 iam 域约定一致）
  */
 
 /** web-options 缓存路径 */
@@ -258,7 +258,7 @@ export function getOssProviderFeatureOptions(): Promise<WebOption[]> {
  * - 修改桶：所属服务商不可变更（后端校验），alias 变更需同服务商下唯一
  * - 优先级 priority：数值越小优先级越高，多服务商时按此排序使用
  * - 默认桶通过特性位 Feature.DEFAULT 表达（enabledFeatures/disabledFeatures）
- * - 新增/编辑不传审计字段，操作人由后端从登录上下文注入（与 uc 域约定一致）
+ * - 新增/编辑不传审计字段，操作人由后端从登录上下文注入（与 iam 域约定一致）
  */
 
 /** web-options 缓存路径 */

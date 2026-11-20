@@ -5,7 +5,7 @@ import { computed, ref } from 'vue';
 import { ENABLE_STATUS_OPTIONS, getAccountStatApi } from '#/api';
 
 /**
- * 用户量统计（POST /uc/account/stat）
+ * 用户量统计（POST /iam/account/stat）
  * @description 分析页「用户量」指标卡与「用户量统计」图表共用同一份数据：
  * - 统计参数同 /account-session/stat：stat.groupByFields 指定分组字段，
  *   items 指定聚合方式与结果别名

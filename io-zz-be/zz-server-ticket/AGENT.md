@@ -202,7 +202,7 @@ SLA 配置资源（前缀 `/ticket/sla-config`）：`/page` `/list` `/detail` `/
 2. 复制模板到 `io.zz.ticket.<子域>/`，替换 `Xxx/xxx`；有子表时额外加 `XxxItem`（子表实体用 `@SuperBuilder(toBuilder = true)`，外键 `xxxId`，继承 `UpsertEntity` 而非租户基类，详见模板注释）。
 3. 建表脚本放 `server/src/test/resources/mysql/`，表名与 `@TableName` 一致，含全部基类字段；涉及存量结构变更必须另出 `ALTER TABLE`。
 4. 自测脚本放 `server/src/test/resources/http/`。
-5. 需要被其它服务调用时，在 `api/` 下新增 `@HttpExchange` 契约（参考 `zz-server-mdm/api` 的 `MdmOrgApi` 与 `zz-server-uc/api` 的 `AccountApi`），并在调用方 `pom.xml` 引入 `zz-ticket-api`。
+5. 需要被其它服务调用时，在 `api/` 下新增 `@HttpExchange` 契约（参考 `zz-server-mdm/api` 的 `MdmOrgApi` 与 `zz-server-iam/api` 的 `AccountApi`），并在调用方 `pom.xml` 引入 `zz-ticket-api`。
 6. 前端按 `docs/vibe/skills/fe/zz-fe-module` 复制 `api.ts.tpl` / `index.vue.tpl` / `detail.vue.tpl` / `upsert.vue.tpl`，替换占位符后落到 `src/api/ticket/` 与 `src/views/ticket/<子域>/`，并在 `src/api/ticket/index.ts` 补 `export *`，如需独立菜单在 `src/router/routes/modules/ticket.ts`（或新建模块文件）登记。
 
 > **BeanConverter 约定**：一个 service 包只保留一个 `BeanConverter`。本模块所有 Entity → DTO 映射统一写在 `service/BeanConverter.java`，新增子域只往该文件加方法（每个方法带 `@BeanMapping(builder = @Builder(disableBuilder = true))`），不要按实体新建 `XxxBeanConverter`。
@@ -219,7 +219,7 @@ SLA 配置资源（前缀 `/ticket/sla-config`）：`/page` `/list` `/detail` `/
   - `APPROVED` → 工单 `RESOLVED`
   - `REJECTED` / `CANCELLED` → 工单 `PROCESSING`
 - **终态回写（事件）**：flow-server `InstanceServiceImpl.finish()` 在实例达终态时发出对外事件 `TicketFlowEventCode.FLOW_INSTANCE_FINISHED`（payload 仅 `instanceId` + `status`）；ticket `FlowInstanceFinishedHandler` 订阅（事件码 `FlowInstanceFinishedEventCode`，`getServerName()=flow-server`）后以 `WebOperator.SYS` 分发 `APPLY_FLOW_RESULT` 动作，由 `ApplyFlowResultProcessor` 按 `flowInstanceId` 反查工单并回写状态。
-  - 事件路由按 `(source serverName, eventName)` 配对，与 flow 订阅 uc 事件的 `UcEventCode` 同构。
+  - 事件路由按 `(source serverName, eventName)` 配对，与 flow 订阅 iam 事件的 `IamEventCode` 同构。
   - **LOCAL 模式无 MQ，跨服务事件不跨 JVM**：仅作占位，真正投递需 `event-supplier=ROCKETMQ`（flow README 已说明）。为本地可验证，ticket 额外提供 `/sync-flow-status` 手动回写。
 
 ### 7.2 关键字段 / 状态
@@ -250,7 +250,7 @@ SLA 配置资源（前缀 `/ticket/sla-config`）：`/page` `/list` `/detail` `/
 ### 8.1 数据模型
 - 组与成员统一由 flow 维护：`flow_work_group` / `flow_work_group_member`，管理端 `/flow/work-group/**`（`web-options / page / list / detail / upsert / stat`），成员全量覆盖。
 - `ticket.handle_work_group_id` / `handle_work_group_name` 仅存 flow 工作组 ID 与名称快照；不复制成员表，避免双写不一致。
-- 组主档沿用 flow 的设计：与 uc 组织/角色解耦（uc `orgId` 一人一主部门、`Role` 为权限角色，均不适合表达一人多组）。
+- 组主档沿用 flow 的设计：与 iam 组织/角色解耦（iam `orgId` 一人一主部门、`Role` 为权限角色，均不适合表达一人多组）。
 
 ### 8.2 派单 / 认领
 | 场景 | 写入 | 状态 |

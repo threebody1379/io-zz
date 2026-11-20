@@ -18,7 +18,7 @@ import lombok.experimental.SuperBuilder;
  * code 租户内唯一且创建后不可变，由调用方显式传入（本域不依赖 infra 发号器配置）。
  * org_type 区分 COMPANY 公司 / DEPARTMENT 部门，未指定默认 DEPARTMENT。
  * parent_id + id_path 维护层级，id_path 为分号包裹、含自身的祖先链（如 ;1;2;），由服务层维护。
- * leader_id 只保存用户 ID，不在本域装配 uc 的用户对象；与 uc.org 暂时独立。
+ * leader_id 只保存用户 ID，不在本域装配 iam 的用户对象；与 iam.org 暂时独立。
  */
 @Data
 @SuperBuilder

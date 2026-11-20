@@ -5,7 +5,7 @@ import { computed, ref } from 'vue';
 import { getAccountSessionLoginTypeOptions, getAccountSessionStatApi } from '#/api';
 
 /**
- * 登录量统计（POST /uc/account-session/stat，全局）
+ * 登录量统计（POST /iam/account-session/stat，全局）
  * @description 与用户量统计（use-user-stat）同构：分析页「登录量」指标卡与「登录量统计」图表共用
  * 同一份数据，仅请求一次
  * - 统计参数同 /account-session/stat：stat.groupByFields=['loginType']、items 指定 COUNT 聚合与别名

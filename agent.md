@@ -15,7 +15,7 @@
     - `io-zz-be/zz-gateway/`：网关
     - `io-zz-be/zz-server-agent/`：业务服务（agent）
     - `io-zz-be/zz-server-infra/`：基础设施服务
-    - `io-zz-be/zz-server-uc/`：用户中心服务
+    - `io-zz-be/zz-server-iam/`：IAM 服务
     - `io-zz-be/zz-server-report/`：报表服务（润乾 SPL 计算引擎）
     - `io-zz-be/zz-support-libs/`：公共依赖库
     - `io-zz-be/zz-dependencies/`：依赖管理

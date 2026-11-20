@@ -121,7 +121,7 @@ zz/
 
 ## 快速体验
 
-1. 启动后端依赖（MySQL / Redis / Qdrant，可选 Nacos / RocketMQ），初始化数据库并启动服务：智能体 `8093`、工作流 `8094`、电商 `8095`、报表 `8096`、工单 `8097`、网关 `8080`。各模块数据库（`zz_uc` / `zz_infra` / `zz_agent` / `zz_flow` / `zz_ecs` / `zz_report` / `zz_ticket`）的建表脚本位于对应服务 `server/src/test/resources/mysql/`，详见 [后端 README](./io-zz-be/README.md)。
+1. 启动后端依赖（MySQL / Redis / Qdrant，可选 Nacos / RocketMQ），初始化数据库并启动服务：智能体 `8093`、工作流 `8094`、电商 `8095`、报表 `8096`、工单 `8097`、网关 `8080`。各模块数据库（`zz_iam` / `zz_infra` / `zz_agent` / `zz_flow` / `zz_ecs` / `zz_report` / `zz_ticket`）的建表脚本位于对应服务 `server/src/test/resources/mysql/`，详见 [后端 README](./io-zz-be/README.md)。
 2. 安装前端依赖并启动开发服务器（端口 5666）：
 
 ```shell
@@ -158,9 +158,9 @@ pnpm dev
 
 ![管理后台](./docs/images/op.png)
 
-**用户中心（uc）**
+**IAM（iam）**
 
-![用户中心](./docs/images/uc.png)
+![IAM](./docs/images/iam.png)
 
 **基础设施（infra）**
 

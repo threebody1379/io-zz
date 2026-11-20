@@ -7,7 +7,7 @@
 // - 上级组织创建后不可修改，idPath 由后端按「分号包裹、含自身」格式维护；
 // - 组织-岗位关联随 /org/upsert 的 postIds 全量覆盖：null 不修改，空数组清空；
 // - 岗位分类走通用分类字典 md_category（type = POST），岗位本身不建树；
-// - 类型名带 Mdm 前缀，避免与 #/api 中 uc 的 OrgDTO 等类型冲突。
+// - 类型名带 Mdm 前缀，避免与 #/api 中 iam 的 OrgDTO 等类型冲突。
 import type {
   BaseDTO,
   BaseUpsertParams,
@@ -50,7 +50,7 @@ export interface MdmOrgDTO extends BaseDTO {
   address?: string;
   /** 组织主管用户 ID */
   leaderId?: number;
-  /** needLeader=true 时由后端按 leaderId 装配（账号信息仍来自 uc） */
+  /** needLeader=true 时由后端按 leaderId 装配（账号信息仍来自 iam） */
   leader?: MdmOrgLeaderDTO;
   status?: EnableStatus;
   /** needPosts=true 时装配 */

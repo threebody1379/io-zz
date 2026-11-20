@@ -10,7 +10,7 @@ import io.zz.support.dao.support.mysql.QueryWrapperHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import io.zz.support.dao.support.wrapper.CriteriaField;
 import io.zz.support.dao.support.wrapper.Operator;
-import io.zz.uc.account.AccountApi;
+import io.zz.iam.account.AccountApi;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
@@ -62,7 +62,7 @@ public interface MemberService {
         @CriteriaField(ignore = true)
         List<SFunction<Member, Long>> orderByAsc;
         /**
-         * 是否回填关联用户信息：为 true 时按 userId 集合调用 uc 批量查询并写入
+         * 是否回填关联用户信息：为 true 时按 userId 集合调用 iam 批量查询并写入
          * {@link MemberDTO#getUser()}；仅返回用，不参与数据库条件。
          */
         @CriteriaField(ignore = true)
@@ -99,12 +99,12 @@ public interface MemberService {
     class UpsertReq {
         Member member;
         /**
-         * 新增会员时是否同时在 uc 侧创建系统登录用户（用户名取手机号），
+         * 新增会员时是否同时在 iam 侧创建系统登录用户（用户名取手机号），
          * 创建成功后回写 {@code member.userId}；编辑场景忽略
          */
         Boolean createUser;
         /**
-         * 创建系统登录用户时必填：账号所属的 uc 应用ID（由前端手动选择）
+         * 创建系统登录用户时必填：账号所属的 iam 应用ID（由前端手动选择）
          */
         Long appId;
         String scene;
@@ -118,7 +118,7 @@ public interface MemberService {
     class UpsertDTO {
         MemberDTO member;
         /**
-         * 新建系统登录用户时 uc 生成的初始密码（仅该次返回，用于提示管理员转交会员）
+         * 新建系统登录用户时 iam 生成的初始密码（仅该次返回，用于提示管理员转交会员）
          */
         String rawPassword;
     }
@@ -130,7 +130,7 @@ public interface MemberService {
     @EqualsAndHashCode(callSuper = true)
     class MemberDTO extends Member {
         /**
-         * 关联的系统登录用户（uc 侧）：仅在 {@link ListReq#getNeedUser()} 为 true 时回填，
+         * 关联的系统登录用户（iam 侧）：仅在 {@link ListReq#getNeedUser()} 为 true 时回填，
          * 未关联或未开启时为 null；对外的会员数据不直接暴露 userId，统一展示该用户信息。
          */
         private AccountApi.AccountVO user;

@@ -19,7 +19,7 @@ import { useAuthStore } from '#/store';
 import { refreshTokenApi } from './auth';
 
 /**
- * uc-server 返回约定：
+ * iam-server 返回约定：
  * - 成功：HTTP 200，业务码 0000200
  * - 失败：HTTP 200 + 非 0000200 业务码，msg 为错误描述（如 0021206 用户名或密码错误）
 3 * - 令牌异常：业务码 0004001，msg 区分两种：
@@ -82,7 +82,7 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
 
   /**
    * 判断令牌是否“无效”（应直接重新登录，而不是尝试刷新）
-   * @description uc-server 中 0004001 同时用于
+   * @description iam-server 中 0004001 同时用于
    * TOKEN_INVALID（令牌无效）/ TOKEN_EXPIRED（令牌已过期），二者通过 msg 区分：
    * - 令牌无效：刷新无意义，直接重新登录
    * - 令牌已过期：调用 /auth/refresh 自动续期后重放原请求
@@ -98,7 +98,7 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
 
   /**
    * 认证拦截器
-   * @description uc-server 认证失败（HTTP 401 或业务码 0004001）时的分流处理：
+   * @description iam-server 认证失败（HTTP 401 或业务码 0004001）时的分流处理：
    * 1. 令牌无效（msg 含“无效”，或 HTTP 401）→ 跳转登录页；
    * 2. 令牌已过期 → 调用 /auth/refresh 刷新令牌（返回结果同登录，取新 accessToken/refreshToken），
    *    成功后重放原请求；刷新失败则跳转登录页。
@@ -183,7 +183,7 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
     }),
   );
 
-  // token 过期的处理（uc-server 通过业务码标识认证失败）
+  // token 过期的处理（iam-server 通过业务码标识认证失败）
   client.addResponseInterceptor({
     rejected: authFailureRejected,
   });
@@ -192,7 +192,7 @@ function createRequestClient(baseURL: string, options?: RequestClientOptions) {
   client.addResponseInterceptor(
     errorMessageResponseInterceptor((msg: string, error) => {
       // 这里可以根据业务进行定制,你可以拿到 error 内的信息进行定制化处理，根据不同的 code 做不同的提示，而不是直接使用 message.error 提示 msg
-      // uc-server 业务错误信息统一在响应体的 msg 字段
+      // iam-server 业务错误信息统一在响应体的 msg 字段
       const responseData = error?.response?.data ?? {};
       const errorMessage =
         responseData?.msg ?? responseData?.error ?? responseData?.message ?? '';

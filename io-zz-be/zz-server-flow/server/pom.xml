@@ -24,7 +24,7 @@
         </dependency>
         <dependency>
             <groupId>io.zz</groupId>
-            <artifactId>zz-uc-api</artifactId>
+            <artifactId>zz-iam-api</artifactId>
             <version>${revision}</version>
         </dependency>
         <!-- 组织主数据契约：部门主管 / 组织树由 mdm-server 提供 -->

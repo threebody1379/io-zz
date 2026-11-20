@@ -58,7 +58,7 @@ public class MemberController {
     }
 
     /**
-     * 详情：请求体带 {@code needUser=true} 时回填关联用户信息（uc 侧用户），
+     * 详情：请求体带 {@code needUser=true} 时回填关联用户信息（iam 侧用户），
      * 前端据此展示登录账号，不直接展示 userId。
      */
     @PostMapping("/detail")
@@ -96,11 +96,11 @@ public class MemberController {
         Member.Source source;
         String status;
         /**
-         * 是否创建系统登录用户（仅新增生效）：勾选后按手机号在 uc 侧开通账号并回写 userId
+         * 是否创建系统登录用户（仅新增生效）：勾选后按手机号在 iam 侧开通账号并回写 userId
          */
         Boolean createUser;
         /**
-         * 创建系统登录用户时必填：账号所属的 uc 应用ID
+         * 创建系统登录用户时必填：账号所属的 iam 应用ID
          */
         Long appId;
 

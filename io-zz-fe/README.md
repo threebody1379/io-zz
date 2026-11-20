@@ -1,6 +1,6 @@
 # io-zz-fe
 
-基于 **Vue Vben Admin 5** 的前端 monorepo 工程（pnpm workspace + Turbo）。核心应用为 `apps/web-antd`，对接后端 `io-zz-be` 的多套独立服务（uc / infra / agent），提供用户中心、基础设施与 AI 智能体（Agent / RAG）等管理后台界面。
+基于 **Vue Vben Admin 5** 的前端 monorepo 工程（pnpm workspace + Turbo）。核心应用为 `apps/web-antd`，对接后端 `io-zz-be` 的多套独立服务（iam / infra / agent），提供IAM、基础设施与 AI 智能体（Agent / RAG）等管理后台界面。
 
 > 页面结构与 API 编码规范见 [`apps/web-antd`](./apps/web-antd) 下的 [`AGENT.md`](./AGENT.md)（AI 编程工具会在会话开始时自动加载）。
 
@@ -10,7 +10,7 @@
 - **Vben Admin 5 全家桶**：`@vben/*` 统一封装（请求、布局、权限、偏好、国际化、组件等）。
 - **Ant Design Vue 4** 组件库 + **Tailwind CSS 4** 原子化样式。
 - **Monorepo**：`apps`（应用）/ `packages`（公共包）/ `internal`（内部库）/ `scripts`（脚本）分层管理，Turbo 编排构建与任务。
-- **开发代理**：Vite dev server 内置代理，将 `/api/uc`、`/api/infra`、`/api/agent` 转发到本地后端（8092 / 8091 / 8093）。
+- **开发代理**：Vite dev server 内置代理，将 `/api/iam`、`/api/infra`、`/api/agent` 转发到本地后端（8092 / 8091 / 8093）。
 - **规范化工具链**：ESLint / OxLint / StyleLint / cspell / lefthook / commitlint，统一代码风格与提交规范。
 
 ## 技术栈
@@ -74,7 +74,7 @@ io-zz-fe
 | --- | --- | --- |
 | `VITE_PORT` | 开发服务器端口 | `5666` |
 | `VITE_GLOB_API_URL` | 接口地址前缀 | `/api` |
-| `VITE_APP_CODE` | 应用编码（对应后端 uc 的 appCode，登录/刷新必带） | `web-admin` |
+| `VITE_APP_CODE` | 应用编码（对应后端 iam 的 appCode，登录/刷新必带） | `web-admin` |
 | `VITE_NITRO_MOCK` | 是否开启本地 Mock | `false` |
 
 ## 后端代理
@@ -83,7 +83,7 @@ io-zz-fe
 
 | 前端前缀 | 后端地址 |
 | --- | --- |
-| `/api/uc` | `http://localhost:8092`（uc-server） |
+| `/api/iam` | `http://localhost:8092`（iam-server） |
 | `/api/infra` | `http://localhost:8091`（infra-server） |
 | `/api/agent` | `http://localhost:8093`（agent-server） |
 

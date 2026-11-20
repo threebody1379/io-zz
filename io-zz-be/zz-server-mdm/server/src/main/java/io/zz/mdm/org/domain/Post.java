@@ -16,7 +16,7 @@ import lombok.experimental.SuperBuilder;
  * <p>
  * code 租户内唯一且创建后不可变，由调用方显式传入（本域不依赖 infra 发号器配置）。
  * 分类走 foundation 通用树形字典 md_category（type = POST），岗位本身保持扁平。
- * 与 uc 的岗位（uc_post）暂时独立：不复用其类或表，挂接组织通过 md_org_post 关联。
+ * 与 iam 的岗位（iam_post）暂时独立：不复用其类或表，挂接组织通过 md_org_post 关联。
  */
 @Data
 @SuperBuilder

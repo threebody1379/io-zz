@@ -2,7 +2,7 @@ import type { RouteRecordRaw } from 'vue-router';
 
 /**
  * 知识域隐藏页：知识库召回测试。
- * 主菜单由后端 /uc/mine/resource 下发；该页不在资源树中，由 router/guard.ts 始终注册。
+ * 主菜单由后端 /iam/mine/resource 下发；该页不在资源树中，由 router/guard.ts 始终注册。
  */
 const agentRagRoutes: RouteRecordRaw[] = [
   {

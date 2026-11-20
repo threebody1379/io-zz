@@ -24,7 +24,7 @@ const OPTIONS_PATH = '/ecs/member/web-options';
 /** 会员注册来源（对应后端 Member.Source） */
 export type MemberSource = 'ADMIN' | 'APP' | 'H5' | 'WEB' | 'WECHAT';
 
-/** 关联的系统登录用户（uc 侧，needUser=true 时由后端回填） */
+/** 关联的系统登录用户（iam 侧，needUser=true 时由后端回填） */
 export interface MemberUserDTO {
   /** 用户ID */
   id?: number;
@@ -44,7 +44,7 @@ export interface MemberDTO extends BaseDTO {
   nickname?: string;
   /** 手机号（加密存储，列表/详情展示为明文） */
   phone?: string;
-  /** 关联的用户账号ID（uc 侧用户，未关联为 0 或缺省） */
+  /** 关联的用户账号ID（iam 侧用户，未关联为 0 或缺省） */
   userId?: number;
   /** 生日（yyyy-MM-dd） */
   birthday?: string;
@@ -86,7 +86,7 @@ export interface MemberListQuery {
   status?: EnableStatus;
   /** 返回条数上限 */
   limitSize?: number;
-  /** 是否回填关联用户信息（uc 侧用户，走 api 批量查询） */
+  /** 是否回填关联用户信息（iam 侧用户，走 api 批量查询） */
   needUser?: boolean;
 }
 
@@ -106,11 +106,11 @@ export interface MemberUpsertParams extends BaseUpsertParams {
   status?: EnableStatus;
   /**
    * 是否同时创建系统登录用户（仅新增生效）
-   * @description 勾选后后端按手机号在 uc 侧开通账号，用户名即手机号，初始密码一次性返回
+   * @description 勾选后后端按手机号在 iam 侧开通账号，用户名即手机号，初始密码一次性返回
    */
   createUser?: boolean;
   /**
-   * 账号所属的 uc 应用ID（createUser=true 时必填，由前端手动选择）
+   * 账号所属的 iam 应用ID（createUser=true 时必填，由前端手动选择）
    */
   appId?: number;
 }

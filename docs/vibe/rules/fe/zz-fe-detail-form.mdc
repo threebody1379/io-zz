@@ -8,7 +8,7 @@ provider:
 
 # 详情展示与表单（detail.vue / upsert.vue）
 
-> 证据来源：`src/views/system/uc/role/detail.vue`（分组展示）、`src/views/mdm/org/post/upsert.vue`（表单）、`io-zz-fe/AGENT.md` §4–§5。
+> 证据来源：`src/views/system/iam/role/detail.vue`（分组展示）、`src/views/mdm/org/post/upsert.vue`（表单）、`io-zz-fe/AGENT.md` §4–§5。
 
 ## 详情抽屉（detail.vue）
 

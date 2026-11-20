@@ -18,7 +18,7 @@ import io.zz.support.dao.support.converter.PageConverter;
 import io.zz.support.dao.support.mysql.MybatisPlusHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import io.zz.support.event.producer.EventProducer;
-import io.zz.uc.account.AccountApi;
+import io.zz.iam.account.AccountApi;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.BooleanUtils;
@@ -67,7 +67,7 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
                 member.setOrgName(req.getOperator().getOperatorOrgName());
             }
             // 按需开通系统登录用户：先建账号再落库，确保 userId 与会员同一事务内可见；
-            // 账号在 uc 侧独立提交，若后续 save 失败会残留账号，需人工清理（后台可再手动关联）
+            // 账号在 iam 侧独立提交，若后续 save 失败会残留账号，需人工清理（后台可再手动关联）
             if (BooleanUtils.isTrue(req.getCreateUser())) {
                 AccountApi.UpsertResp created = createLoginUser(member, req.getAppId(), req.getOperator());
                 member.setUserId(created.getAccount().getId());
@@ -101,7 +101,7 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
     }
 
     /**
-     * 在 uc 侧开通系统登录用户：用户名取会员手机号，密码留空由 uc 生成随机初始密码。
+     * 在 iam 侧开通系统登录用户：用户名取会员手机号，密码留空由 iam 生成随机初始密码。
      * <p>
      * 所属应用由前端手动选择（{@code req.appId}），部门沿用操作人部门。
      */
@@ -115,7 +115,7 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
                 .appId(appId)
                 .status(EnableEnum.ENABLE)
                 .build());
-        Zssert.checkNonNull(resp == null ? null : resp.getAccount(), "创建系统登录账户失败：uc 未返回账户信息");
+        Zssert.checkNonNull(resp == null ? null : resp.getAccount(), "创建系统登录账户失败：iam 未返回账户信息");
         return resp;
     }
 
@@ -160,9 +160,9 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
     }
 
     /**
-     * 按需回填关联用户信息：needUser=true 时用 userId 集合调 uc 批量查询，避免逐条远程调用。
+     * 按需回填关联用户信息：needUser=true 时用 userId 集合调 iam 批量查询，避免逐条远程调用。
      * <p>
-     * uc 查询失败只降级为不回填（user 为 null），不影响会员主体数据返回。
+     * iam 查询失败只降级为不回填（user 为 null），不影响会员主体数据返回。
      */
     private void assemble(List<MemberDTO> records, ListReq req) {
         if (!BooleanUtils.isTrue(req.getNeedUser()) || CollectionUtils.isEmpty(records)) {

@@ -1,7 +1,7 @@
 CREATE TABLE `dts_task`
 (
     `id`          bigint unsigned primary key auto_increment,
-    `servername`  varchar(64)    not null default '' comment '来源服务名（如 uc / infra）',
+    `servername`  varchar(64)    not null default '' comment '来源服务名（如 iam / infra）',
     `scene`       varchar(128)   not null default '' comment '业务场景（如 account_import）',
     `type`        varchar(32)    not null default '' comment '任务类型：IMPORT导入/EXPORT导出',
     `status`      varchar(32)    not null default '' comment '任务状态：PENDING/PROCESSING/SUCCESS/FAIL',

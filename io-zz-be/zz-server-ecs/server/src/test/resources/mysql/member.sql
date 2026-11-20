@@ -3,7 +3,7 @@ CREATE TABLE `member`
     `id`          bigint unsigned primary key auto_increment,
     `nickname`    VARCHAR(128) NOT NULL DEFAULT '' COMMENT '昵称',
     `phone`       VARCHAR(128) NOT NULL DEFAULT '' COMMENT '手机号（加密存储）',
-    `user_id`     bigint        NOT NULL DEFAULT 0 COMMENT '关联的用户账号ID（uc 侧用户，0 表示未关联）',
+    `user_id`     bigint        NOT NULL DEFAULT 0 COMMENT '关联的用户账号ID（iam 侧用户，0 表示未关联）',
     `birthday`    date          null comment '生日',
     `tags`        json          null comment '会员标签（JSON 自由文本列表，如 ["VIP","活跃"]，全量替换）',
     `source`      VARCHAR(16)  NOT NULL DEFAULT '' COMMENT '注册来源：WECHAT/APP/H5/WEB/ADMIN',

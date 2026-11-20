@@ -46,7 +46,7 @@ public class InstanceCc extends UpsertTenantEntity {
     private String nodeName;
 
     /**
-     * 抄送人ID（uc 用户ID）
+     * 抄送人ID（iam 用户ID）
      */
     private Long ccUserId;
 

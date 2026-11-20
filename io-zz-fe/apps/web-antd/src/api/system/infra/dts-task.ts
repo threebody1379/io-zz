@@ -24,7 +24,7 @@ export type DtsTaskStatus = 'FAIL' | 'PENDING' | 'PROCESSING' | 'SUCCESS';
 
 /** 下载中心任务 DTO */
 export interface DtsTaskDTO extends BaseDTO {
-  /** 来源服务名（如 uc-server 触发的导出归属服务） */
+  /** 来源服务名（如 iam-server 触发的导出归属服务） */
   servername?: string;
   /** 业务场景标识（如 user-export，便于按场景归类） */
   scene?: string;

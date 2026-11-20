@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * 系统用户搜索选择框（远程搜索）
- * @description 会员与 uc 用户（系统登录用户）建立关联时使用：
+ * @description 会员与 iam 用户（系统登录用户）建立关联时使用：
  * 按用户名/昵称模糊搜索用户，选中后向父级回传用户ID。
  */
 import type { SelectValue } from 'ant-design-vue/es/select';

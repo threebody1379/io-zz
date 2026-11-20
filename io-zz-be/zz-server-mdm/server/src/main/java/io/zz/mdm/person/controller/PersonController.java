@@ -31,7 +31,7 @@ import java.util.stream.Stream;
 
 /**
  * 人员主档接口；服务内路径 /person/**，网关前缀 /mdm/**。
- * 维护人员基本信息（可多组织、多岗位），uc 账号通过 person_id 关联。
+ * 维护人员基本信息（可多组织、多岗位），iam 账号通过 person_id 关联。
  */
 @RestController
 @RequestMapping("/person")
@@ -91,7 +91,7 @@ public class PersonController {
 
     private static final String SCENE = "人员资料更新";
 
-    /** 与 uc /mine/profile/update 一致：id / action(s) 与业务字段平铺在同一请求体中 */
+    /** 与 iam /mine/profile/update 一致：id / action(s) 与业务字段平铺在同一请求体中 */
     private PersonProfileService.ProcessorParam toProfileParam(Map<String, Object> req,
                                                                PersonProfileService.ProcessorParam.ProcessMode mode,
                                                                WebOperator operator) {

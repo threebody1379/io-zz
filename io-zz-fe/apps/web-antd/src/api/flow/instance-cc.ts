@@ -20,7 +20,7 @@ export interface InstanceCcDTO extends BaseDTO {
   nodeId?: string;
   /** 抄送节点名称 */
   nodeName?: string;
-  /** 抄送人ID（uc 用户ID） */
+  /** 抄送人ID（iam 用户ID） */
   ccUserId?: number;
   /** 所属申请单摘要（needInstance=true 时返回） */
   instance?: InstanceDTO;

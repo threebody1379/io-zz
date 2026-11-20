@@ -17,7 +17,7 @@ import javax.crypto.SecretKey;
 import java.util.Date;
 
 /**
- * JWT 编解码：登录时签发（uc），网关与业务服务解析出 {@link ZzAccount}。
+ * JWT 编解码：登录时签发（iam），网关与业务服务解析出 {@link ZzAccount}。
  * <p>
  * 之所以放在 common-support-lib：网关跑在 WebFlux 上不能依赖 web-support-lib（会带入 Servlet），
  * 而两边的密钥、claims 结构与异常映射必须完全一致，所以共用同一份实现，避免逻辑分叉。

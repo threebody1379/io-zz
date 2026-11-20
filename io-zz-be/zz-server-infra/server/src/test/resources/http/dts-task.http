@@ -4,7 +4,7 @@ Accept: application/json
 Content-Type: application/json
 
 {
-  "servername": "uc",
+  "servername": "iam",
   "scene": "account_import",
   "type": "IMPORT",
   "filename": "用户导入模板.xlsx",
@@ -52,7 +52,7 @@ Content-Type: application/json
 Zz-Account: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
 
 {
-  "servername": "uc",
+  "servername": "iam",
   "limitSize": 50
 }
 
@@ -81,7 +81,7 @@ Content-Type: application/json
 Zz-Account: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
 
 {
-  "servername": "uc",
+  "servername": "iam",
   "stat": {
     "items": [
       {"statType": "COUNT", "field": "id", "alias": "total"}

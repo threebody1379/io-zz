@@ -12,10 +12,10 @@ Content-Type: application/json
   },
   "logs": [
     {
-      "serverName": "uc",
+      "serverName": "iam",
       "traceId": "trace-001",
       "name": "用户登录",
-      "handler": "io.zz.uc.sso.controller.SsoController",
+      "handler": "io.zz.iam.sso.controller.SsoController",
       "url": "/sso/login",
       "ip": "127.0.0.1",
       "req": "{\"username\":\"demo\"}",
@@ -47,7 +47,7 @@ Zz-Account: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","token
   "page": 1,
   "pageSize": 10,
   "sort": ["id__DESC"],
-  "serverName": "uc",
+  "serverName": "iam",
   "nameLike": "登录",
   "opTimeFrom": "2026-09-01 00:00:00",
   "opTimeTo": "2026-09-06 23:59:59"
@@ -60,7 +60,7 @@ Content-Type: application/json
 Zz-Account: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
 
 {
-  "serverName": "uc",
+  "serverName": "iam",
   "limitSize": 50
 }
 
@@ -81,7 +81,7 @@ Content-Type: application/json
 Zz-Account: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
 
 {
-  "serverName": "uc",
+  "serverName": "iam",
   "opTimeFrom": "2026-09-01 00:00:00",
   "opTimeTo": "2026-09-06 23:59:59",
   "stat": {

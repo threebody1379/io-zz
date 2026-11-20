@@ -8,7 +8,7 @@ Content-Type: application/json
     {
       "traceId": "trace-001",
       "name": "同步用户数据",
-      "handler": "io.zz.uc.account.job.SyncUserJob#sync",
+      "handler": "io.zz.iam.account.job.SyncUserJob#sync",
       "status": "SUCCESS",
       "context": "{\"sharding\":\"0\"}",
       "result": "{\"count\":12}",
@@ -37,7 +37,7 @@ Zz-Account: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","token
   "page": 1,
   "pageSize": 10,
   "sort": ["id__DESC"],
-  "serverName": "uc",
+  "serverName": "iam",
   "status": "FAIL",
   "nameLike": "同步",
   "startTimeFrom": "2026-09-01 00:00:00",
@@ -51,7 +51,7 @@ Content-Type: application/json
 Zz-Account: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
 
 {
-  "serverName": "uc",
+  "serverName": "iam",
   "limitSize": 50
 }
 
@@ -80,7 +80,7 @@ Content-Type: application/json
 Zz-Account: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
 
 {
-  "serverName": "uc",
+  "serverName": "iam",
   "startTimeFrom": "2026-09-01 00:00:00",
   "startTimeTo": "2026-09-06 23:59:59",
   "stat": {

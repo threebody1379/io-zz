@@ -2,7 +2,7 @@
 // 对接 mdm-server /person/**（网关前缀 /mdm，服务内路径 /person/**）
 // 约定：POST + JSON body；upsert 幂等（带 id 更新、不带新增）；审计字段由后端从登录上下文注入
 // 关键语义：
-// - 暂不与 uc 用户打通：不存 user_id、不创建登录账号；组织 / 岗位为多对多，走 md_person_org / md_person_post 关联表
+// - 暂不与 iam 用户打通：不存 user_id、不创建登录账号；组织 / 岗位为多对多，走 md_person_org / md_person_post 关联表
 // - code 租户内唯一且创建后不可变，留空由发号器按 MD_PERSON 场景生成
 // - mobile / email / idNo 加密存储，只支持等值查询，不纳入 keyword
 // - orgIds / postIds 为全量覆盖：null 不改、空数组清空、有值全量覆盖（按数组顺序作显示顺序）

@@ -68,7 +68,7 @@ public class CloudProperties {
                 .build()),
         permission(Endpoint.builder()
                 .enabled(false)
-                .url("lb://uc-server/permission/get")
+                .url("lb://iam-server/permission/get")
                 .build()),
         dtsTask(Endpoint.builder()
                 .enabled(true)

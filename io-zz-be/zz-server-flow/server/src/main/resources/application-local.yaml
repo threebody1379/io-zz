@@ -33,7 +33,7 @@ io:
           - servername: infra-server
             instances:
               - url: http://127.0.0.1:8091
-          - servername: uc-server
+          - servername: iam-server
             instances:
               - url: http://127.0.0.1:8092
           - servername: agent-server

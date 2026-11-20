@@ -31,7 +31,7 @@ import java.util.stream.Collectors;
  * 1. 指定成员（flowable:assignee）：生成一条待办，assignee 为该成员；
  * 2. 候选用户（flowable:candidateUsers）：每个候选用户各生成一条，任一人办理后其余取消；
  * 3. 候选组（flowable:candidateGroups）/ 未指定审批人：生成一条公共待办（assignee 为空），
- *    任一登录用户可签收办理（组成员解析依赖 uc 组织数据，本服务不维护）。
+ *    任一登录用户可签收办理（组成员解析依赖 iam 组织数据，本服务不维护）。
  * <p>
  * 未指定审批人的待办随后由 {@link #applyNoUserPolicy} 按节点 approvalPolicy.noUserHandler 处理
  * （自动通过 / 自动驳回 / 转交 / 保留公共待办），避免无人可办导致流程停留。

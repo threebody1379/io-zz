@@ -88,7 +88,7 @@ public interface XxxMapper extends BaseMapper<Xxx> { }
 
 查询条件定义在 `ListReq`，由 `QueryWrapperHelper.fromBean` 转成 `QueryWrapper`（`CriteriaWrapper.fromBean` 遍历 Bean 的**全部属性**，非空即参与查询）：
 
-- **同名等值（EQ）查询不加注解**。`@CriteriaField` 裸标、`@CriteriaField(field = "同名")` 显式冗余映射都是多余的，一律删掉（2026-09 已在 uc 全模块清理，新代码照此）。
+- **同名等值（EQ）查询不加注解**。`@CriteriaField` 裸标、`@CriteriaField(field = "同名")` 显式冗余映射都是多余的，一律删掉（2026-09 已在 iam 全模块清理，新代码照此）。
 - 注解只出现在三种场景：**列名映射**（属性名 ≠ DB 列名，如 `ids`→`id`、`nameLike`→`name`）、**非 EQ 操作符**（如 `LIKE`）、**`ignore` / `prefix` / 自定义过滤**。
 - **一个属性只承担一种查询语义**：模糊查询用独立属性 `XxxLike` + `@CriteriaField(field = "真实列名", operator = Operator.LIKE)`，不要在 `name` 这类精确字段上再叠加 LIKE；调用方按需传 `name` 或 `nameLike`。
 - 集合属性默认 `IN`，空集合/空 Map 自动忽略；但属性名通常是复数（如 `ids`），必须显式映射 `field`。

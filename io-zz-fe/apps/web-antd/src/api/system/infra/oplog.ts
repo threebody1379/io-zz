@@ -105,7 +105,7 @@ export interface OplogStatRow {
  * @description POST /oplog/stat，返回按 groupByFields 分组、items 逐项聚合后的行数组；
  * 例如按来源服务统计操作量：stat.groupByFields=[{ field: 'serverName' }]、
  * items=[{ statType: 'COUNT', field: 'id', alias: 'oplogCount' }]，
- * 返回形如 [{ serverName: 'gateway', oplogCount: n }, { serverName: 'uc', oplogCount: m }]
+ * 返回形如 [{ serverName: 'gateway', oplogCount: n }, { serverName: 'iam', oplogCount: m }]
  */
 export async function getOplogStatApi(params: OplogStatParams) {
   return requestClient.post<OplogStatRow[]>('/infra/oplog/stat', params);

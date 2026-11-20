@@ -4,8 +4,8 @@ import io.zz.flow.template.service.WorkGroupService;
 import io.zz.support.common.enums.TreeDirectionEnum;
 import io.zz.support.common.utils.TreeUtils;
 import io.zz.mdm.org.MdmOrgApi;
-import io.zz.uc.permission.RoleApi;
-import io.zz.uc.account.AccountApi;
+import io.zz.iam.permission.RoleApi;
+import io.zz.iam.account.AccountApi;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -30,7 +30,7 @@ import java.util.function.Supplier;
  *     <li>系统角色：{@code ${wflowAssignee.usersOfRoles(execution, 'roleIds')}} → candidateUsers</li>
  *     <li>工作组：{@code ${wflowAssignee.usersOfGroups(execution, 'groupIds')}} → candidateUsers</li>
  * </ul>
- * 用户 / 角色账号由 uc-server 维护，组织由 mdm-server 维护，
+ * 用户 / 角色账号由 iam-server 维护，组织由 mdm-server 维护，
  * 本服务通过 {@link AccountApi} / {@link MdmOrgApi} / {@link RoleApi} 远程解析；
  * 工作组由本服务 {@link WorkGroupService} 自行维护。解析失败（含远程不可用）统一降级为空，
  * 任务按「公共待办」处理，不阻断流程流转。

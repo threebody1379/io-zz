@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 组织主数据对外契约：uc / flow 等服务的组织树、部门主管统一走这里。
+ * 组织主数据对外契约：iam / flow 等服务的组织树、部门主管统一走这里。
  *
  * <p>调用方看到的组织 ID 即 md_org.id，与数据权限 allowOrgIds、各业务表 org_id 使用同一 ID 空间。
  */

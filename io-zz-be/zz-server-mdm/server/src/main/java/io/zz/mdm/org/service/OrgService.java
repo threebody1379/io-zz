@@ -5,7 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import io.zz.mdm.org.domain.Org;
 import io.zz.mdm.org.domain.Post;
-import io.zz.uc.account.AccountApi;
+import io.zz.iam.account.AccountApi;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.enums.TreeDirectionEnum;
 import io.zz.support.common.utils.TreeUtils;

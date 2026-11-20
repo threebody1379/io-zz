@@ -28,7 +28,7 @@ public class DtsTask extends UpsertTenantEntity {
     private Long id;
 
     /**
-     * 来源服务名（如 uc / infra）
+     * 来源服务名（如 iam / infra）
      */
     private String servername;
 

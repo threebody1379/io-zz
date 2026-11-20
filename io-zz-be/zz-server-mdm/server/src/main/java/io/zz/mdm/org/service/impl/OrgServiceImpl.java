@@ -15,7 +15,7 @@ import io.zz.mdm.org.event.inner.OrgEventCode;
 import io.zz.mdm.org.event.inner.payload.OrgUpsertedPayload;
 import io.zz.mdm.org.service.BeanConverter;
 import io.zz.mdm.org.service.OrgService;
-import io.zz.uc.account.AccountApi;
+import io.zz.iam.account.AccountApi;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.enums.TreeDirectionEnum;
 import io.zz.support.common.exception.ResultCode;
@@ -251,7 +251,7 @@ public class OrgServiceImpl extends ServiceImpl<OrgMapper, Org> implements OrgSe
             }
         }
 
-        // 部门主管：leaderId 来自组织主档，用户信息仍由 uc 账号域提供
+        // 部门主管：leaderId 来自组织主档，用户信息仍由 iam 账号域提供
         if (BooleanUtils.isTrue(req.getNeedLeader())) {
             Set<Long> leaderIds = records.stream()
                     .map(Org::getLeaderId)

@@ -8,7 +8,7 @@ provider:
 
 # API 风格
 
-> 证据来源：`src/api/request.ts`、`src/api/common.ts`、`src/api/system/uc/account.ts`、`io-zz-fe/AGENT.md` §6。
+> 证据来源：`src/api/request.ts`、`src/api/common.ts`、`src/api/system/iam/account.ts`、`io-zz-fe/AGENT.md` §6。
 
 ## URL 与动词
 
