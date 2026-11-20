@@ -12,6 +12,7 @@ import io.zz.support.dao.support.wrapper.CriteriaField;
 import io.zz.support.dao.support.wrapper.Operator;
 import io.zz.uc.app.entity.App;
 import io.zz.uc.app.entity.AppItem;
+import io.zz.uc.app.entity.AppType;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
@@ -52,6 +53,7 @@ public interface AppService {
         @CriteriaField(field = "name", operator = Operator.LIKE)
         String nameLike;
         String code;
+        AppType appType;
         EnableEnum status;
 
         @CriteriaField(ignore = true)

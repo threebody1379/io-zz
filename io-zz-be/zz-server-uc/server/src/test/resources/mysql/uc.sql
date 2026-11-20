@@ -121,6 +121,7 @@ create table `uc_app`
     `id`                bigint unsigned primary key auto_increment,
     `code`              varchar(64)  not null default '' comment '应用编码(登录参数 appCode)',
     `name`              varchar(128) not null default '' comment '应用名称',
+    `app_type`          varchar(16)  not null default 'INTERNAL' comment '应用类型：INTERNAL / EXTERNAL',
     `app_secret`        varchar(64)  not null default '' comment '应用密钥',
     `allow_login_types` json null comment '允许登录方式，为空不限制',
     `access_token_ttl`  int null comment 'accessToken有效期(秒)，为空使用全局默认',
@@ -137,7 +138,8 @@ create table `uc_app`
     `modifier_id`       bigint null comment '更新者id',
     `modifier`          varchar(64) null comment '更新者',
     `modify_time`       datetime(3)         not null default current_timestamp(3) on update current_timestamp(3),
-    UNIQUE KEY `uc_app_code` (`code`)
+    UNIQUE KEY `uc_app_code` (`code`),
+    KEY           `idx_uc_app_app_type` (`app_type`)
 ) comment = '应用';
 
 -- 应用发布项：同一应用不同平台(OS)的配置与版本

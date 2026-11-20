@@ -7,7 +7,6 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.dao.entity.UpsertTenantEntity;
-import io.zz.uc.user.entity.profile.FeishuProfile;
 import io.zz.uc.user.entity.profile.WxProfile;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
@@ -42,8 +41,7 @@ public class UserProfile extends UpsertTenantEntity {
     @Getter
     @AllArgsConstructor
     public enum ProfileType {
-        WEI_XIN("微信", WxProfile.class),
-        FEI_SHU("飞书", FeishuProfile.class);
+        WEI_XIN("微信", WxProfile.class);
 
 
         private final String desc;

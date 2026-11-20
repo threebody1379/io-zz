@@ -42,6 +42,15 @@ export type AppOs =
 /** 登录方式（对应后端 LoginType） */
 export type AppLoginType = 'PHONE_SMS' | 'REFRESH_TOKEN' | 'USERNAME_PASSWORD';
 
+/** 应用类型（对应后端 AppType） */
+export type AppType = 'EXTERNAL' | 'INTERNAL';
+
+/** 应用类型内置兜底字典 */
+export const APP_TYPE_OPTIONS: WebOption[] = [
+  { code: 'INTERNAL', name: '内部应用' },
+  { code: 'EXTERNAL', name: '外部应用' },
+];
+
 /** 应用发布项：同一应用不同平台（OS）的配置与版本 */
 export interface AppItem extends BaseDTO {
   /** 所属应用 ID（uc_app.id） */
@@ -78,6 +87,8 @@ export interface AppDTO extends BaseDTO {
   code: string;
   /** 应用名称 */
   name: string;
+  /** 应用类型（内部/外部） */
+  appType?: AppType;
   /** 应用密钥（接口签名/服务端调用凭证） */
   appSecret?: string;
   /** 允许的登录方式（为空表示不限制） */
@@ -98,6 +109,8 @@ export interface AppPageQuery extends PageParams {
   code?: string;
   /** 应用名称（模糊匹配） */
   nameLike?: string;
+  /** 应用类型（精确匹配） */
+  appType?: AppType;
   /** 状态（EnableEnum） */
   status?: EnableStatus;
   /** 是否携带各端发布项 items */
@@ -110,6 +123,8 @@ export interface AppListQuery {
   code?: string;
   /** 应用名称（模糊匹配） */
   nameLike?: string;
+  /** 应用类型（精确匹配） */
+  appType?: AppType;
   /** 状态（EnableEnum） */
   status?: EnableStatus;
   /** 是否携带各端发布项 items */
@@ -128,6 +143,8 @@ export interface AppUpsertParams extends BaseUpsertParams {
   code?: string;
   /** 应用名称（必填） */
   name: string;
+  /** 应用类型（默认 INTERNAL） */
+  appType?: AppType;
   /** 应用密钥（新增留空自动生成；编辑留空表示不修改） */
   appSecret?: string;
   /** 允许的登录方式（留空表示不限制） */
@@ -205,6 +222,16 @@ export function getAppLoginTypeOptions(): Promise<WebOption[]> {
 }
 
 /**
+ * 应用类型下拉选项
+ * @description 优先取 /app/web-options 的 appTypes，接口不可用时用内置字典兜底
+ */
+export function getAppTypeOptions(): Promise<WebOption[]> {
+  return cachedWebOptions(APP_OPTIONS_PATH, appWebOptionsApi)
+    .then((groups) => (groups.appTypes?.length ? groups.appTypes : APP_TYPE_OPTIONS))
+    .catch(() => APP_TYPE_OPTIONS);
+}
+
+/**
  * 应用端平台（OS）下拉选项
  * @description 完全以 POST /app/web-options 返回的 oses 为准（接口不可用时返回空数组，
  * 不做内置兜底，由页面决定为空态展示）
@@ -260,6 +287,8 @@ export interface AppStatParams {
   code?: string;
   /** 应用名称（模糊匹配） */
   nameLike?: string;
+  /** 应用类型（精确匹配） */
+  appType?: AppType;
   /** 状态（EnableEnum） */
   status?: EnableStatus;
   /** 统计配置（分组字段 + 聚合指标） */

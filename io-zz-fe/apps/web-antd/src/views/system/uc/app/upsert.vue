@@ -5,6 +5,7 @@ import type {
   AppItemParams,
   AppLoginType,
   AppOs,
+  AppType,
   EnableStatus,
   WebOption,
 } from '#/api';
@@ -18,6 +19,7 @@ import {
   getAppLoginTypeOptions,
   getAppOsOptions,
   getAppStatusOptions,
+  getAppTypeOptions,
   upsertAppApi,
 } from '#/api';
 
@@ -42,12 +44,14 @@ const editForm = reactive<{
   accessTokenTtl?: number;
   allowLoginTypes?: AppLoginType[];
   appSecret?: string;
+  appType?: AppType;
   code: string;
   id?: number;
   name: string;
   refreshTokenTtl?: number;
   status?: EnableStatus;
 }>({
+  appType: 'INTERNAL',
   code: '',
   name: '',
   status: 'ENABLE',
@@ -66,6 +70,7 @@ function validateTtl(_rule: unknown, value: number | null) {
 const editRules: Record<string, RuleObject | RuleObject[]> = {
   code: [{ required: true, message: '请输入应用编码', trigger: 'blur' }],
   name: [{ required: true, message: '请输入应用名称', trigger: 'blur' }],
+  appType: [{ required: true, message: '请选择应用类型', trigger: 'change' }],
   accessTokenTtl: [{ validator: validateTtl, trigger: 'change' }],
   refreshTokenTtl: [{ validator: validateTtl, trigger: 'change' }],
   status: [{ required: true, message: '请选择状态', trigger: 'change' }],
@@ -74,6 +79,7 @@ const editRules: Record<string, RuleObject | RuleObject[]> = {
 /** 登录方式/状态下拉选项（web-options 缓存，含内置兜底） */
 const loginTypeOptions = ref<WebOption[]>([]);
 const statusOptions = ref<WebOption[]>([]);
+const appTypeOptions = ref<WebOption[]>([]);
 const osOptions = ref<WebOption[]>([]);
 
 /** 各端发布项编辑行（_key 用于列表渲染稳定标识，不入参提交） */
@@ -161,6 +167,7 @@ function resetForm() {
   editForm.code = '';
   editForm.name = '';
   editForm.appSecret = undefined;
+  editForm.appType = 'INTERNAL';
   editForm.allowLoginTypes = undefined;
   editForm.accessTokenTtl = undefined;
   editForm.refreshTokenTtl = undefined;
@@ -183,6 +190,7 @@ watch(
       editForm.id = detail.id;
       editForm.code = detail.code;
       editForm.name = detail.name;
+      editForm.appType = detail.appType ?? 'INTERNAL';
       editForm.allowLoginTypes = detail.allowLoginTypes;
       editForm.accessTokenTtl = detail.accessTokenTtl;
       editForm.refreshTokenTtl = detail.refreshTokenTtl;
@@ -212,6 +220,9 @@ getAppLoginTypeOptions().then((options) => {
 getAppStatusOptions().then((options) => {
   statusOptions.value = options;
 });
+getAppTypeOptions().then((options) => {
+  appTypeOptions.value = options;
+});
 getAppOsOptions().then((options) => {
   osOptions.value = options;
 });
@@ -238,6 +249,7 @@ async function submit(): Promise<boolean> {
       code: editForm.code,
       ...(isEdit.value && editForm.id ? { id: editForm.id } : {}),
       name: editForm.name,
+      appType: editForm.appType as AppType,
       // 密钥：新增留空由后端自动生成；编辑留空表示不修改
       ...(editForm.appSecret?.trim() ? { appSecret: editForm.appSecret.trim() } : {}),
       ...(editForm.allowLoginTypes?.length
@@ -283,6 +295,13 @@ defineExpose({ saving, submit });
       </Form.Item>
       <Form.Item label="应用名称" name="name">
         <Input v-model:value="editForm.name" placeholder="请输入应用名称" />
+      </Form.Item>
+      <Form.Item label="应用类型" name="appType">
+        <Select
+          v-model:value="editForm.appType"
+          :options="appTypeOptions.map((item) => ({ label: item.name, value: item.code }))"
+          placeholder="请选择应用类型"
+        />
       </Form.Item>
       <Form.Item label="应用密钥" name="appSecret">
         <Input.Password

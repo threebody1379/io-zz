@@ -30,11 +30,9 @@ const props = withDefaults(defineProps<Props>(), {
   formSchema: () => [],
   loading: false,
   qrCodeLoginPath: '/auth/qrcode-login',
-  registerPath: '/auth/register',
   showCodeLogin: true,
   showForgetPassword: true,
   showQrcodeLogin: true,
-  showRegister: true,
   showRememberMe: true,
   showThirdPartyLogin: true,
   submitButtonText: '',
@@ -171,16 +169,5 @@ defineExpose({
       <ThirdPartyLogin v-if="showThirdPartyLogin" />
     </slot>
 
-    <slot name="to-register">
-      <div v-if="showRegister" class="mt-3 text-center text-sm">
-        {{ $t('authentication.accountTip') }}
-        <span
-          class="vben-link text-sm font-normal"
-          @click="handleGo(registerPath)"
-        >
-          {{ $t('authentication.createAccount') }}
-        </span>
-      </div>
-    </slot>
   </div>
 </template>

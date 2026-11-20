@@ -10,6 +10,7 @@ import {
   getAppLoginTypeOptions,
   getAppOsOptions,
   getAppStatusOptions,
+  getAppTypeOptions,
 } from '#/api';
 import { formatDateTime } from '#/utils/time';
 
@@ -22,6 +23,7 @@ const props = defineProps<{
 const loginTypeOptions = ref<WebOption[]>([]);
 const osOptions = ref<WebOption[]>([]);
 const statusOptions = ref<WebOption[]>([]);
+const appTypeOptions = ref<WebOption[]>([]);
 const detailData = ref<AppDTO | null>(null);
 const loading = ref(false);
 
@@ -87,6 +89,9 @@ getAppOsOptions().then((options) => {
 getAppStatusOptions().then((options) => {
   statusOptions.value = options;
 });
+getAppTypeOptions().then((options) => {
+  appTypeOptions.value = options;
+});
 </script>
 
 <template>
@@ -106,6 +111,12 @@ getAppStatusOptions().then((options) => {
           <div>
             <div class="text-xs text-muted-foreground">应用名称</div>
             <div class="mt-1 break-all text-sm">{{ detailData.name }}</div>
+          </div>
+          <div>
+            <div class="text-xs text-muted-foreground">应用类型</div>
+            <div class="mt-1 break-all text-sm">
+              {{ appTypeOptions.find((item) => item.code === detailData?.appType)?.name ?? detailData.appType ?? '-' }}
+            </div>
           </div>
           <div class="col-span-2">
             <div class="text-xs text-muted-foreground">允许登录方式</div>

@@ -9,6 +9,7 @@ import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.WebOption;
 import io.zz.uc.app.entity.App;
 import io.zz.uc.app.entity.AppItem;
+import io.zz.uc.app.entity.AppType;
 import io.zz.uc.app.service.AppService;
 import io.zz.uc.sso.login.LoginType;
 import lombok.Data;
@@ -41,6 +42,9 @@ public class AppController {
                         .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build())
                         .collect(Collectors.toList()),
                 "oses", Arrays.stream(OsEnum.values())
+                        .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build())
+                        .collect(Collectors.toList()),
+                "appTypes", Arrays.stream(AppType.values())
                         .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build())
                         .collect(Collectors.toList()),
                 "statuses", Arrays.stream(EnableEnum.values())
@@ -83,6 +87,7 @@ public class AppController {
         Long id;
         String code;
         String name;
+        AppType appType;
         String appSecret;
         Set<LoginType> allowLoginTypes;
         Integer accessTokenTtl;
@@ -96,6 +101,7 @@ public class AppController {
                             .id(id)
                             .code(code)
                             .name(name)
+                            .appType(appType)
                             .appSecret(appSecret)
                             .allowLoginTypes(allowLoginTypes)
                             .accessTokenTtl(accessTokenTtl)

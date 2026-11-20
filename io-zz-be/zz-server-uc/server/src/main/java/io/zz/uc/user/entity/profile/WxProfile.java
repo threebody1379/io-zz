@@ -19,7 +19,7 @@ public class WxProfile {
     private Map<String, String> wxOpenIds;
 
     /**
-     * 身份证号
+     *
      */
     private String wxUnionId;
 }

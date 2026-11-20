@@ -19,11 +19,6 @@ interface AuthenticationProps {
   qrCodeLoginPath?: string;
 
   /**
-   * @zh_CN 注册路径
-   */
-  registerPath?: string;
-
-  /**
    * @zh_CN 是否显示验证码登录
    */
   showCodeLogin?: boolean;
@@ -36,11 +31,6 @@ interface AuthenticationProps {
    * @zh_CN 是否显示二维码登录
    */
   showQrcodeLogin?: boolean;
-
-  /**
-   * @zh_CN 是否显示注册按钮
-   */
-  showRegister?: boolean;
 
   /**
    * @zh_CN 是否显示记住账号

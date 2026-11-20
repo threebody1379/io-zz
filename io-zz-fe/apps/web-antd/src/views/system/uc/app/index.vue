@@ -5,6 +5,7 @@ import type {
   AppDTO,
   AppLoginType,
   AppPageQuery,
+  AppType,
   EnableStatus,
   WebOption,
 } from '#/api';
@@ -28,6 +29,7 @@ import {
   getAppLoginTypeOptions,
   getAppPageApi,
   getAppStatusOptions,
+  getAppTypeOptions,
 } from '#/api';
 import QueryCard from '#/components/list-page/QueryCard.vue';
 import TableCard from '#/components/list-page/TableCard.vue';
@@ -38,10 +40,12 @@ import AppUpsert from './upsert.vue';
 
 /** 查询表单 */
 const queryForm = reactive<{
+  appType?: AppType;
   code?: string;
   nameLike?: string;
   status?: EnableStatus;
 }>({
+  appType: undefined,
   code: undefined,
   nameLike: undefined,
   status: undefined,
@@ -57,6 +61,7 @@ const total = ref(0);
 /** 登录方式/状态下拉选项 */
 const loginTypeOptions = ref<WebOption[]>([]);
 const statusOptions = ref<WebOption[]>([]);
+const appTypeOptions = ref<WebOption[]>([]);
 
 /** ---------- 详情抽屉 ---------- */
 const detailOpen = ref(false);
@@ -71,6 +76,7 @@ const upsertId = ref<number>();
 const columns: TableColumnsType = [
   { dataIndex: 'code', key: 'code', title: '应用编码', width: 120 },
   { dataIndex: 'name', key: 'name', title: '应用名称', minWidth: 140 },
+  { dataIndex: 'appType', key: 'appType', title: '应用类型', width: 110 },
   {
     dataIndex: 'allowLoginTypes',
     key: 'allowLoginTypes',
@@ -216,6 +222,9 @@ onMounted(() => {
   getAppStatusOptions().then((options) => {
     statusOptions.value = options;
   });
+  getAppTypeOptions().then((options) => {
+    appTypeOptions.value = options;
+  });
 });
 </script>
 
@@ -238,6 +247,15 @@ onMounted(() => {
           class="w-48"
           placeholder="请输入应用名称"
           @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="应用类型" name="appType">
+        <Select
+          v-model:value="queryForm.appType"
+          allow-clear
+          class="w-36"
+          placeholder="请选择应用类型"
+          :options="appTypeOptions.map((item) => ({ label: item.name, value: item.code }))"
         />
       </Form.Item>
       <Form.Item label="状态" name="status">
@@ -272,6 +290,9 @@ onMounted(() => {
         @change="handleTableChange"
       >
         <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'appType'">
+            {{ appTypeOptions.find((item) => item.code === record.appType)?.name ?? record.appType ?? '-' }}
+          </template>
           <template v-if="column.key === 'allowLoginTypes'">
             <template v-if="loginTypeTags(record.allowLoginTypes).length">
               <Space :size="4" wrap>

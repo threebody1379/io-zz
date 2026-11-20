@@ -40,6 +40,11 @@ public class App extends UpsertTenantEntity {
     private String name;
 
     /**
+     * 应用类型：内部应用 / 外部应用
+     */
+    private AppType appType;
+
+    /**
      * 应用密钥（接口签名/服务端调用凭证）
      */
     private String appSecret;
