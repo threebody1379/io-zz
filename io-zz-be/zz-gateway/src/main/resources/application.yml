@@ -41,14 +41,15 @@ spring:
 server:
   port: 8090
 
-# 网关鉴权：密钥必须与业务服务的 io.zz.support.web.context.secret 完全一致，否则解不开 iam 签发的令牌
+# 网关鉴权：密钥必须与业务服务的 io.zz.support.web.context.secret 完全一致，否则解不开 iam 签发的令牌；
+# 本地由根目录 application-local.yml 的 io.zz.jwt.secret 统一提供，其它环境沿用 JWT_SECRET 环境变量
 # ignore-auth-paths（匿名路径）使用代码内置默认值，需要调整时在此覆盖（列表属性不合并，必须写全量）
 io:
   zz:
     support:
       gateway:
         auth:
-          secret: ${JWT_SECRET:io-zz-web-jwt-secret-key-copyright-at-zengxiaobo}
+          secret: ${io.zz.jwt.secret:${JWT_SECRET:2T1-CKz98S28VWrLfauasbuTQPvgGVsKND2loIihi-U}}
           ## 匿名路径：覆盖代码内置默认值（GatewayProperties.DEFAULT_IGNORE_AUTH_PATHS），
           ## YAML 列表不合并，必须写全量。匹配的是网关原始路径（含服务前缀，StripPrefix 之前）。
           ## /ecs/pay/callback/** 为支付宝 / 微信支付回调入口：第三方渠道不可能携带我方令牌，

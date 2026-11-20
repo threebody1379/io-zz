@@ -56,6 +56,20 @@
     </dependencyManagement>
 
     <build>
+        <!-- 本地共享配置：构建时把后端根目录的 application-local.yml 打到 classpath，
+             各服务 application-local.yaml 直接 import，避免依赖启动工作目录 -->
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <resource>
+                <directory>${maven.multiModuleProjectDirectory}</directory>
+                <includes>
+                    <include>application-local.yml</include>
+                </includes>
+                <targetPath>io/zz/config</targetPath>
+            </resource>
+        </resources>
         <pluginManagement>
             <plugins>
                 <plugin>

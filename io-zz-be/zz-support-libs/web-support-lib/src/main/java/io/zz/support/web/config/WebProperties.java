@@ -61,7 +61,7 @@ public class WebProperties {
     @NoArgsConstructor
     public static class ContextProperties {
         private static SecretKey SECRET_KEY;
-        private String secret = "io-zz-web-jwt-secret-key-copyright-at-zengxiaobo";
+        private String secret = "2T1-CKz98S28VWrLfauasbuTQPvgGVsKND2loIihi-U";
         private ZzContextInterceptor.HeaderSourceMode headerMode = ZzContextInterceptor.HeaderSourceMode.ALL;
         private List<String> excludePathPatterns;
 

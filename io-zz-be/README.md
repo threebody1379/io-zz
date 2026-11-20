@@ -160,12 +160,13 @@ java -jar zz-gateway/target/zz-gateway-*.jar --spring.profiles.active=local
 ## 配置说明
 
 - **Profile**：本地使用 `application-local.yaml`；生产请通过配置中心 / 环境变量覆盖，不要复用本地密钥。
+- **本地共享配置**：后端根目录 `application-local.yml` 维护各服务通用项（数据库账号、加密密钥、JWT 密钥、事件、静态服务列表）；构建时由父 POM 打入 `classpath:io/zz/config/`，各服务及网关的 `application-local.yaml` 通过 `spring.config.import` 引用，只保留数据库名、端口及业务专属配置。网关只取 JWT 密钥，不依赖其中的业务库配置。
 - **敏感字段加密密钥**：`io.zz.support.dao.encrypt.key`（Base64 的 16/24/32 字节 AES 密钥）。本地默认值仅用于调试，**生产环境必须由配置中心或环境变量覆盖**，缺失该密钥且开启加密时服务会启动失败。
 - **Agent 模型**：默认走阿里云百炼 DashScope，可通过环境变量覆盖：
   - `AI_OPENAI_API_KEY`
   - `AI_OPENAI_BASE_URL`（默认 `https://dashscope.aliyuncs.com/compatible-mode/v1`）
   - `AI_OPENAI_MODEL`（默认 `qwen-plus`）
-- **安全提示**：仓库内的 `zz@2026`、Nacos token、Agent API Key 等均为**本地演示默认值**，开源/部署前请全部替换为强口令与环境变量注入，避免泄露。
+- **安全提示**：仓库内的 `zz@2026`、Nacos token、Agent API Key、JWT 默认密钥等均为**本地演示默认值**，开源/部署前请全部替换为强口令与环境变量注入，避免泄露。
 
 ## 多租户
 

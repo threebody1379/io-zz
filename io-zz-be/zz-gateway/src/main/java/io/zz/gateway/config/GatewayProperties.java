@@ -61,7 +61,7 @@ public class GatewayProperties {
         /**
          * JWT 密钥，默认值与 WebProperties.ContextProperties#secret 相同
          */
-        private String secret = "io-zz-web-jwt-secret-key-copyright-at-zengxiaobo";
+        private String secret = "2T1-CKz98S28VWrLfauasbuTQPvgGVsKND2loIihi-U";
 
         private List<String> ignoreAuthPaths = DEFAULT_IGNORE_AUTH_PATHS;
 

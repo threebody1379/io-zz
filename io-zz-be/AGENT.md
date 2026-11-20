@@ -79,7 +79,7 @@ BeanConverter.java.tpl  EventCode.java.tpl  EventHandler.java.tpl  EventPayload.
 1. **禁止再配 `@TableField(typeHandler = ...)`**：加密由拦截器统一处理，重复挂载会二次加密。
 2. 加密是**确定性**的（相同明文 → 相同密文），因此 `=` / `!=` / `IN` 可正常检索；`LIKE` 等模糊匹配不支持（密文无法模糊匹配），`wrapper.setSql("col = 'x'")` 这类硬拼 SQL 也不会被加密。
 3. 建表要给密文预留长度，约为 `(明文字节数 + 16) / 3 * 4`，如明文 64 字符建议 `varchar(128)`。
-4. 服务必须配置 `io.zz.support.dao.encrypt.key`（Base64 的 16/24/32 字节 AES 密钥），缺省开启加密时没有密钥会启动失败；本地调试密钥写在 `application-local.yaml`，其它环境由配置中心/环境变量覆盖。
+4. 服务必须配置 `io.zz.support.dao.encrypt.key`（Base64 的 16/24/32 字节 AES 密钥），缺省开启加密时没有密钥会启动失败；本地调试密钥统一写在后端根目录 `application-local.yml`（由各服务 `application-local.yaml` 通过 `spring.config.import` 引入），其它环境由配置中心/环境变量覆盖。
 5. 历史明文数据解密失败时保留原值并打 warn 日志，便于灰度迁移。
 
 ## 5. 本地环境与验证
