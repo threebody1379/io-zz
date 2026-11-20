@@ -1,7 +1,10 @@
 package io.zz.uc.sso.login.pipelines;
 
+import io.zz.support.common.context.AppRuntime;
 import io.zz.support.common.enums.DomainType;
 import io.zz.support.common.exception.Zssert;
+import io.zz.support.common.web.context.ZzAccount;
+import io.zz.support.common.web.context.ZzContext;
 import io.zz.uc.UcResultCode;
 import io.zz.uc.account.service.AccountService;
 import io.zz.uc.sso.login.LoadDomainProvider;
@@ -24,6 +27,7 @@ import java.util.stream.Collectors;
 public class LoadDomainPipeline implements LoginPipeline {
 
     private final List<LoadDomainProvider> providers;
+    private final AppRuntime appRuntime;
 
     private Map<DomainType, LoadDomainProvider> providerMap;
 
@@ -44,6 +48,26 @@ public class LoadDomainPipeline implements LoginPipeline {
         }
         LoadDomainProvider provider = providerMap.get(account.getDomainType());
         Zssert.checkNonNull(provider, UcResultCode.UNSUPPORTED_DOMAIN_TYPE);
+        initTemporaryLoginContext(context, account);
         provider.load(context);
+    }
+
+    /**
+     * 登录阶段尚未签发正式令牌，但账号与凭证已校验通过。
+     * 临时设置当前账号上下文，使领域 loader 查询主数据时能通过 Zz-Account 透传已校验身份。
+     */
+    private void initTemporaryLoginContext(LoginContext context, AccountService.AccountDTO account) {
+        if (ZzContext.getAccountOpt().isPresent()) {
+            return;
+        }
+        ZzAccount temporaryAccount = ZzAccount.builder()
+                .tokenType(ZzAccount.TokenType.ACCESS)
+                .accountId(account.getId())
+                .accountName(account.getAccountName())
+                .domainType(account.getDomainType())
+                .tenantId(account.getTenantId())
+                .appCode(context.getApp().getCode())
+                .build();
+        ZzContext.init(appRuntime.getServername(), temporaryAccount);
     }
 }

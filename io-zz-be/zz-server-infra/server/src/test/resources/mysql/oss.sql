@@ -77,5 +77,6 @@ CREATE TABLE `oss_file`
     UNIQUE KEY `uk_oss_file_file_key` (`file_key`, `bucket_id`),
     KEY `idx_oss_file_biz` (`biz_type`, `biz_no`),
     KEY `idx_oss_file_bucket_id` (`bucket_id`),
-    KEY `idx_oss_file_url` (`url`)
+    -- url 为 varchar(1024)，utf8mb4 下整列索引超过 3072 字节上限，改用前缀索引
+    KEY `idx_oss_file_url` (`url`(768))
 ) COMMENT ='对象存储文件元数据';
