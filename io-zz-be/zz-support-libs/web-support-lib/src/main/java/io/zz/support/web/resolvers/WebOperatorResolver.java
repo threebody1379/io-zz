@@ -21,9 +21,9 @@ public class WebOperatorResolver implements HandlerMethodArgumentResolver {
                                   NativeWebRequest webRequest,
                                   WebDataBinderFactory binderFactory) throws Exception {
 
-        ZzAccount user = ZzContext.getUser();
-        if (user != null) {
-            return user.toOperator();
+        ZzAccount account = ZzContext.getAccount();
+        if (account != null) {
+            return account.toOperator();
         }
         return WebOperator.EMPTY;
     }

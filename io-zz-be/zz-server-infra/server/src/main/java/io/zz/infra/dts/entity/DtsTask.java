@@ -33,7 +33,7 @@ public class DtsTask extends UpsertTenantEntity {
     private String servername;
 
     /**
-     * 业务场景（如 user_import）
+     * 业务场景（如 account_import）
      */
     private String scene;
 

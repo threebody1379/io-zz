@@ -81,7 +81,7 @@ public class SeqnoController implements SeqnoApi {
     public SeqnoApi.GenerateResp generate(@RequestBody @Validated SeqnoApi.GenerateReq req) {
         // 服务间声明式调用，调用方服务名由 Zz-Servername 注入，按场景归属服务白名单校验
         return sceneService.generate(req,
-                ZzContext.getUserOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS),
+                ZzContext.getAccountOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS),
                 ZzContext.getCallerServername());
     }
 

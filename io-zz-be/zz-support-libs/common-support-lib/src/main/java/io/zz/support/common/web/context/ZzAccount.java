@@ -1,5 +1,6 @@
 package io.zz.support.common.web.context;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import io.zz.support.common.enums.DataScopeEnum;
 import io.zz.support.common.utils.TokenUtils;
 import io.zz.support.common.web.WebOperator;
@@ -27,7 +28,8 @@ public class ZzAccount {
 
     private Long accountId;
 
-    private String username;
+    @JsonProperty("username")
+    private String accountName;
 
     private String nickName;
 
@@ -56,7 +58,7 @@ public class ZzAccount {
         return WebOperator.builder()
                 .tenantId(tenantId)
                 .operatorId(accountId)
-                .operatorName(username)
+                .operatorName(accountName)
                 .operatorOrgId(orgId)
                 .operatorOrgName(orgName)
                 .build();

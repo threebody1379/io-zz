@@ -44,7 +44,7 @@ Authorization: Raw {}
 POST {{host}}/oss/provider/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 {
   "type": "ALI_OSS",
@@ -63,7 +63,7 @@ Zz-User: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType"
 POST {{host}}/oss/provider/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 {
   "id": 1,
@@ -115,7 +115,7 @@ Authorization: Raw {}
 POST {{host}}/oss/provider-bucket/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 {
   "providerId": 1,
@@ -133,7 +133,7 @@ Zz-User: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType"
 POST {{host}}/oss/provider-bucket/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 {
   "id": 1,
@@ -187,7 +187,7 @@ Authorization: Raw {}
 POST {{host}}/oss/file/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 {
   "fileKey": "avatar/20260905/xxx.jpg",
@@ -208,7 +208,7 @@ Zz-User: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType"
 POST {{host}}/oss/file/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 {
   "id": 1,
@@ -219,7 +219,7 @@ Zz-User: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType"
 ### curl 等价：curl -X POST {{host}}/oss/file/upload -F 'bucketAlias=avatar' -F 'file=@./avatar.jpg'
 POST {{host}}/oss/file/upload
 Content-Type: multipart/form-data; boundary=----zz-boundary
-Zz-User: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 ------zz-boundary
 Content-Disposition: form-data; name="bucketAlias"

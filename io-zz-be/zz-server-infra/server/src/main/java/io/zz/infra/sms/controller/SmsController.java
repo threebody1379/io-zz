@@ -36,7 +36,7 @@ public class SmsController implements SmsApi {
     }
 
     private void fillOperator(SendReq sendReq) {
-        WebOperator operator = ZzContext.getUserOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS);
+        WebOperator operator = ZzContext.getAccountOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS);
         sendReq.setOperator(operator);
     }
 

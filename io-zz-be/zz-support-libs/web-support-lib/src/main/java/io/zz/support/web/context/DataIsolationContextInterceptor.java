@@ -27,14 +27,14 @@ public class DataIsolationContextInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-        ZzAccount user = ZzContext.getUser();
-        if (user != null) {
+        ZzAccount account = ZzContext.getAccount();
+        if (account != null) {
             OrgDataIsolation meta = OrgDataIsolation.builder()
-                    .accountId(user.getAccountId())
-                    .tenantId(user.getTenantId())
-                    .dataScope(Optional.ofNullable(user.getDataScope()).orElse(DataScopeEnum.SELF))
-                    .orgId(user.getOrgId())
-                    .allowOrgIds(user.getAllowOrgIds())
+                    .accountId(account.getAccountId())
+                    .tenantId(account.getTenantId())
+                    .dataScope(Optional.ofNullable(account.getDataScope()).orElse(DataScopeEnum.SELF))
+                    .orgId(account.getOrgId())
+                    .allowOrgIds(account.getAllowOrgIds())
                     .build();
 
             DataIsolationContext.init(meta);

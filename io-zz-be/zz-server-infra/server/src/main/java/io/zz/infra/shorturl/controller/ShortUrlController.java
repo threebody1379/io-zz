@@ -59,7 +59,7 @@ public class ShortUrlController implements ShortUrlApi {
     @Override
     @PostMapping("/get")
     public GetResp get(@RequestBody @Validated GetReq req) {
-        return shortUrlService.get(req, ZzContext.getUserOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS));
+        return shortUrlService.get(req, ZzContext.getAccountOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS));
     }
 
     @IgnoreAuth

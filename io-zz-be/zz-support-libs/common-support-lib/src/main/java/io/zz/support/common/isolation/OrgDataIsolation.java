@@ -9,7 +9,7 @@ import lombok.experimental.SuperBuilder;
 import java.util.Set;
 
 /**
- * 完整的隔离上下文 用户+租户+org
+ * 完整的隔离上下文 账户+租户+org
  */
 @Data
 @SuperBuilder

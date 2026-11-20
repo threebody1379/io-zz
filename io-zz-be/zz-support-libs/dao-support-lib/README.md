@@ -166,7 +166,7 @@ QueryWrapper<Account> wrapper = QueryWrapperHelper.fromBean(req, Account.class);
 | P1 | 隔离上下文基于 ThreadLocal | `@Async` / 线程池内上下文为 null（退化为 `tenant_id = -1`、组织不过滤） | 异步入口重新设置上下文 |
 | P1 | `RepairDataHelper` 会真写库 | 默认 `onlyPrint=true`；置 false 后若查询缩了字段，`updateById` 会把未查出的字段回写为 null | 只在明确需要时关闭 onlyPrint，且查全字段 |
 | P1 | 加密字段重复挂载 typeHandler | 再配 `@TableField(typeHandler = ...)` 会二次加密 | 只标 `@EncryptField` |
-| P2 | `dataScope` 缺省为 `SELF` | 登录后未显式设范围的用户，大多数查询被加成 `creator_id = ?`；且 `SELF` 依赖 `creator_id` 列，缺列会直接报错 | 登录后显式设置数据范围 |
+| P2 | `dataScope` 缺省为 `SELF` | 登录后未显式设范围的账户，大多数查询被加成 `creator_id = ?`；且 `SELF` 依赖 `creator_id` 列，缺列会直接报错 | 登录后显式设置数据范围 |
 | P2 | 组织受控表快照只计算一次 | 晚于首个 SQL 注册的实体不会被组织隔离 | 新增实体后调用 `addOrgTables()` |
 | P2 | 排序方向静默降级 | 方向只认精确 `DESC`，拼错或小写按 ASC 处理，不报错 | 用常量而非手写字符串 |
 | P2 | 静态缓存永不失效 | `converters`、CriteriaWrapper 注解缓存、加密的三个 `Class` / `MappedStatement` 缓存均常驻 | 热部署 / 多 ClassLoader 场景注意内存回收 |

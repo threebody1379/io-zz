@@ -34,7 +34,7 @@ import java.util.regex.Pattern;
  *                 StatReqItem.builder().field("id").statType(StatType.COUNT).distinct(true).build(),
  *                 StatReqItem.builder().field("amount").statType(StatType.SUM).alias("totalAmount").build()))
  *         .build();
- * Map&lt;String, Object&gt; stat = SimpleStatHelper.simpleStat(User.class, userMapper, wrapper, req);
+ * Map&lt;String, Object&gt; stat = SimpleStatHelper.simpleStat(Account.class, accountMapper, wrapper, req);
  *
  * // 分组：返回多行，每行 = 分组字段 + 统计值；groupByFields 支持自定义函数
  * StatReq groupReq = StatReq.builder()
@@ -42,10 +42,10 @@ import java.util.regex.Pattern;
  *         .groupByFields(List.of(GroupField.of("status"),
  *                 GroupField.builder().field("createTime").function("date").alias("day").build()))
  *         .build();
- * List&lt;Map&lt;String, Object&gt;&gt; rows = SimpleStatHelper.simpleStatGroup(User.class, userMapper, wrapper, groupReq);
+ * List&lt;Map&lt;String, Object&gt;&gt; rows = SimpleStatHelper.simpleStatGroup(Account.class, accountMapper, wrapper, groupReq);
  *
  * // 统一入口：按 groupByFields 是否为空自动选择上面两种，统一返回列表
- * List&lt;Map&lt;String, Object&gt;&gt; stat = SimpleStatHelper.stat(User.class, userMapper, wrapper, req);
+ * List&lt;Map&lt;String, Object&gt;&gt; stat = SimpleStatHelper.stat(Account.class, accountMapper, wrapper, req);
  *
  * // 自定义函数：function 传函数名（date(`create_time`)）或带 %s 占位符的模板（ifnull(`amount`,0)）
  * StatReq customReq = StatReq.builder()

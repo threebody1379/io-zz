@@ -40,7 +40,7 @@ public class BuildJwtTokenPipeline implements LoginPipeline {
                 .sessionId(context.getUserSession().getId())
                 .tokenType(tokenType)
                 .accountId(user.getId())
-                .username(user.getUsername())
+                .accountName(user.getUsername())
                 .nickName(user.getNickName())
                 .appCode(app.getCode())
                 .dataScope(context.getDataScope())

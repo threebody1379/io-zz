@@ -27,8 +27,8 @@ public class RequestHeaderInterceptor implements ClientHttpRequestInterceptor {
         // 固定自定义Header
         headers.set(ZzHeaders.TRACE_ID.getHeader(), TraceUtils.getOrCreateTraceId());
         headers.set(ZzHeaders.ZZ_SERVER_HEADER.getHeader(), appRuntime.getServername());
-        ZzContext.getUserOpt().ifPresent(p ->
-                headers.set(ZzHeaders.ZZ_USER_HEADER.getHeader(), ZzHeaders.ZZ_USER_HEADER.encode(p)));
+        ZzContext.getAccountOpt().ifPresent(p ->
+                headers.set(ZzHeaders.ZZ_ACCOUNT_HEADER.getHeader(), ZzHeaders.ZZ_ACCOUNT_HEADER.encode(p)));
         DataIsolationContext.getOrgOpt().ifPresent(p -> {
             headers.set(ZzHeaders.ZZ_DATA_ISOLATION.getHeader(), ZzHeaders.ZZ_DATA_ISOLATION.encode(p));
         });

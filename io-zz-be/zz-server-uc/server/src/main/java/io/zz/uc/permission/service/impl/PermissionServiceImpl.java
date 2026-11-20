@@ -30,7 +30,7 @@ public class PermissionServiceImpl implements PermissionService {
     @Override
     public PermissionClient.PermissionVO getPermission(Long accountId) {
         if (accountId == null) {
-            accountId = ZzContext.getUserOrThrow().getAccountId();
+            accountId = ZzContext.getAccountOrThrow().getAccountId();
         }
 
         AccountService.AccountDTO user = userService.list(AccountService.ListReq.builder()

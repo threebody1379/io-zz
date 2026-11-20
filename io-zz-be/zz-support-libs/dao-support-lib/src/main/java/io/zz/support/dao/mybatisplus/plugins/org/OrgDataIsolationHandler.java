@@ -29,7 +29,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * 数据权限(组织隔离)处理器: 从 {@link DataIsolationContext} 读取当前用户的数据范围, 为受控表追加行级
+ * 数据权限(组织隔离)处理器: 从 {@link DataIsolationContext} 读取当前账户的数据范围, 为受控表追加行级
  * 过滤条件, 防止越权访问他人数据.
  *
  * <p>数据范围 -> 条件映射:

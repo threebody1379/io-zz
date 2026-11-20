@@ -339,7 +339,7 @@ public class CriteriaWrapper {
             }
 
             String fieldName = Strings.isNullOrEmpty(fieldAnnotation.field()) ? field : fieldAnnotation.field();
-            // XXX 注解中获取的operator如果为EQ，无法判断是用户手动设置为EQ还是使用的默认operator.EQ，这里暂时保持原状
+            // XXX 注解中获取的operator如果为EQ，无法判断是调用方手动设置为EQ还是使用的默认operator.EQ，这里暂时保持原状
             return build(fieldName, fieldAnnotation.operator(), value, fieldAnnotation.prefix());
         }
 

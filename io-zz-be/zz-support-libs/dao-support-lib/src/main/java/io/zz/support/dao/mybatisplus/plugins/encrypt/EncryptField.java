@@ -12,7 +12,7 @@ import java.lang.annotation.Target;
  * <p>
  * 用法（只需这一个注解，不要再配 {@code @TableField(typeHandler = ...)}，否则会二次加密）：
  * <pre>{@code
- * public class User extends UpsertTenantEntity {
+ * public class Account extends UpsertTenantEntity {
  *     @EncryptField(maskType = MaskType.EMAIL)
  *     private String email;
  * }

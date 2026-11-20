@@ -33,7 +33,7 @@ public class OssController implements OssApi {
     @Override
     @PostMapping(value = "/byte/upload")
     public UploadResp putByteObject(@RequestBody UploadByteReq req) {
-        WebOperator operator = ZzContext.getUserOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS);
+        WebOperator operator = ZzContext.getAccountOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS);
         return ossService.putStreamObject(req, operator);
     }
 
@@ -42,7 +42,7 @@ public class OssController implements OssApi {
     public UploadResp putFileObject(UploadFileReq req) {
         // HTTP 层解析 multipart 文件为流，再走唯一上传入口 OssService#putStreamObject
         Zssert.checkNonNull(req.getFile(), "上传文件不能为空");
-        WebOperator operator = ZzContext.getUserOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS);
+        WebOperator operator = ZzContext.getAccountOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS);
         try (InputStream in = req.getFile().getInputStream()) {
             return ossService.putStreamObject(UploadByteReq.builder()
                     .bucketAlias(req.getBucketAlias())

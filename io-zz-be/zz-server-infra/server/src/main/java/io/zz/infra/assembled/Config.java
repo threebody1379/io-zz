@@ -151,7 +151,7 @@ public class Config {
                     .build();
             DtsTaskService.UpsertDTO dto = dtsTaskService.upsert(DtsTaskService.UpsertReq.builder()
                     .dtsTask(dtsTask)
-                    .operator(ZzContext.getUserOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS))
+                    .operator(ZzContext.getAccountOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS))
                     .build());
             return dto.getDtsTask().getId();
         };
@@ -179,7 +179,7 @@ public class Config {
                     .bizNo(req.getBizNo())
                     .build();
             OssApi.UploadResp resp = ossService.putStreamObject(byteReq,
-                    ZzContext.getUserOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS));
+                    ZzContext.getAccountOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS));
             return OssClient.UploadResp.builder()
                     .bucketAlias(resp.getBucketAlias())
                     .fileKey(resp.getFileKey())
@@ -210,7 +210,7 @@ public class Config {
                             .count(count)
                             .params(params)
                             .build(),
-                    ZzContext.getUserOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS),
+                    ZzContext.getAccountOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS),
                     appRuntime.getServername());
             return SeqnoClient.GenerateResp.builder()
                     .sceneCode(resp.getSceneCode())

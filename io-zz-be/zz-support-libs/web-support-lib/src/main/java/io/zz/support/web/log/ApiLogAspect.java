@@ -174,11 +174,11 @@ public class ApiLogAspect {
                 .resp(IgnoreType.isIgnoreResponse(oplogIgnoreTypes) ? IGNORE : responseLog)
                 .opTime(opTime)
                 .timeCost(timeCost);
-        ZzContext.getUserOpt()
-                .ifPresent(user -> {
-                    builder.tenantId(user.getTenantId())
-                            .operatorId(user.getAccountId())
-                            .operatorName(user.getUsername());
+        ZzContext.getAccountOpt()
+                .ifPresent(account -> {
+                    builder.tenantId(account.getTenantId())
+                            .operatorId(account.getAccountId())
+                            .operatorName(account.getAccountName());
                 });
         oplogClient.report(builder.build());
 
@@ -201,7 +201,7 @@ public class ApiLogAspect {
             return IGNORE;
         }
         try {
-            return StringUtils.left(JsonUtil.toPrettyJsonString(this.getUserArgs(joinPoint.getArgs())), apiLogProperties.getMaxRequestLength());
+            return StringUtils.left(JsonUtil.toPrettyJsonString(this.getBusinessArgs(joinPoint.getArgs())), apiLogProperties.getMaxRequestLength());
         } catch (Exception ex) {
             return "JSON ERROR";
         }
@@ -223,7 +223,7 @@ public class ApiLogAspect {
         }
     }
 
-    protected List<Object> getUserArgs(Object[] args) {
+    protected List<Object> getBusinessArgs(Object[] args) {
         return Arrays.stream(args)
                 .filter((p) ->
                         Objects.nonNull(p) && EXCLUDE_CLASSES.stream().noneMatch(clz -> clz.isAssignableFrom(p.getClass()))

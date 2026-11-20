@@ -19,6 +19,6 @@ public class ZzAccountResolver implements HandlerMethodArgumentResolver {
                                   ModelAndViewContainer mavContainer,
                                   NativeWebRequest webRequest,
                                   WebDataBinderFactory binderFactory) throws Exception {
-        return ZzContext.getUserOrThrow();
+        return ZzContext.getAccountOrThrow();
     }
 }

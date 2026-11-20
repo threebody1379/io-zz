@@ -83,7 +83,7 @@ public class WebConfig {
     }
 
     /**
-     * 注册用户上下文拦截器与 ZzAccount 参数解析器，公开路径通过 io.zz.support.web.context.exclude-paths 放行
+     * 注册账户上下文拦截器与 ZzAccount 参数解析器，公开路径通过 io.zz.support.web.context.exclude-paths 放行
      */
     @Bean
     public WebMvcConfigurer zzWebMvcConfigurer(WebProperties webProperties) {

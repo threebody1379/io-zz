@@ -30,15 +30,15 @@ import java.util.stream.Collectors;
  * <ul>
  *     <li>
  *         <p>IdBuilder</p><br/>
- *         LoadingCache<Long, List<User>> cache = MybatisPlusCache.KeyBuilder.<User, Long>builder()
+ *         LoadingCache<Long, List<Account>> cache = MybatisPlusCache.KeyBuilder.<Account, Long>builder()
  *                 .expire(Duration.ofMinutes(5)).maxSize(100L).baseMapper(mapper)
- *                 .keyFunction(User::gtiId).build().toLoadingCache();
+ *                 .keyFunction(Account::gtiId).build().toLoadingCache();
  *     </li>
  *     <li>
  *         <p>AllBuilder</p><br/>
- *         LoadingCache<Long, List<User>> cache = MybatisPlusCache.AllBuilder.<User, Long>builder()
+ *         LoadingCache<Long, List<Account>> cache = MybatisPlusCache.AllBuilder.<Account, Long>builder()
  *         .expire(Duration.ofMinutes(5)).maxSize(100L).baseMapper(mapper)
- *         .queryBuilder(k -> new QueryWrapper<User>())
+ *         .queryBuilder(k -> new QueryWrapper<Account>())
  *         .entityFilter(e -> false)
  *         .build()
  *         .toLoadingCache();

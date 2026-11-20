@@ -26,13 +26,13 @@ import java.util.Date;
 @UtilityClass
 public class TokenUtils {
 
-    public TokenDTO encode(ZzAccount user,
+    public TokenDTO encode(ZzAccount account,
                            SecretKey secretKey,
                            Integer expireSecs) {
         long now = System.currentTimeMillis();
         String token = Jwts.builder()
-                .subject(String.valueOf(user.getAccountId()))
-                .claims(JsonUtil.toMap(JsonUtil.toJsonString(user)))
+                .subject(String.valueOf(account.getAccountId()))
+                .claims(JsonUtil.toMap(JsonUtil.toJsonString(account)))
                 .issuedAt(new Date(now))
                 .expiration(new Date(now + expireSecs * 1000))
                 .signWith(secretKey)

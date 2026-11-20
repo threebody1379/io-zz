@@ -41,7 +41,7 @@ Content-Type: application/json
 POST {{host}}/oplog/page
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
 
 {
   "page": 1,
@@ -57,7 +57,7 @@ Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenTyp
 POST {{host}}/oplog/list
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
 
 {
   "serverName": "uc",
@@ -68,7 +68,7 @@ Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenTyp
 POST {{host}}/oplog/detail
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
 
 {
   "id": 1
@@ -78,7 +78,7 @@ Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenTyp
 POST {{host}}/oplog/stat
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
 
 {
   "serverName": "uc",

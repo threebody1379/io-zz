@@ -66,7 +66,7 @@ public class McsMsgController implements McsMsgApi {
     @Override
     @PostMapping("/send")
     public void send(SendReq req) {
-        WebOperator operator = ZzContext.getUserOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS);
+        WebOperator operator = ZzContext.getAccountOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS);
         McsRuleService.McsRuleDTO rule = mcsRuleService.list(McsRuleService.ListReq.builder()
                         .code(req.getRuleCode())
                         .build()).stream().findFirst()

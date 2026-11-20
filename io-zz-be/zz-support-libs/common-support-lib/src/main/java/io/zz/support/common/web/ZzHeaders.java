@@ -13,10 +13,10 @@ import java.util.Base64;
 @Getter
 @AllArgsConstructor
 public enum ZzHeaders {
-    ZZ_USER_HEADER("Zz-User", "用户Header", ZzAccount.class),
+    ZZ_ACCOUNT_HEADER("Zz-Account", "账户Header", ZzAccount.class),
     TRACE_ID("traceId", "Trace", String.class),
     ZZ_SERVER_HEADER("Zz-Servername", "服务名称Header", String.class),
-    ZZ_DATA_ISOLATION("Zz-DataIsolation", "数据隔离, 优先使用ZZ_USER_HEADER中的隔离数据 否则使用该Header", OrgDataIsolation.class),
+    ZZ_DATA_ISOLATION("Zz-DataIsolation", "数据隔离, 优先使用ZZ_ACCOUNT_HEADER中的隔离数据 否则使用该Header", OrgDataIsolation.class),
     ;
 
     private final String header;
