@@ -21,7 +21,7 @@ import {
   getStartScopeOptions,
   getTemplateDetailApi,
   getTemplateStatusOptions,
-  getUserPageApi,
+  getAccountPageApi,
 } from '#/api';
 
 /** 详情 ID，undefined 时清空 */
@@ -128,7 +128,7 @@ async function loadDataScopeNames(
       return;
     }
     if (startScope === 'CUSTOM_USER') {
-      const pageData = await getUserPageApi({
+      const pageData = await getAccountPageApi({
         ids: dataScopeIds,
         page: 1,
         pageSize: 100,

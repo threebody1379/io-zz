@@ -23,7 +23,7 @@ Authorization: Raw {}
 POST {{host}}/org/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
 
 {
   "code": "IT",
@@ -35,7 +35,7 @@ Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":
 POST {{host}}/org/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
 
 {
   "id": 1,
@@ -48,7 +48,7 @@ Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":
 POST {{host}}/org/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
 
 {
   "id": 2,
@@ -60,7 +60,7 @@ Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":
 POST {{host}}/org/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
 
 {
   "id": 2,
@@ -72,7 +72,7 @@ Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":
 POST {{host}}/org/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
 
 {
   "id": 3,
@@ -92,7 +92,7 @@ Authorization: Raw {}
 POST {{host}}/tenant/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
 
 {
   "code": "ACME",
@@ -116,7 +116,7 @@ Authorization: Raw {}
 POST {{host}}/app/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
 
 {
   "code": "mobile",
@@ -147,7 +147,7 @@ Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":
 POST {{host}}/app/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
 
 {
   "id": 2,
@@ -185,7 +185,7 @@ Authorization: Raw {}
 POST {{host}}/resource/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
 
 {
   "name": "系统管理",
@@ -201,7 +201,7 @@ Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":
 POST {{host}}/resource/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
 
 {
   "id": 7,
@@ -218,7 +218,7 @@ Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":
 POST {{host}}/resource/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
 
 {
   "id": 7,
@@ -238,7 +238,7 @@ Authorization: Raw {}
 POST {{host}}/resource/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
 
 {
   "id": 1,
@@ -250,7 +250,7 @@ Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":
 POST {{host}}/resource/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
 
 {
   "id": 3,
@@ -262,7 +262,7 @@ Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":
 POST {{host}}/role/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
 
 {
   "code": "admin",
@@ -277,7 +277,7 @@ Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":
 POST {{host}}/role/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
 
 {
   "id": 1,
@@ -309,7 +309,7 @@ Authorization: Raw {}
 POST {{host}}/role/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
 
 {
   "code": "ops",
@@ -333,10 +333,10 @@ Authorization: Raw {}
 }
 
 ### 用户 新增
-POST {{host}}/user/upsert
+POST {{host}}/account/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
 
 {
   "username": "admin",
@@ -352,10 +352,10 @@ Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":
 }
 
 ### 用户 更新（补充实名认证资料，profiles 按类型按需更新，未传类型不受影响）
-POST {{host}}/user/upsert
+POST {{host}}/account/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
 
 {
   "id": 1,
@@ -371,10 +371,10 @@ Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":
 }
 
 ### 用户 更新（仅修改资料状态：禁用 id=1 的实名认证资料，profileValue 保持不变）
-POST {{host}}/user/upsert
+POST {{host}}/account/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":"ACCESS"}
 
 {
   "id": 1,
@@ -386,7 +386,7 @@ Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tokenType":
 }
 
 ### 用户 分页
-POST {{host}}/user/page
+POST {{host}}/account/page
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
@@ -396,8 +396,8 @@ Authorization: Raw {}
   "pageSize": 10
 }
 
-### 用户 导出 Excel（筛选条件与 /user/list 一致，返回 xlsx 文件流）
-POST {{host}}/user/export
+### 用户 导出 Excel（筛选条件与 /account/list 一致，返回 xlsx 文件流）
+POST {{host}}/account/export
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
@@ -407,7 +407,7 @@ Authorization: Raw {}
 }
 
 ### 用户 web-options
-POST {{host}}/user/web-options
+POST {{host}}/account/web-options
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
@@ -418,7 +418,7 @@ Authorization: Raw {}
 POST {{host}}/mine
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"admin","nickName":"管理员","appCode":"console","tenantId":1,"tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"admin","nickName":"管理员","appCode":"console","tenantId":1,"tokenType":"ACCESS"}
 
 {}
 
@@ -426,6 +426,6 @@ Zz-User: {"id":1,"username":"admin","nickName":"管理员","appCode":"console","
 POST {{host}}/mine/resource
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":2,"username":"zhangsan","nickName":"张三","appCode":"console","tenantId":1,"tokenType":"ACCESS"}
+Zz-User: {"accountId":2,"username":"zhangsan","nickName":"张三","appCode":"console","tenantId":1,"tokenType":"ACCESS"}
 
 {}

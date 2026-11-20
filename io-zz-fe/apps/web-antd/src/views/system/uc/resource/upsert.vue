@@ -475,7 +475,7 @@ function handleCancel() {
         >
           <Input
             v-model:value="editForm.path"
-            :placeholder="editForm.resourceType === 'M' ? '请输入目录路由地址，如 /system' : '请输入路由地址，如 /system/uc/user'"
+            :placeholder="editForm.resourceType === 'M' ? '请输入目录路由地址，如 /system' : '请输入路由地址，如 /system/uc/account'"
           />
         </Form.Item>
 

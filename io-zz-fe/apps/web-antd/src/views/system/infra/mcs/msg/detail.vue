@@ -18,7 +18,7 @@ import {
   getMcsMsgStatusOptions,
   getMcsPushTypeOptions,
   getMcsRuleListApi,
-  getUserDetailApi,
+  getAccountDetailApi,
 } from '#/api';
 import { formatDateTime } from '#/utils/time';
 
@@ -136,7 +136,7 @@ async function resolveUserName(userId?: number) {
     return;
   }
   try {
-    const user = await getUserDetailApi(userId);
+    const user = await getAccountDetailApi(userId);
     userNameText.value = user.nickName || user.username || `用户#${userId}`;
   } catch {
     userNameText.value = `用户#${userId}`;

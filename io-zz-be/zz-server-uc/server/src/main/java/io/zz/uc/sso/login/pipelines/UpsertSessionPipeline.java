@@ -3,8 +3,8 @@ package io.zz.uc.sso.login.pipelines;
 import io.zz.support.common.web.WebOperator;
 import io.zz.uc.sso.login.LoginParam;
 import io.zz.uc.sso.login.LoginPipeline;
-import io.zz.uc.user.entity.UserSession;
-import io.zz.uc.user.service.UserSessionService;
+import io.zz.uc.account.entity.AccountSession;
+import io.zz.uc.account.service.AccountSessionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -12,17 +12,17 @@ import java.time.LocalDateTime;
 import java.util.Optional;
 
 /**
- * 保存UserSession
+ * 保存AccountSession
  */
 @Component
 @RequiredArgsConstructor
 public class UpsertSessionPipeline implements LoginPipeline {
-    private final UserSessionService userSessionService;
+    private final AccountSessionService userSessionService;
 
     @Override
     public void login(LoginContext context) {
-        UserSession.UserSessionBuilder<?, ?> builder = UserSession.builder();
-        UserSession existsSession = context.getUserSession();
+        AccountSession.AccountSessionBuilder<?, ?> builder = AccountSession.builder();
+        AccountSession existsSession = context.getUserSession();
         LoginParam param = context.getParam();
         if (existsSession != null) {
             builder.id(existsSession.getId())
@@ -33,7 +33,7 @@ public class UpsertSessionPipeline implements LoginPipeline {
                     .refreshTime(LocalDateTime.now())
                     .refreshTimes(existsSession.getRefreshTimes() + 1);
         } else {
-            builder.userId(context.getUser().getId())
+            builder.accountId(context.getUser().getId())
                     .appId(context.getApp().getId())
                     .appName(context.getApp().getName())
                     .username(context.getUser().getUsername())
@@ -45,7 +45,7 @@ public class UpsertSessionPipeline implements LoginPipeline {
                     .loginTime(LocalDateTime.now());
         }
 
-        UserSessionService.UpsertDTO upsert = userSessionService.upsert(UserSessionService.UpsertReq.builder()
+        AccountSessionService.UpsertDTO upsert = userSessionService.upsert(AccountSessionService.UpsertReq.builder()
                 .userSession(builder.build())
                 .operator(WebOperator.builder()
                         .operatorId(context.getUser().getId())

@@ -10,7 +10,7 @@ import io.zz.flow.instance.service.InstanceTaskService;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
-import io.zz.uc.user.UserApi;
+import io.zz.uc.account.AccountApi;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -34,7 +34,7 @@ public class DelegateTaskProcessor extends AbstractInstanceTaskProcessor {
                                  InstanceTaskMapper instanceTaskMapper,
                                  ProcessRuntimeGateway runtimeGateway,
                                  InstanceTaskSynchronizer taskSynchronizer,
-                                 UserApi userApi) {
+                                 AccountApi userApi) {
         super(instanceTaskService, instanceService, instanceTaskMapper,
                 runtimeGateway, taskSynchronizer, userApi);
     }
@@ -56,7 +56,7 @@ public class DelegateTaskProcessor extends AbstractInstanceTaskProcessor {
         Zssert.check(!hasApprovalRecord(task.getFlowableTaskId(), targetUserId),
                 ResultCode.INVALID_PARAMS, "该人员已在当前节点中，无需委托");
 
-        UserApi.UserVO target = fetchUser(targetUserId);
+        AccountApi.AccountVO target = fetchUser(targetUserId);
         Zssert.checkNonNull(target, ResultCode.INVALID_PARAMS, "代办人不存在");
         String targetName = displayName(target);
 

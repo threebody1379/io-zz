@@ -138,7 +138,7 @@ create table `flow_work_group_member`
 (
     `id`          bigint unsigned primary key auto_increment,
     `group_id`    bigint unsigned not null default 0 comment '所属工作组ID（flow_work_group.id）',
-    `user_id`     bigint          not null default 0 comment '成员用户ID（uc_user.id）',
+    `user_id`     bigint          not null default 0 comment '成员用户ID（uc_account.id）',
     `user_name`   varchar(128)    not null default '' comment '成员姓名快照',
 
     `tenant_id`   bigint          not null default 0 comment '租户',

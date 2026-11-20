@@ -8,7 +8,7 @@ Content-Type: application/json
     {
       "traceId": "trace-001",
       "name": "同步用户数据",
-      "handler": "io.zz.uc.user.job.SyncUserJob#sync",
+      "handler": "io.zz.uc.account.job.SyncUserJob#sync",
       "status": "SUCCESS",
       "context": "{\"sharding\":\"0\"}",
       "result": "{\"count\":12}",
@@ -31,7 +31,7 @@ Content-Type: application/json
 POST {{host}}/job-log/page
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
 
 {
   "page": 1,
@@ -48,7 +48,7 @@ Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACC
 POST {{host}}/job-log/list
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
 
 {
   "serverName": "uc",
@@ -59,7 +59,7 @@ Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACC
 POST {{host}}/job-log/detail
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
 
 {
   "id": 1
@@ -69,7 +69,7 @@ Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACC
 POST {{host}}/job-log/web-options
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
 
 {}
 
@@ -77,7 +77,7 @@ Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACC
 POST {{host}}/job-log/stat
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
 
 {
   "serverName": "uc",

@@ -5,7 +5,7 @@ import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.context.ZzClient;
-import io.zz.support.common.web.context.ZzUser;
+import io.zz.support.common.web.context.ZzAccount;
 import io.zz.support.web.context.IgnoreAuth;
 import io.zz.uc.agreement.service.AgreementService;
 import io.zz.uc.agreement.service.AgreementSignRecordService;
@@ -56,9 +56,9 @@ public class AgreementSignRecordController {
      * 当前登录用户待签署的强制协议（必须登录）
      */
     @PostMapping("/pending")
-    public List<AgreementService.AgreementDTO> pending(@NotNull ZzUser zzUser) {
+    public List<AgreementService.AgreementDTO> pending(@NotNull ZzAccount zzUser) {
         return agreementSignRecordService.pending(AgreementSignRecordService.PendingReq.builder()
-                .userId(zzUser.getId())
+                .accountId(zzUser.getAccountId())
                 .build());
     }
 

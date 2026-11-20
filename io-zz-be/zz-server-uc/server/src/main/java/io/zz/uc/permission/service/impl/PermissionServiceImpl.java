@@ -8,7 +8,7 @@ import io.zz.uc.permission.entity.Resource;
 import io.zz.uc.permission.entity.Role;
 import io.zz.uc.permission.service.PermissionService;
 import io.zz.uc.permission.service.RoleService;
-import io.zz.uc.user.service.UserService;
+import io.zz.uc.account.service.AccountService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -24,21 +24,21 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class PermissionServiceImpl implements PermissionService {
 
-    private final UserService userService;
+    private final AccountService userService;
     private final RoleService roleService;
 
     @Override
-    public PermissionClient.PermissionVO getPermission(Long userId) {
-        if (userId == null) {
-            userId = ZzContext.getUserOrThrow().getId();
+    public PermissionClient.PermissionVO getPermission(Long accountId) {
+        if (accountId == null) {
+            accountId = ZzContext.getUserOrThrow().getAccountId();
         }
 
-        UserService.UserDTO user = userService.list(UserService.ListReq.builder()
-                        .id(userId)
+        AccountService.AccountDTO user = userService.list(AccountService.ListReq.builder()
+                        .id(accountId)
                         .needRoles(true)
                         .status(EnableEnum.ENABLE)
                         .build()).stream().findFirst()
-                .orElseThrow(UcResultCode.USER_NOT_FOUND::toException);
+                .orElseThrow(UcResultCode.ACCOUNT_NOT_FOUND::toException);
 
         Set<Long> roleIds = roleService.listUserRoles(Set.of(user.getId())).getOrDefault(user.getId(), List.of())
                 .stream().map(Role::getId).collect(Collectors.toSet());

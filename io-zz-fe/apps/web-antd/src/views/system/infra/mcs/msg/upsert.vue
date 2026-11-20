@@ -4,7 +4,7 @@ import type { RuleObject } from 'ant-design-vue/es/form';
 import type {
   McsMsgUpsertParams,
   McsRuleDTO,
-  UserDTO,
+  AccountDTO,
 } from '#/api';
 
 import { computed, onMounted, reactive, ref, watch } from 'vue';
@@ -21,7 +21,7 @@ import {
 import {
   getMcsMsgDetailApi,
   getMcsRuleListApi,
-  getUserPageApi,
+  getAccountPageApi,
   upsertMcsMsgApi,
 } from '#/api';
 
@@ -218,8 +218,8 @@ defineExpose({ saving, submit });
 async function loadUsers() {
   userLoading.value = true;
   try {
-    const res = await getUserPageApi({ page: 1, pageSize: 100 });
-    userOptions.value = (res.records ?? []).map((item: UserDTO) => ({
+    const res = await getAccountPageApi({ page: 1, pageSize: 100 });
+    userOptions.value = (res.records ?? []).map((item: AccountDTO) => ({
       label: `${item.nickName || item.username}（${item.username}）`,
       value: item.id,
     }));

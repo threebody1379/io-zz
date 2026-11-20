@@ -1,0 +1,124 @@
+package io.zz.uc.account.controller;
+
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import io.zz.support.common.enums.EnableEnum;
+import io.zz.support.common.enums.GenderEnum;
+import io.zz.support.common.exception.ResultCode;
+import io.zz.support.common.exception.Zssert;
+import io.zz.support.common.web.WebOperator;
+import io.zz.support.common.web.WebOption;
+import io.zz.uc.app.service.AppService;
+import io.zz.uc.account.entity.Account;
+import io.zz.uc.account.entity.AccountProfile;
+import io.zz.uc.account.service.AccountService;
+import lombok.*;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.*;
+import java.util.stream.Collectors;
+
+/**
+ * 账号Controller
+ */
+@RestController
+@RequestMapping("/account")
+@RequiredArgsConstructor
+public class AccountController {
+
+    private final AccountService userService;
+    private final AppService appService;
+
+    @PostMapping("/web-options")
+    public Map<String, List<WebOption>> webOptions() {
+        return Map.of("genders", Arrays.stream(GenderEnum.values())
+                .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build())
+                .collect(Collectors.toList()));
+    }
+
+    @PostMapping("/page")
+    public IPage<AccountService.AccountDTO> page(@RequestBody AccountService.PageReq req) {
+        return userService.page(req);
+    }
+
+    @PostMapping("/list")
+    public List<AccountService.AccountDTO> list(@RequestBody AccountService.ListReq req) {
+        return userService.list(req);
+    }
+
+    @PostMapping("/detail")
+    public AccountService.AccountDTO detail(@RequestBody AccountService.ListReq req) {
+        Zssert.checkNonNull(req.getId(), "ID不能为空");
+        req.setNeedPlain(true);
+        return userService.list(req).stream().findFirst()
+                .orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);
+    }
+
+    @PostMapping("/upsert")
+    public AccountService.UpsertDTO upsert(@RequestBody @Validated UpsertReq req, WebOperator operator) {
+        return userService.upsert(req.toReq(operator, resolveAppId(req)));
+    }
+
+    /**
+     * 所属应用解析：跨服务调用只持有 appCode（如 ecs-server 按当前应用开通登录账号），
+     * 这里统一转成 appId；都为空时交由 AccountService 校验报错。
+     */
+    private Long resolveAppId(UpsertReq req) {
+        if (req.getAppId() != null || StringUtils.isBlank(req.getAppCode())) {
+            return req.getAppId();
+        }
+        return Optional.ofNullable(appService.getByCode(req.getAppCode()))
+                .map(AppService.AppDTO::getId)
+                .orElseThrow(() -> ResultCode.INVALID_PARAMS.toException("应用不存在: " + req.getAppCode()));
+    }
+
+    @PostMapping("/stat")
+    public List<Map<String, Object>> stat(@RequestBody AccountService.StatReq req) {
+        return userService.stat(req);
+    }
+
+    @Data
+    static class UpsertReq {
+        Long id;
+        String username;
+        String password;
+        String email;
+        String phone;
+        Long appId;
+        /**
+         * 所属应用编码，跨服务调用时替代 appId（见 {@link #resolveAppId}）
+         */
+        String appCode;
+        /**
+         * 关联主数据人员ID；姓名/头像/部门/岗位由人员主数据维护
+         */
+        Long personId;
+        EnableEnum status;
+        List<Long> roleIds;
+        Map<AccountProfile.ProfileType, AccountProfile> profiles;
+        boolean resetPassword;
+
+        public AccountService.UpsertReq toReq(WebOperator operator, Long resolvedAppId) {
+            return AccountService.UpsertReq.builder()
+                    .user(Account.builder()
+                            .id(id)
+                            .username(username)
+                            .password(password)
+                            .email(email)
+                            .phone(phone)
+                            .appId(resolvedAppId)
+                            .personId(personId)
+                            .status(status)
+                            .build())
+                    .roleIds(roleIds)
+                    .profiles(profiles)
+                    .resetPassword(resetPassword)
+                    .operator(operator)
+                    .build();
+        }
+    }
+}

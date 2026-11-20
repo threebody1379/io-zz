@@ -31,7 +31,7 @@ export interface WorkGroupMemberDTO {
   id?: number;
   /** 所属工作组ID */
   groupId?: number;
-  /** 成员用户ID（uc_user.id） */
+  /** 成员账号ID（uc_account.id） */
   userId?: number;
   /** 成员姓名快照 */
   userName?: string;

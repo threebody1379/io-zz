@@ -33,7 +33,7 @@ public class WorkGroupMember extends UpsertTenantEntity {
     private Long groupId;
 
     /**
-     * 成员用户ID（uc_user.id）
+     * 成员用户ID（uc_account.id）
      */
     private Long userId;
 

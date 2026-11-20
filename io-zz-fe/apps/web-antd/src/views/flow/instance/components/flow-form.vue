@@ -33,7 +33,7 @@ import {
   TreeSelect,
 } from 'ant-design-vue';
 
-import { getMdmOrgTreeApi, getUserPageApi } from '#/api';
+import { getMdmOrgTreeApi, getAccountPageApi } from '#/api';
 import MapPicker from '#/components/map-picker/MapPicker.vue';
 import RegionPicker from '#/components/region-picker/RegionPicker.vue';
 import type { MapPoint, RegionValue } from '#/components/region-picker/RegionPicker.vue';
@@ -317,7 +317,7 @@ watch(
       const tasks: Promise<void>[] = [];
       if (needUser) {
         tasks.push(
-          getUserPageApi({ page: 1, pageSize: 100 })
+          getAccountPageApi({ page: 1, pageSize: 100 })
             .then((pageData) => {
               userOptions.value = (pageData.records ?? []).map((user) => ({
                 label: user.nickName || user.username,

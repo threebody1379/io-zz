@@ -44,7 +44,7 @@ public class ExcelConfig {
         // 优先使用 Spring 默认任务线程池；缺失（或存在多个 Executor 候选）时降级为同步执行
         Executor executor = executorProvider.getIfAvailable(() -> command -> command.run());
         // 包一层 TTL 执行器：提交任务时捕获 ZzContext 等线程上下文，执行线程自动回放，
-        // 这样异步导出的后台线程也能读到 ZzUser / servername
+        // 这样异步导出的后台线程也能读到 ZzAccount / servername
         Executor ttlExecutor = TtlExecutors.getTtlExecutor(executor);
         return new ExporterBuilderImpl(ossClientProvider.getIfAvailable(),
                 dtsTaskClientProvider.getIfAvailable(), ttlExecutor);

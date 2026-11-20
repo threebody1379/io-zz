@@ -35,9 +35,9 @@ public class AgreementSignRecord extends InsertEntity {
     private Long agreementId;
 
     /**
-     * 签署用户ID；不要求登录的协议允许匿名签署，此时为 null
+     * 签署账号ID；不要求登录的协议允许匿名签署，此时为 null
      */
-    private Long userId;
+    private Long accountId;
 
     /**
      * 签署用户名（冗余快照）；匿名签署为空串

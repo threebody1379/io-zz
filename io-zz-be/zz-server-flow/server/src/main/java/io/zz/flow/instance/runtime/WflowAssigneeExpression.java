@@ -5,7 +5,7 @@ import io.zz.support.common.enums.TreeDirectionEnum;
 import io.zz.support.common.utils.TreeUtils;
 import io.zz.mdm.org.MdmOrgApi;
 import io.zz.uc.permission.RoleApi;
-import io.zz.uc.user.UserApi;
+import io.zz.uc.account.AccountApi;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -31,7 +31,7 @@ import java.util.function.Supplier;
  *     <li>工作组：{@code ${wflowAssignee.usersOfGroups(execution, 'groupIds')}} → candidateUsers</li>
  * </ul>
  * 用户 / 角色账号由 uc-server 维护，组织由 mdm-server 维护，
- * 本服务通过 {@link UserApi} / {@link MdmOrgApi} / {@link RoleApi} 远程解析；
+ * 本服务通过 {@link AccountApi} / {@link MdmOrgApi} / {@link RoleApi} 远程解析；
  * 工作组由本服务 {@link WorkGroupService} 自行维护。解析失败（含远程不可用）统一降级为空，
  * 任务按「公共待办」处理，不阻断流程流转。
  */
@@ -50,7 +50,7 @@ public class WflowAssigneeExpression {
      */
     private static final String INITIATOR_VARIABLE = "initiator";
 
-    private final UserApi userApi;
+    private final AccountApi userApi;
     private final MdmOrgApi mdmOrgApi;
     private final RoleApi roleApi;
     private final WorkGroupService workGroupService;
@@ -155,12 +155,12 @@ public class WflowAssigneeExpression {
             log.warn("审批人规则[系统角色]解析跳过：未配置角色");
             return null;
         }
-        // 直接复用 role/list（needUsers=true）查角色成员，取用户ID后自行去重
+        // 直接复用 role/list（needAccounts=true）查角色成员，取用户ID后自行去重
         List<RoleApi.RoleVO> roles = resolve("系统角色", () -> roleApi.list(
-                RoleApi.ListByIdsReq.builder().ids(ids).needUsers(true).build()));
+                RoleApi.ListByIdsReq.builder().ids(ids).needAccounts(true).build()));
         List<Long> users = roles.stream()
-                .flatMap(role -> Optional.ofNullable(role.getUsers()).orElse(List.of()).stream())
-                .map(RoleApi.UserVO::getId)
+                .flatMap(role -> Optional.ofNullable(role.getAccounts()).orElse(List.of()).stream())
+                .map(RoleApi.AccountVO::getId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
@@ -193,11 +193,11 @@ public class WflowAssigneeExpression {
      * 先按用户查 orgId，再经 /org/tree（ASCENDANT + needLeader）取祖先链与部门主管。
      */
     private List<MdmOrgApi.OrgVO> ancestorChain(Long userId) {
-        List<UserApi.UserVO> users = resolve("部门主管", () -> userApi.list(
-                UserApi.ListByIdsReq.builder().ids(Set.of(userId)).build()));
+        List<AccountApi.AccountVO> users = resolve("部门主管", () -> userApi.list(
+                AccountApi.ListByIdsReq.builder().ids(Set.of(userId)).build()));
         Long orgId = users.stream()
                 .filter(Objects::nonNull)
-                .map(UserApi.UserVO::getOrgId)
+                .map(AccountApi.AccountVO::getOrgId)
                 .filter(Objects::nonNull)
                 .findFirst()
                 .orElse(null);

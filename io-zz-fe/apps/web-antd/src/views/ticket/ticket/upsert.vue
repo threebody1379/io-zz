@@ -20,7 +20,7 @@ import {
   getTicketPriorityOptions,
   getTicketStatusOptions,
   getTicketTypeListApi,
-  getUserListApi,
+  getAccountListApi,
   getWorkGroupListApi,
   upsertTicketApi,
 } from '#/api';
@@ -158,7 +158,7 @@ getTicketPriorityOptions().then((options) => {
 getTicketStatusOptions().then((options) => {
   statusOptions.value = options;
 });
-getUserListApi({ status: 'ENABLE' })
+getAccountListApi({ status: 'ENABLE' })
   .then((users) => {
     userOptions.value = users.map((user) => ({
       label: user.nickName || user.username,

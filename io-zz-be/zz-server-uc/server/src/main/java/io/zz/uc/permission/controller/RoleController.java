@@ -88,8 +88,8 @@ public class RoleController {
      */
     @PostMapping("/permission/get")
     public PermissionClient.PermissionVO getPermission(@RequestBody PermissionApi.GetPermissionReq req) {
-        Long userId = Optional.ofNullable(req).map(PermissionApi.GetPermissionReq::getUserId).orElse(null);
-        return permissionService.getPermission(userId);
+        Long accountId = Optional.ofNullable(req).map(PermissionApi.GetPermissionReq::getAccountId).orElse(null);
+        return permissionService.getPermission(accountId);
     }
 
     @Data

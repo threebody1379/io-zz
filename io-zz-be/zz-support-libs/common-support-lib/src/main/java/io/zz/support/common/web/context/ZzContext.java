@@ -8,25 +8,25 @@ import java.util.Optional;
 
 @Getter
 public class ZzContext {
-    private static final TransmittableThreadLocal<ZzUser> CURRENT_USER = new TransmittableThreadLocal<>();
+    private static final TransmittableThreadLocal<ZzAccount> CURRENT_USER = new TransmittableThreadLocal<>();
     private static final TransmittableThreadLocal<String> SERVERNAME = new TransmittableThreadLocal<>();
 
-    public static void init(String servername, ZzUser user) {
+    public static void init(String servername, ZzAccount user) {
         if (user != null) {
             CURRENT_USER.set(user);
         }
         SERVERNAME.set(servername);
     }
 
-    public static ZzUser getUser() {
+    public static ZzAccount getUser() {
         return CURRENT_USER.get();
     }
 
-    public static Optional<ZzUser> getUserOpt() {
+    public static Optional<ZzAccount> getUserOpt() {
         return Optional.ofNullable(CURRENT_USER.get());
     }
 
-    public static ZzUser getUserOrThrow() {
+    public static ZzAccount getUserOrThrow() {
         return Optional.ofNullable(CURRENT_USER.get()).orElseThrow(ResultCode.TOKEN_INVALID::toException);
     }
 

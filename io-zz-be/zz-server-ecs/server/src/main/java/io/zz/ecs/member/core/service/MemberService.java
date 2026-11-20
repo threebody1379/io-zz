@@ -10,7 +10,7 @@ import io.zz.support.dao.support.mysql.QueryWrapperHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import io.zz.support.dao.support.wrapper.CriteriaField;
 import io.zz.support.dao.support.wrapper.Operator;
-import io.zz.uc.user.UserApi;
+import io.zz.uc.account.AccountApi;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
@@ -133,6 +133,6 @@ public interface MemberService {
          * 关联的系统登录用户（uc 侧）：仅在 {@link ListReq#getNeedUser()} 为 true 时回填，
          * 未关联或未开启时为 null；对外的会员数据不直接暴露 userId，统一展示该用户信息。
          */
-        private UserApi.UserVO user;
+        private AccountApi.AccountVO user;
     }
 }

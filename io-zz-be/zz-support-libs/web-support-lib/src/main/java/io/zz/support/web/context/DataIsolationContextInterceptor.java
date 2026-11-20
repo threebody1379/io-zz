@@ -6,7 +6,7 @@ import io.zz.support.common.isolation.OrgDataIsolation;
 import io.zz.support.common.enums.DataScopeEnum;
 import io.zz.support.common.web.ZzHeaders;
 import io.zz.support.common.web.context.ZzContext;
-import io.zz.support.common.web.context.ZzUser;
+import io.zz.support.common.web.context.ZzAccount;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
@@ -27,10 +27,10 @@ public class DataIsolationContextInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-        ZzUser user = ZzContext.getUser();
+        ZzAccount user = ZzContext.getUser();
         if (user != null) {
             OrgDataIsolation meta = OrgDataIsolation.builder()
-                    .userId(user.getId())
+                    .userId(user.getAccountId())
                     .tenantId(user.getTenantId())
                     .dataScope(Optional.ofNullable(user.getDataScope()).orElse(DataScopeEnum.SELF))
                     .orgId(user.getOrgId())

@@ -106,11 +106,11 @@ zz-server-report/server/src/test/resources/mysql/*.sql
 | `uc_app_item` | 应用发布项 | WEB 端 1.0.0（id=1） |
 | ~~`uc_org`~~ | 组织架构已迁至主数据 | `zz_mdm.md_org` 统一维护（ID 1~4：`HEAD` / `TEC` / `SALE` / `DEV`） |
 | `uc_post` | 岗位 | `CEO` / `CFO` / `COO` |
-| `uc_user` | 用户 | `admin`（超级管理员，密码已 BCrypt 加密；`post_ids` 为空置 `NULL`） |
+| `uc_account` | 用户 | `admin`（超级管理员，密码已 BCrypt 加密；`post_ids` 为空置 `NULL`） |
 | `uc_role` | 角色 | `BASIC`(基础角色，数据权限 SELF) / `ADMIN`(超级管理员，数据权限 ALL) |
 | `uc_resource` | 菜单 / 资源 | 共 52 条：`Dashboard`、`系统管理`(用户中心/基础设施)、`Agent`(MCP/Skill/Tool/RAG 等)、`报表中心`(展示占位)，`id_path` 为分号包裹的祖先链 |
 | `uc_role_resource` | 角色-资源 | `BASIC` → Dashboard 工作台 3 项；`ADMIN` → 其余全部管理菜单 |
-| `uc_user_role` | 用户-角色 | `admin` 同时绑定 `BASIC` 与 `ADMIN` |
+| `uc_account_role` | 用户-角色 | `admin` 同时绑定 `BASIC` 与 `ADMIN` |
 
 > 修改初始化数据后请同步更新本表。新增记录保持 id 递增且不重复；`id_path` 需遵循 `;祖先;...;自身;` 的分号包裹格式，否则菜单树会渲染异常。
 

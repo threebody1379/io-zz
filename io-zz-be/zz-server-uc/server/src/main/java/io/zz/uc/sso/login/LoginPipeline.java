@@ -2,8 +2,8 @@ package io.zz.uc.sso.login;
 
 import io.zz.support.common.enums.DataScopeEnum;
 import io.zz.uc.app.service.AppService;
-import io.zz.uc.user.entity.UserSession;
-import io.zz.uc.user.service.UserService;
+import io.zz.uc.account.entity.AccountSession;
+import io.zz.uc.account.service.AccountService;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -36,12 +36,12 @@ public interface LoginPipeline {
         /**
          * 登录用户
          */
-        UserService.UserDTO user;
+        AccountService.AccountDTO user;
 
         /**
          *
          */
-        UserSession userSession;
+        AccountSession userSession;
 
         /**
          * 数据权限主范围（取所有角色中权限最宽者）

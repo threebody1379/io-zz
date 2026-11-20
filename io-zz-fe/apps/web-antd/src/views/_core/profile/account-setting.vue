@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { MineUserDTO } from '#/api';
+import type { MineAccountDTO } from '#/api';
 
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
 
@@ -21,7 +21,7 @@ const EMAIL_PATTERN = /^[\w.!#$%&'*+/=?^`{|}~-]+@[\w-]+(?:\.[\w-]+)+$/;
 const PHONE_PATTERN = /^1[3-9]\d{9}$/;
 
 /** 当前账号信息（邮箱/手机号） */
-const mine = ref<null | MineUserDTO>(null);
+const mine = ref<null | MineAccountDTO>(null);
 const loading = ref(false);
 
 /** 邮箱修改表单 */

@@ -8,7 +8,7 @@ import { getAppStatApi, getAppStatusOptions } from '#/api';
  * 应用量统计（POST /uc/app/stat）
  * @description 与用户量/角色量/权限量统计（use-user-stat / use-role-stat / use-resource-stat）
  * 同构：分析页「应用量」指标卡与「应用量统计」图表共用同一份数据，仅请求一次
- * - 统计参数同 /user-session/stat：stat.groupByFields=['status']、items 指定 COUNT 聚合与别名
+ * - 统计参数同 /account-session/stat：stat.groupByFields=['status']、items 指定 COUNT 聚合与别名
  * - 不传过滤字段，统计全量应用（即全局应用量）
  */
 

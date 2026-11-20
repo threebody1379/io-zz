@@ -28,7 +28,7 @@ import io.zz.support.common.cloud.vo.JobLogVO;
 import io.zz.support.common.context.AppRuntime;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.context.ZzContext;
-import io.zz.support.common.web.context.ZzUser;
+import io.zz.support.common.web.context.ZzAccount;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -151,7 +151,7 @@ public class Config {
                     .build();
             DtsTaskService.UpsertDTO dto = dtsTaskService.upsert(DtsTaskService.UpsertReq.builder()
                     .dtsTask(dtsTask)
-                    .operator(ZzContext.getUserOpt().map(ZzUser::toOperator).orElse(WebOperator.SYS))
+                    .operator(ZzContext.getUserOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS))
                     .build());
             return dto.getDtsTask().getId();
         };
@@ -179,7 +179,7 @@ public class Config {
                     .bizNo(req.getBizNo())
                     .build();
             OssApi.UploadResp resp = ossService.putStreamObject(byteReq,
-                    ZzContext.getUserOpt().map(ZzUser::toOperator).orElse(WebOperator.SYS));
+                    ZzContext.getUserOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS));
             return OssClient.UploadResp.builder()
                     .bucketAlias(resp.getBucketAlias())
                     .fileKey(resp.getFileKey())
@@ -210,7 +210,7 @@ public class Config {
                             .count(count)
                             .params(params)
                             .build(),
-                    ZzContext.getUserOpt().map(ZzUser::toOperator).orElse(WebOperator.SYS),
+                    ZzContext.getUserOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS),
                     appRuntime.getServername());
             return SeqnoClient.GenerateResp.builder()
                     .sceneCode(resp.getSceneCode())

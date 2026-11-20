@@ -12,7 +12,7 @@ import { reactive, ref, watch } from 'vue';
 
 import { Form, Input, message, Select, Spin } from 'ant-design-vue';
 
-import { getFormDetailApi, getUserListApi, startInstanceApi } from '#/api';
+import { getFormDetailApi, getAccountListApi, startInstanceApi } from '#/api';
 import { parseSimpleModel } from '#/views/flow/template/template/design/simple/compiler';
 
 import FlowForm from '../components/flow-form.vue';
@@ -98,7 +98,7 @@ async function loadForm(formId: number): Promise<void> {
 
 /** 加载自选审批人候选 */
 async function loadUsers(): Promise<void> {
-  const users = await getUserListApi({}).catch(() => []);
+  const users = await getAccountListApi({}).catch(() => []);
   userOptions.value = users.map((user) => ({
     label: user.nickName || user.username,
     value: user.id,

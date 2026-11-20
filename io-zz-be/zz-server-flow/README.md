@@ -213,7 +213,7 @@ zz-server-flow/
   一个事务，抢不到锁直接跳过（由下一轮覆盖）。`flow_instance_task` 没有能兼容「撤回加签后再次加签」的唯一键
   （同一引擎任务 + 同一人会合法出现多条），因此用锁 + `(flowableTaskId, assigneeId)` 精确幂等键防并发重复插入，
   而不是加数据库唯一键；待办同步也只回查本轮活跃任务涉及的记录，不再全量拉回 JVM。
-- **组织变更事件**：`event/outer/UcEventCode` 订阅 uc-server 的 `org-upserted` / `role-upserted` / `user-upserted`
+- **组织变更事件**：`event/outer/UcEventCode` 订阅 uc-server 的 `org-upserted` / `role-upserted` / `account-upserted`
   （跨服务订阅必须显式覆写 `getServerName()`，否则会注册成 flow-server 自己的事件码）。
   `UcOrgChangedHandler` 按事件头里的租户切上下文，定点重对齐该租户审批中实例的待办（单租户单次上限 1000 条）。
   注意：BPMN 审批人表达式在任务创建时求值并固化在引擎身份链接里，本链路只保证业务表与引擎当前身份链接对齐，

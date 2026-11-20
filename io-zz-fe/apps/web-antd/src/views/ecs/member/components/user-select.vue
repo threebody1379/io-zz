@@ -6,13 +6,13 @@
  */
 import type { SelectValue } from 'ant-design-vue/es/select';
 
-import type { UserDTO } from '#/api';
+import type { AccountDTO } from '#/api';
 
 import { onMounted, ref, watch } from 'vue';
 
 import { Select } from 'ant-design-vue';
 
-import { getUserPageApi } from '#/api';
+import { getAccountPageApi } from '#/api';
 
 const props = defineProps<{
   /** 是否禁用 */
@@ -38,19 +38,19 @@ const keyword = ref('');
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** 用户展示标签：昵称（用户名） */
-function userLabel(user: UserDTO) {
+function userLabel(user: AccountDTO) {
   const name = user.nickName || user.username || `用户#${user.id}`;
   return user.username && user.username !== name ? `${name}（${user.username}）` : name;
 }
 
-function toOptions(users: UserDTO[]) {
+function toOptions(users: AccountDTO[]) {
   return users
     .filter((user) => typeof user.id === 'number')
     .map((user) => ({ label: userLabel(user), value: user.id as number }));
 }
 
 /** 追加选项（已选中但不在当前结果中的用户用于回显） */
-function appendOption(user: UserDTO) {
+function appendOption(user: AccountDTO) {
   if (!user.id) return;
   if (options.value.some((item) => item.value === user.id)) return;
   options.value = [...toOptions([user]), ...options.value];
@@ -78,7 +78,7 @@ async function loadUsers() {
   loading.value = true;
   try {
     const keywordText = keyword.value.trim();
-    const pageData = await getUserPageApi({
+    const pageData = await getAccountPageApi({
       page: 1,
       pageSize: PAGE_SIZE,
       ...(keywordText ? { keyNo: keywordText } : {}),
@@ -110,7 +110,7 @@ watch(
     if (id === undefined || id === null || id <= 0) return;
     if (options.value.some((item) => item.value === id)) return;
     try {
-      const pageData = await getUserPageApi({ ids: [id], page: 1, pageSize: 1 });
+      const pageData = await getAccountPageApi({ ids: [id], page: 1, pageSize: 1 });
       const user = pageData.records?.[0];
       if (user) {
         appendOption(user);

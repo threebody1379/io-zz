@@ -1,6 +1,6 @@
 package io.zz.uc.sso.login;
 
-import io.zz.uc.user.entity.User;
+import io.zz.uc.account.entity.Account;
 
 /**
  * 登录凭证校验器：按登录参数类型提供对应的凭证校验
@@ -15,5 +15,5 @@ public interface VerifyProvider<T extends LoginParam> {
      * @param param 登录参数
      * @param user  已加载的用户
      */
-    void verify(T param, User user);
+    void verify(T param, Account user);
 }

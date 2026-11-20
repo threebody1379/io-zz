@@ -514,7 +514,7 @@ CREATE TABLE `md_org_post`
 ) COMMENT ='组织-岗位关联（纯关联表，不建 tenant_id，靠 org_id / post_id 隔离）';
 
 -- 人员主数据：统一维护人员基本信息（姓名/性别/头像/证件等）；变更发 mdm-person-upserted 事件。
--- 账号只存 person_id 关联 uc_user，不存 user_id、不建登录账号；登录时 uc 通过 PersonApi 取人员及组织岗位。
+-- 账号只存 person_id 关联 uc_account，不存 user_id、不建登录账号；登录时 uc 通过 PersonApi 取人员及组织岗位。
 -- 一人可多组织 / 多岗位，关联走 md_person_org / md_person_post 纯关联表（无 tenant_id，靠 person_id 间接隔离）。
 CREATE TABLE `md_person`
 (
@@ -542,7 +542,7 @@ CREATE TABLE `md_person`
     UNIQUE KEY `uk_md_person_tenant_code` (`tenant_id`, `code`),
     KEY `idx_md_person_tenant_name` (`tenant_id`, `name`),
     KEY `idx_md_person_tenant_gender` (`tenant_id`, `gender`)
-) COMMENT ='人员主数据（租户内统一身份，uc_user.person_id 关联本表 id）';
+) COMMENT ='人员主数据（租户内统一身份，uc_account.person_id 关联本表 id）';
 
 -- 人员-组织关联：一人可属多组织，一组织可有多人；随人员 upsert 全量覆盖
 CREATE TABLE `md_person_org`

@@ -7,7 +7,7 @@ import type {
   McsMsgPageQuery,
   McsMsgStatus,
   McsRuleDTO,
-  UserDTO,
+  AccountDTO,
   WebOption,
 } from '#/api';
 
@@ -22,7 +22,7 @@ import {
   getMcsMsgStatusOptions,
   getMcsPushTypeOptions,
   getMcsRuleListApi,
-  getUserPageApi,
+  getAccountPageApi,
 } from '#/api';
 import QueryCard from '#/components/list-page/QueryCard.vue';
 import TableCard from '#/components/list-page/TableCard.vue';
@@ -303,11 +303,11 @@ onMounted(() => {
       ruleOptions.value = [];
     });
   /** 收件人候选（拉前 100 条构建 ID -> 名称映射，失败不阻塞） */
-  getUserPageApi({ page: 1, pageSize: 100 })
+  getAccountPageApi({ page: 1, pageSize: 100 })
     .then((res) => {
       const map: Record<number, string> = {};
       for (const item of res.records ?? []) {
-        map[item.id] = (item as UserDTO).nickName || (item as UserDTO).username || `用户#${item.id}`;
+        map[item.id] = (item as AccountDTO).nickName || (item as AccountDTO).username || `用户#${item.id}`;
       }
       userMap.value = map;
     })

@@ -36,7 +36,7 @@ import {
   cancelInstanceApi,
   getInstancePageApi,
   getInstanceStatusOptions,
-  getUserPageApi,
+  getAccountPageApi,
 } from '#/api';
 import QueryCard from '#/components/list-page/QueryCard.vue';
 import TableCard from '#/components/list-page/TableCard.vue';
@@ -153,7 +153,7 @@ async function loadAssigneeNames(list: InstanceDTO[]) {
     return;
   }
   try {
-    const pageData = await getUserPageApi({ ids: missing, page: 1, pageSize: 100 });
+    const pageData = await getAccountPageApi({ ids: missing, page: 1, pageSize: 100 });
     (pageData.records ?? []).forEach((user) =>
       assigneeNameMap.value.set(user.id, user.nickName || user.username),
     );

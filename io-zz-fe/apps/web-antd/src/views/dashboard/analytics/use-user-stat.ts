@@ -1,13 +1,13 @@
-import type { UserStatRow } from '#/api';
+import type { AccountStatRow } from '#/api';
 
 import { computed, ref } from 'vue';
 
-import { ENABLE_STATUS_OPTIONS, getUserStatApi } from '#/api';
+import { ENABLE_STATUS_OPTIONS, getAccountStatApi } from '#/api';
 
 /**
- * 用户量统计（POST /uc/user/stat）
+ * 用户量统计（POST /uc/account/stat）
  * @description 分析页「用户量」指标卡与「用户量统计」图表共用同一份数据：
- * - 统计参数同 /user-session/stat：stat.groupByFields 指定分组字段，
+ * - 统计参数同 /account-session/stat：stat.groupByFields 指定分组字段，
  *   items 指定聚合方式与结果别名
  * - 模块级状态 + requested 标记：多个消费方共享一次请求，请求失败允许下次重试
  */
@@ -20,7 +20,7 @@ let requested = false;
 
 const loading = ref(false);
 /** 按状态分组的原始统计行 */
-const rows = ref<UserStatRow[]>([]);
+const rows = ref<AccountStatRow[]>([]);
 
 /** 分组维度切片（名称 + 数量），图表/指标直接消费 */
 export interface UserStatSlice {
@@ -39,7 +39,7 @@ function toNumber(value: unknown): number {
  * @description 优先取指定 alias；后端未回吐 alias 时，
  * 回退取除分组字段（status）外的第一个数值
  */
-function pickCount(row: UserStatRow): number {
+function pickCount(row: AccountStatRow): number {
   if (row[USER_COUNT_ALIAS] !== undefined) {
     return toNumber(row[USER_COUNT_ALIAS]);
   }
@@ -92,7 +92,7 @@ async function loadUserStat(force = false) {
   requested = true;
   loading.value = true;
   try {
-    rows.value = await getUserStatApi({
+    rows.value = await getAccountStatApi({
       stat: {
         groupByFields: [{ field: 'status' }],
         items: [

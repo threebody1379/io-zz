@@ -15,15 +15,15 @@
 
 ## 相关系统参数
 
-1. uc.user.profile.email.change.captcha.rule
+1. uc.account.profile.email.change.captcha.rule
     * 如果需要"更新邮箱"验证, 需要在系统参数中配置对应的"邮件验证码规则"
-2. uc.user.profile.email.change.captcha.rule
+2. uc.account.profile.phone.change.captcha.rule
     * 如果需要"更新手机号"验证, 需要在系统参数中配置对应的"手机验证码规则"
-3. uc.user.new.welcome.mcs.rule
+3. uc.account.welcome.mcs.rule
     * 如果需要给新用户"发一条欢迎消息", 需要配置"消息推送规则"
 4. uc.sso.login.phone.captcha.rule
     * 如果需要开启"手机号登录", 需要在系统参数中配置对应的"手机验证码规则"
-5. uc.sso.login.phone.captcha.rule
+5. uc.sso.login.email.captcha.rule
     * 如果需要开启"邮箱登录", 需要在系统参数中配置对应的"邮件验证码规则"
-6. uc.user.login.welcome.mcs.rule
+6. uc.account.login.welcome.mcs.rule
     * 如果需要给登录用户"发一条欢迎消息", 需要配置"消息推送规则"

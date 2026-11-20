@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { RuleObject } from 'ant-design-vue/es/form';
 
-import type { EnableStatus, MdmOrgTreeNode, MdmOrgUpsertParams, UserDTO } from '#/api';
+import type { EnableStatus, MdmOrgTreeNode, MdmOrgUpsertParams, AccountDTO } from '#/api';
 
 import { computed, reactive, ref, watch } from 'vue';
 
@@ -11,7 +11,7 @@ import {
   ENABLE_STATUS_OPTIONS,
   getMdmOrgDetailApi,
   getMdmOrgTreeApi,
-  getUserListApi,
+  getAccountListApi,
   upsertMdmOrgApi,
 } from '#/api';
 import { createEmailRule, createMobileRule } from '#/utils/validate';
@@ -160,8 +160,8 @@ const leaderOptions = ref<{ label: string; value: number }[]>([]);
 async function loadLeaders(orgId?: number) {
   leaderLoading.value = true;
   try {
-    const records = await getUserListApi(orgId === undefined ? {} : { orgId });
-    leaderOptions.value = records.map((item: UserDTO) => ({
+    const records = await getAccountListApi(orgId === undefined ? {} : { orgId });
+    leaderOptions.value = records.map((item: AccountDTO) => ({
       label: item.nickName || item.username,
       value: item.id,
     }));

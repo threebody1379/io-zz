@@ -5,7 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import io.zz.mdm.org.domain.Org;
 import io.zz.mdm.org.domain.Post;
-import io.zz.uc.user.UserApi;
+import io.zz.uc.account.AccountApi;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.enums.TreeDirectionEnum;
 import io.zz.support.common.utils.TreeUtils;
@@ -138,7 +138,7 @@ public interface OrgService {
         /** needPosts=true 时装配 */
         private List<Post> posts;
         /** needLeader=true 时按 leaderId 装配（仅 id / username / nickName） */
-        private UserApi.UserVO leader;
+        private AccountApi.AccountVO leader;
     }
 
     @Data

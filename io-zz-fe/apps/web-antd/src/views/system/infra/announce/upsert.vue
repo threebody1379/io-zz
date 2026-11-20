@@ -7,7 +7,7 @@ import type {
   AnnounceStatus,
   AnnounceUpsertParams,
   MdmOrgTreeNode,
-  UserDTO,
+  AccountDTO,
   WebOption,
 } from '#/api';
 
@@ -32,7 +32,7 @@ import {
   getAnnounceScopeOptions,
   getAnnounceStatusOptions,
   getMdmOrgTreeApi,
-  getUserPageApi,
+  getAccountPageApi,
   upsertAnnounceApi,
 } from '#/api';
 import { DATE_TIME_FORMAT, DATE_TIME_FORMAT_ISO } from '#/utils/time';
@@ -201,8 +201,8 @@ async function loadOrgTree() {
 async function loadUsers() {
   userLoading.value = true;
   try {
-    const res = await getUserPageApi({ page: 1, pageSize: 100 });
-    userOptions.value = (res.records ?? []).map((item: UserDTO) => ({
+    const res = await getAccountPageApi({ page: 1, pageSize: 100 });
+    userOptions.value = (res.records ?? []).map((item: AccountDTO) => ({
       label: item.nickName || item.username,
       value: item.id,
     }));

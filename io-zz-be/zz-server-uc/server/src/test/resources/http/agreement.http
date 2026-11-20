@@ -73,7 +73,7 @@ Authorization: Raw {}
 POST {{host}}/agreement/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tenantId":1,"tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"总公司","tenantId":1,"tokenType":"ACCESS"}
 
 {
   "code": "USER",
@@ -90,7 +90,7 @@ Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tenantId":1
 POST {{host}}/agreement/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tenantId":1,"tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"总公司","tenantId":1,"tokenType":"ACCESS"}
 
 {
   "code": "PRIVACY",
@@ -105,7 +105,7 @@ Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tenantId":1
 POST {{host}}/agreement/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tenantId":1,"tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"总公司","tenantId":1,"tokenType":"ACCESS"}
 
 {
   "id": 1,
@@ -133,7 +133,7 @@ Content-Type: application/json
 POST {{host}}/agreement/published
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tenantId":1,"tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"总公司","tenantId":1,"tokenType":"ACCESS"}
 
 {
   "appCode": "web-admin",
@@ -145,7 +145,7 @@ Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tenantId":1
 POST {{host}}/agreement-sign-record/sign
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tenantId":1,"tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"总公司","tenantId":1,"tokenType":"ACCESS"}
 
 {
   "agreementId": 1,
@@ -170,7 +170,7 @@ Content-Type: application/json
 POST {{host}}/agreement-sign-record/pending
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"总公司","tenantId":1,"tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"总公司","tenantId":1,"tokenType":"ACCESS"}
 
 {}
 
@@ -194,7 +194,7 @@ Content-Type: application/json
 Authorization: Raw {}
 
 {
-  "userId": 1,
+  "accountId": 1,
   "username": "Admin"
 }
 
@@ -217,7 +217,7 @@ Authorization: Raw {}
 {
   "stat": {
     "items": [
-      {"statType": "COUNT", "field": "userId", "distinct": true, "alias": "userCount"}
+      {"statType": "COUNT", "field": "accountId", "distinct": true, "alias": "accountCount"}
     ],
     "groupByFields": ["agreementId"],
     "limit": 200

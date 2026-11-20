@@ -8,7 +8,7 @@ import type {
   TemplateFeature,
   TemplateStatus,
   TemplateUpsertParams,
-  UserDTO,
+  AccountDTO,
   WebOption,
 } from '#/api';
 
@@ -34,7 +34,7 @@ import {
   getTemplateDetailApi,
   getTemplateFeatureOptions,
   getTemplateStatusOptions,
-  getUserPageApi,
+  getAccountPageApi,
   upsertTemplateApi,
 } from '#/api';
 
@@ -178,7 +178,7 @@ function onFormFocus() {
 const userOptions = ref<{ label: string; value: number }[]>([]);
 const userSearching = ref(false);
 
-function userLabel(user: UserDTO) {
+function userLabel(user: AccountDTO) {
   return user.nickName || user.username;
 }
 
@@ -189,7 +189,7 @@ function userLabel(user: UserDTO) {
 async function fetchUsers(params: { ids?: number[]; username?: string }) {
   userSearching.value = true;
   try {
-    const pageData = await getUserPageApi({
+    const pageData = await getAccountPageApi({
       page: 1,
       pageSize: params.ids?.length ? 100 : 20,
       ...params,

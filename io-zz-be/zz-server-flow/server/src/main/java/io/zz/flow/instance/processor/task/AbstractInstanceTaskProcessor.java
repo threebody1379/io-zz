@@ -12,7 +12,7 @@ import io.zz.flow.instance.service.InstanceTaskService;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
-import io.zz.uc.user.UserApi;
+import io.zz.uc.account.AccountApi;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.util.CollectionUtils;
 
@@ -45,14 +45,14 @@ public abstract class AbstractInstanceTaskProcessor implements InstanceTaskProce
     protected final InstanceTaskMapper instanceTaskMapper;
     protected final ProcessRuntimeGateway runtimeGateway;
     protected final InstanceTaskSynchronizer taskSynchronizer;
-    protected final UserApi userApi;
+    protected final AccountApi userApi;
 
     protected AbstractInstanceTaskProcessor(InstanceTaskService instanceTaskService,
                                             InstanceService instanceService,
                                             InstanceTaskMapper instanceTaskMapper,
                                             ProcessRuntimeGateway runtimeGateway,
                                             InstanceTaskSynchronizer taskSynchronizer,
-                                            UserApi userApi) {
+                                            AccountApi userApi) {
         this.instanceTaskService = instanceTaskService;
         this.instanceService = instanceService;
         this.instanceTaskMapper = instanceTaskMapper;
@@ -383,11 +383,11 @@ public abstract class AbstractInstanceTaskProcessor implements InstanceTaskProce
     // ===== 用户档案 =====
 
     /** 按 ID 查单个用户（转交 / 委托的目标人校验） */
-    protected UserApi.UserVO fetchUser(Long userId) {
+    protected AccountApi.AccountVO fetchUser(Long userId) {
         if (userId == null) {
             return null;
         }
-        return userApi.list(UserApi.ListByIdsReq.builder().ids(Set.of(userId)).build())
+        return userApi.list(AccountApi.ListByIdsReq.builder().ids(Set.of(userId)).build())
                 .stream().findFirst().orElse(null);
     }
 
@@ -396,14 +396,14 @@ public abstract class AbstractInstanceTaskProcessor implements InstanceTaskProce
         if (CollectionUtils.isEmpty(userIds)) {
             return Map.of();
         }
-        return userApi.list(UserApi.ListByIdsReq.builder().ids(new HashSet<>(userIds)).build())
+        return userApi.list(AccountApi.ListByIdsReq.builder().ids(new HashSet<>(userIds)).build())
                 .stream()
                 .filter(user -> user.getId() != null)
-                .collect(Collectors.toMap(UserApi.UserVO::getId, this::displayName));
+                .collect(Collectors.toMap(AccountApi.AccountVO::getId, this::displayName));
     }
 
     /** 用户显示名：昵称 → 登录名 → ID，保证非空（姓名要落库） */
-    protected String displayName(UserApi.UserVO user) {
+    protected String displayName(AccountApi.AccountVO user) {
         return StringUtils.defaultIfBlank(
                 StringUtils.defaultIfBlank(user.getNickName(), user.getUsername()),
                 String.valueOf(user.getId()));

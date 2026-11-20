@@ -29,7 +29,7 @@ import {
   getFormDetailApi,
   getInstanceStatusOptions,
   getTemplateDetailApi,
-  getUserPageApi,
+  getAccountPageApi,
 } from '#/api';
 import { formatDateTime } from '#/utils/time';
 import { parseSimpleModel } from '#/views/flow/template/template/design/simple/compiler';
@@ -151,7 +151,7 @@ async function loadAssigneeNames(tasks: InstanceTaskDTO[]) {
     return;
   }
   try {
-    const pageData = await getUserPageApi({ ids: missing, page: 1, pageSize: 100 });
+    const pageData = await getAccountPageApi({ ids: missing, page: 1, pageSize: 100 });
     (pageData.records ?? []).forEach((user) =>
       assigneeNameMap.value.set(user.id, user.nickName || user.username),
     );
@@ -189,7 +189,7 @@ async function loadCcNames(model: SimpleFlowModel) {
     return;
   }
   try {
-    const pageData = await getUserPageApi({
+    const pageData = await getAccountPageApi({
       ids: missing,
       page: 1,
       pageSize: 100,

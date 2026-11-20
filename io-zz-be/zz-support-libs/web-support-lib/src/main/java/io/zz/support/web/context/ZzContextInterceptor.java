@@ -6,7 +6,7 @@ import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.utils.TokenUtils;
 import io.zz.support.common.web.ZzHeaders;
 import io.zz.support.common.web.context.ZzContext;
-import io.zz.support.common.web.context.ZzUser;
+import io.zz.support.common.web.context.ZzAccount;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.Builder;
@@ -53,7 +53,7 @@ public class ZzContextInterceptor implements HandlerInterceptor {
         IgnoreAuth ignoreAuth = getAnnotation((HandlerMethod) handler, IgnoreAuth.class);
 
         String servername = request.getHeader(ZzHeaders.ZZ_SERVER_HEADER.getHeader());
-        ZzUser zzUser = from(request);
+        ZzAccount zzUser = from(request);
         if (zzUser == null) {
             if (ignoreAuth == null) {
                 throw ResultCode.TOKEN_EXPIRED.toException();
@@ -62,7 +62,7 @@ public class ZzContextInterceptor implements HandlerInterceptor {
             return true;
         }
 
-        Zssert.check(zzUser.getTokenType() == ZzUser.TokenType.ACCESS, ResultCode.TOKEN_INVALID);
+        Zssert.check(zzUser.getTokenType() == ZzAccount.TokenType.ACCESS, ResultCode.TOKEN_INVALID);
         ZzContext.init(servername, zzUser);
         return true;
     }
@@ -73,26 +73,26 @@ public class ZzContextInterceptor implements HandlerInterceptor {
         ZzContext.clear();
     }
 
-    private ZzUser from(HttpServletRequest request) {
+    private ZzAccount from(HttpServletRequest request) {
         if (headerSourceMode == HeaderSourceMode.HEADER) {
             return fromHeader(request);
         }
         if (headerSourceMode == HeaderSourceMode.JWT) {
-            return ZzUser.ofJwtAuthorization(request.getHeader("Authorization"), secretKey);
+            return ZzAccount.ofJwtAuthorization(request.getHeader("Authorization"), secretKey);
         }
         if (headerSourceMode == HeaderSourceMode.ALL) {
-            ZzUser zzUser = fromHeader(request);
+            ZzAccount zzUser = fromHeader(request);
             if (zzUser != null) {
                 return zzUser;
             }
             if (secretKey != null) {
-                return ZzUser.ofJwtAuthorization(request.getHeader("Authorization"), secretKey);
+                return ZzAccount.ofJwtAuthorization(request.getHeader("Authorization"), secretKey);
             }
         }
         return null;
     }
 
-    private ZzUser fromHeader(HttpServletRequest request) {
+    private ZzAccount fromHeader(HttpServletRequest request) {
         String userJson = request.getHeader(ZzHeaders.ZZ_USER_HEADER.getHeader());
         if (Strings.isNullOrEmpty(userJson)) {
             return null;

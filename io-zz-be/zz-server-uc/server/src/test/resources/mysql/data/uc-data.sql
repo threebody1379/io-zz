@@ -42,7 +42,7 @@ values
     (1, '2026-09-16 03:15:22.828', 'admin', 1, NULL, 0, 'lucide:component', 3, ';1;3;', 'admin', 1, '2026-09-16 04:10:30.919', '工作台', NULL, 1, '/dashboard/workspace', 'dashboard:workspace', 2, 'C', 'ENABLE', 1),
     (1, '2026-09-01 02:24:29.537', 'system', 1, NULL, 0, 'setting', 4, ';4;', NULL, NULL, '2026-09-16 04:10:30.919', '系统管理', NULL, NULL, '/system', 'system', 2, 'M', 'ENABLE', 1),
     (1, '2026-09-01 02:24:29.537', 'system', 1, NULL, 0, 'lucide:users', 5, ';4;5;', 'admin', 1, '2026-09-16 04:10:30.919', '用户中心', NULL, 4, '/system/uc', 'system:uc', 1, 'M', 'ENABLE', 1),
-    (1, '2026-09-01 02:24:29.537', 'system', 1, NULL, 0, 'user', 6, ';4;5;6;', 'admin', 1, '2026-09-16 04:10:30.919', '用户管理', NULL, 5, '/system/uc/user', 'system:uc:user', 1, 'C', 'ENABLE', 1),
+    (1, '2026-09-01 02:24:29.537', 'system', 1, NULL, 0, 'user', 6, ';4;5;6;', 'admin', 1, '2026-09-16 04:10:30.919', '用户管理', NULL, 5, '/system/uc/account', 'system:uc:account', 1, 'C', 'ENABLE', 1),
     (1, '2026-09-01 02:24:29.537', 'system', 1, NULL, 0, 'role', 7, ';4;5;7;', NULL, NULL, '2026-09-16 04:10:30.919', '角色管理', NULL, 5, '/system/uc/role', 'system:uc:role', 2, 'C', 'ENABLE', 1),
     (1, '2026-09-01 02:24:29.537', 'system', 1, NULL, 0, 'lucide:airplay', 8, ';4;5;8;', 'admin', 1, '2026-09-16 04:10:30.919', '菜单管理', NULL, 5, '/system/uc/resource', 'system:uc:resource', 3, 'C', 'ENABLE', 1),
     (1, '2026-09-01 02:24:29.537', 'system', 1, NULL, 0, 'org', 9, ';4;5;9;', NULL, NULL, '2026-09-16 04:10:30.919', '组织管理', NULL, 5, '/system/uc/org', 'system:uc:org', 4, 'C', 'ENABLE', 1),
@@ -51,7 +51,7 @@ values
     (1, '2026-09-07 15:44:07.774', 'admin', 1, NULL, 0, 'lucide:briefcase-medical', 13, ';4;12;13;', 'admin', 1, '2026-09-16 04:10:30.919', '字典', NULL, 12, '/system/infra/dict', 'system:infra:dict', 1, 'C', 'ENABLE', 1),
     (1, '2026-09-07 03:57:27.752', 'admin', 1, NULL, 0, 'lucide:sticky-note', 14, ';4;12;14;', 'admin', 1, '2026-09-16 04:10:30.919', '公告', NULL, 12, '/system/infra/announce', 'system:infra:announce', 2, 'C', 'ENABLE', 1),
     (1, '2026-09-08 08:32:53.562', 'admin', 1, NULL, 0, 'lucide:message-circle', 15, ';4;12;15;', 'admin', 1, '2026-09-16 04:10:30.919', '消息', NULL, 12, '/system/infra/mcs/msg', 'system:infra:mcs:msg', 3, 'C', 'ENABLE', 1),
-    (1, '2026-09-04 23:06:47.002', 'admin', 1, NULL, 0, 'lucide:log-in', 16, ';4;12;16;', 'admin', 1, '2026-09-16 04:10:30.919', '登录日志', NULL, 12, '/system/uc/session', 'system:uc:session', 4, 'C', 'ENABLE', 1),
+    (1, '2026-09-04 23:06:47.002', 'admin', 1, NULL, 0, 'lucide:log-in', 16, ';4;12;16;', 'admin', 1, '2026-09-16 04:10:30.919', '登录日志', NULL, 12, '/system/uc/account-session', 'system:uc:account-session', 4, 'C', 'ENABLE', 1),
     (1, '2026-09-06 02:29:47.350', 'admin', 1, NULL, 0, 'lucide:logs', 17, ';4;12;17;', 'admin', 1, '2026-09-16 04:10:30.919', '操作日志', NULL, 12, '/system/infra/oplog', 'system:infra:oplog', 5, 'C', 'ENABLE', 1),
     (1, '2026-09-10 05:06:50.320', 'admin', 1, NULL, 0, 'lucide:file-terminal', 18, ';4;12;18;', 'admin', 1, '2026-09-16 04:10:30.919', '任务日志', NULL, 12, '/system/infra/job-log', 'system:infra:job-log', 6, 'C', 'ENABLE', 1),
     (1, '2026-09-05 01:57:40.923', 'admin', 1, NULL, 0, 'lucide:settings-2', 19, ';4;19;', 'admin', 1, '2026-09-16 04:10:30.919', '基础设施', NULL, 4, '/system/infra', 'system:infra', 3, 'M', 'ENABLE', 1),
@@ -218,14 +218,14 @@ values
     ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 884, 126, 2, 1);
 
 -- 用户（admin 超级管理员，密码已加密；人员信息由 md_person 提供）
-insert into `uc_user`
+insert into `uc_account`
     (`app_id`, `create_time`, `creator`, `creator_id`, `email`, `ext`, `feature`, `id`, `modifier`, `modifier_id`, `modify_time`, `password`, `person_id`, `phone`, `status`, `tenant_id`, `username`)
 values
     (1, '2026-09-01 02:24:29.579', 'system', 1, '8A5bGUBirSocfbNS9eJimuJcGKqQOw1sZKeCRVa7/uUAodld', NULL, 0, 1, 'admin', 1, '2026-09-19 02:12:48.825', '$2a$10$FafnlXVflBThWOtJPFJX7.i9qffiQsnh9tbNzrYMcUa1BqpYyaOi2', 1, '', 'ENABLE', 1, 'admin');
 
 -- 用户-角色（admin 同时拥有 BASIC 与 ADMIN）
-insert into `uc_user_role`
-    (`create_time`, `creator`, `creator_id`, `ext`, `feature`, `id`, `role_id`, `tenant_id`, `user_id`)
+insert into `uc_account_role`
+    (`create_time`, `creator`, `creator_id`, `ext`, `feature`, `id`, `role_id`, `tenant_id`, `account_id`)
 values
     ('2026-09-09 14:31:02.797', 'admin', 1, NULL, 0, 1, 1, 1, 1),
     ('2026-09-09 14:31:02.797', 'admin', 1, NULL, 0, 2, 2, 1, 1);

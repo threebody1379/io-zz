@@ -7,7 +7,7 @@ import io.zz.support.common.utils.TreeUtils;
 import io.zz.uc.UcResultCode;
 import io.zz.uc.permission.entity.Role;
 import io.zz.uc.sso.login.LoginPipeline;
-import io.zz.uc.user.service.UserService;
+import io.zz.uc.account.service.AccountService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -32,13 +32,13 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class LoadDataScopePipeline implements LoginPipeline {
 
-    private final UserService userService;
+    private final AccountService userService;
     private final MdmOrgApi mdmOrgApi;
 
-    private final Map<DataScopeEnum, Function<UserService.UserDTO, Set<Long>>> ALLOW_ORG_SUPPLIER = Map.of(
+    private final Map<DataScopeEnum, Function<AccountService.AccountDTO, Set<Long>>> ALLOW_ORG_SUPPLIER = Map.of(
             DataScopeEnum.ALL, new Function<>() {
                 @Override
-                public Set<Long> apply(UserService.UserDTO userDTO) {
+                public Set<Long> apply(AccountService.AccountDTO userDTO) {
                     return mdmOrgApi.list(MdmOrgApi.ListReq.builder()
                                     .status(EnableEnum.ENABLE)
                                     .limitSize(10000)
@@ -52,7 +52,7 @@ public class LoadDataScopePipeline implements LoginPipeline {
                     ? Set.of() : Set.of(userDTO.getOrgId()),
             DataScopeEnum.ORG_AND_CHILD, new Function<>() {
                 @Override
-                public Set<Long> apply(UserService.UserDTO userDTO) {
+                public Set<Long> apply(AccountService.AccountDTO userDTO) {
                     if (userDTO.getOrgId() == null) {
                         return Set.of();
                     }
@@ -77,14 +77,14 @@ public class LoadDataScopePipeline implements LoginPipeline {
 
     @Override
     public void login(LoginContext context) {
-        UserService.UserDTO user = userService.list(UserService.ListReq.builder()
+        AccountService.AccountDTO user = userService.list(AccountService.ListReq.builder()
                         .id(context.getUser().getId())
                         .needRoles(true)
                         .build()).stream().findFirst()
-                .orElseThrow(UcResultCode.USER_NOT_FOUND::toException);
+                .orElseThrow(UcResultCode.ACCOUNT_NOT_FOUND::toException);
 
         if (Objects.isNull(user.getRoles()) || user.getRoles().isEmpty()) {
-            throw UcResultCode.USER_NO_ROLE.toException();
+            throw UcResultCode.ACCOUNT_NO_ROLE.toException();
         }
 
         // 主数据范围：取所有角色中权限最宽（priority 最小）者

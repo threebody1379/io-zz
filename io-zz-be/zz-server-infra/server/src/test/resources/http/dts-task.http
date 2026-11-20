@@ -35,7 +35,7 @@ Content-Type: application/json
 POST {{host}}/dts-task/page
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
 
 {
   "page": 1,
@@ -49,7 +49,7 @@ Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACC
 POST {{host}}/dts-task/list
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
 
 {
   "servername": "uc",
@@ -60,7 +60,7 @@ Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACC
 POST {{host}}/dts-task/detail
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
 
 {
   "id": 1
@@ -70,7 +70,7 @@ Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACC
 POST {{host}}/dts-task/web-options
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
 
 {}
 
@@ -78,7 +78,7 @@ Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACC
 POST {{host}}/dts-task/stat
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Admin","orgId":1,"orgName":"Admin","tokenType":"ACCESS"}
 
 {
   "servername": "uc",

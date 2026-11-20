@@ -7,7 +7,7 @@ import io.zz.support.common.exception.BusinessException;
 import io.zz.support.common.json.JsonUtil;
 import io.zz.support.common.utils.TraceUtils;
 import io.zz.support.common.cloud.vo.OplogVO;
-import io.zz.support.common.web.context.ZzUser;
+import io.zz.support.common.web.context.ZzAccount;
 import io.zz.support.web.config.WebProperties;
 import io.zz.support.common.web.context.ZzContext;
 import io.zz.support.web.utils.ClientIpUtils;
@@ -56,7 +56,7 @@ public class ApiLogAspect {
     }
 
     private static final Set<Class<?>> EXCLUDE_CLASSES = ImmutableSet.of(ServletRequest.class, ServletResponse.class,
-            MultipartFile.class, BindingResult.class, ZzUser.class);
+            MultipartFile.class, BindingResult.class, ZzAccount.class);
 
     /**
      * 操作日志排除路径匹配器：排除项见 {@code io.zz.support.web.log.oplog-exclude-path-patterns}
@@ -177,7 +177,7 @@ public class ApiLogAspect {
         ZzContext.getUserOpt()
                 .ifPresent(user -> {
                     builder.tenantId(user.getTenantId())
-                            .operatorId(user.getId())
+                            .operatorId(user.getAccountId())
                             .operatorName(user.getUsername());
                 });
         oplogClient.report(builder.build());

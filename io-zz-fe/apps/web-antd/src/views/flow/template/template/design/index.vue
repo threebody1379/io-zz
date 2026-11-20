@@ -17,7 +17,7 @@ import {
   getMdmOrgTreeApi,
   getRoleListApi,
   getTemplateDetailApi,
-  getUserListApi,
+  getAccountListApi,
   getWorkGroupListApi,
   upsertTemplateApi,
 } from '#/api';
@@ -105,7 +105,7 @@ async function loadNameMaps(model: SimpleFlowModel): Promise<OrgNameMap> {
   const userIds = collectUserIds(model.nodes ?? []);
   const [users, orgTree, roles, groups] = await Promise.all([
     userIds.length
-      ? getUserListApi({ ids: userIds }).catch(() => [])
+      ? getAccountListApi({ ids: userIds }).catch(() => [])
       : Promise.resolve([]),
     getMdmOrgTreeApi().catch(() => []),
     getRoleListApi().catch(() => []),

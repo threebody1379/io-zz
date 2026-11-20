@@ -21,7 +21,7 @@ import { cachedWebOptions, ENABLE_STATUS_OPTIONS } from '../../common';
  * - /resource/upsert 幂等：带 id 更新，不带 id 新增
  * - 新增/编辑不传审计字段（creator/createTime/modifier/modifyTime 等），由后端注入
  * - 权限量统计走 POST /resource/stat：过滤字段与列表查询一致 + stat 聚合配置，
- *   用法同 /user-session/stat
+ *   用法同 /account-session/stat
  */
 
 /** 资源类型：M=目录 C=菜单 F=按钮 */
@@ -224,7 +224,7 @@ export interface ResourceStatGroup {
  * 资源统计请求参数（POST /resource/stat）
  * @description 对应后端 StatReq：过滤条件 + stat 聚合配置
  * - 过滤字段取值语义与 ResourceListQuery 一致（精确匹配 / 字段为空视为无过滤）
- * - stat 为分组聚合配置，与 /user-session/stat 用法一致
+ * - stat 为分组聚合配置，与 /account-session/stat 用法一致
  */
 export interface ResourceStatParams {
   /** 资源名称（模糊匹配） */

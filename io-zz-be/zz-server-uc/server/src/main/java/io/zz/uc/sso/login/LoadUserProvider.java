@@ -1,8 +1,8 @@
 package io.zz.uc.sso.login;
 
-import io.zz.uc.user.service.UserService;
+import io.zz.uc.account.service.AccountService;
 
 public interface LoadUserProvider<T extends LoginParam> {
 
-    UserService.UserDTO load(LoginPipeline.LoginContext<T> context);
+    AccountService.AccountDTO load(LoginPipeline.LoginContext<T> context);
 }

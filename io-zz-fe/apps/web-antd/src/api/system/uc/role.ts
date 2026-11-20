@@ -10,7 +10,7 @@ import type {
 } from '../../common';
 
 import type { ResourceDTO } from './resource';
-import type { UserDTO } from './user';
+import type { AccountDTO } from './account';
 
 import { requestClient } from '#/api/request';
 
@@ -29,7 +29,7 @@ import { cachedWebOptions, ENABLE_STATUS_OPTIONS } from '../../common';
  *   enabledFeatures/disabledFeatures 基于现有值叠加/移除特性位
  * - 新增/编辑不传审计字段（creator/createTime/modifier/modifyTime 等），由后端注入
  * - 角色量统计走 POST /role/stat：过滤字段与列表查询一致 + stat 聚合配置，
- *   用法同 /user-session/stat
+ *   用法同 /account-session/stat
  */
 
 /** 角色数据范围（对应后端 Role.DataScopeType，desc 即中文名） */
@@ -62,8 +62,8 @@ export interface RoleDTO extends BaseDTO {
   resourceIds?: number[];
   /** 已授权的资源列表（needResources=true 时返回，平铺） */
   resources?: ResourceDTO[];
-  /** 角色下的用户（needUsers=true 时返回，直接为用户 DTO） */
-  users?: UserDTO[];
+  /** 角色下的账号（needAccounts=true 时返回，直接为账号 DTO） */
+  accounts?: AccountDTO[];
   /** 子角色列表（tree 接口返回时递归填充） */
   children?: RoleDTO[];
 }
@@ -89,8 +89,8 @@ export interface RoleQuery {
   needResourceIds?: boolean;
   /** 是否携带已授权资源列表（resources） */
   needResources?: boolean;
-  /** 是否携带角色下的用户（users） */
-  needUsers?: boolean;
+  /** 是否携带角色下的账号（accounts） */
+  needAccounts?: boolean;
   /** 子树根父 ID（传 parentId 返回以该节点直接子节点为根的子孙树） */
   rootId?: number;
   /**
@@ -256,7 +256,7 @@ export interface RoleStatGroup {
  * 角色统计请求参数（POST /role/stat）
  * @description 对应后端 StatReq：过滤条件 + stat 聚合配置
  * - 过滤字段取值语义与 RoleQuery 一致（精确匹配 / 字段为空视为无过滤）
- * - stat 为分组聚合配置，与 /user-session/stat 用法一致
+ * - stat 为分组聚合配置，与 /account-session/stat 用法一致
  */
 export interface RoleStatParams {
   /** 角色 ID */

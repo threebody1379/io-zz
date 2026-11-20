@@ -44,7 +44,7 @@ Authorization: Raw {}
 POST {{host}}/captcha/rule/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 {
   "code": "register-captcha",
@@ -59,7 +59,7 @@ Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCES
 POST {{host}}/captcha/rule/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 {
   "id": 1,
@@ -115,7 +115,7 @@ Authorization: Raw {}
 POST {{host}}/captcha/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 {
   "ruleCode": "register-captcha",
@@ -127,7 +127,7 @@ Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCES
 POST {{host}}/captcha/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-User: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 {
   "id": 1,

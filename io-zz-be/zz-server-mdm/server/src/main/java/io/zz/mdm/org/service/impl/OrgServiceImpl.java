@@ -15,7 +15,7 @@ import io.zz.mdm.org.event.inner.OrgEventCode;
 import io.zz.mdm.org.event.inner.payload.OrgUpsertedPayload;
 import io.zz.mdm.org.service.BeanConverter;
 import io.zz.mdm.org.service.OrgService;
-import io.zz.uc.user.UserApi;
+import io.zz.uc.account.AccountApi;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.enums.TreeDirectionEnum;
 import io.zz.support.common.exception.ResultCode;
@@ -59,7 +59,7 @@ public class OrgServiceImpl extends ServiceImpl<OrgMapper, Org> implements OrgSe
     private final PostMapper postMapper;
     private final BeanConverter beanConverter;
     private final EventProducer eventProducer;
-    private final UserApi userApi;
+    private final AccountApi userApi;
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
@@ -258,10 +258,10 @@ public class OrgServiceImpl extends ServiceImpl<OrgMapper, Org> implements OrgSe
                     .filter(Objects::nonNull)
                     .collect(Collectors.toSet());
             if (!leaderIds.isEmpty()) {
-                Map<Long, UserApi.UserVO> leaderMap = userApi.list(UserApi.ListByIdsReq.builder()
+                Map<Long, AccountApi.AccountVO> leaderMap = userApi.list(AccountApi.ListByIdsReq.builder()
                                 .ids(leaderIds)
                                 .build()).stream()
-                        .collect(Collectors.toMap(UserApi.UserVO::getId, Function.identity(), (a, b) -> a));
+                        .collect(Collectors.toMap(AccountApi.AccountVO::getId, Function.identity(), (a, b) -> a));
                 records.forEach(e -> e.setLeader(leaderMap.get(e.getLeaderId())));
             }
         }

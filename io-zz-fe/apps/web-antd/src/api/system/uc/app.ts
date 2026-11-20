@@ -24,7 +24,7 @@ import { cachedWebOptions, ENABLE_STATUS_OPTIONS } from '../../common';
  * - AppDTO.items（各端发布项）需查询传 needItems=true 才随结果返回
  * - 审计字段规范同 common.ts：新增/编辑一律不传，由后端从登录上下文注入
  * - 应用量统计走 POST /app/stat：过滤字段与列表查询一致 + stat 聚合配置，
- *   用法同 /user-session/stat
+ *   用法同 /account-session/stat
  */
 
 /** web-options 缓存路径 */
@@ -280,7 +280,7 @@ export interface AppStatGroup {
  * 应用统计请求参数（POST /app/stat）
  * @description 对应后端 StatReq：过滤条件 + stat 聚合配置
  * - 过滤字段取值语义与 AppListQuery 一致（code EQ / nameLike LIKE / status EQ）
- * - stat 为分组聚合配置，与 /user-session/stat 用法一致
+ * - stat 为分组聚合配置，与 /account-session/stat 用法一致
  */
 export interface AppStatParams {
   /** 应用编码（精确匹配） */

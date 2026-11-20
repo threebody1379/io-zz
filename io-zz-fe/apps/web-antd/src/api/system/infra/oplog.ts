@@ -13,7 +13,7 @@ import { requestClient } from '#/api/request';
  * - 排序缺省时后端按 id__DESC（自增写入顺序即操作时间倒序），无需显式传 sort
  * - 审计字段：oplog 仅记录创建人/创建时间（落库即操作上报时刻），无修改人/修改时间
  * - 操作量统计走 POST /oplog/stat：过滤字段与分页查询一致（serverName/traceId/nameLike）
- *   + stat 聚合配置，用法同 /user-session/stat
+ *   + stat 聚合配置，用法同 /account-session/stat
  */
 
 /** 操作日志 DTO */
@@ -82,7 +82,7 @@ export interface OplogStatGroup {
  * 操作日志统计请求参数（POST /oplog/stat）
  * @description 对应后端 StatReq：过滤条件 + stat 聚合配置
  * - 过滤字段取值语义与 OplogPageQuery 一致（serverName EQ / traceId EQ / nameLike LIKE）
- * - stat 为分组聚合配置，与 /user-session/stat 用法一致
+ * - stat 为分组聚合配置，与 /account-session/stat 用法一致
  */
 export interface OplogStatParams {
   /** 操作名称（模糊匹配） */

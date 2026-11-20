@@ -80,7 +80,7 @@ public class AgreementSignRecordServiceImpl extends ServiceImpl<AgreementSignRec
 
         AgreementSignRecord record = AgreementSignRecord.builder()
                 .agreementId(agreement.getId())
-                .userId(loggedIn ? operator.getOperatorId() : null)
+                .accountId(loggedIn ? operator.getOperatorId() : null)
                 .username(loggedIn ? Optional.ofNullable(operator.getOperatorName()).orElse("") : "")
                 .signIp(Optional.ofNullable(req.getSignIp()).orElse(""))
                 .signOs(Optional.ofNullable(req.getSignOs()).orElse(""))
@@ -100,7 +100,7 @@ public class AgreementSignRecordServiceImpl extends ServiceImpl<AgreementSignRec
     @Override
     public List<AgreementService.AgreementDTO> pending(PendingReq req) {
         Zssert.checkNonNull(req, "查询参数不能为空");
-        Zssert.checkNonNull(req.getUserId(), "用户ID不能为空");
+        Zssert.checkNonNull(req.getAccountId(), "账号ID不能为空");
         // 只检查登录后强制签署的协议：匿名签署记录不归属用户，登录后无法判断是否已签
         List<AgreementService.AgreementDTO> agreements = agreementService.list(AgreementService.ListReq.builder()
                 .status(EnableEnum.ENABLE)
@@ -116,7 +116,7 @@ public class AgreementSignRecordServiceImpl extends ServiceImpl<AgreementSignRec
                 .map(Agreement::getId)
                 .collect(Collectors.toSet());
         Set<Long> signedIds = list(ListReq.builder()
-                        .userId(req.getUserId())
+                        .accountId(req.getAccountId())
                         .agreementIds(agreementIds)
                         .build()).stream()
                 .map(AgreementSignRecord::getAgreementId)
@@ -127,12 +127,12 @@ public class AgreementSignRecordServiceImpl extends ServiceImpl<AgreementSignRec
     }
 
     /**
-     * 幂等：登录用户按 userId，匿名按设备指纹，避免重复插入 append-only 记录。
+     * 幂等：登录用户按 accountId，匿名按设备指纹，避免重复插入 append-only 记录。
      */
     private SignRecordDTO findSigned(SignReq req, boolean loggedIn, WebOperator operator) {
         ListReq listReq = ListReq.builder().agreementId(req.getAgreementId()).build();
         if (loggedIn) {
-            listReq.setUserId(operator.getOperatorId());
+            listReq.setAccountId(operator.getOperatorId());
         } else {
             Zssert.checkStringNotEmpty(req.getSignFingerprint(), "匿名签署时设备指纹不能为空");
             listReq.setSignFingerprint(req.getSignFingerprint());

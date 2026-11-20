@@ -2,10 +2,10 @@ package io.zz.uc.sso.login.pipelines;
 
 import io.zz.support.web.config.WebProperties;
 import io.zz.support.common.utils.TokenUtils;
-import io.zz.support.common.web.context.ZzUser;
+import io.zz.support.common.web.context.ZzAccount;
 import io.zz.uc.app.service.AppService;
 import io.zz.uc.sso.login.LoginPipeline;
-import io.zz.uc.user.service.UserService;
+import io.zz.uc.account.service.AccountService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -21,9 +21,9 @@ public class BuildJwtTokenPipeline implements LoginPipeline {
     @Override
     public void login(LoginContext context) {
         AppService.AppDTO app = context.getApp();
-        TokenUtils.TokenDTO accessToken = TokenUtils.encode(build(context, ZzUser.TokenType.ACCESS),
+        TokenUtils.TokenDTO accessToken = TokenUtils.encode(build(context, ZzAccount.TokenType.ACCESS),
                 webProperties.getContext().getSecretKey(), app.getAccessTokenTtl());
-        TokenUtils.TokenDTO refreshToken = TokenUtils.encode(build(context, ZzUser.TokenType.REFRESH),
+        TokenUtils.TokenDTO refreshToken = TokenUtils.encode(build(context, ZzAccount.TokenType.REFRESH),
                 webProperties.getContext().getSecretKey(), app.getRefreshTokenTtl());
         context.setToken(Token.builder()
                 .accessToken(accessToken.getToken())
@@ -32,14 +32,14 @@ public class BuildJwtTokenPipeline implements LoginPipeline {
                 .build());
     }
 
-    private static ZzUser build(LoginContext context, ZzUser.TokenType tokenType) {
-        UserService.UserDTO user = context.getUser();
+    private static ZzAccount build(LoginContext context, ZzAccount.TokenType tokenType) {
+        AccountService.AccountDTO user = context.getUser();
         AppService.AppDTO app = context.getApp();
 
-        return ZzUser.builder()
+        return ZzAccount.builder()
                 .sessionId(context.getUserSession().getId())
                 .tokenType(tokenType)
-                .id(user.getId())
+                .accountId(user.getId())
                 .username(user.getUsername())
                 .nickName(user.getNickName())
                 .appCode(app.getCode())

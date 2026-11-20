@@ -10,7 +10,7 @@ import io.zz.support.common.cloud.PermissionClient;
 public interface PermissionService {
 
     /**
-     * 查询指定用户的角色与权限；userId 为空时取当前上下文用户
+     * 查询指定用户的角色与权限；accountId 为空时取当前上下文用户
      */
-    PermissionClient.PermissionVO getPermission(Long userId);
+    PermissionClient.PermissionVO getPermission(Long accountId);
 }

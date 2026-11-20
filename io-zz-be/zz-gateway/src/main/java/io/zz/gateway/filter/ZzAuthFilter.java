@@ -6,7 +6,7 @@ import io.zz.support.common.exception.BusinessException;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.json.JsonUtil;
 import io.zz.support.common.web.ZzHeaders;
-import io.zz.support.common.web.context.ZzUser;
+import io.zz.support.common.web.context.ZzAccount;
 import io.zz.support.common.web.resp.ApiResp;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -34,7 +34,7 @@ import java.util.List;
  * <p>
  * 处理流程：
  * <ol>
- *     <li>解析 {@code Authorization: Bearer <accessToken>} 得到 {@link ZzUser}（验签、过期校验由 jjwt 完成）；</li>
+ *     <li>解析 {@code Authorization: Bearer <accessToken>} 得到 {@link ZzAccount}（验签、过期校验由 jjwt 完成）；</li>
  *     <li>令牌类型必须是 ACCESS，刷新令牌不能访问业务接口；</li>
  *     <li>没有合法令牌时，匿名路径放行，其它路径直接回 {@code TOKEN_EXPIRED}；</li>
  *     <li>把用户以 base64 编码写入 {@code Zz-User} 头下发给业务服务（下游 ZzContextInterceptor
@@ -71,9 +71,9 @@ public class ZzAuthFilter implements GlobalFilter, Ordered {
             return chain.filter(exchange);
         }
 
-        ZzUser zzUser;
+        ZzAccount zzUser;
         try {
-            zzUser = ZzUser.ofJwtAuthorization(request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION), gatewayProperties.getAuth().buildSecretKey());
+            zzUser = ZzAccount.ofJwtAuthorization(request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION), gatewayProperties.getAuth().buildSecretKey());
         } catch (BusinessException e) {
             log.debug("拒绝请求, path = {}, code = {}, msg = {}", request.getURI().getPath(), e.getCode(), e.getMsg());
             return writeError(exchange, e.getCode(), e.getMsg());
@@ -83,7 +83,7 @@ public class ZzAuthFilter implements GlobalFilter, Ordered {
             return writeError(exchange, ResultCode.TOKEN_EXPIRED);
         }
 
-        ZzUser finalUser = zzUser;
+        ZzAccount finalUser = zzUser;
         ServerHttpRequest mutatedRequest = request.mutate()
                 .headers(headers -> {
                     headers.remove(HEADER_USER);

@@ -9,7 +9,7 @@ import io.zz.support.web.exception.WebExceptionHandler;
 import io.zz.support.web.log.ApiLogAspect;
 import io.zz.support.web.resolvers.WebOperatorResolver;
 import io.zz.support.web.resolvers.ZzClientResolver;
-import io.zz.support.web.resolvers.ZzUserResolver;
+import io.zz.support.web.resolvers.ZzAccountResolver;
 import io.zz.support.web.response.ResponseWrapperAdvice;
 import io.zz.support.web.trace.TraceInterceptor;
 import jakarta.servlet.http.HttpServletRequest;
@@ -83,7 +83,7 @@ public class WebConfig {
     }
 
     /**
-     * 注册用户上下文拦截器与 ZzUser 参数解析器，公开路径通过 io.zz.support.web.context.exclude-paths 放行
+     * 注册用户上下文拦截器与 ZzAccount 参数解析器，公开路径通过 io.zz.support.web.context.exclude-paths 放行
      */
     @Bean
     public WebMvcConfigurer zzWebMvcConfigurer(WebProperties webProperties) {
@@ -109,7 +109,7 @@ public class WebConfig {
 
             @Override
             public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
-                resolvers.add(new ZzUserResolver());
+                resolvers.add(new ZzAccountResolver());
                 resolvers.add(new WebOperatorResolver());
                 resolvers.add(new ZzClientResolver());
             }

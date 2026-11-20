@@ -11,7 +11,7 @@ import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.WebOption;
 import io.zz.support.common.web.context.ZzContext;
-import io.zz.support.common.web.context.ZzUser;
+import io.zz.support.common.web.context.ZzAccount;
 import io.zz.support.web.context.IgnoreAuth;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -81,7 +81,7 @@ public class SeqnoController implements SeqnoApi {
     public SeqnoApi.GenerateResp generate(@RequestBody @Validated SeqnoApi.GenerateReq req) {
         // 服务间声明式调用，调用方服务名由 Zz-Servername 注入，按场景归属服务白名单校验
         return sceneService.generate(req,
-                ZzContext.getUserOpt().map(ZzUser::toOperator).orElse(WebOperator.SYS),
+                ZzContext.getUserOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS),
                 ZzContext.getCallerServername());
     }
 

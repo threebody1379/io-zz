@@ -17,7 +17,7 @@ import {
 
 import {
   getWorkGroupDetailApi,
-  getUserPageApi,
+  getAccountPageApi,
   upsertWorkGroupApi,
 } from '#/api';
 
@@ -80,7 +80,7 @@ function userLabel(user: {
 async function loadUsers(keyword = '') {
   memberLoading.value = true;
   try {
-    const pageData = await getUserPageApi({
+    const pageData = await getAccountPageApi({
       page: 1,
       pageSize: 20,
       ...(keyword ? { keyNo: keyword } : {}),

@@ -6,7 +6,7 @@ import io.zz.uc.sso.login.LoadUserProvider;
 import io.zz.uc.sso.login.LoginParam;
 import io.zz.uc.sso.login.LoginPipeline;
 import io.zz.uc.sso.login.LoginType;
-import io.zz.uc.user.service.UserService;
+import io.zz.uc.account.service.AccountService;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationContext;
@@ -45,11 +45,11 @@ public class LoadUserPipeline implements LoginPipeline {
 
         Zssert.checkNonNull(provider, UcResultCode.UNSUPPORTED_LOGIN_TYPE);
 
-        // loader 内部走 UserService.list()：账号按 person_id 关联人员，
-        // 由 UserServiceImpl.assemble() 调用主数据 PersonApi 取回人员、组织与岗位，
+        // loader 内部走 AccountService.list()：账号按 person_id 关联人员，
+        // 由 AccountServiceImpl.assemble() 调用主数据 PersonApi 取回人员、组织与岗位，
         // 供后续 LoginResult / JWT / 数据范围使用。
-        UserService.UserDTO user = provider.load(context);
-        Zssert.checkNonNull(user, UcResultCode.USER_NOT_FOUND);
+        AccountService.AccountDTO user = provider.load(context);
+        Zssert.checkNonNull(user, UcResultCode.ACCOUNT_NOT_FOUND);
         context.setUser(user);
     }
 }

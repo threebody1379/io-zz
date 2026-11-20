@@ -225,7 +225,7 @@ function submitExport() {
   ```ts
   // 业务载荷（邀请、分页、详情、自定义结构）
   export async function inviteRegisterApi(): Promise<InvitationResp> {
-    return requestClient.post<InvitationResp>('/uc/user/register/invitation', {});
+    return requestClient.post<InvitationResp>('/uc/account/register/invitation', {});
   }
 
   // web-options 字典（loader 内同样直接返回）
@@ -289,7 +289,7 @@ agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新
   - 「待办/已办」传 `mine=true` + `assigneeId`（当前用户），语义为 assignee = 我 **或** 公共待办（未指定审批人，任一用户可签收办理）；
   - 发起时 `formData`（按 FormItem.code 为键）同时作为流程变量，条件分支表达式可引用；
   - 实例状态 `RUNNING/APPROVED/REJECTED/CANCELLED`；任务状态 `PENDING/DONE/CANCELLED`，办理动作 `APPROVED/REJECTED`；
-  - 审批人姓名后端不存储（公共待办办理时回填办理人），展示时按 assigneeId 调 `/uc/user/page`（ids）批量反查。
+  - 审批人姓名后端不存储（公共待办办理时回填办理人），展示时按 assigneeId 调 `/uc/account/page`（ids）批量反查。
 - 流程模板（template）设计产物为 `bpmnXml`：保存（upsert 带 bpmnXml）只落库不部署，发布走 `POST /flow/template/deploy` 回写 `flowableDefId/version`；可发起列表（`/instance/startable`）只含已启用 + 已发布 + 非「只能系统发起」的流程。
 - 流程定义节点类型：审批人 / 抄送人 / 互斥条件 / 并行分支 / **延迟器**（`wflow/process/node/Delay.vue` + `config/Delay.vue`，`ProcessNodes.js` 注册 `Delay`）：延迟器支持「固定时长」（数值 + 分钟/小时/天）与「固定时间」（日期时间）两种方式，`wflow/model-adapter.ts` 映射为简易模型 `delay` 节点，`simple/compiler.ts` 编译为 BPMN 定时器中间捕获事件（`timeDuration` / `timeDate`），不产生人工任务。
 - 条件分支的落库口径：结构化条件（条件组 / 组内条件 / 组间关系）随简易模型（`SimpleBranch.conditionGroups` / `conditionLogic`）base64 内嵌到 BPMN documentation，重新打开时由 `simpleToWflow` 回填条件组供可视化编辑；`SimpleBranch.expression` 只是编译产物（进 BPMN 与流程图摘要）。手工填写的「直接表达式」存 `rawExpression`，非空时优先于条件组；旧模型（只有 `expression`）按原逻辑回填到「直接表达式」。
@@ -297,7 +297,7 @@ agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新
 - 办理人节点（`ProcessNodes.js` 的 `Handler`）：复用审批人的全部指派规则（节点仍是 `Approval`，`props.isHandler=true`），额外配置「表单字段权限」——字段来自 `wflow/form-interface.ts` 的 `_allFormFields`，权限 `READONLY`（默认，不落库）/ `EDIT` / `REQUIRED` / `HIDDEN`；模型侧记为 `SimpleFlowNode.handler` + `formPermissions`，`simple/compiler.ts` 把权限 JSON 写入 userTask 的 `flowable:field name="formPermissions"`。运行期：`/instance-task/detail` 的待办返回 `formPermissions`，待办抽屉按权限渲染可编辑表单（隐藏不渲染、只读禁用、必填校验），同意时 `formData` 随 `/instance-task/approve` 提交，后端 `AbstractInstanceTaskProcessor#applyFormData`（由 `ApproveTaskProcessor` 调用）仅接受 EDIT/REQUIRED 字段、校验必填，合并进实例 `formData` 并写入流程变量（供后续条件分支使用）。
 - 审批人规则运行期解析（设计器 `wflow/model-adapter.ts` → 后端 `WflowAssigneeExpression`）：
   - 指定人员 / 发起人自己直接写入 BPMN（`flowable:assignee` / `candidateUsers` / `${initiator}`）；
-  - 部门主管 / 逐级部门主管 / 指定部门主管 / 系统角色 / 工作组编译为 UEL 表达式 `${wflowAssignee.deptLeader(execution, level, emptySkip)}`、`deptLeaders(...)`、`deptLeadersOf(execution, 'deptIds')`、`usersOfRoles(execution, 'roleIds')`、`usersOfGroups(execution, 'groupIds')`，任务创建时经契约解析：部门主管/逐级部门主管先 `lb://uc-server/user/list` 按发起人取 `orgId`（来自人员主数据），再 `lb://mdm-server/org/tree`（rootId=orgId、direction=ASCENDANT、needLeader=true）取祖先链与部门主管；指定部门主管走 `lb://mdm-server/org/list`（按 ids 查部门后取 `leaderId` 并去重），系统角色走 `lb://uc-server/role/list`（`needUsers=true` 查角色成员后取用户 ID 并去重），工作组由 flow-server 自行维护（`/flow/work-group/**`，`flow_work_group` + `flow_work_group_member`，只取启用组）；
+  - 部门主管 / 逐级部门主管 / 指定部门主管 / 系统角色 / 工作组编译为 UEL 表达式 `${wflowAssignee.deptLeader(execution, level, emptySkip)}`、`deptLeaders(...)`、`deptLeadersOf(execution, 'deptIds')`、`usersOfRoles(execution, 'roleIds')`、`usersOfGroups(execution, 'groupIds')`，任务创建时经契约解析：部门主管/逐级部门主管先 `lb://uc-server/account/list` 按发起人取 `orgId`（来自人员主数据），再 `lb://mdm-server/org/tree`（rootId=orgId、direction=ASCENDANT、needLeader=true）取祖先链与部门主管；指定部门主管走 `lb://mdm-server/org/list`（按 ids 查部门后取 `leaderId` 并去重），系统角色走 `lb://uc-server/role/list`（`needAccounts=true` 查角色成员后取用户 ID 并去重），工作组由 flow-server 自行维护（`/flow/work-group/**`，`flow_work_group` + `flow_work_group_member`，只取启用组）；
   - 部门主管取 `md_org.leader_id`：`level=1` 为发起人直属部门，层级按 `id_path` 拆解的祖先链向上（越界按顶级部门处理）；「未设置时跳过」= 继续向上找最近一个设置了主管的部门；逐级部门主管为「由近及远逐级收集」→ 多人生成 `candidateUsers`；系统角色 = 该角色的直接成员（不含子角色成员，不使用 Flowable `candidateGroups`）；
   - 解析失败 / 未配置时降级为空 → 任务按「公共待办」处理，不阻断流程流转；
 
@@ -323,7 +323,7 @@ agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新
   - 退款单（`/ecs/pay/refund/{web-options,page,list,detail,stat}`）：只读，不提供创建/更新入口；状态 `INIT → REFUNDING → SUCCESS / FAILED`（另有 CLOSED）；页面为列表 + 详情，详情 `needPayOrder=true` 展示原支付订单。
   - 支付渠道（`/ecs/pay/channel/{web-options,page,list,detail,upsert}`）：一条记录 = 「某渠道在某支付场景下的一套参数」，商品/订单侧按 `code` 选渠道；`code` / `type` / `scene` 创建后不可修改（编辑态禁用且不提交），`terminalNo` 绑定线下收银终端。
   - `config` 为渠道私有 JSON 参数，结构由 `type` 决定；`web-options` 的 `types[].ext.fields`（`{name,type,values?}`）由后端反射参数类生成，表单据此动态渲染；中文标签/必填/密钥多行样式维护在 `PAY_CHANNEL_CONFIG_FIELD_META`（新增渠道类型时与后端参数类同步补）。
-- 组织部门维护「部门主管」：`POST /mdm/org/upsert` 传 `leaderId` 设置、`null`/缺省不修改，清空用 `updateNullFields: ['leaderId']` 显式置空（后端按实体属性名转列名后单独 update，`updateById` 忽略 null 的特性不再需要「传 0 清空」约定）；`/mdm/org/list|page|detail` 传 `needLeader=true` 时由 MDM `OrgServiceImpl#assemble` 经 `UserApi` 批量回填 `leader`（仅 id / username / nickName；展示名取 `nickName || username`）；审批人运行期解析不再有专用接口：部门主管 / 逐级部门主管由 flow 侧组合 `UserApi#list`（取用户 `orgId`）+ `MdmOrgApi#tree`（`rootId + direction=ASCENDANT + needLeader=true`，树节点 `leader` 即部门主管）完成；「指定部门主管」走 `MdmOrgApi#list` 查部门后自行取 `leaderId` 去重；「系统角色」走 `RoleApi#list`（`needUsers=true`）取 `RoleDTO.users` 后自行去重（`RoleService` 的 users 回填仅含本角色成员）。
+- 组织部门维护「部门主管」：`POST /mdm/org/upsert` 传 `leaderId` 设置、`null`/缺省不修改，清空用 `updateNullFields: ['leaderId']` 显式置空（后端按实体属性名转列名后单独 update，`updateById` 忽略 null 的特性不再需要「传 0 清空」约定）；`/mdm/org/list|page|detail` 传 `needLeader=true` 时由 MDM `OrgServiceImpl#assemble` 经 `AccountApi` 批量回填 `leader`（仅 id / username / nickName；展示名取 `nickName || username`）；审批人运行期解析不再有专用接口：部门主管 / 逐级部门主管由 flow 侧组合 `AccountApi#list`（取用户 `orgId`）+ `MdmOrgApi#tree`（`rootId + direction=ASCENDANT + needLeader=true`，树节点 `leader` 即部门主管）完成；「指定部门主管」走 `MdmOrgApi#list` 查部门后自行取 `leaderId` 去重；「系统角色」走 `RoleApi#list`（`needAccounts=true`）取 `RoleDTO.accounts` 后自行去重（`RoleService` 的 accounts 回填仅含本角色成员）。
 - **列表页统一布局**（通用规范见 §3.1，ecs 为最早落地实现，report 域已按此改造）：`views/ecs/**/index.vue` 与 `views/report/**/index.vue` 的查询与表格拆成两个卡片，复用 `src/components/list-page/QueryCard.vue`（条件项按字段自身宽度自适应换行，默认两行，超过两行用「更多 / 收起」展开；查询、重置、更多按钮在条件区下方右对齐；查询、重置走 `search` / `reset` 事件，`#tip` 放筛选提示）与 `TableCard.vue`（`#actions` 放新增 / 批量删除等按钮，固定表格左上角；`#extra` 放已选数量等右侧信息）；下单表单页 `order/create/index.vue` 不适用。
 
 ---

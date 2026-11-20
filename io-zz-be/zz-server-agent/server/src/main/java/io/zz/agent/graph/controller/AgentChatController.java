@@ -23,7 +23,7 @@ import io.zz.agent.agent.service.AgentUserSessionService;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.json.JsonUtil;
-import io.zz.support.common.web.context.ZzUser;
+import io.zz.support.common.web.context.ZzAccount;
 import io.zz.support.web.context.IgnoreAuth;
 import io.zz.support.web.response.IgnoreResponseWrapper;
 import lombok.Data;
@@ -81,7 +81,7 @@ public class AgentChatController {
     @IgnoreAuth
     @IgnoreResponseWrapper
     @PostMapping(value = "/stream/debug", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public Flux<ServerSentEvent<String>> stream(@RequestBody ChatReq req, ZzUser user) {
+    public Flux<ServerSentEvent<String>> stream(@RequestBody ChatReq req, ZzAccount user) {
         Zssert.checkStringNotEmpty(req.getAgentCode(), ResultCode.INVALID_PARAMS, "agentCode 不能为空");
         Zssert.check(StringUtils.hasText(req.getMessage()) || !CollectionUtils.isEmpty(req.getMedia()),
                 ResultCode.INVALID_PARAMS, "message 与 media 不能同时为空");
@@ -100,7 +100,7 @@ public class AgentChatController {
                 ? null
                 : agentUserSessionService.getOrCreate(AgentUserSessionService.GetOrCreateReq.builder()
                 .agentId(agentDsl.getId())
-                .userId(user.getId())
+                .userId(user.getAccountId())
                 .threadId(threadId)
                 .title(req.getMessage())
                 .operator(user.toOperator())

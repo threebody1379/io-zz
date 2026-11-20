@@ -10,7 +10,7 @@ import io.zz.flow.instance.service.InstanceTaskService;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
-import io.zz.uc.user.UserApi;
+import io.zz.uc.account.AccountApi;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -30,7 +30,7 @@ public class TransferTaskProcessor extends AbstractInstanceTaskProcessor {
                                  InstanceTaskMapper instanceTaskMapper,
                                  ProcessRuntimeGateway runtimeGateway,
                                  InstanceTaskSynchronizer taskSynchronizer,
-                                 UserApi userApi) {
+                                 AccountApi userApi) {
         super(instanceTaskService, instanceService, instanceTaskMapper,
                 runtimeGateway, taskSynchronizer, userApi);
     }
@@ -49,7 +49,7 @@ public class TransferTaskProcessor extends AbstractInstanceTaskProcessor {
         Zssert.check(!targetUserId.equals(task.getAssigneeId()),
                 ResultCode.INVALID_PARAMS, "不能转交给自己");
 
-        UserApi.UserVO target = fetchUser(targetUserId);
+        AccountApi.AccountVO target = fetchUser(targetUserId);
         Zssert.checkNonNull(target, ResultCode.INVALID_PARAMS, "转交人不存在");
         String targetName = displayName(target);
 

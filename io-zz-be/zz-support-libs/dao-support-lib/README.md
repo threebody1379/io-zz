@@ -28,8 +28,8 @@ InsertEntity            feature / ext / creatorId / creator / createTime
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
-@TableName(value = "uc_user", autoResultMap = true)
-public class User extends UpsertTenantEntity {
+@TableName(value = "uc_account", autoResultMap = true)
+public class Account extends UpsertTenantEntity {
     @TableId(type = IdType.AUTO)
     private Long id;
 }
@@ -133,7 +133,7 @@ private String email;
 `CriteriaWrapper` + `@CriteriaField` 是与 ORM 解耦的中间层，最终由 `QueryWrapperHelper` 转成 MP 的 `QueryWrapper`：
 
 ```java
-QueryWrapper<User> wrapper = QueryWrapperHelper.fromBean(req, User.class);
+QueryWrapper<Account> wrapper = QueryWrapperHelper.fromBean(req, Account.class);
 ```
 
 - 操作符：`EQ / NE / GT / GE / LT / LE / IN / NOT_IN / LIKE / BETWEEN / IS_NULL / IS_NOT_NULL / SW / EW / JSON / JSON_QUERY / ORDER / OR / AND / SELECT` 等（`FS`、`CONTAIN_ALL`、`NOT` 未实现，用到会抛 `UnsupportedOperationException`）。

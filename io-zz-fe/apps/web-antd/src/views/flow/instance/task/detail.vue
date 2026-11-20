@@ -38,7 +38,7 @@ import {
   getInstanceDetailApi,
   getInstanceTaskDetailApi,
   getInstanceTaskSignTypeOptions,
-  getUserPageApi,
+  getAccountPageApi,
   transferInstanceTaskApi,
   undelegateInstanceTaskApi,
 } from '#/api';
@@ -195,7 +195,7 @@ async function loadAssigneeNames(tasks: InstanceTaskDTO[]) {
     return;
   }
   try {
-    const pageData = await getUserPageApi({ ids: missing, page: 1, pageSize: 100 });
+    const pageData = await getAccountPageApi({ ids: missing, page: 1, pageSize: 100 });
     (pageData.records ?? []).forEach((user) =>
       assigneeNameMap.value.set(user.id, user.nickName || user.username),
     );
@@ -294,7 +294,7 @@ const userSearching = ref(false);
 async function searchUsers(keyword: string) {
   userSearching.value = true;
   try {
-    const pageData = await getUserPageApi({
+    const pageData = await getAccountPageApi({
       keyNo: keyword || undefined,
       page: 1,
       pageSize: 20,

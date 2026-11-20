@@ -18,7 +18,7 @@ import lombok.Getter;
 public enum UcEventCode implements IEventCode {
 
     ROLE_UPSERTED("role-upserted", "角色变更"),
-    USER_UPSERTED("user-upserted", "用户变更（含部门 / 角色成员调整）"),
+    ACCOUNT_UPSERTED("account-upserted", "账号变更（含部门 / 角色成员调整）"),
     ;
 
     private static final String UC_SERVER = "uc-server";

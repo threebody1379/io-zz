@@ -48,4 +48,4 @@ io:
 #springdoc:
 #  group-configs:
 #    - group: user
-#      packages-to-scan: io.zz.uc.user.controller
+#      packages-to-scan: io.zz.uc.account.controller

@@ -42,7 +42,7 @@ public interface LoginService {
         /**
          * 用户ID
          */
-        Long userId;
+        Long accountId;
         /**
          * 用户名
          */

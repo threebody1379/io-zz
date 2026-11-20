@@ -8,7 +8,7 @@ import io.zz.flow.instance.runtime.ProcessRuntimeGateway;
 import io.zz.flow.instance.service.InstanceService;
 import io.zz.flow.instance.service.InstanceTaskService;
 import io.zz.support.common.web.WebOperator;
-import io.zz.uc.user.UserApi;
+import io.zz.uc.account.AccountApi;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -91,7 +91,7 @@ class AbstractInstanceTaskProcessorWriteTest {
 
         TestProcessor(InstanceTaskService instanceTaskService, InstanceTaskMapper instanceTaskMapper) {
             super(instanceTaskService, mock(InstanceService.class), instanceTaskMapper,
-                    mock(ProcessRuntimeGateway.class), mock(InstanceTaskSynchronizer.class), mock(UserApi.class));
+                    mock(ProcessRuntimeGateway.class), mock(InstanceTaskSynchronizer.class), mock(AccountApi.class));
         }
 
         @Override

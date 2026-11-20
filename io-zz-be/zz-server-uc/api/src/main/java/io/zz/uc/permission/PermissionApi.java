@@ -20,7 +20,7 @@ public interface PermissionApi {
     @NoArgsConstructor
     @AllArgsConstructor
     class GetPermissionReq {
-        Long userId;
+        Long accountId;
     }
 
 }

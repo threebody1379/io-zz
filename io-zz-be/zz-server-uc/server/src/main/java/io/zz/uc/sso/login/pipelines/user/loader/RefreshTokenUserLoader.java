@@ -4,13 +4,13 @@ import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.web.config.WebProperties;
 import io.zz.support.common.utils.TokenUtils;
-import io.zz.support.common.web.context.ZzUser;
+import io.zz.support.common.web.context.ZzAccount;
 import io.zz.uc.sso.login.LoadUserProvider;
 import io.zz.uc.sso.login.LoginPipeline;
 import io.zz.uc.sso.login.params.RefreshTokenParam;
-import io.zz.uc.user.entity.UserSession;
-import io.zz.uc.user.service.UserService;
-import io.zz.uc.user.service.UserSessionService;
+import io.zz.uc.account.entity.AccountSession;
+import io.zz.uc.account.service.AccountService;
+import io.zz.uc.account.service.AccountSessionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -18,24 +18,24 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class RefreshTokenUserLoader implements LoadUserProvider<RefreshTokenParam> {
 
-    private final UserService userService;
+    private final AccountService userService;
     private final WebProperties webProperties;
-    private final UserSessionService userSessionService;
+    private final AccountSessionService userSessionService;
 
     @Override
-    public UserService.UserDTO load(LoginPipeline.LoginContext<RefreshTokenParam> context) {
-        ZzUser zzUser = TokenUtils.decode(context.getParam().getRefreshToken(), webProperties.getContext().getSecretKey());
+    public AccountService.AccountDTO load(LoginPipeline.LoginContext<RefreshTokenParam> context) {
+        ZzAccount zzUser = TokenUtils.decode(context.getParam().getRefreshToken(), webProperties.getContext().getSecretKey());
 
         //刷新token时 原session必须有效
-        UserSessionService.UserSessionDTO session = userSessionService.list(UserSessionService.ListReq.builder()
+        AccountSessionService.AccountSessionDTO session = userSessionService.list(AccountSessionService.ListReq.builder()
                 .id(zzUser.getSessionId())
                 .build()).stream().findFirst().orElseThrow(ResultCode.TOKEN_INVALID::toException);
-        Zssert.check(session.getStatus() == UserSession.Status.LOGGED_IN, ResultCode.TOKEN_INVALID);
+        Zssert.check(session.getStatus() == AccountSession.Status.LOGGED_IN, ResultCode.TOKEN_INVALID);
         context.setUserSession(session);
 
         // 校验Session是否退出
-        return userService.list(UserService.ListReq.builder()
-                .id(zzUser.getId())
+        return userService.list(AccountService.ListReq.builder()
+                .id(zzUser.getAccountId())
                 .needOrg(true)
                 .build()).stream().findFirst().orElse(null);
     }

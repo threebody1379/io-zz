@@ -50,7 +50,7 @@ public interface AgreementSignRecordService {
         Long agreementId;
         @CriteriaField(field = "agreementId", operator = Operator.IN)
         Set<Long> agreementIds;
-        Long userId;
+        Long accountId;
         String username;
         String signFingerprint;
 
@@ -110,7 +110,7 @@ public interface AgreementSignRecordService {
     @NoArgsConstructor
     @AllArgsConstructor
     class PendingReq {
-        Long userId;
+        Long accountId;
     }
 
     @Data

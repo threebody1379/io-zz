@@ -8,7 +8,7 @@ provider:
 
 # 工程上下文与目录组织（核心铁律）
 
-> 证据来源：`io-zz-fe/AGENT.md` §1–§2、§7；`src/components/async-export/AsyncExportButton.vue`、`src/components/list-page/*.vue`、`src/components/uploader/*.vue` 及业务用法参照（`views/report/designer/index.vue`、`views/system/uc/user/index.vue`）。
+> 证据来源：`io-zz-fe/AGENT.md` §1–§2、§7；`src/components/async-export/AsyncExportButton.vue`、`src/components/list-page/*.vue`、`src/components/uploader/*.vue` 及业务用法参照（`views/report/designer/index.vue`、`views/system/uc/account/index.vue`）。
 
 ## 工程上下文
 

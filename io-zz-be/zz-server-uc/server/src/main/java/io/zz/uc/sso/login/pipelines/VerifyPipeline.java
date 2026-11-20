@@ -6,7 +6,7 @@ import io.zz.uc.UcResultCode;
 import io.zz.uc.sso.login.LoginPipeline;
 import io.zz.uc.sso.login.LoginType;
 import io.zz.uc.sso.login.VerifyProvider;
-import io.zz.uc.user.entity.User;
+import io.zz.uc.account.entity.Account;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationContext;
@@ -43,7 +43,7 @@ public class VerifyPipeline implements LoginPipeline {
     @Override
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void login(LoginContext context) {
-        User user = context.getUser();
+        Account user = context.getUser();
 
         // 应用允许的登录方式：allowLoginTypes 为空表示不限制
         Set<LoginType> allowLoginTypes = context.getApp().getAllowLoginTypes();
@@ -53,7 +53,7 @@ public class VerifyPipeline implements LoginPipeline {
         }
 
         // 用户状态
-        Zssert.check(EnableEnum.ENABLE.equals(user.getStatus()), UcResultCode.USER_DISABLED);
+        Zssert.check(EnableEnum.ENABLE.equals(user.getStatus()), UcResultCode.ACCOUNT_DISABLED);
 
         VerifyProvider provider = providers.get(context.getParam().getLoginType());
         Zssert.checkNonNull(provider, UcResultCode.UNSUPPORTED_LOGIN_TYPE);

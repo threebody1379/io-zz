@@ -7,7 +7,7 @@ import io.zz.uc.sso.login.LoginPipeline;
 import io.zz.uc.sso.login.LoginPipeline.LoginContext;
 import io.zz.uc.sso.login.LoginPipeline.Token;
 import io.zz.uc.sso.login.params.RefreshTokenParam;
-import io.zz.uc.user.service.UserService;
+import io.zz.uc.account.service.AccountService;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationContext;
@@ -46,7 +46,7 @@ public class LoginServiceImpl implements LoginService {
         for (LoginPipeline pipeline : pipelines) {
             pipeline.login(context);
         }
-        UserService.UserDTO user = context.getUser();
+        AccountService.AccountDTO user = context.getUser();
         Token token = context.getToken();
         return buildLoginResult(user, param.getAppCode(),
                 token.getAccessToken(), token.getRefreshToken(), token.getExpiresIn());
@@ -62,19 +62,19 @@ public class LoginServiceImpl implements LoginService {
         for (LoginPipeline pipeline : pipelines) {
             pipeline.login(context);
         }
-        UserService.UserDTO user = context.getUser();
+        AccountService.AccountDTO user = context.getUser();
         Token token = context.getToken();
         return buildLoginResult(user, req.getAppCode(),
                 token.getAccessToken(), token.getRefreshToken(), token.getExpiresIn());
     }
 
-    private LoginResult buildLoginResult(UserService.UserDTO user, String appCode,
+    private LoginResult buildLoginResult(AccountService.AccountDTO user, String appCode,
                                          String accessToken, String refreshToken, Integer expiresIn) {
         return LoginResult.builder()
                 .accessToken(accessToken)
                 .refreshToken(refreshToken)
                 .expiresIn(expiresIn)
-                .userId(user.getId())
+                .accountId(user.getId())
                 .username(user.getUsername())
                 .personId(user.getPersonId())
                 .nickName(user.getNickName())

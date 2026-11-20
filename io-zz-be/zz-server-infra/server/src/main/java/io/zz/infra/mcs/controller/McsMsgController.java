@@ -10,7 +10,7 @@ import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.context.ZzContext;
-import io.zz.support.common.web.context.ZzUser;
+import io.zz.support.common.web.context.ZzAccount;
 import io.zz.support.web.context.IgnoreAuth;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -66,7 +66,7 @@ public class McsMsgController implements McsMsgApi {
     @Override
     @PostMapping("/send")
     public void send(SendReq req) {
-        WebOperator operator = ZzContext.getUserOpt().map(ZzUser::toOperator).orElse(WebOperator.SYS);
+        WebOperator operator = ZzContext.getUserOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS);
         McsRuleService.McsRuleDTO rule = mcsRuleService.list(McsRuleService.ListReq.builder()
                         .code(req.getRuleCode())
                         .build()).stream().findFirst()

@@ -16,10 +16,10 @@ import io.zz.support.dao.support.utils.BitMask;
 import io.zz.support.event.producer.EventProducer;
 import io.zz.uc.permission.dao.ResourceMapper;
 import io.zz.uc.permission.dao.RoleResourceMapper;
-import io.zz.uc.permission.dao.UserRoleMapper;
+import io.zz.uc.permission.dao.AccountRoleMapper;
 import io.zz.uc.permission.entity.Resource;
 import io.zz.uc.permission.entity.RoleResource;
-import io.zz.uc.permission.entity.UserRole;
+import io.zz.uc.permission.entity.AccountRole;
 import io.zz.uc.permission.event.inner.PermissionEventCode;
 import io.zz.uc.permission.event.inner.payload.ResourceUpsertedPayload;
 import io.zz.uc.permission.service.PermissionBeanConverter;
@@ -48,7 +48,7 @@ public class ResourceServiceImpl extends ServiceImpl<ResourceMapper, Resource> i
 
     private final EventProducer eventProducer;
     private final PermissionBeanConverter permissionBeanConverter;
-    private final UserRoleMapper userRoleMapper;
+    private final AccountRoleMapper userRoleMapper;
     private final RoleResourceMapper roleResourceMapper;
 
     @Override

@@ -1,15 +1,15 @@
-import type { SessionLoginStatRow } from '#/api';
+import type { AccountSessionLoginStatRow } from '#/api';
 
 import { computed, ref } from 'vue';
 
-import { getSessionLoginTypeOptions, getSessionStatApi } from '#/api';
+import { getAccountSessionLoginTypeOptions, getAccountSessionStatApi } from '#/api';
 
 /**
- * 登录量统计（POST /uc/user-session/stat，全局）
+ * 登录量统计（POST /uc/account-session/stat，全局）
  * @description 与用户量统计（use-user-stat）同构：分析页「登录量」指标卡与「登录量统计」图表共用
  * 同一份数据，仅请求一次
- * - 统计参数同 /user-session/stat：stat.groupByFields=['loginType']、items 指定 COUNT 聚合与别名
- * - 不传 userId，统计全量登录会话（即全局登录量）
+ * - 统计参数同 /account-session/stat：stat.groupByFields=['loginType']、items 指定 COUNT 聚合与别名
+ * - 不传 accountId，统计全量登录会话（即全局登录量）
  */
 
 /** COUNT 聚合别名（显式指定，便于从返回行稳定取数） */
@@ -20,7 +20,7 @@ let requested = false;
 
 const loading = ref(false);
 /** 按登录方式分组的原始统计行 */
-const rows = ref<SessionLoginStatRow[]>([]);
+const rows = ref<AccountSessionLoginStatRow[]>([]);
 /** 登录方式编码 → 名称（用于图例/标签展示） */
 const loginTypeMap = ref<Record<string, string>>({});
 
@@ -40,7 +40,7 @@ function toNumber(value: unknown): number {
  * 取单行的 COUNT 结果
  * @description 优先取指定 alias；后端未回吐 alias 时，回退取除分组字段外的第一个数值
  */
-function pickCount(row: SessionLoginStatRow): number {
+function pickCount(row: AccountSessionLoginStatRow): number {
   if (row[LOGIN_COUNT_ALIAS] !== undefined) {
     return toNumber(row[LOGIN_COUNT_ALIAS]);
   }
@@ -84,7 +84,7 @@ async function loadLoginStat(force = false) {
   loading.value = true;
   try {
     const [statRows, options] = await Promise.all([
-      getSessionStatApi({
+      getAccountSessionStatApi({
         stat: {
           groupByFields: [{ field: 'loginType' }],
           items: [
@@ -96,7 +96,7 @@ async function loadLoginStat(force = false) {
           ],
         },
       }),
-      getSessionLoginTypeOptions(),
+      getAccountSessionLoginTypeOptions(),
     ]);
     rows.value = statRows;
     loginTypeMap.value = Object.fromEntries(

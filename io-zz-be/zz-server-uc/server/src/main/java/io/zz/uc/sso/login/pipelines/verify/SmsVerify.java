@@ -5,7 +5,7 @@ import io.zz.support.common.cloud.ConfigClient;
 import io.zz.support.common.exception.Zssert;
 import io.zz.uc.sso.login.VerifyProvider;
 import io.zz.uc.sso.login.params.PhoneParam;
-import io.zz.uc.user.entity.User;
+import io.zz.uc.account.entity.Account;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -16,7 +16,7 @@ public class SmsVerify implements VerifyProvider<PhoneParam> {
     private final ConfigClient configClient;
 
     @Override
-    public void verify(PhoneParam param, User user) {
+    public void verify(PhoneParam param, Account user) {
         String ruleCode = configClient.getConfig(PhoneParam.CONFIG_RULE_CODE, String.class);
         Zssert.checkStringNotEmpty(ruleCode, "验证码规则不能为空");
         captchaApi.verify(CaptchaApi.VerifyReq.builder()

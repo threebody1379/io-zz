@@ -19,7 +19,7 @@ import java.util.Map;
 /**
  * 人员资料更新处理器：每个 Action 对应一个 Processor，支持 ENSURE（预校验）/ PROCESS（执行）两阶段。
  * <p>
- * 与 uc 的 UserProfileProcessor 同构；差异：人员主档由管理端维护，ENSURE 做格式 / 关联校验，不发送验证码。
+ * 与 uc 的 AccountProfileProcessor 同构；差异：人员主档由管理端维护，ENSURE 做格式 / 关联校验，不发送验证码。
  */
 public interface PersonProfileProcessor {
 

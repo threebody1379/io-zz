@@ -86,7 +86,7 @@ create table `uc_role`
 ) comment = '角色';
 
 -- 用户
-create table `uc_user`
+create table `uc_account`
 (
     `id`          bigint unsigned primary key auto_increment,
     `username`    varchar(64)  not null default '' comment '用户名',
@@ -111,8 +111,8 @@ create table `uc_user`
     `modifier_id` bigint null comment '更新者id',
     `modifier`    varchar(64) null comment '更新者',
     `modify_time` datetime(3)         not null default current_timestamp(3) on update current_timestamp(3),
-    UNIQUE KEY `uc_user_app_username` (`username`, `app_id`, `tenant_id`),
-    KEY `idx_uc_user_person_id` (`person_id`)
+    UNIQUE KEY `uc_account_app_username` (`username`, `app_id`, `tenant_id`),
+    KEY `idx_uc_account_person_id` (`person_id`)
 ) comment = '用户（仅账号信息；人员基本信息与部门岗位来自 md_person）';
 
 -- 应用：一个用户在一个应用下唯一（用户表 app_id 指向本表 id）
@@ -186,10 +186,10 @@ create table `uc_role_resource`
 ) comment = '角色资源关联';
 
 -- 用户角色
-create table `uc_user_role`
+create table `uc_account_role`
 (
     `id`          bigint unsigned primary key auto_increment,
-    `user_id`     bigint unsigned not null default 0 comment '用户ID',
+    `account_id`     bigint unsigned not null default 0 comment '用户ID',
     `role_id`     bigint unsigned not null default 0 comment '角色ID',
 
     `tenant_id`   bigint not null default 0 comment '租户',
@@ -199,15 +199,15 @@ create table `uc_user_role`
     `creator_id`  bigint      not null comment '创建者id',
     `creator`     varchar(64) not null comment '创建者',
     `create_time` datetime(3)         not null default current_timestamp(3),
-    UNIQUE KEY `uk_uc_user_role` (`user_id`, `role_id`),
-    KEY           `idx_uc_user_role_role_id` (`role_id`)
+    UNIQUE KEY `uk_uc_account_role` (`account_id`, `role_id`),
+    KEY           `idx_uc_account_role_role_id` (`role_id`)
 ) comment = '用户角色关联';
 
 -- 用户资料（同一用户同一类型仅一条）
-create table `uc_user_profile`
+create table `uc_account_profile`
 (
     `id`            bigint unsigned primary key auto_increment,
-    `user_id`       bigint unsigned not null default 0 comment '用户ID',
+    `account_id`       bigint unsigned not null default 0 comment '用户ID',
     `profile_type`  varchar(32) not null default '' comment '资料类型：REAL_NAME实名 / WEI_XIN微信 / FEI_SHU飞书',
     `profile_value` json null comment '资料内容',
     `status`        varchar(16) not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
@@ -222,16 +222,16 @@ create table `uc_user_profile`
     `modifier_id`   bigint null comment '更新者id',
     `modifier`      varchar(64) null comment '更新者',
     `modify_time`   datetime(3)         not null default current_timestamp(3) on update current_timestamp(3),
-    UNIQUE KEY `uk_uc_user_profile` (`user_id`, `profile_type`)
+    UNIQUE KEY `uk_uc_account_profile` (`account_id`, `profile_type`)
 ) comment = '用户资料';
 
 -- 用户登录会话（一次登录一条，刷新token沿用原记录并累计刷新信息）
-create table `uc_user_session`
+create table `uc_account_session`
 (
     `id`                  bigint unsigned primary key auto_increment,
     `app_id`              bigint unsigned not null default 0 comment '所属应用ID',
     `app_name`            varchar(128) not null default '' comment '应用名称',
-    `user_id`             bigint unsigned not null default 0 comment '用户ID',
+    `account_id`             bigint unsigned not null default 0 comment '用户ID',
     `username`            varchar(64)  not null default '' comment '用户名',
     `status`              varchar(16)  not null default 'LOGGED_IN' comment '会话状态：LOGGED_IN / LOGGED_OUT',
     `login_type`          varchar(32)  not null default '' comment '登录方式：USERNAME_PASSWORD / PHONE_SMS / REFRESH_TOKEN',
@@ -258,9 +258,9 @@ create table `uc_user_session`
     `modifier_id`         bigint null comment '更新者id',
     `modifier`            varchar(64) null comment '更新者',
     `modify_time`         datetime(3)         not null default current_timestamp(3) on update current_timestamp(3),
-    KEY                   `idx_uc_user_session_user_id` (`user_id`),
-    KEY                   `idx_uc_user_session_app_id` (`app_id`),
-    KEY                   `idx_uc_user_session_status` (`status`)
+    KEY                   `idx_uc_account_session_account_id` (`account_id`),
+    KEY                   `idx_uc_account_session_app_id` (`app_id`),
+    KEY                   `idx_uc_account_session_status` (`status`)
 ) comment = '用户登录会话';
 
 -- 用户协议：一个版本一条记录，同一 code 下保留历史版本（旧版本停用后新增新版本）
@@ -296,7 +296,7 @@ create table `uc_agreement_sign_record`
 (
     `id`                bigint unsigned primary key auto_increment,
     `agreement_id`      bigint unsigned not null default 0 comment '协议ID（具体版本记录，编码/名称/版本从协议表获取）',
-    `user_id`           bigint unsigned null comment '签署用户ID，匿名签署为 null',
+    `account_id`           bigint unsigned null comment '签署用户ID，匿名签署为 null',
     `username`          varchar(64)  not null default '' comment '签署用户名（冗余快照），匿名签署为空串',
     `sign_ip`           varchar(64)  not null default '' comment '签署IP',
     `sign_os`           varchar(32)  not null default '' comment '签署平台：ANDROID / IOS / WEB / API / HARMONYOS / WX_MINI_PROGRAM',
@@ -308,7 +308,7 @@ create table `uc_agreement_sign_record`
     `creator_id`        bigint       not null default 0 comment '创建者id，匿名签署为 0',
     `creator`           varchar(64)  not null default '' comment '创建者',
     `create_time`       datetime(3)  not null default current_timestamp(3),
-    UNIQUE KEY `uk_uc_agreement_sign_record_user` (`user_id`, `agreement_id`),
+    UNIQUE KEY `uk_uc_agreement_sign_record_account` (`account_id`, `agreement_id`),
     KEY                 `idx_uc_agreement_sign_record_agreement_id` (`agreement_id`),
     KEY                 `idx_uc_agreement_sign_record_fingerprint` (`sign_fingerprint`)
 ) comment = '用户协议签署记录';

@@ -5,12 +5,12 @@
  * 保持设计器源码不变，只替换数据源。
  * 「工作组（ASSIGN_GROUP）」是 flow 模块自维护的用户组，走 /flow/work-group/list（只取启用中的组）
  */
-import type { MdmOrgTreeNode, RoleDTO, UserDTO, WorkGroupDTO } from '#/api';
+import type { MdmOrgTreeNode, RoleDTO, AccountDTO, WorkGroupDTO } from '#/api';
 
 import {
   getMdmOrgTreeApi,
   getRoleListApi,
-  getUserPageApi,
+  getAccountPageApi,
   getWorkGroupListApi,
 } from '#/api';
 
@@ -29,7 +29,7 @@ function toDept(node: MdmOrgTreeNode): WflowOrgItem {
   return { id: node.id as number, name: node.name, type: 'dept' };
 }
 
-function toUser(user: UserDTO): WflowOrgItem {
+function toUser(user: AccountDTO): WflowOrgItem {
   return {
     avatar: user.avatar,
     id: user.id as number,
@@ -75,7 +75,7 @@ async function loadUsers(deptId?: number | string): Promise<WflowOrgItem[]> {
   if (deptId === undefined || deptId === null || deptId === '') {
     return [];
   }
-  const page = await getUserPageApi({
+  const page = await getAccountPageApi({
     orgId: Number(deptId),
     page: 1,
     pageSize: USER_PAGE_SIZE,
@@ -126,7 +126,7 @@ export async function getUserByName(params: {
   if (!keyword) {
     return { data: [] };
   }
-  const byNickName = await getUserPageApi({
+  const byNickName = await getAccountPageApi({
     nickName: keyword,
     page: 1,
     pageSize: USER_PAGE_SIZE,
@@ -134,7 +134,7 @@ export async function getUserByName(params: {
   if ((byNickName.records ?? []).length > 0) {
     return { data: byNickName.records.map((user) => toUser(user)) };
   }
-  const byUsername = await getUserPageApi({
+  const byUsername = await getAccountPageApi({
     page: 1,
     pageSize: USER_PAGE_SIZE,
     username: keyword,
@@ -152,7 +152,7 @@ export async function getRole(): Promise<{ data: WflowOrgItem[] }> {
 export async function getUserDepts(
   userId: number | string,
 ): Promise<{ data: WflowOrgItem[] }> {
-  const page = await getUserPageApi({
+  const page = await getAccountPageApi({
     ids: [Number(userId)],
     page: 1,
     pageSize: 1,

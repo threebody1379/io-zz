@@ -2,7 +2,7 @@ package io.zz.support.web.resolvers;
 
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.context.ZzContext;
-import io.zz.support.common.web.context.ZzUser;
+import io.zz.support.common.web.context.ZzAccount;
 import org.springframework.core.MethodParameter;
 import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
@@ -21,7 +21,7 @@ public class WebOperatorResolver implements HandlerMethodArgumentResolver {
                                   NativeWebRequest webRequest,
                                   WebDataBinderFactory binderFactory) throws Exception {
 
-        ZzUser user = ZzContext.getUser();
+        ZzAccount user = ZzContext.getUser();
         if (user != null) {
             return user.toOperator();
         }

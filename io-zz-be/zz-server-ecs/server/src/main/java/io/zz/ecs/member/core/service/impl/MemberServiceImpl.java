@@ -18,7 +18,7 @@ import io.zz.support.dao.support.converter.PageConverter;
 import io.zz.support.dao.support.mysql.MybatisPlusHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import io.zz.support.event.producer.EventProducer;
-import io.zz.uc.user.UserApi;
+import io.zz.uc.account.AccountApi;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.BooleanUtils;
@@ -41,7 +41,7 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
     private final EventProducer eventProducer;
     private final BeanConverter beanConverter;
     private final MemberAccountService memberAccountService;
-    private final UserApi userApi;
+    private final AccountApi userApi;
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
@@ -69,7 +69,7 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
             // 按需开通系统登录用户：先建账号再落库，确保 userId 与会员同一事务内可见；
             // 账号在 uc 侧独立提交，若后续 save 失败会残留账号，需人工清理（后台可再手动关联）
             if (BooleanUtils.isTrue(req.getCreateUser())) {
-                UserApi.UpsertResp created = createLoginUser(member, req.getAppId(), req.getOperator());
+                AccountApi.UpsertResp created = createLoginUser(member, req.getAppId(), req.getOperator());
                 member.setUserId(created.getUser().getId());
                 rawPassword = created.getRawPassword();
             }
@@ -105,11 +105,11 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
      * <p>
      * 所属应用由前端手动选择（{@code req.appId}），部门沿用操作人部门。
      */
-    private UserApi.UpsertResp createLoginUser(Member member, Long appId, WebOperator operator) {
+    private AccountApi.UpsertResp createLoginUser(Member member, Long appId, WebOperator operator) {
         String phone = member.getPhone();
         Zssert.checkStringNotEmpty(phone, "创建系统登录用户时手机号不能为空");
         Zssert.checkNonNull(appId, "创建系统登录用户时请选择所属应用");
-        UserApi.UpsertResp resp = userApi.upsert(UserApi.UpsertReq.builder()
+        AccountApi.UpsertResp resp = userApi.upsert(AccountApi.UpsertReq.builder()
                 .username(phone)
                 .phone(phone)
                 .appId(appId)
@@ -176,12 +176,12 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
             return;
         }
 
-        Map<Long, UserApi.UserVO> userMap;
+        Map<Long, AccountApi.AccountVO> userMap;
         try {
-            List<UserApi.UserVO> users = userApi.list(UserApi.ListByIdsReq.builder().ids(userIds).build());
+            List<AccountApi.AccountVO> users = userApi.list(AccountApi.ListByIdsReq.builder().ids(userIds).build());
             userMap = CollectionUtils.isEmpty(users) ? Map.of() : users.stream()
                     .filter(user -> user != null && user.getId() != null)
-                    .collect(Collectors.toMap(UserApi.UserVO::getId, Function.identity(), (a, b) -> a));
+                    .collect(Collectors.toMap(AccountApi.AccountVO::getId, Function.identity(), (a, b) -> a));
         } catch (Exception e) {
             log.warn("回填关联用户信息失败，userIds={}", userIds, e);
             return;
