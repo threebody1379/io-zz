@@ -1,7 +1,7 @@
-package io.zz.uc.org.dao;
+package io.zz.uc.tenant.dao;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import io.zz.uc.org.entity.Tenant;
+import io.zz.uc.tenant.entity.Tenant;
 import org.apache.ibatis.annotations.Mapper;
 
 /**

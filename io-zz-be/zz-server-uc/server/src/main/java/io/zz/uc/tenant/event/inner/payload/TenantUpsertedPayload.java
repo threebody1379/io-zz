@@ -1,6 +1,6 @@
-package io.zz.uc.org.event.inner.payload;
+package io.zz.uc.tenant.event.inner.payload;
 
-import io.zz.uc.org.service.TenantService;
+import io.zz.uc.tenant.service.TenantService;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;

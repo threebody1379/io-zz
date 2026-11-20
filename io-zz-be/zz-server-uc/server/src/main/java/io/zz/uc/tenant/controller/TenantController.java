@@ -1,12 +1,12 @@
-package io.zz.uc.org.controller;
+package io.zz.uc.tenant.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.WebOption;
-import io.zz.uc.org.entity.Tenant;
-import io.zz.uc.org.service.TenantService;
+import io.zz.uc.tenant.entity.Tenant;
+import io.zz.uc.tenant.service.TenantService;
 import org.springframework.validation.annotation.Validated;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;

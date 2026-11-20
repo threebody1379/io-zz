@@ -1,4 +1,4 @@
-package io.zz.uc.org.service.impl;
+package io.zz.uc.tenant.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -9,12 +9,12 @@ import io.zz.support.common.exception.Zssert;
 import io.zz.support.dao.support.converter.PageConverter;
 import io.zz.support.dao.support.mysql.MybatisPlusHelper;
 import io.zz.support.event.producer.EventProducer;
-import io.zz.uc.org.dao.TenantMapper;
-import io.zz.uc.org.entity.Tenant;
-import io.zz.uc.org.event.inner.OrgEventCode;
-import io.zz.uc.org.event.inner.payload.TenantUpsertedPayload;
-import io.zz.uc.org.service.OrgBeanConverter;
-import io.zz.uc.org.service.TenantService;
+import io.zz.uc.tenant.dao.TenantMapper;
+import io.zz.uc.tenant.entity.Tenant;
+import io.zz.uc.tenant.event.inner.OrgEventCode;
+import io.zz.uc.tenant.event.inner.payload.TenantUpsertedPayload;
+import io.zz.uc.tenant.service.OrgBeanConverter;
+import io.zz.uc.tenant.service.TenantService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

@@ -1,4 +1,4 @@
-package io.zz.uc.org.entity;
+package io.zz.uc.tenant.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;

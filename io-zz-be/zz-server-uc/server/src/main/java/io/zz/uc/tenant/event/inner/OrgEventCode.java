@@ -1,11 +1,11 @@
-package io.zz.uc.org.event.inner;
+package io.zz.uc.tenant.event.inner;
 
 import io.zz.support.event.IEventCode;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 /**
- * org域事件码
+ * 租户域事件码
  */
 @Getter
 @AllArgsConstructor
