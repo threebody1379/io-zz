@@ -88,7 +88,7 @@ export interface AppDTO extends BaseDTO {
   /** 应用名称 */
   name: string;
   /** 应用类型（内部/外部） */
-  appType?: AppType;
+  domainType?: AppType;
   /** 应用密钥（接口签名/服务端调用凭证） */
   appSecret?: string;
   /** 允许的登录方式（为空表示不限制） */
@@ -110,7 +110,7 @@ export interface AppPageQuery extends PageParams {
   /** 应用名称（模糊匹配） */
   nameLike?: string;
   /** 应用类型（精确匹配） */
-  appType?: AppType;
+  domainType?: AppType;
   /** 状态（EnableEnum） */
   status?: EnableStatus;
   /** 是否携带各端发布项 items */
@@ -124,7 +124,7 @@ export interface AppListQuery {
   /** 应用名称（模糊匹配） */
   nameLike?: string;
   /** 应用类型（精确匹配） */
-  appType?: AppType;
+  domainType?: AppType;
   /** 状态（EnableEnum） */
   status?: EnableStatus;
   /** 是否携带各端发布项 items */
@@ -144,7 +144,7 @@ export interface AppUpsertParams extends BaseUpsertParams {
   /** 应用名称（必填） */
   name: string;
   /** 应用类型（默认 INTERNAL） */
-  appType?: AppType;
+  domainType?: AppType;
   /** 应用密钥（新增留空自动生成；编辑留空表示不修改） */
   appSecret?: string;
   /** 允许的登录方式（留空表示不限制） */
@@ -288,7 +288,7 @@ export interface AppStatParams {
   /** 应用名称（模糊匹配） */
   nameLike?: string;
   /** 应用类型（精确匹配） */
-  appType?: AppType;
+  domainType?: AppType;
   /** 状态（EnableEnum） */
   status?: EnableStatus;
   /** 统计配置（分组字段 + 聚合指标） */

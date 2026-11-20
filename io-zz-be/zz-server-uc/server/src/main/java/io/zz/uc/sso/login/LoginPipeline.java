@@ -39,7 +39,7 @@ public interface LoginPipeline {
         AccountService.AccountDTO account;
 
         /**
-         * 按账号 refType 装配的领域主体（如 PersonApi.PersonVO，后续可为会员信息）
+         * 按账号领域类型装配的领域主体（如 PersonApi.PersonVO，后续可为会员信息）
          */
         Object domainData;
 

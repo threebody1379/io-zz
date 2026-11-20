@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import io.zz.mdm.person.PersonApi;
+import io.zz.support.common.enums.DomainType;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.enums.GenderEnum;
 import io.zz.support.common.web.WebOperator;
@@ -12,7 +13,6 @@ import io.zz.support.dao.support.mysql.QueryWrapperHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import io.zz.support.dao.support.wrapper.CriteriaField;
 import io.zz.support.dao.support.wrapper.Operator;
-import io.zz.uc.account.RefType;
 import io.zz.uc.permission.entity.Role;
 import io.zz.uc.account.entity.Account;
 import io.zz.uc.account.entity.AccountProfile;
@@ -53,8 +53,8 @@ public interface AccountService {
         /** 手机号登录标识（账号字段，加密等值查询） */
         String phone;
         Long appId;
-        /** 关联对象类型（账号字段） */
-        RefType refType;
+        /** 关联对象领域类型（账号字段） */
+        DomainType refType;
         /** 关联对象ID（账号字段） */
         Long refId;
         EnableEnum status;
@@ -137,7 +137,7 @@ public interface AccountService {
     }
 
     /**
-     * 账号 + 关联领域数据的组合视图：领域主体按 refType 装配（当前主数据人员），只读不落库。
+     * 账号 + 关联领域数据的组合视图：领域主体按领域类型装配（当前主数据人员），只读不落库。
      */
     @Data
     @SuperBuilder

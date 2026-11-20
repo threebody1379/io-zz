@@ -1,6 +1,7 @@
 package io.zz.uc.account.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import io.zz.support.common.enums.DomainType;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.enums.GenderEnum;
 import io.zz.support.common.exception.ResultCode;
@@ -8,7 +9,6 @@ import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.WebOption;
 import io.zz.uc.app.service.AppService;
-import io.zz.uc.account.RefType;
 import io.zz.uc.account.entity.Account;
 import io.zz.uc.account.entity.AccountProfile;
 import io.zz.uc.account.service.AccountService;
@@ -95,9 +95,9 @@ public class AccountController {
          */
         String appCode;
         /**
-         * 关联对象类型；为空默认 MDM_PERSON
+         * 关联对象领域类型；为空默认 MDM_PERSON
          */
-        RefType refType;
+        DomainType refType;
         /**
          * 关联对象ID；refType = MDM_PERSON 时为 md_person.id
          */

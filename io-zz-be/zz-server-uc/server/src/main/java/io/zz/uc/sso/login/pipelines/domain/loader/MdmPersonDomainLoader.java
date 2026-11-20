@@ -2,7 +2,7 @@ package io.zz.uc.sso.login.pipelines.domain.loader;
 
 import io.zz.mdm.org.MdmOrgApi;
 import io.zz.mdm.person.PersonApi;
-import io.zz.uc.account.RefType;
+import io.zz.support.common.enums.DomainType;
 import io.zz.uc.account.service.AccountService;
 import io.zz.uc.sso.login.LoadDomainProvider;
 import io.zz.uc.sso.login.LoginParam;
@@ -24,8 +24,8 @@ public class MdmPersonDomainLoader implements LoadDomainProvider<LoginParam> {
     private final PersonApi personApi;
 
     @Override
-    public RefType refType() {
-        return RefType.MDM_PERSON;
+    public DomainType domainType() {
+        return DomainType.MDM_PERSON;
     }
 
     @Override

@@ -1,8 +1,8 @@
 package io.zz.uc.sso.login.pipelines;
 
+import io.zz.support.common.enums.DomainType;
 import io.zz.support.common.exception.Zssert;
 import io.zz.uc.UcResultCode;
-import io.zz.uc.account.RefType;
 import io.zz.uc.account.service.AccountService;
 import io.zz.uc.sso.login.LoadDomainProvider;
 import io.zz.uc.sso.login.LoginPipeline;
@@ -16,7 +16,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * 按账号 refType 路由到领域数据 loader，把人员 / 会员等主体信息装配到 LoginContext。
+ * 按账号领域类型（{@link DomainType}）路由到领域数据 loader，把人员 / 会员等主体信息装配到 LoginContext。
  * <p>新增领域只需新增 {@link LoadDomainProvider} 实现，无需改动本流水线。
  */
 @Component
@@ -25,12 +25,12 @@ public class LoadRefDomainPipeline implements LoginPipeline {
 
     private final List<LoadDomainProvider> providers;
 
-    private Map<RefType, LoadDomainProvider> providerMap;
+    private Map<DomainType, LoadDomainProvider> providerMap;
 
     @PostConstruct
     public void init() {
         providerMap = providers.stream()
-                .collect(Collectors.toMap(LoadDomainProvider::refType, Function.identity(), (a, b) -> a));
+                .collect(Collectors.toMap(LoadDomainProvider::domainType, Function.identity(), (a, b) -> a));
     }
 
     @Override
@@ -38,12 +38,12 @@ public class LoadRefDomainPipeline implements LoginPipeline {
     public void login(LoginContext context) {
         AccountService.AccountDTO account = context.getAccount();
         Zssert.checkNonNull(account, UcResultCode.ACCOUNT_NOT_FOUND);
-        // 历史账号 refType 允许为空，按主数据人员处理
+        // 历史账号领域类型允许为空，按主数据人员处理
         if (account.getRefType() == null) {
-            account.setRefType(RefType.MDM_PERSON);
+            account.setRefType(DomainType.MDM_PERSON);
         }
         LoadDomainProvider provider = providerMap.get(account.getRefType());
-        Zssert.checkNonNull(provider, UcResultCode.UNSUPPORTED_REF_TYPE);
+        Zssert.checkNonNull(provider, UcResultCode.UNSUPPORTED_DOMAIN_TYPE);
         provider.load(context);
     }
 }

@@ -115,7 +115,7 @@ getAppTypeOptions().then((options) => {
           <div>
             <div class="text-xs text-muted-foreground">应用类型</div>
             <div class="mt-1 break-all text-sm">
-              {{ appTypeOptions.find((item) => item.code === detailData?.appType)?.name ?? detailData.appType ?? '-' }}
+              {{ appTypeOptions.find((item) => item.code === detailData?.domainType)?.name ?? detailData.domainType ?? '-' }}
             </div>
           </div>
           <div class="col-span-2">

@@ -44,14 +44,14 @@ const editForm = reactive<{
   accessTokenTtl?: number;
   allowLoginTypes?: AppLoginType[];
   appSecret?: string;
-  appType?: AppType;
   code: string;
+  domainType?: AppType;
   id?: number;
   name: string;
   refreshTokenTtl?: number;
   status?: EnableStatus;
 }>({
-  appType: 'INTERNAL',
+  domainType: 'INTERNAL',
   code: '',
   name: '',
   status: 'ENABLE',
@@ -70,7 +70,7 @@ function validateTtl(_rule: unknown, value: number | null) {
 const editRules: Record<string, RuleObject | RuleObject[]> = {
   code: [{ required: true, message: '请输入应用编码', trigger: 'blur' }],
   name: [{ required: true, message: '请输入应用名称', trigger: 'blur' }],
-  appType: [{ required: true, message: '请选择应用类型', trigger: 'change' }],
+  domainType: [{ required: true, message: '请选择应用类型', trigger: 'change' }],
   accessTokenTtl: [{ validator: validateTtl, trigger: 'change' }],
   refreshTokenTtl: [{ validator: validateTtl, trigger: 'change' }],
   status: [{ required: true, message: '请选择状态', trigger: 'change' }],
@@ -167,7 +167,7 @@ function resetForm() {
   editForm.code = '';
   editForm.name = '';
   editForm.appSecret = undefined;
-  editForm.appType = 'INTERNAL';
+  editForm.domainType = 'INTERNAL';
   editForm.allowLoginTypes = undefined;
   editForm.accessTokenTtl = undefined;
   editForm.refreshTokenTtl = undefined;
@@ -190,7 +190,7 @@ watch(
       editForm.id = detail.id;
       editForm.code = detail.code;
       editForm.name = detail.name;
-      editForm.appType = detail.appType ?? 'INTERNAL';
+      editForm.domainType = detail.domainType ?? 'INTERNAL';
       editForm.allowLoginTypes = detail.allowLoginTypes;
       editForm.accessTokenTtl = detail.accessTokenTtl;
       editForm.refreshTokenTtl = detail.refreshTokenTtl;
@@ -249,7 +249,7 @@ async function submit(): Promise<boolean> {
       code: editForm.code,
       ...(isEdit.value && editForm.id ? { id: editForm.id } : {}),
       name: editForm.name,
-      appType: editForm.appType as AppType,
+      domainType: editForm.domainType as AppType,
       // 密钥：新增留空由后端自动生成；编辑留空表示不修改
       ...(editForm.appSecret?.trim() ? { appSecret: editForm.appSecret.trim() } : {}),
       ...(editForm.allowLoginTypes?.length
@@ -296,9 +296,9 @@ defineExpose({ saving, submit });
       <Form.Item label="应用名称" name="name">
         <Input v-model:value="editForm.name" placeholder="请输入应用名称" />
       </Form.Item>
-      <Form.Item label="应用类型" name="appType">
+      <Form.Item label="应用类型" name="domainType">
         <Select
-          v-model:value="editForm.appType"
+          v-model:value="editForm.domainType"
           :options="appTypeOptions.map((item) => ({ label: item.name, value: item.code }))"
           placeholder="请选择应用类型"
         />

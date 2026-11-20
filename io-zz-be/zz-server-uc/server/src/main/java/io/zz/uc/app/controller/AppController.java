@@ -87,7 +87,7 @@ public class AppController {
         Long id;
         String code;
         String name;
-        AppType appType;
+        AppType domainType;
         String appSecret;
         Set<LoginType> allowLoginTypes;
         Integer accessTokenTtl;
@@ -101,7 +101,7 @@ public class AppController {
                             .id(id)
                             .code(code)
                             .name(name)
-                            .appType(appType)
+                            .domainType(domainType)
                             .appSecret(appSecret)
                             .allowLoginTypes(allowLoginTypes)
                             .accessTokenTtl(accessTokenTtl)

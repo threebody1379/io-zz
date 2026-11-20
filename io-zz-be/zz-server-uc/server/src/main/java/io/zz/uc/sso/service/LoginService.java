@@ -1,6 +1,6 @@
 package io.zz.uc.sso.service;
 
-import io.zz.uc.account.RefType;
+import io.zz.support.common.enums.DomainType;
 import io.zz.uc.sso.login.LoginParam;
 import io.zz.uc.sso.login.LoginType;
 import io.zz.uc.sso.login.params.RefreshTokenParam;
@@ -49,9 +49,9 @@ public interface LoginService {
          */
         String accountName;
         /**
-         * 关联对象类型
+         * 关联对象领域类型
          */
-        RefType refType;
+        DomainType refType;
         /**
          * 关联对象ID
          */

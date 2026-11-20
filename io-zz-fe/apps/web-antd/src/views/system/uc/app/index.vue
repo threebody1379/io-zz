@@ -40,12 +40,12 @@ import AppUpsert from './upsert.vue';
 
 /** 查询表单 */
 const queryForm = reactive<{
-  appType?: AppType;
   code?: string;
+  domainType?: AppType;
   nameLike?: string;
   status?: EnableStatus;
 }>({
-  appType: undefined,
+  domainType: undefined,
   code: undefined,
   nameLike: undefined,
   status: undefined,
@@ -76,7 +76,7 @@ const upsertId = ref<number>();
 const columns: TableColumnsType = [
   { dataIndex: 'code', key: 'code', title: '应用编码', width: 120 },
   { dataIndex: 'name', key: 'name', title: '应用名称', minWidth: 140 },
-  { dataIndex: 'appType', key: 'appType', title: '应用类型', width: 110 },
+  { dataIndex: 'domainType', key: 'domainType', title: '应用类型', width: 110 },
   {
     dataIndex: 'allowLoginTypes',
     key: 'allowLoginTypes',
@@ -249,9 +249,9 @@ onMounted(() => {
           @press-enter="handleSearch"
         />
       </Form.Item>
-      <Form.Item label="应用类型" name="appType">
+      <Form.Item label="应用类型" name="domainType">
         <Select
-          v-model:value="queryForm.appType"
+          v-model:value="queryForm.domainType"
           allow-clear
           class="w-36"
           placeholder="请选择应用类型"
@@ -290,8 +290,8 @@ onMounted(() => {
         @change="handleTableChange"
       >
         <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'appType'">
-            {{ appTypeOptions.find((item) => item.code === record.appType)?.name ?? record.appType ?? '-' }}
+          <template v-if="column.key === 'domainType'">
+            {{ appTypeOptions.find((item) => item.code === record.domainType)?.name ?? record.domainType ?? '-' }}
           </template>
           <template v-if="column.key === 'allowLoginTypes'">
             <template v-if="loginTypeTags(record.allowLoginTypes).length">

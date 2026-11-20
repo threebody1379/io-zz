@@ -2,6 +2,7 @@ package io.zz.support.common.web.context;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import io.zz.support.common.enums.DataScopeEnum;
+import io.zz.support.common.enums.DomainType;
 import io.zz.support.common.utils.TokenUtils;
 import io.zz.support.common.web.WebOperator;
 import lombok.AllArgsConstructor;
@@ -30,6 +31,8 @@ public class ZzAccount {
 
     @JsonProperty("username")
     private String accountName;
+
+    private DomainType domainType;
 
     private String nickName;
 

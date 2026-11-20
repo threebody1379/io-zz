@@ -1,5 +1,6 @@
 package io.zz.uc.account;
 
+import io.zz.support.common.enums.DomainType;
 import io.zz.support.common.enums.EnableEnum;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -61,7 +62,7 @@ public interface AccountApi {
         /**
          * 关联对象类型
          */
-        private RefType refType;
+        private DomainType refType;
         /**
          * 关联对象ID
          */
@@ -99,7 +100,7 @@ public interface AccountApi {
         /**
          * 关联对象类型；为空默认 MDM_PERSON
          */
-        private RefType refType;
+        private DomainType refType;
         /**
          * 关联对象ID；refType = MDM_PERSON 时为 md_person.id
          */

@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.google.common.base.Strings;
+import io.zz.support.common.enums.DomainType;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
@@ -17,7 +18,6 @@ import io.zz.uc.permission.dao.RoleMapper;
 import io.zz.uc.permission.dao.AccountRoleMapper;
 import io.zz.uc.permission.entity.Role;
 import io.zz.uc.permission.entity.AccountRole;
-import io.zz.uc.account.RefType;
 import io.zz.uc.account.dao.AccountMapper;
 import io.zz.uc.account.dao.AccountProfileMapper;
 import io.zz.uc.account.entity.Account;
@@ -55,7 +55,7 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
         Zssert.checkNonNull(account, "账户不能为空");
         Zssert.checkNonNull(req.getOperator(), "操作人不能为空");
         if (account.getRefType() == null) {
-            account.setRefType(RefType.MDM_PERSON);
+            account.setRefType(DomainType.MDM_PERSON);
         }
 
         AccountDTO exist = Optional.ofNullable(account.getId())

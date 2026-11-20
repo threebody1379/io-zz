@@ -53,7 +53,7 @@ public interface AppService {
         @CriteriaField(field = "name", operator = Operator.LIKE)
         String nameLike;
         String code;
-        AppType appType;
+        AppType domainType;
         EnableEnum status;
 
         @CriteriaField(ignore = true)

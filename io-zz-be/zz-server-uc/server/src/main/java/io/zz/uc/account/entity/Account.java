@@ -3,9 +3,9 @@ package io.zz.uc.account.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import io.zz.support.common.enums.DomainType;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.mask.MaskType;
-import io.zz.uc.account.RefType;
 import io.zz.support.dao.entity.UpsertTenantEntity;
 import io.zz.support.dao.mybatisplus.plugins.encrypt.EncryptField;
 import lombok.AllArgsConstructor;
@@ -63,9 +63,9 @@ public class Account extends UpsertTenantEntity {
     private Long appId;
 
     /**
-     * 关联对象类型：MDM_PERSON = 主数据人员；后续可扩展会员中心等外部用户主体
+     * 关联对象领域类型：{@link DomainType#MDM_PERSON} = 主数据人员；后续可扩展会员中心等外部用户主体
      */
-    private RefType refType;
+    private DomainType refType;
 
     /**
      * 关联对象ID：refType = MDM_PERSON 时为 md_person.id
