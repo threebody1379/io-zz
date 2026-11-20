@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
  */
 @Component
 @RequiredArgsConstructor
-public class LoadRefDomainPipeline implements LoginPipeline {
+public class LoadDomainPipeline implements LoginPipeline {
 
     private final List<LoadDomainProvider> providers;
 
@@ -38,11 +38,11 @@ public class LoadRefDomainPipeline implements LoginPipeline {
     public void login(LoginContext context) {
         AccountService.AccountDTO account = context.getAccount();
         Zssert.checkNonNull(account, UcResultCode.ACCOUNT_NOT_FOUND);
-        // 历史账号领域类型允许为空，按主数据人员处理
-        if (account.getRefType() == null) {
-            account.setRefType(DomainType.MDM_PERSON);
+        // 历史账号领域类型允许为空，按企业内部员工处理
+        if (account.getDomainType() == null) {
+            account.setDomainType(DomainType.EMPLOYEE);
         }
-        LoadDomainProvider provider = providerMap.get(account.getRefType());
+        LoadDomainProvider provider = providerMap.get(account.getDomainType());
         Zssert.checkNonNull(provider, UcResultCode.UNSUPPORTED_DOMAIN_TYPE);
         provider.load(context);
     }

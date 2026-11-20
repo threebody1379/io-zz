@@ -31,7 +31,6 @@ public class TokenUtils {
                            Integer expireSecs) {
         long now = System.currentTimeMillis();
         String token = Jwts.builder()
-                .subject(String.valueOf(account.getAccountId()))
                 .claims(JsonUtil.toMap(JsonUtil.toJsonString(account)))
                 .issuedAt(new Date(now))
                 .expiration(new Date(now + expireSecs * 1000))

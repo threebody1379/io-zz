@@ -172,7 +172,7 @@ async function handleSave() {
       accountName: detail.accountName,
       appId: detail.appId,
       // 人员关联保持不变；姓名/性别/部门/岗位均由主数据维护
-      refId: detail.refId,
+      domainId: detail.domainId,
       // 角色全量覆盖：受控值为纯数字 ID（已为祖先闭包）
       roleIds: roleIds.value,
       status: detail.status ?? 'ENABLE',

@@ -34,22 +34,22 @@ public class BuildJwtTokenPipeline implements LoginPipeline {
 
     private static ZzAccount build(LoginContext context, ZzAccount.TokenType tokenType) {
         AccountService.AccountDTO account = context.getAccount();
-        AppService.AppDTO app = context.getApp();
-
-        return ZzAccount.builder()
+        ZzAccount.ZzAccountBuilder<?, ?> builder = ZzAccount.builder()
                 .sessionId(context.getAccountSession().getId())
                 .tokenType(tokenType)
-                .accountId(account.getId())
-                .accountName(account.getAccountName())
-                .domainType(account.getRefType())
-                .nickName(account.getNickName())
-                .appCode(app.getCode())
-                .dataScope(context.getDataScope())
-                .tenantId(account.getTenantId())
-                .orgId(account.getOrg() == null ? null : account.getOrg().getId())
-                .orgName(account.getOrg() == null ? null : account.getOrg().getName())
-                .allowOrgIds(context.getAllowOrgIds())
-                .build();
+                .accountId(account.getId());
+
+        // refresh 只用于定位 session 与账号，刷新时会重新查库装配完整账户，无需重复携带领域数据
+        if (tokenType == ZzAccount.TokenType.ACCESS) {
+            AppService.AppDTO app = context.getApp();
+            builder.accountName(account.getAccountName())
+                    .domainType(account.getDomainType())
+                    .nickName(context.getNickName())
+                    .appCode(app.getCode())
+                    .tenantId(account.getTenantId())
+                    .domainData(context.getDomainData());
+        }
+        return builder.build();
     }
 
 }

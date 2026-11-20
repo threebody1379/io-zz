@@ -82,17 +82,16 @@ export namespace AuthApi {
     /** token 有效期（秒） */
     expiresIn?: number;
     userId?: number;
-    username?: string;
-    /** 关联对象类型 */
-    refType?: 'MDM_PERSON';
+    /** 账户名（与后端 LoginResult.accountName 一致） */
+    accountName?: string;
+    /** 账号所属领域类型 */
+    domainType?: 'EMPLOYEE';
     /** 关联对象 ID */
-    refId?: number;
+    domainId?: number;
     /** 姓名（来自人员主数据） */
     nickName?: string;
     avatar?: string;
     appCode?: string;
-    /** 当前所属（直属/实线）部门 ID；单部门模型 */
-    orgId?: number;
   }
 }
 

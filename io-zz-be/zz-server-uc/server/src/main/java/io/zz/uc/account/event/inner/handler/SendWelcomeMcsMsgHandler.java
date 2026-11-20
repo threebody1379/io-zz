@@ -36,7 +36,7 @@ public class SendWelcomeMcsMsgHandler {
         mcsMsgApi.send(McsMsgApi.SendReq.builder()
                 .ruleCode(ruleCode)
                 .accountId(accountId)
-                .params(Map.of("nickName", payload.getNewValue().getNickName()))
+                .params(Map.of("nickName", payload.getNewValue().getAccountName()))
                 .bizType("ACCOUNT")
                 .bizNo(accountId.toString())
                 .build());

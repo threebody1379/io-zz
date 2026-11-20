@@ -54,8 +54,8 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
         Account account = req.getAccount();
         Zssert.checkNonNull(account, "账户不能为空");
         Zssert.checkNonNull(req.getOperator(), "操作人不能为空");
-        if (account.getRefType() == null) {
-            account.setRefType(DomainType.MDM_PERSON);
+        if (account.getDomainType() == null) {
+            account.setDomainType(DomainType.EMPLOYEE);
         }
 
         AccountDTO exist = Optional.ofNullable(account.getId())

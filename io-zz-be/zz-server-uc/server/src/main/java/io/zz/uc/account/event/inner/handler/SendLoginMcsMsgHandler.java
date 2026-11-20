@@ -46,7 +46,7 @@ public class SendLoginMcsMsgHandler {
         mcsMsgApi.send(McsMsgApi.SendReq.builder()
                 .ruleCode(ruleCode)
                 .accountId(accountId)
-                .params(Map.of("nickName", account.getNickName(),
+                .params(Map.of("nickName", account.getAccountName(),
                         "loginType", payload.getNewValue().getLoginType().getDesc(),
                         "loginIp", payload.getNewValue().getLoginIp(),
                         "loginOs", payload.getNewValue().getLoginOs(),

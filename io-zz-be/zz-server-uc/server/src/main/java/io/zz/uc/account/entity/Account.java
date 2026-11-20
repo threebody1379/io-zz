@@ -17,7 +17,7 @@ import lombok.experimental.SuperBuilder;
 /**
  * 账户表：仅保存登录凭据与账号状态。
  *
- * <p>账号通过 {@link #refType} + {@link #refId} 关联业务主体；目前仅主数据人员（md_person），
+ * <p>账号通过 {@link #domainType} + {@link #domainId} 关联业务主体；目前仅企业内部员工（md_person），
  * 人员基本信息（姓名 / 性别 / 部门 / 岗位）由人员主数据维护。头像属于账号自身资料，保存在本表。
  */
 @Data
@@ -63,14 +63,14 @@ public class Account extends UpsertTenantEntity {
     private Long appId;
 
     /**
-     * 关联对象领域类型：{@link DomainType#MDM_PERSON} = 主数据人员；后续可扩展会员中心等外部用户主体
+     * 关联对象领域类型：{@link DomainType#EMPLOYEE} = 企业内部员工；后续可扩展会员中心等外部用户主体
      */
-    private DomainType refType;
+    private DomainType domainType;
 
     /**
-     * 关联对象ID：refType = MDM_PERSON 时为 md_person.id
+     * 关联对象ID：domainType = EMPLOYEE 时为 md_person.id
      */
-    private Long refId;
+    private Long domainId;
 
     /**
      * 状态：ENABLE / DISABLE

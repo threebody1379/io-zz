@@ -62,11 +62,11 @@ public interface AccountApi {
         /**
          * 关联对象类型
          */
-        private DomainType refType;
+        private DomainType domainType;
         /**
          * 关联对象ID
          */
-        private Long refId;
+        private Long domainId;
         /**
          * 姓名（来自人员主数据）
          */
@@ -98,13 +98,13 @@ public interface AccountApi {
          */
         private String password;
         /**
-         * 关联对象类型；为空默认 MDM_PERSON
+         * 账号所属领域类型；为空默认 EMPLOYEE
          */
-        private DomainType refType;
+        private DomainType domainType;
         /**
-         * 关联对象ID；refType = MDM_PERSON 时为 md_person.id
+         * 领域对象ID；domainType = EMPLOYEE 时为 md_person.id
          */
-        private Long refId;
+        private Long domainId;
         /**
          * 邮箱
          */

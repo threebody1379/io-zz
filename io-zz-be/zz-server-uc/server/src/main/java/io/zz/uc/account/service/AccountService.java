@@ -3,10 +3,8 @@ package io.zz.uc.account.service;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
-import io.zz.mdm.person.PersonApi;
 import io.zz.support.common.enums.DomainType;
 import io.zz.support.common.enums.EnableEnum;
-import io.zz.support.common.enums.GenderEnum;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.req.IPageReq;
 import io.zz.support.dao.support.mysql.QueryWrapperHelper;
@@ -54,9 +52,9 @@ public interface AccountService {
         String phone;
         Long appId;
         /** 关联对象领域类型（账号字段） */
-        DomainType refType;
+        DomainType domainType;
         /** 关联对象ID（账号字段） */
-        Long refId;
+        Long domainId;
         EnableEnum status;
 
         /**
@@ -137,7 +135,8 @@ public interface AccountService {
     }
 
     /**
-     * 账号 + 关联领域数据的组合视图：领域主体按领域类型装配（当前主数据人员），只读不落库。
+     * 账号本体视图：仅含账号凭据、角色与账号资料，只读不落库。
+     * 人员 / 组织 / 岗位等主数据由登录流水线的领域 loader 装配到 {@code LoginContext.domainData}，不再挂在本 DTO 上。
      */
     @Data
     @SuperBuilder
@@ -145,17 +144,6 @@ public interface AccountService {
     @NoArgsConstructor
     @EqualsAndHashCode(callSuper = true)
     class AccountDTO extends Account {
-        /** 主数据人员ID对应的姓名 */
-        String nickName;
-        GenderEnum gender;
-        /** 主数据人员的首个组织ID（用于登录令牌 / 数据范围） */
-        Long orgId;
-        /** 主数据人员完整信息 */
-        PersonApi.PersonVO person;
-        /** 主数据组织的首个组织（兼容既有 org 读取方） */
-        io.zz.mdm.org.MdmOrgApi.OrgVO org;
-        /** 主数据岗位列表 */
-        List<PersonApi.PostVO> posts;
         /** 角色列表 */
         List<Role> roles;
         /** 账号资料 */

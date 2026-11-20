@@ -32,9 +32,8 @@ public class LoginServiceImpl implements LoginService {
                 applicationContext.getBean(LoadAppPipeline.class),
                 applicationContext.getBean(LoadAccountPipeline.class),
                 applicationContext.getBean(VerifyPipeline.class),
-                applicationContext.getBean(LoadRefDomainPipeline.class),
+                applicationContext.getBean(LoadDomainPipeline.class),
                 applicationContext.getBean(UpsertSessionPipeline.class),
-                applicationContext.getBean(LoadDataScopePipeline.class),
                 applicationContext.getBean(BuildJwtTokenPipeline.class)
         );
     }
@@ -49,7 +48,7 @@ public class LoginServiceImpl implements LoginService {
         }
         AccountService.AccountDTO account = context.getAccount();
         Token token = context.getToken();
-        return buildLoginResult(account, param.getAppCode(),
+        return buildLoginResult(account, context.getNickName(), param.getAppCode(),
                 token.getAccessToken(), token.getRefreshToken(), token.getExpiresIn());
     }
 
@@ -65,11 +64,11 @@ public class LoginServiceImpl implements LoginService {
         }
         AccountService.AccountDTO account = context.getAccount();
         Token token = context.getToken();
-        return buildLoginResult(account, req.getAppCode(),
+        return buildLoginResult(account, context.getNickName(), req.getAppCode(),
                 token.getAccessToken(), token.getRefreshToken(), token.getExpiresIn());
     }
 
-    private LoginResult buildLoginResult(AccountService.AccountDTO account, String appCode,
+    private LoginResult buildLoginResult(AccountService.AccountDTO account, String nickName, String appCode,
                                          String accessToken, String refreshToken, Integer expiresIn) {
         return LoginResult.builder()
                 .accessToken(accessToken)
@@ -77,12 +76,11 @@ public class LoginServiceImpl implements LoginService {
                 .expiresIn(expiresIn)
                 .accountId(account.getId())
                 .accountName(account.getAccountName())
-                .refType(account.getRefType())
-                .refId(account.getRefId())
-                .nickName(account.getNickName())
+                .domainType(account.getDomainType())
+                .domainId(account.getDomainId())
+                .nickName(nickName)
                 .avatar(account.getAvatar())
                 .appCode(appCode)
-                .orgId(account.getOrgId())
                 .build();
     }
 }

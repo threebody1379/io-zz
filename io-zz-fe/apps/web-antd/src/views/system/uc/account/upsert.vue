@@ -47,7 +47,7 @@ const editForm = reactive<{
   id?: number;
   /** 初始密码：仅新增时由前端录入并提交；编辑不展示、不提交 */
   password?: string;
-  refId?: number;
+  domainId?: number;
   phone?: string;
   roleIds: number[];
   status?: EnableStatus;
@@ -57,7 +57,7 @@ const editForm = reactive<{
   email: undefined,
   id: undefined,
   password: undefined,
-  refId: undefined,
+  domainId: undefined,
   phone: undefined,
   roleIds: [],
   status: 'ENABLE',
@@ -77,7 +77,7 @@ const STATUS_OPTIONS = ENABLE_STATUS_OPTIONS.map((item) => ({
 const editRules = computed<Record<string, RuleObject | RuleObject[]>>(() => ({
   appId: [{ required: true, message: '请选择所属应用', trigger: 'change' }],
   email: [{ type: 'email', message: '请输入正确的邮箱地址', trigger: 'blur' }],
-  refId: [{ required: true, message: '请选择关联人员', trigger: 'change' }],
+  domainId: [{ required: true, message: '请选择关联人员', trigger: 'change' }],
   status: [{ required: true, message: '请选择状态', trigger: 'change' }],
   accountName: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
 }));
@@ -161,7 +161,7 @@ function resetForm() {
   editForm.appId = undefined;
   editForm.email = undefined;
   editForm.password = undefined;
-  editForm.refId = undefined;
+  editForm.domainId = undefined;
   editForm.phone = undefined;
   editForm.roleIds = [];
   editForm.status = 'ENABLE';
@@ -189,7 +189,7 @@ watch(
         editForm.accountName = detail.accountName;
         editForm.email = detail.email || undefined;
         editForm.phone = detail.phone || undefined;
-        editForm.refId = detail.refId ?? undefined;
+        editForm.domainId = detail.domainId ?? undefined;
         editForm.roleIds = detail.roles?.map((item) => item.id) ?? [];
         editForm.status = detail.status ?? 'ENABLE';
         personInfo.value = detail.person;
@@ -240,7 +240,7 @@ async function submit(): Promise<boolean> {
   try {
     const params: AccountUpsertParams = {
       appId: editForm.appId,
-      refId: editForm.refId,
+      domainId: editForm.domainId,
       roleIds: editForm.roleIds,
       status: editForm.status ?? 'ENABLE',
       accountName,
@@ -307,7 +307,7 @@ defineExpose({ saving, submit });
           placeholder="请输入用户名（登录账号）"
         />
       </Form.Item>
-      <Form.Item label="关联人员" name="refId">
+      <Form.Item label="关联人员" name="domainId">
         <template #extra>
           <span class="text-xs text-text-tertiary">
             姓名 / 头像 / 部门 / 岗位由人员主数据维护，请在人员档案中调整
@@ -320,7 +320,7 @@ defineExpose({ saving, submit });
           </span>
         </template>
         <Select
-          v-model:value="editForm.refId"
+          v-model:value="editForm.domainId"
           :loading="personLoading"
           :options="personOptions"
           :show-search="true"

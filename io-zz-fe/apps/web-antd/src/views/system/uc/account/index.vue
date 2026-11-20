@@ -6,7 +6,6 @@ import type {
   GenderType,
   MdmOrgTreeNode,
   AccountDTO,
-  AccountExportQuery,
   AccountPageQuery,
   WebOption,
 } from '#/api';
@@ -35,14 +34,12 @@ import {
 
 import {
   ENABLE_STATUS_OPTIONS,
-  exportAccountApi,
   GENDER_OPTIONS,
   getMdmOrgTreeApi,
   getAccountGenderOptions,
   getAccountPageApi,
   upsertAccountApi,
 } from '#/api';
-import AsyncExportButton from '#/components/async-export/AsyncExportButton.vue';
 import QueryCard from '#/components/list-page/QueryCard.vue';
 import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
@@ -173,13 +170,13 @@ async function selectOrg(id?: number) {
 }
 
 /**
- * 收集查询条件（列表分页与导出共用）
+ * 收集查询条件
  * @description uc-server 空字符串/空数组会触发参数校验失败，仅传有值字段；
  * 机构树联动：单部门模型下按选中机构 ID 精确过滤直属部门
  */
-function buildFilterParams(): Omit<AccountExportQuery, 'needOrg'> {
+function buildFilterParams(): AccountPageQuery {
   const { gender, nickName, phone, status, accountName } = queryForm;
-  const params: Omit<AccountExportQuery, 'needOrg'> = { needRoles: true };
+  const params: AccountPageQuery = { needRoles: true };
   if (accountName) {
     params.accountName = accountName;
   }
@@ -217,20 +214,6 @@ async function loadUsers() {
   } finally {
     loading.value = false;
   }
-}
-
-/** ---------- 导出 ---------- */
-/**
- * 导出用户（Excel）
- * @description 沿用当前查询条件与机构范围，调用 POST /uc/account/export/async 提交后台任务；
- * 导出为全量数据，不受分页影响。提交后的提示与下载中心跳转由 AsyncExportButton 统一处理
- */
-function submitExport() {
-  return exportAccountApi({
-    ...buildFilterParams(),
-    needOrg: true,
-    needPosts: true,
-  });
 }
 
 /** 查询 */
@@ -553,7 +536,6 @@ onMounted(() => {
 
         <TableCard>
           <template #actions>
-            <AsyncExportButton :submit="submitExport" />
             <Button type="primary" @click="openCreate">新增用户</Button>
           </template>
 

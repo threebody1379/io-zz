@@ -157,8 +157,8 @@ class AccountMapperTest {
         Account account = new Account();
         account.setAccountName("test_" + UUID.randomUUID().toString().substring(0, 8));
         account.setEmail(email);
-        account.setRefType(io.zz.support.common.enums.DomainType.MDM_PERSON);
-        account.setRefId(1L);
+        account.setDomainType(io.zz.support.common.enums.DomainType.EMPLOYEE);
+        account.setDomainId(1L);
         account.setCreatorId(0L);
         account.setCreator("AccountMapperTest");
         return account;

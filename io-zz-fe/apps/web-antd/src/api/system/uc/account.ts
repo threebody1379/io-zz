@@ -18,8 +18,8 @@ import { requestClient } from '#/api/request';
 
 import { cachedWebOptions, GENDER_OPTIONS } from '../../common';
 
-/** 账号关联对象类型：目前仅主数据人员，后续可扩展会员中心等外部用户主体 */
-export type AccountRefType = 'MDM_PERSON';
+/** 账号关联对象类型：目前仅企业内部员工，后续可扩展会员中心等外部用户主体 */
+export type AccountDomainType = 'EMPLOYEE';
 
 /**
  * 账号（Account）模块查询接口
@@ -34,15 +34,13 @@ export type AccountRefType = 'MDM_PERSON';
  * - 账号详情走 POST /account/detail：ListReq 结构（传 { id }），
  *   needPosts/needRoles 保留兼容，人员/部门/岗位始终从主数据装配到 person/posts；
  * - 账号新增/编辑走 POST /account/upsert：带 id 更新，不带 id 新增；
- *   新增必填 accountName/appId/refId（同应用下 accountName 唯一）；
+ *   新增必填 accountName/appId/domainId（同应用下 accountName 唯一）；
  *   编辑时 password 留空表示不修改；
- *   姓名/性别/部门/岗位由人员主数据维护，账号只提交 refId；头像由个人中心维护；
+ *   姓名/性别/部门/岗位由人员主数据维护，账号只提交 domainId；头像由个人中心维护；
  *   roleIds 全量覆盖：调用方固定携带，传空数组即清空对应关系
  * - 账号量统计走 POST /account/stat：请求体为「过滤条件 + stat 聚合配置」，
  *   过滤字段（appId/orgId/status/accountName 等）取值语义与 AccountPageQuery 一致，
  *   stat 为分组聚合配置（groupByFields + items），用法同 /account-session/stat
- * - 用户导出走 POST /account/export/async：请求体为 ListReq（过滤条件，不含分页），
- *   接口立即返回（不阻塞下载），后台生成文件，请到「下载中心」查看
  */
 
 /** 主数据组织 / 岗位精简引用 */
@@ -52,7 +50,7 @@ export interface PersonRefDTO {
   name?: string;
 }
 
-/** 主数据人员信息（uc 仅存 refId，其余字段由 /person/list 装配，只读） */
+/** 主数据人员信息（uc 仅存 domainId，其余字段由 /person/list 装配，只读） */
 export interface PersonDTO {
   id?: number;
   code?: string;
@@ -67,9 +65,9 @@ export interface AccountDTO extends BaseDTO {
   /** 用户名 */
   accountName: string;
   /** 关联对象类型 */
-  refType?: AccountRefType;
-  /** 关联对象 ID（refType = MDM_PERSON 时为 md_person.id） */
-  refId?: number;
+  domainType?: AccountDomainType;
+  /** 关联对象 ID（domainType = EMPLOYEE 时为 md_person.id） */
+  domainId?: number;
   /** 姓名（来自人员主数据，只读） */
   nickName?: string;
   /** 性别（来自人员主数据，只读） */
@@ -103,9 +101,9 @@ export interface AccountPageQuery extends PageParams {
   /** 用户名（精确匹配） */
   accountName?: string;
   /** 关联对象类型（精确匹配） */
-  refType?: AccountRefType;
+  domainType?: AccountDomainType;
   /** 关联对象 ID（精确匹配） */
-  refId?: number;
+  domainId?: number;
   /** 人员姓名（经主数据人员查询后收敛账号） */
   nickName?: string;
   /** 搜索关键字：账号名模糊匹配，或主数据人员编码/姓名匹配（人员选择器搜索用） */
@@ -139,7 +137,7 @@ export interface AccountPageQuery extends PageParams {
  * - 仅业务字段 + 可选 id；审计字段一律不传（由后端从登录上下文注入）
  * - 新增必填 accountName/appId/password（同应用下 accountName 唯一）
  * - 编辑传 id；password 留空表示不修改；accountName 建议不可变（登录账号）
- * - refId 关联人员主数据；姓名/性别/部门/岗位由人员主数据维护，不在此提交；头像由个人中心维护
+ * - domainId 关联人员主数据；姓名/性别/部门/岗位由人员主数据维护，不在此提交；头像由个人中心维护
  * - roleIds 全量覆盖：传空数组即清空对应关系
  * - 空字符串会触发后端参数校验失败，字符串字段仅传有值内容
  */
@@ -163,10 +161,10 @@ export interface AccountUpsertParams extends BaseUpsertParams {
    * 新增/普通编辑不传此字段
    */
   resetPassword?: boolean;
-  /** 关联对象类型；不传默认 MDM_PERSON */
-  refType?: AccountRefType;
-  /** 关联对象 ID（refType = MDM_PERSON 时为 md_person.id） */
-  refId?: number;
+  /** 关联对象类型；不传默认 EMPLOYEE */
+  domainType?: AccountDomainType;
+  /** 关联对象 ID（domainType = EMPLOYEE 时为 md_person.id） */
+  domainId?: number;
   /** 邮箱（登录标识） */
   email?: string;
   /** 手机号（登录标识） */
@@ -223,30 +221,6 @@ export interface AccountListQuery extends Omit<
  */
 export async function getAccountListApi(params: AccountListQuery) {
   return requestClient.post<AccountDTO[]>('/uc/account/list', params);
-}
-
-/**
- * 用户导出查询参数（POST /account/export/async，对应后端 ListReq）
- * @description 过滤字段语义与 AccountPageQuery 一致，但不带分页参数：
- * 按当前过滤条件全量导出，不受页码/每页条数影响；
- * 空字符串/空数组会触发后端参数校验失败，仅传有值字段
- */
-export interface AccountExportQuery extends Omit<
-  AccountPageQuery,
-  'page' | 'pageSize' | 'sort'
-> {
-  /** 是否携带直属机构明细（导出「所属机构」列需要） */
-  needOrg?: boolean;
-}
-
-/**
- * 异步导出用户（任务提交）
- * @description POST /uc/account/export/async：请求体为 ListReq 过滤条件（不含分页），
- * 接口立即返回、不阻塞下载；导出任务在后台生成，成功后请到「下载中心」查看/下载。
- * 走统一信封，校验失败等由请求层拦截器统一提示，无需本函数额外处理
- */
-export async function exportAccountApi(params: AccountExportQuery): Promise<void> {
-  await requestClient.post('/uc/account/export/async', params);
 }
 
 /** 统计指标项（聚合方式 + 参与聚合的字段 + 结果别名） */
@@ -337,7 +311,7 @@ export interface AccountUpsertResult {
 /**
  * 新增/修改用户（幂等 upsert）
  * @description POST /account/upsert：带 id 更新，不带 id 新增；
- * refId 关联人员主数据，姓名/部门/岗位不在账号侧维护；roleIds 全量覆盖（空数组清空）；
+ * domainId 关联人员主数据，姓名/部门/岗位不在账号侧维护；roleIds 全量覆盖（空数组清空）；
  * 请求体仅含业务字段，审计字段由后端注入；
  * 返回值见 AccountUpsertResult（含可选的 rawPassword，需前端提示）
  */

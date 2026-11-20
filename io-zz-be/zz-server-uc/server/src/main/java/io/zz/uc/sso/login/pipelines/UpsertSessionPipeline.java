@@ -1,10 +1,10 @@
 package io.zz.uc.sso.login.pipelines;
 
 import io.zz.support.common.web.WebOperator;
-import io.zz.uc.sso.login.LoginParam;
-import io.zz.uc.sso.login.LoginPipeline;
 import io.zz.uc.account.entity.AccountSession;
 import io.zz.uc.account.service.AccountSessionService;
+import io.zz.uc.sso.login.LoginParam;
+import io.zz.uc.sso.login.LoginPipeline;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -50,8 +50,6 @@ public class UpsertSessionPipeline implements LoginPipeline {
                 .operator(WebOperator.builder()
                         .operatorId(context.getAccount().getId())
                         .operatorName(context.getAccount().getAccountName())
-                        .operatorOrgId(context.getAccount().getOrg().getId())
-                        .operatorOrgName(context.getAccount().getOrg().getName())
                         .build())
                 .build());
         context.setAccountSession(upsert.getSession());

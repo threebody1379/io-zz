@@ -1,6 +1,5 @@
 package io.zz.uc.sso.login;
 
-import io.zz.support.common.enums.DataScopeEnum;
 import io.zz.uc.app.service.AppService;
 import io.zz.uc.account.entity.AccountSession;
 import io.zz.uc.account.service.AccountService;
@@ -9,10 +8,10 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.util.Set;
+import java.util.Map;
 
 /**
- * 登录流水线：LoadApp -> LoadAccount -> Verify -> LoadRefDomain -> UpsertSession -> LoadDataScope -> BuildJwtToken
+ * 登录流水线：LoadApp -> LoadAccount -> Verify -> LoadRefDomain -> UpsertSession -> BuildJwtToken
  */
 public interface LoginPipeline {
 
@@ -39,25 +38,19 @@ public interface LoginPipeline {
         AccountService.AccountDTO account;
 
         /**
-         * 按账号领域类型装配的领域主体（如 PersonApi.PersonVO，后续可为会员信息）
+         * 按账号领域类型装配的领域数据（如企业内部员工的组织与数据范围），平铺后签发进令牌
          */
-        Object domainData;
+        Map<String, Object> domainData;
+
+        /**
+         * 领域主体名称（如人员姓名），由领域 loader 从主数据装配，供令牌与登录结果使用
+         */
+        String nickName;
 
         /**
          *
          */
         AccountSession accountSession;
-
-        /**
-         * 数据权限主范围（取所有角色中权限最宽者）
-         */
-        DataScopeEnum dataScope;
-
-
-        /**
-         * 可访问的部门ids
-         */
-        Set<Long> allowOrgIds;
 
         /**
          * 以下是返回

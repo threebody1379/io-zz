@@ -95,13 +95,13 @@ public class AccountController {
          */
         String appCode;
         /**
-         * 关联对象领域类型；为空默认 MDM_PERSON
+         * 关联对象领域类型；为空默认 EMPLOYEE
          */
-        DomainType refType;
+        DomainType domainType;
         /**
-         * 关联对象ID；refType = MDM_PERSON 时为 md_person.id
+         * 关联对象ID；domainType = EMPLOYEE 时为 md_person.id
          */
-        Long refId;
+        Long domainId;
         EnableEnum status;
         List<Long> roleIds;
         Map<AccountProfile.ProfileType, AccountProfile> profiles;
@@ -116,8 +116,8 @@ public class AccountController {
                             .email(email)
                             .phone(phone)
                             .appId(resolvedAppId)
-                            .refType(refType)
-                            .refId(refId)
+                            .domainType(domainType)
+                            .domainId(domainId)
                             .status(status)
                             .build())
                     .roleIds(roleIds)

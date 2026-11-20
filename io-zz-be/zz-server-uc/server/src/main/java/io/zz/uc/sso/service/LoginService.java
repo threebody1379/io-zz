@@ -49,13 +49,13 @@ public interface LoginService {
          */
         String accountName;
         /**
-         * 关联对象领域类型
+         * 账号所属领域类型
          */
-        DomainType refType;
+        DomainType domainType;
         /**
-         * 关联对象ID
+         * 领域对象ID
          */
-        Long refId;
+        Long domainId;
         /**
          * 姓名 / 昵称（来自人员主数据）
          */
@@ -68,9 +68,5 @@ public interface LoginService {
          * 客户端编码
          */
         String appCode;
-        /**
-         * 所属部门ID
-         */
-        Long orgId;
     }
 }
