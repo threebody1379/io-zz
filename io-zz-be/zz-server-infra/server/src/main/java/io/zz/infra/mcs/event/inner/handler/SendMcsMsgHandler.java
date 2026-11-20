@@ -90,7 +90,7 @@ public class SendMcsMsgHandler {
             McsSenderProvider.SendResp sendResult;
             try {
                 sendResult = bean.send(McsSenderProvider.SendReq.builder()
-                        .userId(msg.getUserId())
+                        .accountId(msg.getAccountId())
                         .content(msg.getContent())
                         .params(msg.getParams())
                         .build());
@@ -129,7 +129,7 @@ public class SendMcsMsgHandler {
         McsMsgLog log = McsMsgLog.builder()
                 .mcsMsgId(msg.getId())
                 .mcsRuleId(rule.getId())
-                .userId(msg.getUserId())
+                .accountId(msg.getAccountId())
                 .pushType(item.getPushType())
                 .status(McsMsgLog.Status.PENDING)
                 .pushTime(LocalDateTime.now())

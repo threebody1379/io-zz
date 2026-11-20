@@ -24,7 +24,7 @@
             <customFields>{"service":"${APP_NAME}","env":"${ENV}"}</customFields>
             <includeMdcKeyName>traceId</includeMdcKeyName>
             <includeMdcKeyName>spanId</includeMdcKeyName>
-            <includeMdcKeyName>userId</includeMdcKeyName>
+            <includeMdcKeyName>accountId</includeMdcKeyName>
             <includeMdcKeyName>requestId</includeMdcKeyName>
             <fieldNames>
                 <timestamp>@timestamp</timestamp>

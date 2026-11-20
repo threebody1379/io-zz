@@ -75,7 +75,7 @@ public class McsMsgController implements McsMsgApi {
         mcsMsgService.upsert(McsMsgService.UpsertReq.builder()
                 .msg(McsMsg.builder()
                         .mcsRuleId(rule.getId())
-                        .userId(req.getUserId())
+                        .accountId(req.getAccountId())
                         .params(req.getParams())
                         .bizType(req.getBizType())
                         .bizNo(req.getBizNo())
@@ -91,7 +91,7 @@ public class McsMsgController implements McsMsgApi {
     static class UpsertReq {
         Long id;
         Long mcsRuleId;
-        Long userId;
+        Long accountId;
         String title;
         String content;
         Map<String, Object> params;
@@ -103,7 +103,7 @@ public class McsMsgController implements McsMsgApi {
                     .msg(McsMsg.builder()
                             .id(id)
                             .mcsRuleId(mcsRuleId)
-                            .userId(userId)
+                            .accountId(accountId)
                             .title(title)
                             .content(content)
                             .params(params)

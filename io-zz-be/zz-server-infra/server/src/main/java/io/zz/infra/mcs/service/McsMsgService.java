@@ -59,7 +59,7 @@ public interface McsMsgService {
         @CriteriaField(field = "id", operator = Operator.IN)
         Set<Long> ids;
         Long mcsRuleId;
-        Long userId;
+        Long accountId;
         String bizType;
         String bizNo;
         // 模糊查询用独立属性 + 映射真实列名
@@ -68,7 +68,7 @@ public interface McsMsgService {
 
         // 非数据库字段必须 ignore，否则会被拼进 SQL
         /**
-         * 仅我可见：收件人为当前登录用户（C 端收件箱）。为 true 时忽略 userId 等值过滤。
+         * 仅我可见：收件人为当前登录账户（C 端收件箱）。为 true 时忽略 accountId 等值过滤。
          */
         @CriteriaField(ignore = true)
         Boolean onlyMine;
@@ -93,9 +93,9 @@ public interface McsMsgService {
             if (BooleanUtils.isTrue(onlyMine)) {
                 WebOperator op = this.operator;
                 Zssert.checkNonNull(op, "操作人不能为空");
-                Long userId = op.getOperatorId();
-                Zssert.checkNonNull(userId, "未登录用户无法获取消息");
-                wrapper.eq("user_id", userId);
+                Long accountId = op.getOperatorId();
+                Zssert.checkNonNull(accountId, "未登录用户无法获取消息");
+                wrapper.eq("account_id", accountId);
             }
             return wrapper;
         }
@@ -117,7 +117,7 @@ public interface McsMsgService {
     @AllArgsConstructor
     class UpsertReq {
         /**
-         * 消息本体：userId 必填；mcsRuleId 非空时按规则渲染标题/内容并落渠道日志，
+         * 消息本体：accountId 必填；mcsRuleId 非空时按规则渲染标题/内容并落渠道日志，
          * 否则 title/content 需由调用方提供（仅站内信）
          */
         McsMsg msg;

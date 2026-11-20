@@ -36,10 +36,10 @@ import java.util.stream.Stream;
  * <pre>
  * ALL                    不过滤
  * ORG                    org_id = orgId(本部门数据)
- * SELF                   creator_id = userId(仅本人创建, 不依赖 org_id)
+ * SELF                   creator_id = accountId(仅本人创建, 不依赖 org_id)
  * ORG_AND_CHILD / CUSTOM org_id IN allowOrgIds(本部门及子部门 / 自定义范围)
  * </pre>
- * 受限范围但所需标识(userId/orgId/allowOrgIds)缺失时, 生成恒 false 条件(列 = -1),
+ * 受限范围但所需标识(accountId/orgId/allowOrgIds)缺失时, 生成恒 false 条件(列 = -1),
  * 宁可查不到也不允许越权读到他人数据.
  *
  * <p>受控表判定: 实体类含 {@code orgId} 字段(列名 {@code org_id})自动识别;
@@ -116,9 +116,9 @@ public class OrgDataIsolationHandler implements MultiDataPermissionHandler {
      * creator_id = 本人, 直接看本人创建的数据, 无需判断组织
      */
     private static Expression equalsCreatorId(OrgDataIsolation meta, Table table) {
-        Long userId = meta.getUserId();
+        Long accountId = meta.getAccountId();
         Column creatorColumn = creatorColumn(table);
-        return userId == null ? noneMatch(creatorColumn) : new EqualsTo(creatorColumn, new LongValue(userId));
+        return accountId == null ? noneMatch(creatorColumn) : new EqualsTo(creatorColumn, new LongValue(accountId));
     }
 
     /**

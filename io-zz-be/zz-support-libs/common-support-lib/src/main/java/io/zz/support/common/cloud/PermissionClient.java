@@ -9,7 +9,7 @@ import java.util.Set;
 
 public interface PermissionClient {
 
-    PermissionVO getPermission(Long userId);
+    PermissionVO getPermission(Long accountId);
 
 
     @Data

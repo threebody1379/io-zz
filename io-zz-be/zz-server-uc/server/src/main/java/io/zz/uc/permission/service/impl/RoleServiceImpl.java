@@ -282,24 +282,24 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements Ro
             });
             }
         }
-        // 角色下的用户：按 user_role 关联批量回填（仅本角色成员，不扩散到子孙角色）
+        // 角色下的账户：按 user_role 关联批量回填（仅本角色成员，不扩散到子孙角色）
         if (BooleanUtils.isTrue(req.getNeedAccounts())) {
-            Map<Long, List<Long>> roleUserIds = userRoleMapper.selectList(Wrappers.<AccountRole>lambdaQuery()
+            Map<Long, List<Long>> roleAccountIds = userRoleMapper.selectList(Wrappers.<AccountRole>lambdaQuery()
                             .in(AccountRole::getRoleId, roleIds)
                             .last("limit 10000")).stream()
                     .collect(Collectors.groupingBy(AccountRole::getRoleId,
                             Collectors.mapping(AccountRole::getAccountId, Collectors.toList())));
-            Set<Long> accountIds = roleUserIds.values().stream().flatMap(List::stream).collect(Collectors.toSet());
-            Map<Long, Account> userMap = CollectionUtils.isEmpty(accountIds) ? Map.of()
+            Set<Long> accountIds = roleAccountIds.values().stream().flatMap(List::stream).collect(Collectors.toSet());
+            Map<Long, Account> accountMap = CollectionUtils.isEmpty(accountIds) ? Map.of()
                     : userMapper.selectList(Wrappers.<Account>lambdaQuery()
                             .in(Account::getId, accountIds)
                             .last("limit 10000")).stream()
                     .collect(Collectors.toMap(Account::getId, m -> m));
             // 直接复用 user 域转换器：角色成员属对外输出，needPlain=false（加密字段打码）
-            records.forEach(e -> e.setAccounts(roleUserIds.getOrDefault(e.getId(), List.of()).stream()
-                    .map(userMap::get)
+            records.forEach(e -> e.setAccounts(roleAccountIds.getOrDefault(e.getId(), List.of()).stream()
+                    .map(accountMap::get)
                     .filter(Objects::nonNull)
-                    .map(user -> userBeanConverter.fromAccount(user, false))
+                    .map(account -> userBeanConverter.fromAccount(account, false))
                     .collect(Collectors.toList())));
         }
     }

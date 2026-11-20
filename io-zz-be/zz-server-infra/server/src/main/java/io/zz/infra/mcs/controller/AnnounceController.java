@@ -86,8 +86,8 @@ public class AnnounceController {
      */
     @PostMapping("/view")
     public void view(@RequestBody @Validated ViewReq req, WebOperator operator) {
-        Long userId = operator.getOperatorId();
-        Zssert.checkNonNull(userId, "未登录用户无法上报已读");
+        Long accountId = operator.getOperatorId();
+        Zssert.checkNonNull(accountId, "未登录用户无法上报已读");
         Long announceId = req.getAnnounceId();
         Zssert.checkNonNull(announceId, "公告ID不能为空");
 
@@ -98,12 +98,12 @@ public class AnnounceController {
         AnnounceViewLog exist = announceViewLogMapper.selectOne(
                 com.baomidou.mybatisplus.core.toolkit.Wrappers.<AnnounceViewLog>lambdaQuery()
                         .eq(AnnounceViewLog::getAnnounceId, announceId)
-                        .eq(AnnounceViewLog::getUserId, userId)
+                        .eq(AnnounceViewLog::getAccountId, accountId)
                         .last("limit 1"));
         AnnounceViewLog log = Optional.ofNullable(exist).orElseGet(() -> {
             AnnounceViewLog created = AnnounceViewLog.builder()
                     .announceId(announceId)
-                    .userId(userId)
+                    .accountId(accountId)
                     .viewTime(LocalDateTime.now())
                     .creator(operator.getOperatorName())
                     .creatorId(operator.getOperatorId())

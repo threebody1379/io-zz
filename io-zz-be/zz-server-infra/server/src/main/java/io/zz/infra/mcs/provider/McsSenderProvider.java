@@ -26,9 +26,9 @@ public interface McsSenderProvider {
     @AllArgsConstructor
     class SendReq {
         /**
-         * 收件人用户ID
+         * 收件人账户ID
          */
-        Long userId;
+        Long accountId;
         /**
          * 收件人手机号（SMS 渠道必填，由消息 params 携带）
          */

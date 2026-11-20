@@ -16,7 +16,7 @@ import java.util.Set;
 @NoArgsConstructor
 @AllArgsConstructor
 public class OrgDataIsolation extends TenantDataIsolation{
-    private Long userId;
+    private Long accountId;
     private DataScopeEnum dataScope;
     private Long orgId;
     private Set<Long> allowOrgIds;

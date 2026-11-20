@@ -32,8 +32,8 @@ public class SmsProvider implements McsSenderProvider {
     public SendResp send(SendReq sendReq) {
         String phone = sendReq.getPhone();
         if (StringUtils.isBlank(phone) || !MobileUtils.parseMobile(phone).isValid()) {
-            log.warn("mcs sms send skipped for missing/invalid phone: userId={}, ruleCode={}, phone={}",
-                    sendReq.getUserId(), sendReq.getRuleCode(), phone);
+            log.warn("mcs sms send skipped for missing/invalid phone: accountId={}, ruleCode={}, phone={}",
+                    sendReq.getAccountId(), sendReq.getRuleCode(), phone);
             return SendResp.builder().success(false).build();
         }
         smsService.enqueue(SmsApi.SendReq.builder()
@@ -41,7 +41,7 @@ public class SmsProvider implements McsSenderProvider {
                         .mobiles(List.of(phone))
                         .params(sendReq.getParams())
                         .bizType("MCS")
-                        .bizNo(String.valueOf(sendReq.getUserId()))
+                        .bizNo(String.valueOf(sendReq.getAccountId()))
                         .operator(WebOperator.SYS)
                         .build(),
                 Set.of(SmsMsg.Feature.ASYNC), "MCS渠道短信发送");

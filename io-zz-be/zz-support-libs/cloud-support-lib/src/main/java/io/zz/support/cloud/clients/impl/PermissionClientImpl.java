@@ -30,7 +30,7 @@ public class PermissionClientImpl implements PermissionClient {
     }
 
     @Override
-    public PermissionVO getPermission(Long userId) {
-        return permissionCache.getUnchecked(userId);
+    public PermissionVO getPermission(Long accountId) {
+        return permissionCache.getUnchecked(accountId);
     }
 }

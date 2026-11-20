@@ -20,7 +20,7 @@ import java.util.Set;
 /**
  * 消息推送日志：一条消息 × 一种渠道一行，记录该渠道的推送/确认状态。
  * <p>
- * 只读为主（C 端"我的消息"/"未读消息"在此按 userId + pushType + status 查询）；
+ * 只读为主（C 端"我的消息"/"未读消息"在此按 accountId + pushType + status 查询）；
  * 写操作仅收敛到 {@link #upsert(UpsertReq)} 的<b>状态修改</b>：只接收 id + status，
  * 当改为 {@code CONFIRMED}（渠道确认已读/回执）时同时写入 confirmTime。
  * 与其它实体不同，本模块 upsert 不发事件：日志状态流转属轻量写，无下游消费。
@@ -52,13 +52,13 @@ public interface McsMsgLogService {
         Set<Long> ids;
         Long mcsMsgId;
         Long mcsRuleId;
-        Long userId;
+        Long accountId;
         McsRule.PushType pushType;
         McsMsgLog.Status status;
 
         // 非数据库字段必须 ignore，否则会被拼进 SQL
         /**
-         * 仅我可见：收件人为当前登录用户。为 true 时忽略 userId 等值过滤。
+         * 仅我可见：收件人为当前登录账户。为 true 时忽略 accountId 等值过滤。
          */
         @CriteriaField(ignore = true)
         Boolean onlyMine;
@@ -81,9 +81,9 @@ public interface McsMsgLogService {
             if (BooleanUtils.isTrue(onlyMine)) {
                 WebOperator op = this.operator;
                 Zssert.checkNonNull(op, "操作人不能为空");
-                Long currentUserId = op.getOperatorId();
-                Zssert.checkNonNull(currentUserId, "未登录用户无法获取消息");
-                wrapper.eq("user_id", currentUserId);
+                Long currentAccountId = op.getOperatorId();
+                Zssert.checkNonNull(currentAccountId, "未登录用户无法获取消息");
+                wrapper.eq("account_id", currentAccountId);
                 if (BooleanUtils.isTrue(onlyUnviewed)) {
                     wrapper.ne("status", McsMsgLog.Status.CONFIRMED.name());
                 }

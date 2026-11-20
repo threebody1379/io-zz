@@ -162,9 +162,9 @@ public class AnnounceServiceImpl extends ServiceImpl<AnnounceMapper, Announce> i
                 records.forEach(e -> e.setViewCount(counts.getOrDefault(e.getId(), 0L)));
             }
             if (fillViewed) {
-                Long userId = req.getOperator().getOperatorId();
+                Long accountId = req.getOperator().getOperatorId();
                 Set<Long> viewedIds = logs.stream()
-                        .filter(l -> Objects.equals(l.getUserId(), userId))
+                        .filter(l -> Objects.equals(l.getAccountId(), accountId))
                         .map(AnnounceViewLog::getAnnounceId)
                         .collect(Collectors.toSet());
                 records.forEach(e -> e.setViewed(viewedIds.contains(e.getId())));

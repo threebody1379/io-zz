@@ -32,13 +32,13 @@ public class SendWelcomeMcsMsgHandler {
         if (Strings.isNullOrEmpty(ruleCode)) {
             return;
         }
-        Long id = payload.getNewValue().getId();
+        Long accountId = payload.getNewValue().getId();
         mcsMsgApi.send(McsMsgApi.SendReq.builder()
                 .ruleCode(ruleCode)
-                .userId(id)
+                .accountId(accountId)
                 .params(Map.of("nickName", payload.getNewValue().getNickName()))
                 .bizType("ACCOUNT")
-                .bizNo(id.toString())
+                .bizNo(accountId.toString())
                 .build());
 
     }

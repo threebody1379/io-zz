@@ -30,7 +30,7 @@ public class DataIsolationContextInterceptor implements HandlerInterceptor {
         ZzAccount user = ZzContext.getUser();
         if (user != null) {
             OrgDataIsolation meta = OrgDataIsolation.builder()
-                    .userId(user.getAccountId())
+                    .accountId(user.getAccountId())
                     .tenantId(user.getTenantId())
                     .dataScope(Optional.ofNullable(user.getDataScope()).orElse(DataScopeEnum.SELF))
                     .orgId(user.getOrgId())

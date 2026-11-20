@@ -251,7 +251,7 @@ public class CloudConfig {
             URI uri = endpoint.getUri();
             return PermissionClientImpl.builder()
                     .supplier(integer -> restClient.post().uri(uri)
-                            .body(Map.of("userId", integer))
+                            .body(Map.of("accountId", integer))
                             .retrieve()
                             .body(PermissionClient.PermissionVO.class))
                     .build();

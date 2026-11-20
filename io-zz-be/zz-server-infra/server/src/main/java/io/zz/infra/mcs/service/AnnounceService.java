@@ -100,8 +100,8 @@ public interface AnnounceService {
             if (BooleanUtils.isTrue(onlyMine)) {
                 WebOperator op = this.operator;
                 Zssert.checkNonNull(op, "操作人不能为空");
-                Long userId = op.getOperatorId();
-                Zssert.checkNonNull(userId, "未登录用户无法获取公告");
+                Long accountId = op.getOperatorId();
+                Zssert.checkNonNull(accountId, "未登录用户无法获取公告");
                 Long orgId = op.getOperatorOrgId();
                 LocalDateTime now = LocalDateTime.now();
                 wrapper.eq("status", Announce.Status.PUBLISHED.name())
@@ -113,13 +113,13 @@ public interface AnnounceService {
                                         .apply("JSON_CONTAINS(scope_ids, {0})", String.valueOf(orgId)));
                             }
                             x.or(o -> o.eq("scope", Announce.Scope.USER.name())
-                                    .apply("JSON_CONTAINS(scope_ids, {0})", String.valueOf(userId)));
+                                    .apply("JSON_CONTAINS(scope_ids, {0})", String.valueOf(accountId)));
                         })
                         .orderByAsc("priority")
                         .orderByDesc("id");
                 if (BooleanUtils.isTrue(onlyUnviewed)) {
                     wrapper.notExists("select 1 from announce_view_log l "
-                            + "where l.announce_id = announce.id and l.user_id = {0}", userId);
+                            + "where l.announce_id = announce.id and l.account_id = {0}", accountId);
                 }
             }
             return wrapper;

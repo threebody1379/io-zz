@@ -22,7 +22,7 @@ public interface McsMsgApi {
     @AllArgsConstructor
     class SendReq {
         String ruleCode;
-        Long userId;
+        Long accountId;
         Map<String, Object> params;
         String bizType;
         String bizNo;

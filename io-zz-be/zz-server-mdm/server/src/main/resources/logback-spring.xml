@@ -25,10 +25,10 @@
         <encoder class="net.logstash.logback.encoder.LogstashEncoder">
             <!-- 服务名（Loki 标签用） -->
             <customFields>{"service":"${APP_NAME}","env":"${ENV}"}</customFields>
-            <!-- MDC 字段自动包含：traceId、spanId、userId 等 -->
+            <!-- MDC 字段自动包含：traceId、spanId、accountId 等 -->
             <includeMdcKeyName>traceId</includeMdcKeyName>
             <includeMdcKeyName>spanId</includeMdcKeyName>
-            <includeMdcKeyName>userId</includeMdcKeyName>
+            <includeMdcKeyName>accountId</includeMdcKeyName>
             <includeMdcKeyName>requestId</includeMdcKeyName>
             <!-- 字段名映射：符合 OpenTelemetry 标准 -->
             <fieldNames>

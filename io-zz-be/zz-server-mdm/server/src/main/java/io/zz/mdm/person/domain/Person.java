@@ -20,7 +20,7 @@ import java.time.LocalDate;
 /**
  * 人员主数据（租户内统一身份），维护人员基本信息（含头像）。
  * <p>
- * 账号侧通过 uc_account.person_id 关联本表：人员主数据不存 user_id、不创建登录账号；
+ * 账号侧通过 uc_account.person_id 关联本表：人员主数据不存 account_id、不创建登录账号；
  * 多组织 / 多岗位以关联表 md_person_org / md_person_post 承载（本域 md_org / md_post），
  * 登录时由 PersonApi 一并返回人员及其组织 / 岗位。
  * <p>
