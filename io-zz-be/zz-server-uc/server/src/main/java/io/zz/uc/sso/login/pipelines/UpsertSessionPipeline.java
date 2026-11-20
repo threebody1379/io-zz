@@ -17,12 +17,12 @@ import java.util.Optional;
 @Component
 @RequiredArgsConstructor
 public class UpsertSessionPipeline implements LoginPipeline {
-    private final AccountSessionService userSessionService;
+    private final AccountSessionService accountSessionService;
 
     @Override
     public void login(LoginContext context) {
         AccountSession.AccountSessionBuilder<?, ?> builder = AccountSession.builder();
-        AccountSession existsSession = context.getUserSession();
+        AccountSession existsSession = context.getAccountSession();
         LoginParam param = context.getParam();
         if (existsSession != null) {
             builder.id(existsSession.getId())
@@ -33,10 +33,10 @@ public class UpsertSessionPipeline implements LoginPipeline {
                     .refreshTime(LocalDateTime.now())
                     .refreshTimes(existsSession.getRefreshTimes() + 1);
         } else {
-            builder.accountId(context.getUser().getId())
+            builder.accountId(context.getAccount().getId())
                     .appId(context.getApp().getId())
                     .appName(context.getApp().getName())
-                    .username(context.getUser().getUsername())
+                    .username(context.getAccount().getUsername())
                     .loginType(param.getLoginType())
                     .loginIp(param.getIp())
                     .loginOs(Optional.ofNullable(param.getOs()).map(Enum::name).orElse(null))
@@ -45,15 +45,15 @@ public class UpsertSessionPipeline implements LoginPipeline {
                     .loginTime(LocalDateTime.now());
         }
 
-        AccountSessionService.UpsertDTO upsert = userSessionService.upsert(AccountSessionService.UpsertReq.builder()
-                .userSession(builder.build())
+        AccountSessionService.UpsertDTO upsert = accountSessionService.upsert(AccountSessionService.UpsertReq.builder()
+                .accountSession(builder.build())
                 .operator(WebOperator.builder()
-                        .operatorId(context.getUser().getId())
-                        .operatorName(context.getUser().getUsername())
-                        .operatorOrgId(context.getUser().getOrg().getId())
-                        .operatorOrgName(context.getUser().getOrg().getName())
+                        .operatorId(context.getAccount().getId())
+                        .operatorName(context.getAccount().getUsername())
+                        .operatorOrgId(context.getAccount().getOrg().getId())
+                        .operatorOrgName(context.getAccount().getOrg().getName())
                         .build())
                 .build());
-        context.setUserSession(upsert.getSession());
+        context.setAccountSession(upsert.getSession());
     }
 }

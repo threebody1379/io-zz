@@ -18,7 +18,7 @@ import java.util.Set;
  * <p>
  * 注意：公告是跨部门共享数据，本表<b>不要</b>出现 orgId 字段（列名 org_id）——org 数据权限插件
  * 会把它识别为受控表并注入 org_id 行级过滤，导致非发布部门的人查不到公告。
- * 可见范围一律由 {@link #scope} + {@link #scopeIds} 声明，C 端按登录用户过滤。
+ * 可见范围一律由 {@link #scope} + {@link #scopeIds} 声明，C 端按登录账户过滤。
  * <p>
  * 阅读情况记录在 {@link AnnounceViewLog}，本表不冗余阅读数。
  */
@@ -58,12 +58,12 @@ public class Announce extends UpsertTenantEntity {
     private Integer priority;
 
     /**
-     * 可见范围：ALL 全体 / ORG 指定部门 / USER 指定用户
+     * 可见范围：ALL 全体 / ORG 指定部门 / ACCOUNT 指定账户
      */
     private Scope scope;
 
     /**
-     * 可见范围对应的 id 集合：ORG 时为部门 id，USER 时为用户 id
+     * 可见范围对应的 id 集合：ORG 时为部门 id，ACCOUNT 时为账户 id
      */
     @TableField(typeHandler = Jackson3TypeHandler.class)
     private Set<Long> scopeIds;
@@ -83,7 +83,7 @@ public class Announce extends UpsertTenantEntity {
     public enum Scope {
         ALL("全体"),
         ORG("指定部门"),
-        USER("指定用户");
+        ACCOUNT("指定账户");
         private final String desc;
     }
 

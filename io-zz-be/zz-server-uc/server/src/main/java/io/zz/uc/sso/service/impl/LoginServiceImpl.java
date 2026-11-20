@@ -30,7 +30,7 @@ public class LoginServiceImpl implements LoginService {
     public void init() {
         pipelines = List.of(
                 applicationContext.getBean(LoadAppPipeline.class),
-                applicationContext.getBean(LoadUserPipeline.class),
+                applicationContext.getBean(LoadAccountPipeline.class),
                 applicationContext.getBean(VerifyPipeline.class),
                 applicationContext.getBean(UpsertSessionPipeline.class),
                 applicationContext.getBean(LoadDataScopePipeline.class),
@@ -46,9 +46,9 @@ public class LoginServiceImpl implements LoginService {
         for (LoginPipeline pipeline : pipelines) {
             pipeline.login(context);
         }
-        AccountService.AccountDTO user = context.getUser();
+        AccountService.AccountDTO account = context.getAccount();
         Token token = context.getToken();
-        return buildLoginResult(user, param.getAppCode(),
+        return buildLoginResult(account, param.getAppCode(),
                 token.getAccessToken(), token.getRefreshToken(), token.getExpiresIn());
     }
 
@@ -62,25 +62,25 @@ public class LoginServiceImpl implements LoginService {
         for (LoginPipeline pipeline : pipelines) {
             pipeline.login(context);
         }
-        AccountService.AccountDTO user = context.getUser();
+        AccountService.AccountDTO account = context.getAccount();
         Token token = context.getToken();
-        return buildLoginResult(user, req.getAppCode(),
+        return buildLoginResult(account, req.getAppCode(),
                 token.getAccessToken(), token.getRefreshToken(), token.getExpiresIn());
     }
 
-    private LoginResult buildLoginResult(AccountService.AccountDTO user, String appCode,
+    private LoginResult buildLoginResult(AccountService.AccountDTO account, String appCode,
                                          String accessToken, String refreshToken, Integer expiresIn) {
         return LoginResult.builder()
                 .accessToken(accessToken)
                 .refreshToken(refreshToken)
                 .expiresIn(expiresIn)
-                .accountId(user.getId())
-                .username(user.getUsername())
-                .personId(user.getPersonId())
-                .nickName(user.getNickName())
-                .avatar(user.getAvatar())
+                .accountId(account.getId())
+                .username(account.getUsername())
+                .personId(account.getPersonId())
+                .nickName(account.getNickName())
+                .avatar(account.getAvatar())
                 .appCode(appCode)
-                .orgId(user.getOrgId())
+                .orgId(account.getOrgId())
                 .build();
     }
 }

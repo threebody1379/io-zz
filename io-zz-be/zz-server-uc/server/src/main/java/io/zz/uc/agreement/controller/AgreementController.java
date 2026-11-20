@@ -69,7 +69,7 @@ public class AgreementController {
     }
 
     /**
-     * 面向用户：当前生效协议，可按场景 / 应用过滤。允许匿名访问，匿名时只返回不要求登录的协议。
+     * 面向账户：当前生效协议，可按场景 / 应用过滤。允许匿名访问，匿名时只返回不要求登录的协议。
      */
     @IgnoreAuth
     @PostMapping("/published")

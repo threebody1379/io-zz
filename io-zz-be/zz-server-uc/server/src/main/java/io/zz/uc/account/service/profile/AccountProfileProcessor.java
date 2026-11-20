@@ -27,7 +27,7 @@ public interface AccountProfileProcessor {
     @AllArgsConstructor
     class ProfileContext {
         Action action;
-        AccountService.AccountDTO user;
+        AccountService.AccountDTO account;
 
         Map<String, Object> params;
 

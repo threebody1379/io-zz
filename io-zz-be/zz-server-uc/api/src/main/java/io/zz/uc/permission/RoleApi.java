@@ -14,7 +14,7 @@ import java.util.Set;
 /**
  * 角色查询契约
  * <p>
- * 供 flow-server 解析审批人规则「系统角色」：按角色ID查角色，{@code needAccounts=true} 时返回角色下的用户。
+ * 供 flow-server 解析审批人规则「系统角色」：按角色ID查角色，{@code needAccounts=true} 时返回角色下的账户。
  * 仅声明调用方关心的字段，/role/list 返回的其它字段在反序列化时忽略。
  */
 @HttpExchange("lb://uc-server/role")
@@ -36,7 +36,7 @@ public interface RoleApi {
          */
         private Set<Long> ids;
         /**
-         * 是否回填角色下的用户
+         * 是否回填角色下的账户
          */
         private Boolean needAccounts;
     }
@@ -48,7 +48,7 @@ public interface RoleApi {
          */
         private Long id;
         /**
-         * 角色下的用户（needAccounts=true 时返回）
+         * 角色下的账户（needAccounts=true 时返回）
          */
         private List<AccountVO> accounts;
     }

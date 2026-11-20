@@ -48,9 +48,9 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements Ro
     private final PermissionBeanConverter permissionBeanConverter;
     private final RoleResourceMapper roleResourceMapper;
     private final ResourceMapper resourceMapper;
-    private final AccountRoleMapper userRoleMapper;
-    private final AccountMapper userMapper;
-    private final AccountBeanConverter userBeanConverter;
+    private final AccountRoleMapper accountRoleMapper;
+    private final AccountMapper accountMapper;
+    private final AccountBeanConverter accountBeanConverter;
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
@@ -205,20 +205,20 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements Ro
     }
 
     @Override
-    public Map<Long, List<Role>> listUserRoles(Set<Long> accountIds) {
+    public Map<Long, List<Role>> listAccountRoles(Set<Long> accountIds) {
         Zssert.check(!CollectionUtils.isEmpty(accountIds), ResultCode.INVALID_PARAMS, "账号ID不能为空");
-        List<AccountRole> userRoles = userRoleMapper.selectList(Wrappers.<AccountRole>lambdaQuery()
+        List<AccountRole> accountRoles = accountRoleMapper.selectList(Wrappers.<AccountRole>lambdaQuery()
                         .in(AccountRole::getAccountId, accountIds)
                         .last("limit 10000"));
-        if (CollectionUtils.isEmpty(userRoles)) {
+        if (CollectionUtils.isEmpty(accountRoles)) {
             return Map.of();
         }
-        // 每个用户绑定的角色ID集合
-        Map<Long, Set<Long>> userRoleIds = userRoles.stream()
+        // 每个账户绑定的角色ID集合
+        Map<Long, Set<Long>> accountRoleIds = accountRoles.stream()
                 .collect(Collectors.groupingBy(AccountRole::getAccountId,
                         Collectors.mapping(AccountRole::getRoleId, Collectors.toSet())));
         // 收集所有需要查询的角色ID（绑定角色 + 沿 idPath 向上的祖先角色）
-        Set<Long> directRoleIds = userRoleIds.values().stream()
+        Set<Long> directRoleIds = accountRoleIds.values().stream()
                 .flatMap(Set::stream)
                 .collect(Collectors.toSet());
         Set<Long> allRoleIds = new HashSet<>(directRoleIds);
@@ -231,9 +231,9 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements Ro
                 .forEach(allRoleIds::add);
         Map<Long, Role> roleMap = list(Wrappers.<Role>lambdaQuery().in(Role::getId, allRoleIds).last("limit 10000")).stream()
                 .collect(Collectors.toMap(r -> r.getId(), r -> r));
-        // 组装每个用户的角色列表（绑定角色 + 祖先角色）
-        Map<Long, List<Role>> result = new HashMap<>(userRoleIds.size());
-        userRoleIds.forEach((uid, roleIds) -> {
+        // 组装每个账户的角色列表（绑定角色 + 祖先角色）
+        Map<Long, List<Role>> result = new HashMap<>(accountRoleIds.size());
+        accountRoleIds.forEach((uid, roleIds) -> {
             Set<Long> fullIds = new HashSet<>(roleIds);
             roleIds.stream()
                     .map(roleMap::get)
@@ -282,24 +282,24 @@ public class RoleServiceImpl extends ServiceImpl<RoleMapper, Role> implements Ro
             });
             }
         }
-        // 角色下的账户：按 user_role 关联批量回填（仅本角色成员，不扩散到子孙角色）
+        // 角色下的账户：按 uc_account_role 关联批量回填（仅本角色成员，不扩散到子孙角色）
         if (BooleanUtils.isTrue(req.getNeedAccounts())) {
-            Map<Long, List<Long>> roleAccountIds = userRoleMapper.selectList(Wrappers.<AccountRole>lambdaQuery()
+            Map<Long, List<Long>> roleAccountIds = accountRoleMapper.selectList(Wrappers.<AccountRole>lambdaQuery()
                             .in(AccountRole::getRoleId, roleIds)
                             .last("limit 10000")).stream()
                     .collect(Collectors.groupingBy(AccountRole::getRoleId,
                             Collectors.mapping(AccountRole::getAccountId, Collectors.toList())));
             Set<Long> accountIds = roleAccountIds.values().stream().flatMap(List::stream).collect(Collectors.toSet());
             Map<Long, Account> accountMap = CollectionUtils.isEmpty(accountIds) ? Map.of()
-                    : userMapper.selectList(Wrappers.<Account>lambdaQuery()
+                    : accountMapper.selectList(Wrappers.<Account>lambdaQuery()
                             .in(Account::getId, accountIds)
                             .last("limit 10000")).stream()
                     .collect(Collectors.toMap(Account::getId, m -> m));
-            // 直接复用 user 域转换器：角色成员属对外输出，needPlain=false（加密字段打码）
+            // 直接复用 account 域转换器：角色成员属对外输出，needPlain=false（加密字段打码）
             records.forEach(e -> e.setAccounts(roleAccountIds.getOrDefault(e.getId(), List.of()).stream()
                     .map(accountMap::get)
                     .filter(Objects::nonNull)
-                    .map(account -> userBeanConverter.fromAccount(account, false))
+                    .map(account -> accountBeanConverter.fromAccount(account, false))
                     .collect(Collectors.toList())));
         }
     }

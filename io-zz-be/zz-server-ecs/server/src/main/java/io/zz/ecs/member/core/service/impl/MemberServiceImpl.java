@@ -70,7 +70,7 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
             // 账号在 uc 侧独立提交，若后续 save 失败会残留账号，需人工清理（后台可再手动关联）
             if (BooleanUtils.isTrue(req.getCreateUser())) {
                 AccountApi.UpsertResp created = createLoginUser(member, req.getAppId(), req.getOperator());
-                member.setUserId(created.getUser().getId());
+                member.setUserId(created.getAccount().getId());
                 rawPassword = created.getRawPassword();
             }
             isChanged = true;
@@ -115,7 +115,7 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
                 .appId(appId)
                 .status(EnableEnum.ENABLE)
                 .build());
-        Zssert.checkNonNull(resp == null ? null : resp.getUser(), "创建系统登录用户失败：uc 未返回用户信息");
+        Zssert.checkNonNull(resp == null ? null : resp.getAccount(), "创建系统登录账户失败：uc 未返回账户信息");
         return resp;
     }
 

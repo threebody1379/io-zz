@@ -34,17 +34,17 @@ import java.util.stream.Stream;
 @RequestMapping("/mine")
 @RequiredArgsConstructor
 public class MineController {
-    private final AccountService userService;
+    private final AccountService accountService;
     private final ResourceService resourceService;
     private final RoleService roleService;
     private final AppService appService;
-    private final AccountSessionService userSessionService;
-    private final AccountProfileService userProfileService;
+    private final AccountSessionService accountSessionService;
+    private final AccountProfileService accountProfileService;
 
     @PostMapping("")
-    public AccountService.AccountDTO detail(@NotNull ZzAccount zzUser) {
-        return userService.list(AccountService.ListReq.builder()
-                        .id(zzUser.getAccountId())
+    public AccountService.AccountDTO detail(@NotNull ZzAccount zzAccount) {
+        return accountService.list(AccountService.ListReq.builder()
+                        .id(zzAccount.getAccountId())
                         .status(EnableEnum.ENABLE)
                         .needOrg(true)
                         .needRoles(true)
@@ -55,24 +55,24 @@ public class MineController {
     }
 
     /**
-     * 当前登录用户在指定应用下拥有的资源树（菜单）
+     * 当前登录账户在指定应用下拥有的资源树（菜单）
      */
     @PostMapping("/resource")
-    public List<ResourceService.ResourceTreeNodeDTO> resource(@NotNull ZzAccount zzUser) {
-        AccountService.AccountDTO user = userService.list(AccountService.ListReq.builder()
-                        .id(zzUser.getAccountId())
+    public List<ResourceService.ResourceTreeNodeDTO> resource(@NotNull ZzAccount zzAccount) {
+        AccountService.AccountDTO account = accountService.list(AccountService.ListReq.builder()
+                        .id(zzAccount.getAccountId())
                         .needRoles(true)
                         .status(EnableEnum.ENABLE)
                         .build()).stream().findFirst()
                 .orElseThrow(UcResultCode.ACCOUNT_NOT_FOUND::toException);
 
-        Set<Long> roleIds = roleService.listUserRoles(Set.of(user.getId())).getOrDefault(user.getId(), List.of())
+        Set<Long> roleIds = roleService.listAccountRoles(Set.of(account.getId())).getOrDefault(account.getId(), List.of())
                 .stream().map(Role::getId).collect(Collectors.toSet());
         if (roleIds.isEmpty()) {
             return List.of();
         }
         AppService.AppDTO app = appService.list(AppService.ListReq.builder()
-                        .code(zzUser.getAppCode())
+                        .code(zzAccount.getAppCode())
                         .build()).stream().findFirst()
                 .orElseThrow(UcResultCode.APP_NOT_FOUND::toException);
         Set<Long> resourceIds = roleService.list(RoleService.ListReq.builder()
@@ -95,13 +95,13 @@ public class MineController {
     }
 
     @PostMapping("/logout")
-    public void logout(@NotNull ZzAccount zzUser) {
-        userSessionService.upsert(AccountSessionService.UpsertReq.builder()
-                .userSession(AccountSession.builder()
-                        .id(zzUser.getSessionId())
+    public void logout(@NotNull ZzAccount zzAccount) {
+        accountSessionService.upsert(AccountSessionService.UpsertReq.builder()
+                .accountSession(AccountSession.builder()
+                        .id(zzAccount.getSessionId())
                         .status(AccountSession.Status.LOGGED_OUT)
                         .build())
-                .operator(zzUser.toOperator())
+                .operator(zzAccount.toOperator())
                 .build());
     }
 
@@ -109,36 +109,36 @@ public class MineController {
      * 确保能够更新
      */
     @PostMapping("/profile/update/ensure")
-    public void updatePassword(@NotNull ZzAccount zzUser,
+    public void updatePassword(@NotNull ZzAccount zzAccount,
                                @RequestBody @Validated Map<String, Object> req) {
         List<AccountProfileProcessor.Action> actions = getActions(req);
         Zssert.checkNotEmpty(actions, "操作不能为空");
 
-        userProfileService.process(AccountProfileService.ProcessorParam.builder()
+        accountProfileService.process(AccountProfileService.ProcessorParam.builder()
                 .mode(AccountProfileService.ProcessorParam.ProcessMode.ENSURE)
                 .actions(actions)
                 .params(req)
-                .scene("用户更新资料")
-                .operator(zzUser.toOperator())
+                .scene("账户更新资料")
+                .operator(zzAccount.toOperator())
                 .build());
     }
 
     /**
-     * 修改当前登录用户的登录密码
+     * 修改当前登录账户的登录密码
      */
     @PostMapping("/profile/update")
-    public void updateProfile(@NotNull ZzAccount zzUser,
+    public void updateProfile(@NotNull ZzAccount zzAccount,
                               @RequestBody @Validated Map<String, Object> req) {
 
         List<AccountProfileProcessor.Action> actions = getActions(req);
         Zssert.checkNotEmpty(actions, "操作不能为空");
 
-        userProfileService.process(AccountProfileService.ProcessorParam.builder()
+        accountProfileService.process(AccountProfileService.ProcessorParam.builder()
                 .mode(AccountProfileService.ProcessorParam.ProcessMode.PROCESS)
                 .actions(actions)
                 .params(req)
-                .scene("用户更新资料")
-                .operator(zzUser.toOperator())
+                .scene("账户更新资料")
+                .operator(zzAccount.toOperator())
                 .build());
     }
 

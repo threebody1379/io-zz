@@ -15,21 +15,21 @@ import java.util.Set;
 /**
  * 账号契约
  * <p>
- * 供其它服务按账号ID查询用户（如 flow-server 解析审批人时取 {@code orgId} 以定位部门），
- * 以及按业务数据创建登录用户（如 ecs-server 新增会员时同步开通系统账号）。
+ * 供其它服务按账号ID查询账户（如 flow-server 解析审批人时取 {@code orgId} 以定位部门），
+ * 以及按业务数据创建登录账户（如 ecs-server 新增会员时同步开通系统账号）。
  * 仅声明调用方关心的字段，其余字段在序列化/反序列化时忽略。
  */
 @HttpExchange("lb://uc-server/account")
 public interface AccountApi {
 
     /**
-     * 按 ID 批量查询用户
+     * 按 ID 批量查询账户
      */
     @PostExchange("/list")
     List<AccountVO> list(@RequestBody ListByIdsReq req);
 
     /**
-     * 新增/更新用户（内部服务调用）
+     * 新增/更新账户（内部服务调用）
      * <p>
      * 不带 id 为新增：密码为空时由 uc 侧生成随机密码，并通过 {@link UpsertResp#getRawPassword()} 一次性返回明文；
      * 带 id 为更新：需要重置密码时置 {@code resetPassword=true}。
@@ -73,7 +73,7 @@ public interface AccountApi {
     }
 
     /**
-     * 新增/更新用户入参
+     * 新增/更新账户入参
      */
     @Data
     @Builder
@@ -127,16 +127,16 @@ public interface AccountApi {
     }
 
     /**
-     * 新增/更新用户出参（对齐 uc 侧 {@code AccountService.UpsertDTO}：{@code { user, rawPassword }}）
+     * 新增/更新账户出参（对齐 uc 侧 {@code AccountService.UpsertDTO}：{@code { account, rawPassword }}）
      */
     @Data
     class UpsertResp {
         /**
-         * 用户信息
+         * 账户信息
          */
-        private AccountVO user;
+        private AccountVO account;
         /**
-         * 初始密码明文，仅在新建用户或重置密码时返回一次
+         * 初始密码明文，仅在新建账户或重置密码时返回一次
          */
         private String rawPassword;
     }

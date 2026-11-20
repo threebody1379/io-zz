@@ -1,6 +1,6 @@
--- 统一用户中心(rbac权限/用户登录管理)建表脚本
+-- 统一用户中心(rbac权限/账户登录管理)建表脚本
 
--- 组织部门已统一由主数据 md_org 维护，用户账号只存 person_id；本库不再建 uc_org。
+-- 组织部门已统一由主数据 md_org 维护，账号只存 person_id；本库不再建 uc_org。
 
 -- 租户
 create table `uc_tenant`
@@ -65,7 +65,7 @@ create table `uc_role`
     `parent_id`          bigint unsigned null default null comment '父角色ID，根节点为 null',
     `id_path`            varchar(512) not null default '' comment 'id路径 分号: 分割',
     `name`               varchar(128) not null default '' comment '名称',
-    `code`               varchar(64)  not null default '' comment '用户输入 eg: admin',
+    `code`               varchar(64)  not null default '' comment '账户输入 eg: admin',
     `priority`           int          not null default 0 comment '排序',
     `status`             varchar(16)  not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
     `data_scope`         varchar(32)  not null default 'ALL' comment '数据范围：ALL / ORG / ORG_AND_CHILD / CUSTOM / SELF',
@@ -85,7 +85,7 @@ create table `uc_role`
     KEY                  `idx_uc_role_parent_id` (`parent_id`)
 ) comment = '角色';
 
--- 用户
+-- 账户
 create table `uc_account`
 (
     `id`          bigint unsigned primary key auto_increment,
@@ -97,7 +97,7 @@ create table `uc_account`
     `avatar`      varchar(256) not null default '' comment '头像',
     `email`       varchar(128) not null default '' comment '邮箱（@EncryptField 加密存储，列长已按密文预留）',
     `phone`       varchar(64)  not null default '' comment '手机号（@EncryptField 加密存储，列长已按密文预留）',
-    `app_id`      bigint unsigned not null default 0 comment '所属应用ID，一个用户在一个应用下唯一',
+    `app_id`      bigint unsigned not null default 0 comment '所属应用ID，一个账户在一个应用下唯一',
     `person_id`   bigint unsigned null comment '关联主数据人员 md_person.id；姓名/头像/部门/岗位均由人员主数据提供',
     `status`      varchar(16)  not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
 
@@ -113,9 +113,9 @@ create table `uc_account`
     `modify_time` datetime(3)         not null default current_timestamp(3) on update current_timestamp(3),
     UNIQUE KEY `uc_account_app_username` (`username`, `app_id`, `tenant_id`),
     KEY `idx_uc_account_person_id` (`person_id`)
-) comment = '用户（仅账号信息；人员基本信息与部门岗位来自 md_person）';
+) comment = '账户（仅账号信息；人员基本信息与部门岗位来自 md_person）';
 
--- 应用：一个用户在一个应用下唯一（用户表 app_id 指向本表 id）
+-- 应用：一个账户在一个应用下唯一（账户表 app_id 指向本表 id）
 create table `uc_app`
 (
     `id`                bigint unsigned primary key auto_increment,
@@ -185,11 +185,11 @@ create table `uc_role_resource`
     KEY           `idx_uc_role_resource_resource_id` (`resource_id`)
 ) comment = '角色资源关联';
 
--- 用户角色
+-- 账户角色
 create table `uc_account_role`
 (
     `id`          bigint unsigned primary key auto_increment,
-    `account_id`     bigint unsigned not null default 0 comment '用户ID',
+    `account_id`     bigint unsigned not null default 0 comment '账户ID',
     `role_id`     bigint unsigned not null default 0 comment '角色ID',
 
     `tenant_id`   bigint not null default 0 comment '租户',
@@ -201,13 +201,13 @@ create table `uc_account_role`
     `create_time` datetime(3)         not null default current_timestamp(3),
     UNIQUE KEY `uk_uc_account_role` (`account_id`, `role_id`),
     KEY           `idx_uc_account_role_role_id` (`role_id`)
-) comment = '用户角色关联';
+) comment = '账户角色关联';
 
--- 用户资料（同一用户同一类型仅一条）
+-- 账户资料（同一账户同一类型仅一条）
 create table `uc_account_profile`
 (
     `id`            bigint unsigned primary key auto_increment,
-    `account_id`       bigint unsigned not null default 0 comment '用户ID',
+    `account_id`       bigint unsigned not null default 0 comment '账户ID',
     `profile_type`  varchar(32) not null default '' comment '资料类型：REAL_NAME实名 / WEI_XIN微信 / FEI_SHU飞书',
     `profile_value` json null comment '资料内容',
     `status`        varchar(16) not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
@@ -223,15 +223,15 @@ create table `uc_account_profile`
     `modifier`      varchar(64) null comment '更新者',
     `modify_time`   datetime(3)         not null default current_timestamp(3) on update current_timestamp(3),
     UNIQUE KEY `uk_uc_account_profile` (`account_id`, `profile_type`)
-) comment = '用户资料';
+) comment = '账户资料';
 
--- 用户登录会话（一次登录一条，刷新token沿用原记录并累计刷新信息）
+-- 账户登录会话（一次登录一条，刷新token沿用原记录并累计刷新信息）
 create table `uc_account_session`
 (
     `id`                  bigint unsigned primary key auto_increment,
     `app_id`              bigint unsigned not null default 0 comment '所属应用ID',
     `app_name`            varchar(128) not null default '' comment '应用名称',
-    `account_id`             bigint unsigned not null default 0 comment '用户ID',
+    `account_id`             bigint unsigned not null default 0 comment '账户ID',
     `username`            varchar(64)  not null default '' comment '用户名',
     `status`              varchar(16)  not null default 'LOGGED_IN' comment '会话状态：LOGGED_IN / LOGGED_OUT',
     `login_type`          varchar(32)  not null default '' comment '登录方式：USERNAME_PASSWORD / PHONE_SMS / REFRESH_TOKEN',
@@ -261,7 +261,7 @@ create table `uc_account_session`
     KEY                   `idx_uc_account_session_account_id` (`account_id`),
     KEY                   `idx_uc_account_session_app_id` (`app_id`),
     KEY                   `idx_uc_account_session_status` (`status`)
-) comment = '用户登录会话';
+) comment = '账户登录会话';
 
 -- 用户协议：一个版本一条记录，同一 code 下保留历史版本（旧版本停用后新增新版本）
 -- feature 位：bit0=FORCE_SIGN(强制签署)，bit1=REQUIRE_LOGIN(要求登录)
@@ -296,7 +296,7 @@ create table `uc_agreement_sign_record`
 (
     `id`                bigint unsigned primary key auto_increment,
     `agreement_id`      bigint unsigned not null default 0 comment '协议ID（具体版本记录，编码/名称/版本从协议表获取）',
-    `account_id`           bigint unsigned null comment '签署用户ID，匿名签署为 null',
+    `account_id`           bigint unsigned null comment '签署账户ID，匿名签署为 null',
     `username`          varchar(64)  not null default '' comment '签署用户名（冗余快照），匿名签署为空串',
     `sign_ip`           varchar(64)  not null default '' comment '签署IP',
     `sign_os`           varchar(32)  not null default '' comment '签署平台：ANDROID / IOS / WEB / API / HARMONYOS / WX_MINI_PROGRAM',

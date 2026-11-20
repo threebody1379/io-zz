@@ -40,7 +40,7 @@ public interface LoginService {
          */
         Integer expiresIn;
         /**
-         * 用户ID
+         * 账户ID
          */
         Long accountId;
         /**

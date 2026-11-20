@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class PermissionServiceImpl implements PermissionService {
 
-    private final AccountService userService;
+    private final AccountService accountService;
     private final RoleService roleService;
 
     @Override
@@ -33,14 +33,14 @@ public class PermissionServiceImpl implements PermissionService {
             accountId = ZzContext.getAccountOrThrow().getAccountId();
         }
 
-        AccountService.AccountDTO user = userService.list(AccountService.ListReq.builder()
+        AccountService.AccountDTO account = accountService.list(AccountService.ListReq.builder()
                         .id(accountId)
                         .needRoles(true)
                         .status(EnableEnum.ENABLE)
                         .build()).stream().findFirst()
                 .orElseThrow(UcResultCode.ACCOUNT_NOT_FOUND::toException);
 
-        Set<Long> roleIds = roleService.listUserRoles(Set.of(user.getId())).getOrDefault(user.getId(), List.of())
+        Set<Long> roleIds = roleService.listAccountRoles(Set.of(account.getId())).getOrDefault(account.getId(), List.of())
                 .stream().map(Role::getId).collect(Collectors.toSet());
         if (roleIds.isEmpty()) {
             return PermissionClient.PermissionVO.EMPTY;
@@ -58,7 +58,7 @@ public class PermissionServiceImpl implements PermissionService {
                 .collect(Collectors.toSet());
 
         return PermissionClient.PermissionVO.builder()
-                .roles(user.getRoles().stream().map(Role::getCode).collect(Collectors.toSet()))
+                .roles(account.getRoles().stream().map(Role::getCode).collect(Collectors.toSet()))
                 .resources(resourcePermissions)
                 .build();
     }

@@ -18,14 +18,14 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 用户导出 Controller：走异步导出通道（DTS 任务 + OSS），不阻塞请求线程。
+ * 账户导出 Controller：走异步导出通道（DTS 任务 + OSS），不阻塞请求线程。
  */
 @RestController
 @RequiredArgsConstructor
 public class AccountExportController {
 
     private final ExporterBuilder exporterBuilder;
-    private final AccountService userService;
+    private final AccountService accountService;
 
     private static final int EXPORT_LIMIT = 10000;
     private static final List<Header> HEADER = List.of(
@@ -39,10 +39,10 @@ public class AccountExportController {
                     .valueType(ExportSheetMeta.ValueType.DATE_TIME).build());
 
     /**
-     * 异步导出用户 Excel：筛选条件与 {@code /user/list} 完全一致，最多导出 {@value #EXPORT_LIMIT} 条。
+     * 异步导出账户 Excel：筛选条件与 {@code /account/list} 完全一致，最多导出 {@value #EXPORT_LIMIT} 条。
      * 立即返回 DTS 任务 id，前端凭此轮询任务状态并获取最终下载地址。
      */
-    @PostMapping("/user/export/async")
+    @PostMapping("/account/export/async")
     public Map<String, Long> export(@RequestBody AccountService.PageReq req) {
         req.setNeedOrg(true);
         req.setPageSize(100);
@@ -57,7 +57,7 @@ public class AccountExportController {
                         .headers(HEADER)
                         .pageValueSupplier(integer -> {
                             req.setPage(integer);
-                            IPage<AccountService.AccountDTO> page = userService.page(req);
+                            IPage<AccountService.AccountDTO> page = accountService.page(req);
                             return PageConverter.toResp(page);
                         })
                         .limit(EXPORT_LIMIT)

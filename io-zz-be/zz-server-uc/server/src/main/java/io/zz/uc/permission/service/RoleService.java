@@ -42,9 +42,9 @@ public interface RoleService {
     UpsertDTO upsert(UpsertReq upsertReq);
 
     /**
-     * 根据用户绑定的角色id向上通过tree查找（支持多个用户），key 为 accountId
+     * 根据账户绑定的角色id向上通过tree查找（支持多个账户），key 为 accountId
      */
-    Map<Long, List<Role>> listUserRoles(Set<Long> accountIds);
+    Map<Long, List<Role>> listAccountRoles(Set<Long> accountIds);
 
     @Data
     @SuperBuilder
@@ -65,7 +65,7 @@ public interface RoleService {
         @CriteriaField(ignore = true)
         Boolean needResources;
         /**
-         * 是否回填角色下的用户（accounts 字段）
+         * 是否回填角色下的账户（accounts 字段）
          */
         @CriteriaField(ignore = true)
         Boolean needAccounts;
@@ -162,7 +162,7 @@ public interface RoleService {
          */
         List<RoleDTO> children;
         /**
-         * 角色下的用户（needAccounts=true 时回填，直接返回用户信息；仅本角色成员）
+         * 角色下的账户（needAccounts=true 时回填，直接返回账户信息；仅本角色成员）
          */
         List<AccountService.AccountDTO> accounts;
     }

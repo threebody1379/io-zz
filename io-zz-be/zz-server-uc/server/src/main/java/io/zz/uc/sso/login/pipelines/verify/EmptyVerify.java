@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 public class EmptyVerify implements VerifyProvider<LoginParam> {
 
     @Override
-    public void verify(LoginParam param, Account user) {
+    public void verify(LoginParam param, Account account) {
 
     }
 }

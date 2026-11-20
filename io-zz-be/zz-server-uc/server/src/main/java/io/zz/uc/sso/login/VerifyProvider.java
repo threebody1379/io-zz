@@ -13,7 +13,7 @@ public interface VerifyProvider<T extends LoginParam> {
      * 校验登录凭证（密码 / 验证码等），不通过直接抛业务异常
      *
      * @param param 登录参数
-     * @param user  已加载的用户
+     * @param account  已加载的账户
      */
-    void verify(T param, Account user);
+    void verify(T param, Account account);
 }

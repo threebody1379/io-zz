@@ -45,82 +45,82 @@ import java.util.stream.Collectors;
 public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> implements AccountService {
 
     private final EventProducer eventProducer;
-    private final AccountBeanConverter userBeanConverter;
-    private final AccountRoleMapper userRoleMapper;
+    private final AccountBeanConverter accountBeanConverter;
+    private final AccountRoleMapper accountRoleMapper;
     private final RoleMapper roleMapper;
     private final PersonApi personApi;
-    private final AccountProfileMapper userProfileMapper;
+    private final AccountProfileMapper accountProfileMapper;
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
     public UpsertDTO upsert(UpsertReq req) {
-        Account user = req.getUser();
-        Zssert.checkNonNull(user, "用户不能为空");
+        Account account = req.getAccount();
+        Zssert.checkNonNull(account, "账户不能为空");
         Zssert.checkNonNull(req.getOperator(), "操作人不能为空");
 
-        AccountDTO exist = Optional.ofNullable(user.getId())
+        AccountDTO exist = Optional.ofNullable(account.getId())
                 .map(e -> list(ListReq.builder().id(e).needPlain(true).build()).stream().findFirst().orElse(null))
                 .orElse(null);
-        ensureExisting(user, exist);
+        ensureExisting(account, exist);
 
         boolean isChanged;
         String rawPassword = null;
-        if (user.getId() == null) {
-            Zssert.checkNonNull(user.getAppId(), "所属应用不能为空");
-            Zssert.checkStringNotEmpty(user.getUsername(), "用户名不能为空");
-            ensureUsernameUnique(user, exist);
-            if (Strings.isNullOrEmpty(user.getPassword())) {
+        if (account.getId() == null) {
+            Zssert.checkNonNull(account.getAppId(), "所属应用不能为空");
+            Zssert.checkStringNotEmpty(account.getUsername(), "用户名不能为空");
+            ensureUsernameUnique(account, exist);
+            if (Strings.isNullOrEmpty(account.getPassword())) {
                 rawPassword = PasswordUtils.generateRandomPassword();
-                user.setPassword(PasswordUtils.encode(rawPassword));
+                account.setPassword(PasswordUtils.encode(rawPassword));
             } else {
-                user.setPassword(PasswordUtils.encode(user.getPassword()));
+                account.setPassword(PasswordUtils.encode(account.getPassword()));
             }
-            if (user.getStatus() == null) {
-                user.setStatus(EnableEnum.ENABLE);
+            if (account.getStatus() == null) {
+                account.setStatus(EnableEnum.ENABLE);
             }
-            user.setCreator(req.getOperator().getOperatorName());
-            user.setCreatorId(req.getOperator().getOperatorId());
-            user.setModifier(req.getOperator().getOperatorName());
-            user.setModifierId(req.getOperator().getOperatorId());
+            account.setCreator(req.getOperator().getOperatorName());
+            account.setCreatorId(req.getOperator().getOperatorId());
+            account.setModifier(req.getOperator().getOperatorName());
+            account.setModifierId(req.getOperator().getOperatorId());
             isChanged = true;
-            save(user);
+            save(account);
         } else {
             // 编辑时校验同一应用下用户名唯一（排除自身）
-            ensureUsernameUnique(user, exist);
+            ensureUsernameUnique(account, exist);
             // 编辑时密码留空表示不修改；resetPassword=true 则重新生成随机密码并写入
             if (req.isResetPassword()) {
                 rawPassword = PasswordUtils.generateRandomPassword();
-                user.setPassword(PasswordUtils.encode(rawPassword));
+                account.setPassword(PasswordUtils.encode(rawPassword));
             }
-            boolean nonNullContent = MybatisPlusHelper.nonNullContent(user, "id");
-            user.setModifier(req.getOperator().getOperatorName());
-            user.setModifierId(req.getOperator().getOperatorId());
-            isChanged = nonNullContent && updateById(user);
+            boolean nonNullContent = MybatisPlusHelper.nonNullContent(account, "id");
+            account.setModifier(req.getOperator().getOperatorName());
+            account.setModifierId(req.getOperator().getOperatorId());
+            isChanged = nonNullContent && updateById(account);
         }
 
         // 角色关联全量替换
         if (req.getRoleIds() != null) {
-            userRoleMapper.delete(Wrappers.<AccountRole>lambdaQuery().eq(AccountRole::getAccountId, user.getId()));
+            accountRoleMapper.delete(Wrappers.<AccountRole>lambdaQuery().eq(AccountRole::getAccountId, account.getId()));
             if (!CollectionUtils.isEmpty(req.getRoleIds())) {
                 List<AccountRole> inserts = req.getRoleIds().stream()
                         .map(roleId -> AccountRole.builder()
-                                .accountId(user.getId())
+                                .accountId(account.getId())
                                 .roleId(roleId)
                                 .creator(req.getOperator().getOperatorName())
                                 .creatorId(req.getOperator().getOperatorId())
                                 .build())
                         .collect(Collectors.toList());
-                userRoleMapper.insert(inserts);
+                accountRoleMapper.insert(inserts);
             }
             isChanged = true;
         }
 
         // 账号资料按需更新：已存在类型仅更新传入字段，未存在类型则插入，未传类型不受影响
         if (req.getProfiles() != null) {
-            isChanged = updateProfiles(user.getId(), req.getProfiles(), req.getOperator()) || isChanged;
+            isChanged = updateProfiles(account.getId(), req.getProfiles(), req.getOperator()) || isChanged;
         }
 
-        AccountDTO upserted = list(ListReq.builder().id(user.getId()).needProfiles(true).needPlain(true).build())
+        AccountDTO upserted = list(ListReq.builder().id(account.getId()).needProfiles(true).needPlain(true).build())
                 .stream().findFirst().orElseThrow(ResultCode.INVALID_PARAMS::toException);
         if (isChanged) {
             eventProducer.send(AccountEventCode.ACCOUNT_UPSERTED,
@@ -130,37 +130,37 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
                             .build());
         }
         return UpsertDTO.builder()
-                .user(upserted)
+                .account(upserted)
                 .rawPassword(rawPassword)
                 .build();
     }
 
     /** 编辑不存在的账号，或账号不在当前数据权限内时直接拒绝 */
-    private void ensureExisting(Account user, AccountDTO exist) {
-        Zssert.check(user.getId() == null || exist != null, ResultCode.ENTITY_NOT_FOUND, "账号不存在或无数据权限");
+    private void ensureExisting(Account account, AccountDTO exist) {
+        Zssert.check(account.getId() == null || exist != null, ResultCode.ENTITY_NOT_FOUND, "账号不存在或无数据权限");
     }
 
     /**
      * 校验 username 在同一应用(appId)下唯一（对应唯一键 uc_account_app_username）：
      * <ul>
      *   <li>编辑时未传 username 表示不修改，跳过校验；</li>
-     *   <li>appId 取入参，缺失时回退到原用户（编辑场景）；</li>
+     *   <li>appId 取入参，缺失时回退到原账户（编辑场景）；</li>
      *   <li>排除自身 id，避免编辑自己时报冲突。</li>
      * </ul>
      */
-    private void ensureUsernameUnique(Account user, AccountDTO exist) {
-        if (Strings.isNullOrEmpty(user.getUsername())) {
+    private void ensureUsernameUnique(Account account, AccountDTO exist) {
+        if (Strings.isNullOrEmpty(account.getUsername())) {
             return;
         }
-        Long appId = Optional.ofNullable(user.getAppId())
+        Long appId = Optional.ofNullable(account.getAppId())
                 .or(() -> Optional.ofNullable(exist).map(AccountDTO::getAppId))
                 .orElse(null);
         Zssert.checkNonNull(appId, "所属应用不能为空");
         Zssert.check(count(Wrappers.<Account>lambdaQuery()
                         .eq(Account::getAppId, appId)
-                        .eq(Account::getUsername, user.getUsername())
-                        .ne(user.getId() != null, Account::getId, user.getId())) == 0,
-                ResultCode.INVALID_PARAMS, "应用下用户名[{}]已存在", user.getUsername());
+                        .eq(Account::getUsername, account.getUsername())
+                        .ne(account.getId() != null, Account::getId, account.getId())) == 0,
+                ResultCode.INVALID_PARAMS, "应用下用户名[{}]已存在", account.getUsername());
     }
 
     /**
@@ -173,7 +173,7 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
      */
     private boolean updateProfiles(Long accountId, Map<AccountProfile.ProfileType, AccountProfile> profiles,
                                    WebOperator operator) {
-        Map<AccountProfile.ProfileType, AccountProfile> existing = userProfileMapper.selectList(
+        Map<AccountProfile.ProfileType, AccountProfile> existing = accountProfileMapper.selectList(
                         Wrappers.<AccountProfile>lambdaQuery()
                                 .eq(AccountProfile::getAccountId, accountId)
                                 .in(AccountProfile::getProfileType, profiles.keySet()))
@@ -187,7 +187,7 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
             }
             AccountProfile.ProfileType profileType = entry.getKey();
             if (existing.get(profileType) == null) {
-                changed |= userProfileMapper.insert(AccountProfile.builder()
+                changed |= accountProfileMapper.insert(AccountProfile.builder()
                         .accountId(accountId)
                         .profileType(profileType)
                         .profileValue(value.getProfileValue())
@@ -203,7 +203,7 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
                 if (MybatisPlusHelper.nonNullContent(patch, "id")) {
                     patch.setModifier(operator.getOperatorName());
                     patch.setModifierId(operator.getOperatorId());
-                    changed |= userProfileMapper.updateById(patch) > 0;
+                    changed |= accountProfileMapper.updateById(patch) > 0;
                 }
             }
         }
@@ -218,7 +218,7 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
         resolvePersonIds(req);
         QueryWrapper<Account> wrapper = req.toQueryWrapper();
         IPage<Account> page = page(PageConverter.toMybatis(req, Account.class), wrapper);
-        IPage<AccountDTO> converted = page.convert(user -> userBeanConverter.fromAccount(user, req.getNeedPlain()));
+        IPage<AccountDTO> converted = page.convert(account -> accountBeanConverter.fromAccount(account, req.getNeedPlain()));
         assemble(converted.getRecords(), req);
         return converted;
     }
@@ -233,7 +233,7 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
         }
         // 是否对 @EncryptField 字段按 maskType 打码由 req.needPlain 决定：detail / upsert 等内部场景设 true 取明文，list / page 默认打码
         List<AccountDTO> records = list(wrapper).stream()
-                .map(user -> userBeanConverter.fromAccount(user, req.getNeedPlain()))
+                .map(account -> accountBeanConverter.fromAccount(account, req.getNeedPlain()))
                 .collect(Collectors.toList());
         assemble(records, req);
         return records;
@@ -300,7 +300,7 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
         }
 
         if (org.apache.commons.lang3.BooleanUtils.isTrue(req.getNeedRoles())) {
-            Map<Long, List<Long>> roleIdMap = userRoleMapper.selectList(Wrappers.<AccountRole>lambdaQuery()
+            Map<Long, List<Long>> roleIdMap = accountRoleMapper.selectList(Wrappers.<AccountRole>lambdaQuery()
                             .in(AccountRole::getAccountId, accountIds)
                             .last("limit 10000")).stream()
                     .collect(Collectors.groupingBy(AccountRole::getAccountId,
@@ -323,7 +323,7 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
         }
 
         if (org.apache.commons.lang3.BooleanUtils.isTrue(req.getNeedProfiles())) {
-            Map<Long, Map<AccountProfile.ProfileType, AccountProfile>> profileMap = userProfileMapper.selectList(
+            Map<Long, Map<AccountProfile.ProfileType, AccountProfile>> profileMap = accountProfileMapper.selectList(
                             Wrappers.<AccountProfile>lambdaQuery()
                                     .in(AccountProfile::getAccountId, accountIds)
                                     .in(!CollectionUtils.isEmpty(req.getProfileTypes()), AccountProfile::getProfileType, req.getProfileTypes())

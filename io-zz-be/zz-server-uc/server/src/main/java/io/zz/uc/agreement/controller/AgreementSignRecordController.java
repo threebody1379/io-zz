@@ -53,12 +53,12 @@ public class AgreementSignRecordController {
     }
 
     /**
-     * 当前登录用户待签署的强制协议（必须登录）
+     * 当前登录账户待签署的强制协议（必须登录）
      */
     @PostMapping("/pending")
-    public List<AgreementService.AgreementDTO> pending(@NotNull ZzAccount zzUser) {
+    public List<AgreementService.AgreementDTO> pending(@NotNull ZzAccount zzAccount) {
         return agreementSignRecordService.pending(AgreementSignRecordService.PendingReq.builder()
-                .accountId(zzUser.getAccountId())
+                .accountId(zzAccount.getAccountId())
                 .build());
     }
 

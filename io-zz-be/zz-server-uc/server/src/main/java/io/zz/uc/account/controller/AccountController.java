@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class AccountController {
 
-    private final AccountService userService;
+    private final AccountService accountService;
     private final AppService appService;
 
     @PostMapping("/web-options")
@@ -42,25 +42,25 @@ public class AccountController {
 
     @PostMapping("/page")
     public IPage<AccountService.AccountDTO> page(@RequestBody AccountService.PageReq req) {
-        return userService.page(req);
+        return accountService.page(req);
     }
 
     @PostMapping("/list")
     public List<AccountService.AccountDTO> list(@RequestBody AccountService.ListReq req) {
-        return userService.list(req);
+        return accountService.list(req);
     }
 
     @PostMapping("/detail")
     public AccountService.AccountDTO detail(@RequestBody AccountService.ListReq req) {
         Zssert.checkNonNull(req.getId(), "ID不能为空");
         req.setNeedPlain(true);
-        return userService.list(req).stream().findFirst()
+        return accountService.list(req).stream().findFirst()
                 .orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);
     }
 
     @PostMapping("/upsert")
     public AccountService.UpsertDTO upsert(@RequestBody @Validated UpsertReq req, WebOperator operator) {
-        return userService.upsert(req.toReq(operator, resolveAppId(req)));
+        return accountService.upsert(req.toReq(operator, resolveAppId(req)));
     }
 
     /**
@@ -78,7 +78,7 @@ public class AccountController {
 
     @PostMapping("/stat")
     public List<Map<String, Object>> stat(@RequestBody AccountService.StatReq req) {
-        return userService.stat(req);
+        return accountService.stat(req);
     }
 
     @Data
@@ -104,7 +104,7 @@ public class AccountController {
 
         public AccountService.UpsertReq toReq(WebOperator operator, Long resolvedAppId) {
             return AccountService.UpsertReq.builder()
-                    .user(Account.builder()
+                    .account(Account.builder()
                             .id(id)
                             .username(username)
                             .password(password)

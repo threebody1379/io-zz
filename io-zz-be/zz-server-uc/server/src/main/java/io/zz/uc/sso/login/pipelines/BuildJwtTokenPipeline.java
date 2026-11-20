@@ -33,20 +33,20 @@ public class BuildJwtTokenPipeline implements LoginPipeline {
     }
 
     private static ZzAccount build(LoginContext context, ZzAccount.TokenType tokenType) {
-        AccountService.AccountDTO user = context.getUser();
+        AccountService.AccountDTO account = context.getAccount();
         AppService.AppDTO app = context.getApp();
 
         return ZzAccount.builder()
-                .sessionId(context.getUserSession().getId())
+                .sessionId(context.getAccountSession().getId())
                 .tokenType(tokenType)
-                .accountId(user.getId())
-                .accountName(user.getUsername())
-                .nickName(user.getNickName())
+                .accountId(account.getId())
+                .accountName(account.getUsername())
+                .nickName(account.getNickName())
                 .appCode(app.getCode())
                 .dataScope(context.getDataScope())
-                .tenantId(user.getTenantId())
-                .orgId(user.getOrg() == null ? null : user.getOrg().getId())
-                .orgName(user.getOrg() == null ? null : user.getOrg().getName())
+                .tenantId(account.getTenantId())
+                .orgId(account.getOrg() == null ? null : account.getOrg().getId())
+                .orgName(account.getOrg() == null ? null : account.getOrg().getName())
                 .allowOrgIds(context.getAllowOrgIds())
                 .build();
     }

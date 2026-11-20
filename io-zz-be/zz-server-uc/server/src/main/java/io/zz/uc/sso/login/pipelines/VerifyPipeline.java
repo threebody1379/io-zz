@@ -20,7 +20,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * 登录校验：应用允许的登录方式、用户状态（通用校验） + 按登录方式路由到 VerifyProvider 校验凭证
+ * 登录校验：应用允许的登录方式、账户状态（通用校验） + 按登录方式路由到 VerifyProvider 校验凭证
  */
 @Component
 @RequiredArgsConstructor
@@ -43,7 +43,7 @@ public class VerifyPipeline implements LoginPipeline {
     @Override
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void login(LoginContext context) {
-        Account user = context.getUser();
+        Account account = context.getAccount();
 
         // 应用允许的登录方式：allowLoginTypes 为空表示不限制
         Set<LoginType> allowLoginTypes = context.getApp().getAllowLoginTypes();
@@ -52,11 +52,11 @@ public class VerifyPipeline implements LoginPipeline {
                     UcResultCode.LOGIN_TYPE_FORBIDDEN);
         }
 
-        // 用户状态
-        Zssert.check(EnableEnum.ENABLE.equals(user.getStatus()), UcResultCode.ACCOUNT_DISABLED);
+        // 账户状态
+        Zssert.check(EnableEnum.ENABLE.equals(account.getStatus()), UcResultCode.ACCOUNT_DISABLED);
 
         VerifyProvider provider = providers.get(context.getParam().getLoginType());
         Zssert.checkNonNull(provider, UcResultCode.UNSUPPORTED_LOGIN_TYPE);
-        provider.verify(context.getParam(), user);
+        provider.verify(context.getParam(), account);
     }
 }

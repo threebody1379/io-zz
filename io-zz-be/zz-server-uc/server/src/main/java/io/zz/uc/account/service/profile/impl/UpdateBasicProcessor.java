@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class UpdateBasicProcessor implements AccountProfileProcessor {
     private final PersonApi personApi;
-    private final AccountService userService;
+    private final AccountService accountService;
 
     @Override
     public ProcessResult process(ProfileContext context) {
@@ -27,7 +27,7 @@ public class UpdateBasicProcessor implements AccountProfileProcessor {
         Zssert.checkNonNull(param, ResultCode.INVALID_PARAMS, "请求参数不能为空");
 
         if (param.getNickName() != null || param.getGender() != null) {
-            Long personId = context.getUser().getPersonId();
+            Long personId = context.getAccount().getPersonId();
             Zssert.checkNonNull(personId, ResultCode.INVALID_PARAMS, "当前账号未关联人员，无法更新姓名/性别");
             personApi.upsert(PersonApi.UpsertReq.builder()
                     .id(personId)
@@ -37,9 +37,9 @@ public class UpdateBasicProcessor implements AccountProfileProcessor {
         }
 
         if (param.getAvatar() != null) {
-            userService.upsert(AccountService.UpsertReq.builder()
-                    .user(Account.builder()
-                            .id(context.getUser().getId())
+            accountService.upsert(AccountService.UpsertReq.builder()
+                    .account(Account.builder()
+                            .id(context.getAccount().getId())
                             .avatar(param.getAvatar())
                             .build())
                     .scene(context.getScene())

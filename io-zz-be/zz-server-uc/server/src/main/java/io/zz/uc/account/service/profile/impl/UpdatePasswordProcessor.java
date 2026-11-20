@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 @Component
 @RequiredArgsConstructor
 public class UpdatePasswordProcessor implements AccountProfileProcessor {
-    private final AccountService userService;
+    private final AccountService accountService;
 
     @Override
     public ProcessResult process(ProfileContext context) {
@@ -22,11 +22,11 @@ public class UpdatePasswordProcessor implements AccountProfileProcessor {
         Zssert.checkStringNotEmpty(param.getNewPassword(), "新密码不能为空");
 
         if (!Strings.isNullOrEmpty(param.getOldPassword())) {
-            Zssert.isTrue(PasswordUtils.isMatch(param.getOldPassword(), context.getUser().getPassword()), "原密码错误");
+            Zssert.isTrue(PasswordUtils.isMatch(param.getOldPassword(), context.getAccount().getPassword()), "原密码错误");
         }
-        userService.upsert(AccountService.UpsertReq.builder()
-                .user(Account.builder()
-                        .id(context.getUser().getId())
+        accountService.upsert(AccountService.UpsertReq.builder()
+                .account(Account.builder()
+                        .id(context.getAccount().getId())
                         .password(param.getNewPassword())
                         .build())
                 .scene(context.getScene())

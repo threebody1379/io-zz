@@ -25,7 +25,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 用户Service：账号本身只存凭据，人员基本信息 / 部门 / 岗位由主数据装配。
+ * 账户Service：账号本身只存凭据，人员基本信息 / 部门 / 岗位由主数据装配。
  */
 public interface AccountService {
 
@@ -143,7 +143,7 @@ public interface AccountService {
     @NoArgsConstructor
     @AllArgsConstructor
     class UpsertReq {
-        Account user;
+        Account account;
         /**
          * 角色ID集合, 全量替换
          */
@@ -165,7 +165,7 @@ public interface AccountService {
     @NoArgsConstructor
     @AllArgsConstructor
     class UpsertDTO {
-        AccountDTO user;
+        AccountDTO account;
         String rawPassword;
     }
 

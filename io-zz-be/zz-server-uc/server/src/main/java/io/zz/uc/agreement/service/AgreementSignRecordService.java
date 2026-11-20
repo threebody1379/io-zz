@@ -29,12 +29,12 @@ public interface AgreementSignRecordService {
     List<Map<String, Object>> stat(StatReq statReq);
 
     /**
-     * 签署协议（幂等：同一用户对同一协议版本只记录一次）
+     * 签署协议（幂等：同一账户对同一协议版本只记录一次）
      */
     SignDTO sign(SignReq signReq);
 
     /**
-     * 当前用户待签署的强制协议（要求登录且已生效、按最新版本判断）
+     * 当前账户待签署的强制协议（要求登录且已生效、按最新版本判断）
      */
     List<AgreementService.AgreementDTO> pending(PendingReq req);
 

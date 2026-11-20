@@ -12,7 +12,7 @@ import lombok.NoArgsConstructor;
 import java.util.Set;
 
 /**
- * 登录流水线：LoadClient -> LoadUser -> Verify -> BuildJwtToken
+ * 登录流水线：LoadClient -> LoadAccount -> Verify -> BuildJwtToken
  */
 public interface LoginPipeline {
 
@@ -34,14 +34,14 @@ public interface LoginPipeline {
         AppService.AppDTO app;
 
         /**
-         * 登录用户
+         * 登录账户
          */
-        AccountService.AccountDTO user;
+        AccountService.AccountDTO account;
 
         /**
          *
          */
-        AccountSession userSession;
+        AccountSession accountSession;
 
         /**
          * 数据权限主范围（取所有角色中权限最宽者）

@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class UpdatePhoneProcessor implements AccountProfileProcessor {
     private static final String RULE_CODE = "uc.account.profile.phone.change.captcha.rule";
-    private final AccountService userService;
+    private final AccountService accountService;
     private final ConfigClient configClient;
     private final CaptchaApi captchaApi;
 
@@ -30,7 +30,7 @@ public class UpdatePhoneProcessor implements AccountProfileProcessor {
                 .ruleCode(ruleCode)
                 .recipient(param.getPhone())
                 .bizType("ACCOUNT_PROFILE")
-                .bizNo(context.getUser().getId() + "")
+                .bizNo(context.getAccount().getId() + "")
                 .build());
 
         return AccountProfileProcessor.super.ensure(context);
@@ -49,9 +49,9 @@ public class UpdatePhoneProcessor implements AccountProfileProcessor {
                 .code(param.getCode())
                 .build());
 
-        userService.upsert(AccountService.UpsertReq.builder()
-                .user(Account.builder()
-                        .id(context.getUser().getId())
+        accountService.upsert(AccountService.UpsertReq.builder()
+                .account(Account.builder()
+                        .id(context.getAccount().getId())
                         .phone(param.getPhone())
                         .build())
                 .scene(context.getScene())

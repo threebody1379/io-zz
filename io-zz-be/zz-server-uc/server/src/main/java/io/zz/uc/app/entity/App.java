@@ -17,7 +17,7 @@ import lombok.experimental.SuperBuilder;
 import java.util.Set;
 
 /**
- * 应用：一个用户在一个应用下唯一（uc_account.app_id）
+ * 应用：一个账户在一个应用下唯一（uc_account.app_id）
  */
 @Data
 @SuperBuilder

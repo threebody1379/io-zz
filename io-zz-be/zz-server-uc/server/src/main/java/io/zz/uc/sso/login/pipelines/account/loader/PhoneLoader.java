@@ -1,6 +1,6 @@
-package io.zz.uc.sso.login.pipelines.user.loader;
+package io.zz.uc.sso.login.pipelines.account.loader;
 
-import io.zz.uc.sso.login.LoadUserProvider;
+import io.zz.uc.sso.login.LoadAccountProvider;
 import io.zz.uc.sso.login.LoginPipeline;
 import io.zz.uc.sso.login.params.PhoneParam;
 import io.zz.uc.account.service.AccountService;
@@ -9,14 +9,14 @@ import org.springframework.stereotype.Component;
 
 @Component
 @RequiredArgsConstructor
-public class PhoneLoader implements LoadUserProvider<PhoneParam> {
+public class PhoneLoader implements LoadAccountProvider<PhoneParam> {
 
-    private final AccountService userService;
+    private final AccountService accountService;
 
     @Override
     public AccountService.AccountDTO load(LoginPipeline.LoginContext<PhoneParam> context) {
 
-        return userService.list(AccountService.ListReq.builder()
+        return accountService.list(AccountService.ListReq.builder()
                 .appId(context.getApp().getId())
                 .phone(context.getParam().getPhone())
                 .needOrg(true)

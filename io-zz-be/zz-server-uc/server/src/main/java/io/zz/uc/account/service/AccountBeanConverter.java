@@ -23,7 +23,7 @@ public interface AccountBeanConverter {
      * 该决策通过 MapStruct 的 {@link Context} 在 {@link #maskIfNeeded} 中完成，单一方法即可覆盖两种场景。
      */
     @BeanMapping(builder = @Builder(disableBuilder = true))
-    AccountService.AccountDTO fromAccount(Account user, @Context Boolean needPlain);
+    AccountService.AccountDTO fromAccount(Account account, @Context Boolean needPlain);
 
     @BeanMapping(builder = @Builder(disableBuilder = true))
     AccountSessionService.AccountSessionDTO fromAccountSession(AccountSession session);

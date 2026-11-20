@@ -14,7 +14,7 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
 /**
- * 用户账号表：仅保存登录凭据与账号状态。
+ * 账户表：仅保存登录凭据与账号状态。
  *
  * <p>姓名 / 性别 / 部门 / 岗位等人员基本信息统一由人员主数据（md_person）维护，
  * 通过 {@link #personId} 关联；头像属于账号自身资料，保存在本表。
@@ -57,7 +57,7 @@ public class Account extends UpsertTenantEntity {
     private String phone;
 
     /**
-     * 所属应用ID，一个用户在一个应用下唯一
+     * 所属应用ID，一个账户在一个应用下唯一
      */
     private Long appId;
 

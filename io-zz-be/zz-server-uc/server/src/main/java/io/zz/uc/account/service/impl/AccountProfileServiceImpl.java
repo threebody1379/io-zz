@@ -21,13 +21,13 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class AccountProfileServiceImpl implements AccountProfileService {
-    private final AccountService userService;
+    private final AccountService accountService;
     private final ApplicationContext applicationContext;
 
     @Override
     @Transactional
     public ProcessResult process(ProcessorParam param) {
-        AccountService.AccountDTO user = userService.list(AccountService.ListReq.builder()
+        AccountService.AccountDTO account = accountService.list(AccountService.ListReq.builder()
                         .id(param.getId())
                         .build()).stream().findFirst()
                 .orElseThrow(UcResultCode.ACCOUNT_NOT_FOUND::toException);
@@ -36,7 +36,7 @@ public class AccountProfileServiceImpl implements AccountProfileService {
                 .map(e -> {
                     AccountProfileProcessor bean = applicationContext.getBean(e.getProcessor());
                     AccountProfileProcessor.ProfileContext context = AccountProfileProcessor.ProfileContext.builder()
-                            .user(user)
+                            .account(account)
                             .action(e)
                             .params(param.getParams())
                             .scene(param.getScene())

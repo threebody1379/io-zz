@@ -28,7 +28,7 @@ import java.util.stream.Collectors;
 @RequestMapping("/account-session")
 @RequiredArgsConstructor
 public class AccountSessionController {
-    private final AccountSessionService userSessionService;
+    private final AccountSessionService accountSessionService;
 
     @PostMapping("/web-options")
     public Map<String, List<WebOption>> webOptions() {
@@ -47,29 +47,29 @@ public class AccountSessionController {
 
     @PostMapping("/page")
     public IPage<AccountSessionService.AccountSessionDTO> page(@RequestBody AccountSessionService.PageReq req) {
-        return userSessionService.page(req);
+        return accountSessionService.page(req);
     }
 
     @PostMapping("/list")
     public List<AccountSessionService.AccountSessionDTO> list(@RequestBody AccountSessionService.ListReq req) {
-        return userSessionService.list(req);
+        return accountSessionService.list(req);
     }
 
     @PostMapping("/detail")
     public AccountSessionService.AccountSessionDTO detail(@RequestBody AccountSessionService.ListReq req) {
         Zssert.checkNonNull(req.getId(), "ID不能为空");
-        return userSessionService.list(req).stream().findFirst()
+        return accountSessionService.list(req).stream().findFirst()
                 .orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);
     }
 
     @PostMapping("/upsert")
     public AccountSessionService.UpsertDTO upsert(@RequestBody UpsertReq req, WebOperator operator) {
-        return userSessionService.upsert(req.toReq(operator));
+        return accountSessionService.upsert(req.toReq(operator));
     }
 
     @PostMapping("/stat")
     public List<Map<String, Object>> stat(@RequestBody AccountSessionService.StatReq req) {
-        return userSessionService.stat(req);
+        return accountSessionService.stat(req);
     }
 
     @Data
@@ -85,7 +85,7 @@ public class AccountSessionController {
 
         public AccountSessionService.UpsertReq toReq(WebOperator operator) {
             return AccountSessionService.UpsertReq.builder()
-                    .userSession(AccountSession.builder()
+                    .accountSession(AccountSession.builder()
                             .id(id)
                             .status(status)
                             .build())

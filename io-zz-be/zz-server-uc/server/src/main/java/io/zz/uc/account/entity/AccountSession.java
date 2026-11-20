@@ -11,7 +11,7 @@ import lombok.experimental.SuperBuilder;
 import java.time.LocalDateTime;
 
 /**
- * 用户登录会话（记录用户登录 / 刷新 token 的设备与时间，刷新时沿用同一条会话）
+ * 账户登录会话（记录账户登录 / 刷新 token 的设备与时间，刷新时沿用同一条会话）
  */
 @Data
 @SuperBuilder

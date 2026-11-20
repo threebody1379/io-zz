@@ -5,7 +5,7 @@ import io.zz.uc.permission.entity.AccountRole;
 import org.apache.ibatis.annotations.Mapper;
 
 /**
- * 用户角色Mapper
+ * 账户角色Mapper
  */
 @Mapper
 public interface AccountRoleMapper extends BaseMapper<AccountRole> {

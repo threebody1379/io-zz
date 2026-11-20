@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
 /**
- * 用户角色表
+ * 账户角色表
  */
 @Data
 @SuperBuilder

@@ -17,7 +17,7 @@ import lombok.experimental.SuperBuilder;
  * 纯追加表继承 InsertEntity，不建 modifier* 列。
  * <p>
  * 协议编码/名称/版本不重复存储：一个版本对应 uc_agreement 中一条不可变记录，按 agreementId 关联即可；
- * 签署时间用基类 createTime；username 为签署用户名的冗余快照，列表可直接展示且不受用户改名影响。
+ * 签署时间用基类 createTime；username 为签署用户名的冗余快照，列表可直接展示且不受账户改名影响。
  */
 @Data
 @SuperBuilder

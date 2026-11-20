@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AccountMapperTest {
 
     @Autowired
-    private AccountMapper userMapper;
+    private AccountMapper accountMapper;
 
     @Autowired
     private IEncryptor encryptor;
@@ -42,7 +42,7 @@ class AccountMapperTest {
 
     @AfterEach
     void cleanUp() {
-        createdIds.forEach(userMapper::deleteById);
+        createdIds.forEach(accountMapper::deleteById);
         createdIds.clear();
     }
 
@@ -52,20 +52,20 @@ class AccountMapperTest {
     @Test
     void insert_shouldEncryptEmailAndDecryptOnRead() {
         String email = "zhangsan@gmail.com";
-        Account user = newUser(email);
+        Account account = newAccount(email);
 
-        assertEquals(1, userMapper.insert(user));
-        assertNotNull(user.getId());
-        assertEquals(email, user.getEmail(), "写入后实体应保留明文");
+        assertEquals(1, accountMapper.insert(account));
+        assertNotNull(account.getId());
+        assertEquals(email, account.getEmail(), "写入后实体应保留明文");
 
-        String cipherText = rawEmail(user.getId());
+        String cipherText = rawEmail(account.getId());
         assertNotEquals(email, cipherText, "邮箱不应以明文落库");
         assertEquals(email, encryptor.decrypt(cipherText));
 
-        Account db = userMapper.selectById(user.getId());
+        Account db = accountMapper.selectById(account.getId());
         assertNotNull(db);
         assertEquals(email, db.getEmail());
-        assertEquals(user.getUsername(), db.getUsername());
+        assertEquals(account.getUsername(), db.getUsername());
     }
 
     /**
@@ -73,17 +73,17 @@ class AccountMapperTest {
      */
     @Test
     void updateById_shouldRefreshCipherText() {
-        Account user = insertUser("zhangsan@gmail.com");
-        String oldCipherText = rawEmail(user.getId());
+        Account account = insertAccount("zhangsan@gmail.com");
+        String oldCipherText = rawEmail(account.getId());
 
         String newEmail = "lisi@163.com";
         Account update = new Account();
-        update.setId(user.getId());
+        update.setId(account.getId());
         update.setEmail(newEmail);
-        assertEquals(1, userMapper.updateById(update));
+        assertEquals(1, accountMapper.updateById(update));
 
-        assertNotEquals(oldCipherText, rawEmail(user.getId()), "密文应随更新刷新");
-        assertEquals(newEmail, userMapper.selectById(user.getId()).getEmail());
+        assertNotEquals(oldCipherText, rawEmail(account.getId()), "密文应随更新刷新");
+        assertEquals(newEmail, accountMapper.selectById(account.getId()).getEmail());
         assertEquals(newEmail, update.getEmail(), "写入后实体应保留明文");
     }
 
@@ -92,17 +92,17 @@ class AccountMapperTest {
      */
     @Test
     void select_shouldQueryByPlainEmail() {
-        Account user = insertUser("zhangsan@gmail.com");
-        String email = user.getEmail();
+        Account account = insertAccount("zhangsan@gmail.com");
+        String email = account.getEmail();
 
-        List<Account> hit = userMapper.selectList(new QueryWrapper<Account>()
-                .eq("username", user.getUsername())
+        List<Account> hit = accountMapper.selectList(new QueryWrapper<Account>()
+                .eq("username", account.getUsername())
                 .eq("email", email));
         assertEquals(1, hit.size());
-        assertEquals(user.getId(), hit.getFirst().getId());
+        assertEquals(account.getId(), hit.getFirst().getId());
 
-        List<Account> miss = userMapper.selectList(new QueryWrapper<Account>()
-                .eq("username", user.getUsername())
+        List<Account> miss = accountMapper.selectList(new QueryWrapper<Account>()
+                .eq("username", account.getUsername())
                 .eq("email", "zzz_not_exist@gmail.com"));
         assertTrue(miss.isEmpty());
     }
@@ -112,14 +112,14 @@ class AccountMapperTest {
      */
     @Test
     void updateById_shouldKeepEmptyEmail() {
-        Account user = insertUser("zhangsan@gmail.com");
+        Account account = insertAccount("zhangsan@gmail.com");
 
         Account update = new Account();
-        update.setId(user.getId());
+        update.setId(account.getId());
         update.setEmail("");
-        assertEquals(1, userMapper.updateById(update));
+        assertEquals(1, accountMapper.updateById(update));
 
-        assertEquals("", userMapper.selectById(user.getId()).getEmail());
+        assertEquals("", accountMapper.selectById(account.getId()).getEmail());
     }
 
     /**
@@ -127,18 +127,18 @@ class AccountMapperTest {
      */
     @Test
     void deleteById_shouldRemoveRow() {
-        Account user = insertUser("zhangsan@gmail.com");
+        Account account = insertAccount("zhangsan@gmail.com");
 
-        assertEquals(1, userMapper.deleteById(user.getId()));
-        assertNull(userMapper.selectById(user.getId()));
-        createdIds.remove(user.getId());
+        assertEquals(1, accountMapper.deleteById(account.getId()));
+        assertNull(accountMapper.selectById(account.getId()));
+        createdIds.remove(account.getId());
     }
 
     /**
      * 绕过实体映射直接取库里的值，用于断言落库为密文
      */
     private String rawEmail(Long id) {
-        List<Map<String, Object>> rows = userMapper.selectMaps(new QueryWrapper<Account>()
+        List<Map<String, Object>> rows = accountMapper.selectMaps(new QueryWrapper<Account>()
                 .select("email")
                 .eq("id", id));
         assertFalse(rows.isEmpty());
@@ -146,20 +146,20 @@ class AccountMapperTest {
         return value == null ? null : String.valueOf(value);
     }
 
-    private Account insertUser(String email) {
-        Account user = newUser(email);
-        userMapper.insert(user);
-        createdIds.add(user.getId());
-        return user;
+    private Account insertAccount(String email) {
+        Account account = newAccount(email);
+        accountMapper.insert(account);
+        createdIds.add(account.getId());
+        return account;
     }
 
-    private static Account newUser(String email) {
-        Account user = new Account();
-        user.setUsername("test_" + UUID.randomUUID().toString().substring(0, 8));
-        user.setEmail(email);
-        user.setPersonId(1L);
-        user.setCreatorId(0L);
-        user.setCreator("AccountMapperTest");
-        return user;
+    private static Account newAccount(String email) {
+        Account account = new Account();
+        account.setUsername("test_" + UUID.randomUUID().toString().substring(0, 8));
+        account.setEmail(email);
+        account.setPersonId(1L);
+        account.setCreatorId(0L);
+        account.setCreator("AccountMapperTest");
+        return account;
     }
 }

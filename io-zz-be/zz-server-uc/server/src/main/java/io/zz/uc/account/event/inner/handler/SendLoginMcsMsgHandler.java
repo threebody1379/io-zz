@@ -24,7 +24,7 @@ public class SendLoginMcsMsgHandler {
     private final EventConsumer eventConsumer;
     private final ConfigClient configClient;
     private final McsMsgApi mcsMsgApi;
-    private final AccountService userService;
+    private final AccountService accountService;
 
     public void onSessionEvent(Event event, EventConsumer.Context context) {
         AccountSessionUpsertedPayload payload = event.normalize(AccountSessionUpsertedPayload.class);
@@ -36,17 +36,17 @@ public class SendLoginMcsMsgHandler {
             return;
         }
         Long accountId = payload.getNewValue().getAccountId();
-        AccountService.AccountDTO user = userService.list(AccountService.ListReq.builder()
+        AccountService.AccountDTO account = accountService.list(AccountService.ListReq.builder()
                 .id(accountId)
                 .build()).stream().findFirst().orElse(null);
-        if (user == null) {
+        if (account == null) {
             return;
         }
 
         mcsMsgApi.send(McsMsgApi.SendReq.builder()
                 .ruleCode(ruleCode)
                 .accountId(accountId)
-                .params(Map.of("nickName", user.getNickName(),
+                .params(Map.of("nickName", account.getNickName(),
                         "loginType", payload.getNewValue().getLoginType().getDesc(),
                         "loginIp", payload.getNewValue().getLoginIp(),
                         "loginOs", payload.getNewValue().getLoginOs(),

@@ -101,7 +101,7 @@ public class AgreementSignRecordServiceImpl extends ServiceImpl<AgreementSignRec
     public List<AgreementService.AgreementDTO> pending(PendingReq req) {
         Zssert.checkNonNull(req, "查询参数不能为空");
         Zssert.checkNonNull(req.getAccountId(), "账号ID不能为空");
-        // 只检查登录后强制签署的协议：匿名签署记录不归属用户，登录后无法判断是否已签
+        // 只检查登录后强制签署的协议：匿名签署记录不归属账户，登录后无法判断是否已签
         List<AgreementService.AgreementDTO> agreements = agreementService.list(AgreementService.ListReq.builder()
                 .status(EnableEnum.ENABLE)
                 .enableFeatures(Set.of(Agreement.Feature.FORCE_SIGN, Agreement.Feature.REQUIRE_LOGIN))
@@ -127,7 +127,7 @@ public class AgreementSignRecordServiceImpl extends ServiceImpl<AgreementSignRec
     }
 
     /**
-     * 幂等：登录用户按 accountId，匿名按设备指纹，避免重复插入 append-only 记录。
+     * 幂等：登录账户按 accountId，匿名按设备指纹，避免重复插入 append-only 记录。
      */
     private SignRecordDTO findSigned(SignReq req, boolean loggedIn, WebOperator operator) {
         ListReq listReq = ListReq.builder().agreementId(req.getAgreementId()).build();

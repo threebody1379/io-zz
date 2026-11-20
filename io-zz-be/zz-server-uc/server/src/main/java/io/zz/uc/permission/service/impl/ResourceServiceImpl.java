@@ -48,7 +48,7 @@ public class ResourceServiceImpl extends ServiceImpl<ResourceMapper, Resource> i
 
     private final EventProducer eventProducer;
     private final PermissionBeanConverter permissionBeanConverter;
-    private final AccountRoleMapper userRoleMapper;
+    private final AccountRoleMapper accountRoleMapper;
     private final RoleResourceMapper roleResourceMapper;
 
     @Override

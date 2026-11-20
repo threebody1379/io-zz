@@ -119,7 +119,7 @@ values
     (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:network', 122, ';111;122;', 'admin', 1, '2026-11-19 00:00:00.000', '组织架构', NULL, 111, '/mdm/org-group', 'mdm:org-group', 4, 'M', 'ENABLE', 1),
     (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:network', 123, ';111;122;123;', 'admin', 1, '2026-11-19 00:00:00.000', '组织主档', NULL, 122, '/mdm/org/org', 'mdm:org:org', 1, 'C', 'ENABLE', 1),
     (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:id-card', 124, ';111;122;124;', 'admin', 1, '2026-11-19 00:00:00.000', '岗位主档', NULL, 122, '/mdm/org/post', 'mdm:org:post', 2, 'C', 'ENABLE', 1),
-    -- 人员主数据：独立分组 + 人员主档；基本信息暂不与 uc 用户打通
+    -- 人员主数据：独立分组 + 人员主档；基本信息暂不与 uc 账户打通
     (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:user-round', 125, ';111;125;', 'admin', 1, '2026-11-19 00:00:00.000', '人员', NULL, 111, '/mdm/person-group', 'mdm:person-group', 5, 'M', 'ENABLE', 1),
     (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:contact', 126, ';111;125;126;', 'admin', 1, '2026-11-19 00:00:00.000', '人员主档', NULL, 125, '/mdm/person/person', 'mdm:person:person', 1, 'C', 'ENABLE', 1);
 
@@ -217,13 +217,13 @@ values
     ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 883, 125, 2, 1),
     ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 884, 126, 2, 1);
 
--- 用户（admin 超级管理员，密码已加密；人员信息由 md_person 提供）
+-- 账户（admin 超级管理员，密码已加密；人员信息由 md_person 提供）
 insert into `uc_account`
     (`app_id`, `create_time`, `creator`, `creator_id`, `email`, `ext`, `feature`, `id`, `modifier`, `modifier_id`, `modify_time`, `password`, `person_id`, `phone`, `status`, `tenant_id`, `username`)
 values
     (1, '2026-09-01 02:24:29.579', 'system', 1, '8A5bGUBirSocfbNS9eJimuJcGKqQOw1sZKeCRVa7/uUAodld', NULL, 0, 1, 'admin', 1, '2026-09-19 02:12:48.825', '$2a$10$FafnlXVflBThWOtJPFJX7.i9qffiQsnh9tbNzrYMcUa1BqpYyaOi2', 1, '', 'ENABLE', 1, 'admin');
 
--- 用户-角色（admin 同时拥有 BASIC 与 ADMIN）
+-- 账户-角色（admin 同时拥有 BASIC 与 ADMIN）
 insert into `uc_account_role`
     (`create_time`, `creator`, `creator_id`, `ext`, `feature`, `id`, `role_id`, `tenant_id`, `account_id`)
 values

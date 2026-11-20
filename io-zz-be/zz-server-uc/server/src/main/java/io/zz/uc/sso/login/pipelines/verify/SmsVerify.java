@@ -16,7 +16,7 @@ public class SmsVerify implements VerifyProvider<PhoneParam> {
     private final ConfigClient configClient;
 
     @Override
-    public void verify(PhoneParam param, Account user) {
+    public void verify(PhoneParam param, Account account) {
         String ruleCode = configClient.getConfig(PhoneParam.CONFIG_RULE_CODE, String.class);
         Zssert.checkStringNotEmpty(ruleCode, "验证码规则不能为空");
         captchaApi.verify(CaptchaApi.VerifyReq.builder()

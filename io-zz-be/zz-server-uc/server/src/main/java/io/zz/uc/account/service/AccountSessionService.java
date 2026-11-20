@@ -113,7 +113,7 @@ public interface AccountSessionService {
     @NoArgsConstructor
     @AllArgsConstructor
     class UpsertReq {
-        AccountSession userSession;
+        AccountSession accountSession;
 
         WebOperator operator;
     }

@@ -84,7 +84,7 @@ public class RoleController {
     }
 
     /**
-     * 用户角色/权限查询（原 {@code PermissionController} 合并而来）
+     * 账户角色/权限查询（原 {@code PermissionController} 合并而来）
      */
     @PostMapping("/permission/get")
     public PermissionClient.PermissionVO getPermission(@RequestBody PermissionApi.GetPermissionReq req) {

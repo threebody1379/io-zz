@@ -34,49 +34,49 @@ public class AccountSessionServiceImpl extends ServiceImpl<AccountSessionMapper,
         implements AccountSessionService {
 
     private final EventProducer eventProducer;
-    private final AccountBeanConverter userBeanConverter;
+    private final AccountBeanConverter accountBeanConverter;
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
     public UpsertDTO upsert(UpsertReq req) {
-        AccountSession userSession = req.getUserSession();
-        Zssert.checkNonNull(userSession, "会话不能为空");
+        AccountSession accountSession = req.getAccountSession();
+        Zssert.checkNonNull(accountSession, "会话不能为空");
         Zssert.checkNonNull(req.getOperator(), "操作人不能为空");
 
         // 旧值：用于判断是否有实际变更、以及事件 oldValue
-        AccountSessionDTO exist = Optional.ofNullable(userSession.getId())
+        AccountSessionDTO exist = Optional.ofNullable(accountSession.getId())
                 .map(e -> list(ListReq.builder().id(e).build()).stream().findFirst().orElse(null))
                 .orElse(null);
 
         boolean isChanged;
-        if (userSession.getId() == null) {
+        if (accountSession.getId() == null) {
             // 新增会话（登录流程写入）：登录信息必须完整
-            Zssert.checkNonNull(userSession.getAccountId(), "账号ID不能为空");
-            Zssert.checkStringNotEmpty(userSession.getUsername(), "用户名不能为空");
-            Zssert.checkNonNull(userSession.getLoginType(), "登录方式不能为空");
-            if (userSession.getStatus() == null) {
-                userSession.setStatus(AccountSession.Status.LOGGED_IN);
+            Zssert.checkNonNull(accountSession.getAccountId(), "账号ID不能为空");
+            Zssert.checkStringNotEmpty(accountSession.getUsername(), "用户名不能为空");
+            Zssert.checkNonNull(accountSession.getLoginType(), "登录方式不能为空");
+            if (accountSession.getStatus() == null) {
+                accountSession.setStatus(AccountSession.Status.LOGGED_IN);
             }
-            userSession.setCreator(req.getOperator().getOperatorName());
-            userSession.setCreatorId(req.getOperator().getOperatorId());
-            userSession.setModifier(req.getOperator().getOperatorName());
-            userSession.setModifierId(req.getOperator().getOperatorId());
+            accountSession.setCreator(req.getOperator().getOperatorName());
+            accountSession.setCreatorId(req.getOperator().getOperatorId());
+            accountSession.setModifier(req.getOperator().getOperatorName());
+            accountSession.setModifierId(req.getOperator().getOperatorId());
             isChanged = true;
-            save(userSession);
+            save(accountSession);
         } else {
             if (exist != null
                     && exist.getStatus() == AccountSession.Status.LOGGED_IN
-                    && userSession.getStatus() == AccountSession.Status.LOGGED_OUT) {
-                userSession.setLogoutTime(LocalDateTime.now());
+                    && accountSession.getStatus() == AccountSession.Status.LOGGED_OUT) {
+                accountSession.setLogoutTime(LocalDateTime.now());
             }
             // 更新（如强制退出、刷新）：除 id 外均为 null 时会出现 SQL 异常，需先判空
-            boolean nonNullContent = MybatisPlusHelper.nonNullContent(userSession, "id");
-            userSession.setModifier(req.getOperator().getOperatorName());
-            userSession.setModifierId(req.getOperator().getOperatorId());
-            isChanged = nonNullContent && updateById(userSession);
+            boolean nonNullContent = MybatisPlusHelper.nonNullContent(accountSession, "id");
+            accountSession.setModifier(req.getOperator().getOperatorName());
+            accountSession.setModifierId(req.getOperator().getOperatorId());
+            isChanged = nonNullContent && updateById(accountSession);
         }
 
-        AccountSessionDTO upserted = list(ListReq.builder().id(userSession.getId()).build())
+        AccountSessionDTO upserted = list(ListReq.builder().id(accountSession.getId()).build())
                 .stream().findFirst().orElseThrow(ResultCode.INVALID_PARAMS::toException);
         if (isChanged) {
             eventProducer.send(AccountEventCode.SESSION_UPSERTED,
@@ -97,7 +97,7 @@ public class AccountSessionServiceImpl extends ServiceImpl<AccountSessionMapper,
         }
         QueryWrapper<AccountSession> wrapper = req.toQueryWrapper();
         IPage<AccountSession> page = page(PageConverter.toMybatis(req, AccountSession.class), wrapper);
-        return page.convert(userBeanConverter::fromAccountSession);
+        return page.convert(accountBeanConverter::fromAccountSession);
     }
 
     @Override
@@ -108,7 +108,7 @@ public class AccountSessionServiceImpl extends ServiceImpl<AccountSessionMapper,
             req.getOrderByAsc().forEach(e -> wrapper.lambda().orderByAsc(e));
         }
         return list(wrapper).stream()
-                .map(userBeanConverter::fromAccountSession)
+                .map(accountBeanConverter::fromAccountSession)
                 .collect(Collectors.toList());
     }
 

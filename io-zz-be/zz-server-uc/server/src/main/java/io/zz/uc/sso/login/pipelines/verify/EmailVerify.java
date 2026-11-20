@@ -16,7 +16,7 @@ public class EmailVerify implements VerifyProvider<EmailParam> {
     private final ConfigClient configClient;
 
     @Override
-    public void verify(EmailParam param, Account user) {
+    public void verify(EmailParam param, Account account) {
         String ruleCode = configClient.getConfig(EmailParam.CONFIG_RULE_CODE, String.class);
         Zssert.checkStringNotEmpty(ruleCode, "验证码规则不能为空");
         captchaApi.verify(CaptchaApi.VerifyReq.builder()

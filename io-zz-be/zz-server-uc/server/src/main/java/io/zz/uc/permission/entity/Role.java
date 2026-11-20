@@ -44,7 +44,7 @@ public class Role extends UpsertTenantEntity {
     private String name;
 
     /**
-     * 用户输入 eg: admin
+     * 账户输入 eg: admin
      */
     private String code;
 

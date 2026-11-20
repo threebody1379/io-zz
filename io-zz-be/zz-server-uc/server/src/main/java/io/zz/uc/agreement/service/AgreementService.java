@@ -40,7 +40,7 @@ public interface AgreementService {
     UpsertDTO upsert(UpsertReq upsertReq);
 
     /**
-     * 面向用户查询当前生效协议（每类协议只返回最新版本）。
+     * 面向账户查询当前生效协议（每类协议只返回最新版本）。
      * 允许匿名访问，匿名时只返回不要求登录的协议。
      */
     List<AgreementDTO> published(PublishedReq req);
