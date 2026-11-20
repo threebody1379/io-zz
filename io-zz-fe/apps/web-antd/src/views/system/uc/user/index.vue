@@ -4,7 +4,7 @@ import type { TableColumnsType } from 'ant-design-vue';
 import type {
   EnableStatus,
   GenderType,
-  OrgTreeNode,
+  MdmOrgTreeNode,
   UserDTO,
   UserExportQuery,
   UserPageQuery,
@@ -37,10 +37,9 @@ import {
   ENABLE_STATUS_OPTIONS,
   exportUserApi,
   GENDER_OPTIONS,
-  getOrgTreeApi,
+  getMdmOrgTreeApi,
   getUserGenderOptions,
   getUserPageApi,
-  inviteRegisterApi,
   upsertUserApi,
 } from '#/api';
 import AsyncExportButton from '#/components/async-export/AsyncExportButton.vue';
@@ -50,7 +49,6 @@ import { formatDateTime } from '#/utils/time';
 
 import UserAssignRole from './assign-role.vue';
 import UserDetail from './detail.vue';
-import InvitationModal from './invitation-modal.vue';
 import RawPasswordModal from './raw-password-modal.vue';
 import UserUpsert from './upsert.vue';
 
@@ -78,7 +76,7 @@ const total = ref(0);
 
 /** ---------- 左侧组织机构树 ---------- */
 const orgLoading = ref(false);
-const orgTree = ref<OrgTreeNode[]>([]);
+const orgTree = ref<MdmOrgTreeNode[]>([]);
 /** 展开的节点 ID（默认全部展开） */
 const expandedOrgKeys = ref<number[]>([]);
 /** 当前选中的机构 ID，undefined 表示查看全部用户 */
@@ -89,7 +87,7 @@ const selectedOrgName = ref<string>();
 /** 性别下拉选项（web-options 优先，内置字典兜底） */
 const genderOptions = ref<WebOption[]>([...GENDER_OPTIONS]);
 
-/** 组织树节点 key 映射（字段对齐 OrgTreeNode） */
+/** 组织树节点 key 映射（字段对齐 MdmOrgTreeNode） */
 const orgTreeFieldNames = { children: 'children', key: 'id', title: 'name' };
 
 /** 状态 → 文本 */
@@ -111,9 +109,9 @@ function genderText(gender?: GenderType) {
 }
 
 /** 收集整棵树的所有节点 ID */
-function collectIds(nodes: OrgTreeNode[]): number[] {
+function collectIds(nodes: MdmOrgTreeNode[]): number[] {
   const ids: number[] = [];
-  const walk = (list: OrgTreeNode[]) => {
+  const walk = (list: MdmOrgTreeNode[]) => {
     list.forEach((node) => {
       ids.push(node.id);
       walk(node.children ?? []);
@@ -124,7 +122,7 @@ function collectIds(nodes: OrgTreeNode[]): number[] {
 }
 
 /** 根据 ID 查找机构名 */
-function findOrgName(nodes: OrgTreeNode[], id: number): string | undefined {
+function findOrgName(nodes: MdmOrgTreeNode[], id: number): string | undefined {
   for (const node of nodes) {
     if (node.id === id) {
       return node.name;
@@ -143,7 +141,7 @@ function findOrgName(nodes: OrgTreeNode[], id: number): string | undefined {
 async function loadOrgTree() {
   orgLoading.value = true;
   try {
-    orgTree.value = await getOrgTreeApi();
+    orgTree.value = await getMdmOrgTreeApi();
     expandedOrgKeys.value = collectIds(orgTree.value);
   } finally {
     orgLoading.value = false;
@@ -282,37 +280,6 @@ function openEdit(row: UserDTO) {
   upsertOpen.value = true;
 }
 
-/** ---------- 邀请注册 ---------- */
-/** 邀请注册提交中 */
-const inviting = ref(false);
-/** 邀请码弹窗开关 */
-const invitationOpen = ref(false);
-/** 邀请码 */
-const invitationCode = ref('');
-/** 邀请码过期时间（ISO 字符串） */
-const invitationExpire = ref('');
-/** 邀请短链（注册地址） */
-const invitationShortUrl = ref('');
-/** 邀请短链过期时间（ISO 字符串，可能为 null 表示长期有效） */
-const invitationShortUrlExpire = ref<null | string>(null);
-
-/** 邀请注册：调用 /uc/user/register/invitation（请求体 {}），由后端生成邀请 */
-async function handleInviteRegister() {
-  inviting.value = true;
-  try {
-    const resp = await inviteRegisterApi();
-    invitationCode.value = resp.invitationCode ?? '';
-    invitationExpire.value = resp.expireTime ?? '';
-    invitationShortUrl.value = resp.shortUrl ?? '';
-    invitationShortUrlExpire.value = resp.shortUrlExpireTime ?? null;
-    invitationOpen.value = true;
-  } catch {
-    // 错误提示由请求层拦截器统一处理
-  } finally {
-    inviting.value = false;
-  }
-}
-
 /** ---------- 分配角色抽屉 ---------- */
 /** 分配角色的用户 ID */
 const assignRoleId = ref<number>();
@@ -424,8 +391,12 @@ function handleUpsertCancel() {
   upsertOpen.value = false;
 }
 
-/** 所属机构列展示：orgId → 左侧机构树映射机构名 */
+/** 所属机构列展示：优先取主数据人员的组织，旧账号回退左侧机构树映射 */
 function orgName(record: UserDTO): string {
+  const mdmNames = record.person?.orgs?.map((item) => item.name).filter(Boolean);
+  if (mdmNames?.length) {
+    return mdmNames.join('、');
+  }
   if (record.orgId === undefined || record.orgId === null) {
     return '-';
   }
@@ -441,7 +412,8 @@ function roleNames(record: UserDTO): string {
 /** 列表列定义 */
 const columns: TableColumnsType<UserDTO> = [
   { dataIndex: 'username', key: 'username', title: '用户名', width: 140 },
-  { dataIndex: 'nickName', key: 'nickName', title: '昵称', width: 130 },
+  { dataIndex: 'nickName', key: 'nickName', title: '姓名', width: 130 },
+  { key: 'personCode', title: '工号', width: 110 },
   { dataIndex: 'gender', key: 'gender', title: '性别', width: 80 },
   { dataIndex: 'phone', key: 'phone', title: '手机号', width: 130 },
   {
@@ -582,9 +554,6 @@ onMounted(() => {
         <TableCard>
           <template #actions>
             <AsyncExportButton :submit="submitExport" />
-            <Button :loading="inviting" @click="handleInviteRegister">
-              邀请注册
-            </Button>
             <Button type="primary" @click="openCreate">新增用户</Button>
           </template>
 
@@ -616,6 +585,9 @@ onMounted(() => {
             @change="handleTableChange"
           >
             <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'personCode'">
+                {{ (record as UserDTO).person?.code || '-' }}
+              </template>
               <template v-if="column.key === 'gender'">
                 {{ genderText((record as UserDTO).gender) }}
               </template>
@@ -761,13 +733,5 @@ onMounted(() => {
     <!-- 一次性初始/重置密码提示 -->
     <RawPasswordModal v-model:open="rawPasswordOpen" :password="rawPassword" />
 
-    <!-- 邀请注册结果（邀请码 + 短链 + 有效期） -->
-    <InvitationModal
-      v-model:open="invitationOpen"
-      :invitation-code="invitationCode"
-      :expire-time="invitationExpire"
-      :short-url="invitationShortUrl"
-      :short-url-expire-time="invitationShortUrlExpire"
-    />
   </div>
 </template>

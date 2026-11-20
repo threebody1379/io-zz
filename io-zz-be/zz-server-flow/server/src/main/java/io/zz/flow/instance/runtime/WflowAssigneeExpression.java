@@ -3,7 +3,7 @@ package io.zz.flow.instance.runtime;
 import io.zz.flow.template.service.WorkGroupService;
 import io.zz.support.common.enums.TreeDirectionEnum;
 import io.zz.support.common.utils.TreeUtils;
-import io.zz.uc.org.OrgApi;
+import io.zz.mdm.org.MdmOrgApi;
 import io.zz.uc.permission.RoleApi;
 import io.zz.uc.user.UserApi;
 import lombok.RequiredArgsConstructor;
@@ -30,7 +30,8 @@ import java.util.function.Supplier;
  *     <li>系统角色：{@code ${wflowAssignee.usersOfRoles(execution, 'roleIds')}} → candidateUsers</li>
  *     <li>工作组：{@code ${wflowAssignee.usersOfGroups(execution, 'groupIds')}} → candidateUsers</li>
  * </ul>
- * 组织与角色数据由 uc-server 维护，本服务通过 {@link UserApi} / {@link OrgApi} / {@link RoleApi} 远程解析；
+ * 用户 / 角色账号由 uc-server 维护，组织由 mdm-server 维护，
+ * 本服务通过 {@link UserApi} / {@link MdmOrgApi} / {@link RoleApi} 远程解析；
  * 工作组由本服务 {@link WorkGroupService} 自行维护。解析失败（含远程不可用）统一降级为空，
  * 任务按「公共待办」处理，不阻断流程流转。
  */
@@ -50,7 +51,7 @@ public class WflowAssigneeExpression {
     private static final String INITIATOR_VARIABLE = "initiator";
 
     private final UserApi userApi;
-    private final OrgApi orgApi;
+    private final MdmOrgApi mdmOrgApi;
     private final RoleApi roleApi;
     private final WorkGroupService workGroupService;
 
@@ -68,13 +69,13 @@ public class WflowAssigneeExpression {
             log.warn("审批人规则[部门主管]解析跳过：流程变量 {} 缺失或非法", INITIATOR_VARIABLE);
             return null;
         }
-        List<OrgApi.OrgVO> chain = ancestorChain(initiator);
+        List<MdmOrgApi.OrgVO> chain = ancestorChain(initiator);
         if (chain.isEmpty()) {
             return null;
         }
         int targetIndex = Math.min(resolveLevel(level), chain.size()) - 1;
         for (int i = targetIndex; i < chain.size(); i++) {
-            OrgApi.UserVO leader = chain.get(i).getLeader();
+            MdmOrgApi.UserVO leader = chain.get(i).getLeader();
             if (leader != null && leader.getId() != null) {
                 return String.valueOf(leader.getId());
             }
@@ -99,7 +100,7 @@ public class WflowAssigneeExpression {
             log.warn("审批人规则[逐级部门主管]解析跳过：流程变量 {} 缺失或非法", INITIATOR_VARIABLE);
             return null;
         }
-        List<OrgApi.OrgVO> chain = ancestorChain(initiator);
+        List<MdmOrgApi.OrgVO> chain = ancestorChain(initiator);
         if (chain.isEmpty()) {
             return null;
         }
@@ -108,9 +109,9 @@ public class WflowAssigneeExpression {
                 ? chain.size()
                 : Math.min(resolveLevel(level), chain.size());
         List<Long> leaders = chain.subList(0, endIndex).stream()
-                .map(OrgApi.OrgVO::getLeader)
+                .map(MdmOrgApi.OrgVO::getLeader)
                 .filter(Objects::nonNull)
-                .map(OrgApi.UserVO::getId)
+                .map(MdmOrgApi.UserVO::getId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
@@ -131,10 +132,10 @@ public class WflowAssigneeExpression {
             return null;
         }
         // 直接复用 org/list 查询部门，取 leader_id 后自行去重
-        List<OrgApi.OrgVO> orgs = resolve("指定部门主管", () -> orgApi.list(
-                OrgApi.ListByIdsReq.builder().ids(orgIds).build()));
+        List<MdmOrgApi.OrgVO> orgs = resolve("指定部门主管", () -> mdmOrgApi.list(
+                MdmOrgApi.ListReq.builder().ids(orgIds).limitSize(orgIds.size()).build()));
         List<Long> leaders = orgs.stream()
-                .map(OrgApi.OrgVO::getLeaderId)
+                .map(MdmOrgApi.OrgVO::getLeaderId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
@@ -191,7 +192,7 @@ public class WflowAssigneeExpression {
      * <p>
      * 先按用户查 orgId，再经 /org/tree（ASCENDANT + needLeader）取祖先链与部门主管。
      */
-    private List<OrgApi.OrgVO> ancestorChain(Long userId) {
+    private List<MdmOrgApi.OrgVO> ancestorChain(Long userId) {
         List<UserApi.UserVO> users = resolve("部门主管", () -> userApi.list(
                 UserApi.ListByIdsReq.builder().ids(Set.of(userId)).build()));
         Long orgId = users.stream()
@@ -204,13 +205,13 @@ public class WflowAssigneeExpression {
             log.warn("审批人规则[部门主管]解析跳过：用户[{}]未归属部门", userId);
             return List.of();
         }
-        List<OrgApi.OrgVO> tree = resolve("部门主管", () -> orgApi.tree(
-                OrgApi.TreeReq.builder()
+        List<MdmOrgApi.OrgVO> tree = resolve("部门主管", () -> mdmOrgApi.tree(
+                MdmOrgApi.TreeReq.builder()
                         .rootId(orgId)
                         .direction(TreeDirectionEnum.ASCENDANT)
                         .needLeader(true)
                         .build()));
-        List<OrgApi.OrgVO> flat = TreeUtils.flatTree(tree);
+        List<MdmOrgApi.OrgVO> flat = TreeUtils.flatTree(tree);
         // 树为「顶级 → 直属部门」，反转后下标 0 为直属部门
         Collections.reverse(flat);
         return flat;

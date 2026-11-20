@@ -5,10 +5,10 @@
  * 保持设计器源码不变，只替换数据源。
  * 「工作组（ASSIGN_GROUP）」是 flow 模块自维护的用户组，走 /flow/work-group/list（只取启用中的组）
  */
-import type { OrgTreeNode, RoleDTO, UserDTO, WorkGroupDTO } from '#/api';
+import type { MdmOrgTreeNode, RoleDTO, UserDTO, WorkGroupDTO } from '#/api';
 
 import {
-  getOrgTreeApi,
+  getMdmOrgTreeApi,
   getRoleListApi,
   getUserPageApi,
   getWorkGroupListApi,
@@ -25,7 +25,7 @@ export interface WflowOrgItem {
 /** 单次拉取的用户上限（选择器里的部门人员） */
 const USER_PAGE_SIZE = 50;
 
-function toDept(node: OrgTreeNode): WflowOrgItem {
+function toDept(node: MdmOrgTreeNode): WflowOrgItem {
   return { id: node.id as number, name: node.name, type: 'dept' };
 }
 
@@ -51,9 +51,9 @@ function toGroup(group: WorkGroupDTO): WflowOrgItem {
  * @description 设计器传的 deptId 是上一级部门；根节点用 0 / 空值表示
  */
 function findDept(
-  nodes: OrgTreeNode[],
+  nodes: MdmOrgTreeNode[],
   deptId?: number | string,
-): null | OrgTreeNode {
+): null | MdmOrgTreeNode {
   if (deptId === undefined || deptId === null || deptId === '') {
     return null;
   }
@@ -102,7 +102,7 @@ export async function getOrgTree(params: {
     return { data: (groups ?? []).map((group) => toGroup(group)) };
   }
 
-  const tree = await getOrgTreeApi();
+  const tree = await getMdmOrgTreeApi();
   const current = findDept(tree, deptId);
   // deptId 为空表示根层级；有值时取该部门的子部门
   const children = deptId ? (current?.children ?? []) : (tree ?? []);
@@ -161,7 +161,7 @@ export async function getUserDepts(
   if (!orgId) {
     return { data: [] };
   }
-  const tree = await getOrgTreeApi();
+  const tree = await getMdmOrgTreeApi();
   const dept = findDept(tree, orgId);
   return { data: dept ? [toDept(dept)] : [] };
 }

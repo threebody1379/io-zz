@@ -1,6 +1,7 @@
 package io.zz.flow.instance.event.outer.handler;
 
 import io.zz.flow.instance.entity.Instance;
+import io.zz.flow.instance.event.outer.MdmEventCode;
 import io.zz.flow.instance.event.outer.UcEventCode;
 import io.zz.flow.instance.runtime.FlowRuntimeMetrics;
 import io.zz.flow.instance.service.InstanceService;
@@ -47,6 +48,10 @@ public class UcOrgChangedHandler {
         for (UcEventCode code : UcEventCode.values()) {
             eventConsumer.registerHandler(code, this::onEvent, "onEvent@UcOrgChangedHandler");
         }
+        // 组织变更已迁移到主数据域
+        eventConsumer.registerHandler(MdmEventCode.ORG_UPSERTED, this::onEvent,
+                "onEvent@UcOrgChangedHandler");
+
     }
 
     public void onEvent(Event event, EventConsumer.Context context) {

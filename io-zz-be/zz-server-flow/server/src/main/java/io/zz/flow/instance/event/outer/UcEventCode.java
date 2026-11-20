@@ -17,7 +17,6 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum UcEventCode implements IEventCode {
 
-    ORG_UPSERTED("org-upserted", "组织变更"),
     ROLE_UPSERTED("role-upserted", "角色变更"),
     USER_UPSERTED("user-upserted", "用户变更（含部门 / 角色成员调整）"),
     ;

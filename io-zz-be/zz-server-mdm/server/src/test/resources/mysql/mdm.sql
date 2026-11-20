@@ -434,7 +434,7 @@ CREATE TABLE `md_customer`
 
 -- 客户分类字典已并入 md_category（type = CUSTOMER），DDL 不再在此重复
 
--- 组织架构域（主数据自持，与 uc.org 暂时独立：不复用 uc_org / uc_post，不引用 uc 的用户对象）。
+-- 组织架构域（全局唯一组织主档：uc 已下线 uc_org，账号 / 数据权限 / 业务 org_id 统一使用 md_org.id）。
 -- md_org / md_post 按 tenant_id 隔离、status 启停、不物理删除；code 租户内唯一且创建后不可变，由调用方显式传入。
 -- md_org.id_path 为分号包裹、含自身的祖先链（如 ;1;2;），由服务层维护。
 -- md_org.org_type 区分 COMPANY 公司 / DEPARTMENT 部门，未指定默认 DEPARTMENT。
@@ -468,7 +468,7 @@ CREATE TABLE `md_org`
     KEY `idx_md_org_tenant_parent` (`tenant_id`, `parent_id`),
     KEY `idx_md_org_tenant_path` (`tenant_id`, `id_path`),
     KEY `idx_md_org_tenant_name` (`tenant_id`, `name`)
-) COMMENT ='组织主数据（租户内统一组织身份；与 uc.org 暂时独立）';
+) COMMENT ='组织主数据（全局组织身份；uc 账号 / 数据权限 / 业务 org_id 统一引用本表 ID）';
 
 CREATE TABLE `md_post`
 (
@@ -513,9 +513,9 @@ CREATE TABLE `md_org_post`
     KEY `idx_md_org_post_post` (`post_id`)
 ) COMMENT ='组织-岗位关联（纯关联表，不建 tenant_id，靠 org_id / post_id 隔离）';
 
--- 人员主数据：仅维护人员基本信息，暂不与 uc 用户打通（不存 user_id、不建登录账号）；变更发 mdm-person-upserted 事件。
--- 一人可多组织 / 多岗位，关联走 md_person_org / md_person_post 纯关联表（无 tenant_id，靠 person_id 间接隔离），
--- 后续打通 uc 时再做与 uc 组织 / 岗位的映射。
+-- 人员主数据：统一维护人员基本信息（姓名/性别/头像/证件等）；变更发 mdm-person-upserted 事件。
+-- 账号只存 person_id 关联 uc_user，不存 user_id、不建登录账号；登录时 uc 通过 PersonApi 取人员及组织岗位。
+-- 一人可多组织 / 多岗位，关联走 md_person_org / md_person_post 纯关联表（无 tenant_id，靠 person_id 间接隔离）。
 CREATE TABLE `md_person`
 (
     `id`          bigint unsigned primary key auto_increment,
@@ -542,7 +542,7 @@ CREATE TABLE `md_person`
     UNIQUE KEY `uk_md_person_tenant_code` (`tenant_id`, `code`),
     KEY `idx_md_person_tenant_name` (`tenant_id`, `name`),
     KEY `idx_md_person_tenant_gender` (`tenant_id`, `gender`)
-) COMMENT ='人员主数据（租户内统一身份，基本信息暂不与 uc 用户打通）';
+) COMMENT ='人员主数据（租户内统一身份，uc_user.person_id 关联本表 id）';
 
 -- 人员-组织关联：一人可属多组织，一组织可有多人；随人员 upsert 全量覆盖
 CREATE TABLE `md_person_org`

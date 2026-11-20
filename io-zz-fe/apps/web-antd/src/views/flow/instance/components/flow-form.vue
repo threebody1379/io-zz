@@ -11,7 +11,7 @@
  */
 import type { RuleObject } from 'ant-design-vue/es/form';
 
-import type { FormFieldPermission, FormItem, OrgTreeNode } from '#/api';
+import type { FormFieldPermission, FormItem, MdmOrgTreeNode } from '#/api';
 
 import { computed, reactive, ref, watch } from 'vue';
 
@@ -33,7 +33,7 @@ import {
   TreeSelect,
 } from 'ant-design-vue';
 
-import { getOrgTreeApi, getUserPageApi } from '#/api';
+import { getMdmOrgTreeApi, getUserPageApi } from '#/api';
 import MapPicker from '#/components/map-picker/MapPicker.vue';
 import RegionPicker from '#/components/region-picker/RegionPicker.vue';
 import type { MapPoint, RegionValue } from '#/components/region-picker/RegionPicker.vue';
@@ -271,7 +271,7 @@ function displayValue(item: FormItem, value: unknown): string {
 }
 
 /** 组织树 → TreeSelect 数据结构 */
-function toTreeSelectData(nodes: OrgTreeNode[]): OptionItem[] {
+function toTreeSelectData(nodes: MdmOrgTreeNode[]): OptionItem[] {
   return (nodes ?? []).map((node) => ({
     label: node.name ?? '',
     title: node.name ?? '',
@@ -331,7 +331,7 @@ watch(
       }
       if (needOrg) {
         tasks.push(
-          getOrgTreeApi()
+          getMdmOrgTreeApi()
             .then((tree) => {
               orgTreeData.value = toTreeSelectData(tree ?? []);
             })

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { TableColumnsType } from 'ant-design-vue';
 
-import type { EnableStatus, OrgTreeNode, OrgTreeQuery } from '#/api';
+import type { EnableStatus, MdmOrgTreeNode, MdmOrgTreeQuery } from '#/api';
 
 import { onMounted, reactive, ref } from 'vue';
 
@@ -19,7 +19,7 @@ import {
   Tag,
 } from 'ant-design-vue';
 
-import { ENABLE_STATUS_OPTIONS, getOrgTreeApi } from '#/api';
+import { ENABLE_STATUS_OPTIONS, getMdmOrgTreeApi } from '#/api';
 import QueryCard from '#/components/list-page/QueryCard.vue';
 import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
@@ -35,7 +35,7 @@ const queryForm = reactive<{
 });
 
 const loading = ref(false);
-const records = ref<OrgTreeNode[]>([]);
+const records = ref<MdmOrgTreeNode[]>([]);
 
 /** 展开的行（默认全部展开） */
 const expandedRowKeys = ref<number[]>([]);
@@ -73,9 +73,9 @@ function statusText(status?: EnableStatus) {
 }
 
 /** 收集整棵树的所有节点 ID */
-function collectIds(nodes: OrgTreeNode[]): number[] {
+function collectIds(nodes: MdmOrgTreeNode[]): number[] {
   const ids: number[] = [];
-  const walk = (list: OrgTreeNode[]) => {
+  const walk = (list: MdmOrgTreeNode[]) => {
     list.forEach((node) => {
       ids.push(node.id);
       walk(node.children ?? []);
@@ -90,12 +90,12 @@ async function loadData() {
   loading.value = true;
   try {
     // uc-server 空字符串会触发参数校验失败，仅传有值字段
-    // needLeader=true：树节点为 OrgDTO 全字段并直接带出部门主管，无需再查 /org/list 补齐
-    const params: OrgTreeQuery = { needLeader: true };
+    // needLeader=true：树节点为 MdmOrgDTO 全字段并直接带出部门主管，无需再查 /org/list 补齐
+    const params: MdmOrgTreeQuery = { needLeader: true };
     if (queryForm.name) {
       params.name = queryForm.name;
     }
-    const tree = await getOrgTreeApi(params);
+    const tree = await getMdmOrgTreeApi(params);
     records.value = tree;
     // 每次加载后默认展开全部节点
     expandedRowKeys.value = collectIds(tree);
@@ -121,7 +121,7 @@ function handleExpandedRowsChange(keys: readonly (number | string)[]) {
 }
 
 /** 打开详情抽屉 */
-function openDetail(row: OrgTreeNode) {
+function openDetail(row: MdmOrgTreeNode) {
   detailId.value = row.id;
   detailOpen.value = true;
 }
@@ -134,14 +134,14 @@ function openCreate() {
 }
 
 /** 打开新增抽屉（新增下级部门） */
-function openCreateChild(row: OrgTreeNode) {
+function openCreateChild(row: MdmOrgTreeNode) {
   upsertId.value = undefined;
   presetParentId.value = row.id;
   upsertOpen.value = true;
 }
 
 /** 打开修改抽屉 */
-function openEdit(row: OrgTreeNode) {
+function openEdit(row: MdmOrgTreeNode) {
   upsertId.value = row.id;
   upsertOpen.value = true;
 }
@@ -232,15 +232,15 @@ onMounted(() => {
           </template>
           <template v-if="column.key === 'operation'">
             <Space>
-              <Button size="small" type="link" @click="openDetail(record as OrgTreeNode)">详情</Button>
+              <Button size="small" type="link" @click="openDetail(record as MdmOrgTreeNode)">详情</Button>
               <Dropdown>
                 <Button size="small" type="link">更多</Button>
                 <template #overlay>
                   <Menu>
-                    <Menu.Item key="addChild" @click="openCreateChild(record as OrgTreeNode)">
+                    <Menu.Item key="addChild" @click="openCreateChild(record as MdmOrgTreeNode)">
                       新增下级
                     </Menu.Item>
-                    <Menu.Item key="edit" @click="openEdit(record as OrgTreeNode)">修改</Menu.Item>
+                    <Menu.Item key="edit" @click="openEdit(record as MdmOrgTreeNode)">修改</Menu.Item>
                   </Menu>
                 </template>
               </Dropdown>

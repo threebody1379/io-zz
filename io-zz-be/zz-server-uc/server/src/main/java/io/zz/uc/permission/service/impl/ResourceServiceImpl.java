@@ -14,7 +14,6 @@ import io.zz.support.dao.support.mysql.MybatisPlusHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import io.zz.support.dao.support.utils.BitMask;
 import io.zz.support.event.producer.EventProducer;
-import io.zz.uc.org.service.OrgService;
 import io.zz.uc.permission.dao.ResourceMapper;
 import io.zz.uc.permission.dao.RoleResourceMapper;
 import io.zz.uc.permission.dao.UserRoleMapper;

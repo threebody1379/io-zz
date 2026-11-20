@@ -202,7 +202,7 @@ SLA 配置资源（前缀 `/ticket/sla-config`）：`/page` `/list` `/detail` `/
 2. 复制模板到 `io.zz.ticket.<子域>/`，替换 `Xxx/xxx`；有子表时额外加 `XxxItem`（子表实体用 `@SuperBuilder(toBuilder = true)`，外键 `xxxId`，继承 `UpsertEntity` 而非租户基类，详见模板注释）。
 3. 建表脚本放 `server/src/test/resources/mysql/`，表名与 `@TableName` 一致，含全部基类字段；涉及存量结构变更必须另出 `ALTER TABLE`。
 4. 自测脚本放 `server/src/test/resources/http/`。
-5. 需要被其它服务调用时，在 `api/` 下新增 `@HttpExchange` 契约（参考 `zz-server-uc/api` 的 `OrgApi`/`UserApi`），并在调用方 `pom.xml` 引入 `zz-ticket-api`。
+5. 需要被其它服务调用时，在 `api/` 下新增 `@HttpExchange` 契约（参考 `zz-server-mdm/api` 的 `MdmOrgApi` 与 `zz-server-uc/api` 的 `UserApi`），并在调用方 `pom.xml` 引入 `zz-ticket-api`。
 6. 前端按 `docs/vibe/skills/fe/zz-fe-module` 复制 `api.ts.tpl` / `index.vue.tpl` / `detail.vue.tpl` / `upsert.vue.tpl`，替换占位符后落到 `src/api/ticket/` 与 `src/views/ticket/<子域>/`，并在 `src/api/ticket/index.ts` 补 `export *`，如需独立菜单在 `src/router/routes/modules/ticket.ts`（或新建模块文件）登记。
 
 > **BeanConverter 约定**：一个 service 包只保留一个 `BeanConverter`。本模块所有 Entity → DTO 映射统一写在 `service/BeanConverter.java`，新增子域只往该文件加方法（每个方法带 `@BeanMapping(builder = @Builder(disableBuilder = true))`），不要按实体新建 `XxxBeanConverter`。
@@ -213,7 +213,7 @@ SLA 配置资源（前缀 `/ticket/sla-config`）：`/page` `/list` `/detail` `/
 
 ### 7.1 架构与数据流
 - **flow-server** 是独立 Flowable 流程引擎（`io-zz-be/zz-server-flow`，端口 8094）。为避免 Flowable 的 `SqlSessionFactory` 与 MyBatis-Plus 冲突，流程引擎独立部署，工单不内嵌引擎。
-- 新增 **`zz-flow-api`**（`zz-server-flow/api`）对外契约模块：`FlowInstanceApi`（`@HttpExchange("lb://flow-server/instance")`）提供 `start` / `cancel` / `detail`，供 ticket 跨服务调用发起/撤销/查询审批流（与 `zz-server-uc/api` 的 `OrgApi` 同构）。
+- 新增 **`zz-flow-api`**（`zz-server-flow/api`）对外契约模块：`FlowInstanceApi`（`@HttpExchange("lb://flow-server/instance")`）提供 `start` / `cancel` / `detail`，供 ticket 跨服务调用发起/撤销/查询审批流（与 `zz-server-mdm/api` 的 `MdmOrgApi` 同构）。
 - ticket 的 `server/pom.xml` 引入 `zz-flow-api`；`IoTicketApplication` 的 `@ImportHttpServices(basePackages="io.zz")` 自动扫描该契约生成本地 HTTP 客户端（依赖静态服务列表 `flow-server` → `127.0.0.1:8094`）。
 - **状态驱动**：工单处于 `PROCESSING` 且未挂接流程时，可「提交结单审批」→ ticket 调用 `flow.start` 创建实例，工单置 `APPROVING` 并记录 `flowInstanceId`/`flowStatus`；flow 审批终态经对外事件回写工单：
   - `APPROVED` → 工单 `RESOLVED`

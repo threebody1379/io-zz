@@ -27,6 +27,12 @@
             <artifactId>zz-uc-api</artifactId>
             <version>${revision}</version>
         </dependency>
+        <!-- 组织主数据契约：部门主管 / 组织树由 mdm-server 提供 -->
+        <dependency>
+            <groupId>io.zz</groupId>
+            <artifactId>zz-mdm-api</artifactId>
+            <version>${revision}</version>
+        </dependency>
         <dependency>
             <groupId>io.zz</groupId>
             <artifactId>cloud-support-lib</artifactId>

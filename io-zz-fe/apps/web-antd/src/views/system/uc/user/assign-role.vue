@@ -171,21 +171,13 @@ async function handleSave() {
       id: detail.id,
       username: detail.username,
       appId: detail.appId,
-      // orgId 单值直属部门：null 表示不更新（保持原部门）
-      orgId: null,
-      // 岗位编码全量覆盖：原值回填避免被清空
-      postCodes: detail.postCodes ?? [],
+      // 人员关联保持不变；姓名/性别/部门/岗位均由主数据维护
+      personId: detail.personId,
       // 角色全量覆盖：受控值为纯数字 ID（已为祖先闭包）
       roleIds: roleIds.value,
       status: detail.status ?? 'ENABLE',
     };
-    // 其余可空字段有值则回填，避免后端全量覆盖处理时误清
-    if (detail.nickName) {
-      params.nickName = detail.nickName;
-    }
-    if (detail.gender) {
-      params.gender = detail.gender;
-    }
+    // 账号字段有值则回填，避免后端全量覆盖处理时误清
     if (detail.email) {
       params.email = detail.email;
     }
@@ -221,7 +213,7 @@ function handleCancel() {
             <div class="mt-1 break-all text-sm">{{ userInfo.username }}</div>
           </div>
           <div>
-            <div class="text-xs text-muted-foreground">昵称</div>
+            <div class="text-xs text-muted-foreground">姓名</div>
             <div class="mt-1 break-all text-sm">{{ userInfo.nickName || '-' }}</div>
           </div>
           <div>

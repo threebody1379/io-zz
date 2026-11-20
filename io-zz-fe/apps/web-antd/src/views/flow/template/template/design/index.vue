@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { OrgTreeNode, TemplateDTO, TemplateUpsertParams } from '#/api';
+import type { MdmOrgTreeNode, TemplateDTO, TemplateUpsertParams } from '#/api';
 
 import type { SimpleFlowModel, SimpleFlowNode } from './simple/model';
 import type { OrgNameMap, WflowNode } from './wflow/model-adapter';
@@ -14,7 +14,7 @@ import {
   deployTemplateApi,
   formItemToRule,
   getFormDetailApi,
-  getOrgTreeApi,
+  getMdmOrgTreeApi,
   getRoleListApi,
   getTemplateDetailApi,
   getUserListApi,
@@ -107,7 +107,7 @@ async function loadNameMaps(model: SimpleFlowModel): Promise<OrgNameMap> {
     userIds.length
       ? getUserListApi({ ids: userIds }).catch(() => [])
       : Promise.resolve([]),
-    getOrgTreeApi().catch(() => []),
+    getMdmOrgTreeApi().catch(() => []),
     getRoleListApi().catch(() => []),
     getWorkGroupListApi().catch(() => []),
   ]);
@@ -116,7 +116,7 @@ async function loadNameMaps(model: SimpleFlowModel): Promise<OrgNameMap> {
     userMap.set(String(user.id), user.nickName || user.username);
   });
   const deptMap = new Map<string, string>();
-  const walkOrg = (nodes: OrgTreeNode[]) => {
+  const walkOrg = (nodes: MdmOrgTreeNode[]) => {
     nodes.forEach((node) => {
       deptMap.set(String(node.id), node.name);
       walkOrg(node.children ?? []);

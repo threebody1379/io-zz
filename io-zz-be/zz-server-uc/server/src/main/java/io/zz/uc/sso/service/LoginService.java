@@ -48,11 +48,15 @@ public interface LoginService {
          */
         String username;
         /**
-         * 昵称
+         * 关联人员ID（来自账号 person_id）
+         */
+        Long personId;
+        /**
+         * 姓名 / 昵称（来自人员主数据）
          */
         String nickName;
         /**
-         * 头像
+         * 头像（来自人员主数据）
          */
         String avatar;
         /**

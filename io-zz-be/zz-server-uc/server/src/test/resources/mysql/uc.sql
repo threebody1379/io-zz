@@ -1,34 +1,6 @@
 -- 统一用户中心(rbac权限/用户登录管理)建表脚本
 
--- 组织部门
-create table `uc_org`
-(
-    `id`          bigint unsigned primary key auto_increment,
-    `code`        varchar(64)  not null default '' comment '部门编码',
-    `name`        varchar(128) not null default '' comment '部门名称',
-    `parent_id`   bigint unsigned null default null comment '上级部门，根节点为 null',
-    `id_path`     varchar(512) not null default '' comment 'id路径 分号: 分割',
-    `priority`    int          not null default 0 comment '显示顺序',
-    `mobile`      varchar(32)  not null default '' comment '联系电话',
-    `email`       varchar(128) not null default '' comment '邮箱',
-    `address`     varchar(256) not null default '' comment '地址',
-    `leader_id`   bigint unsigned null default null comment '部门主管用户ID',
-    `status`      varchar(16)  not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
-
-    `tenant_id`   bigint not null default 0 comment '租户',
-
-    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
-    `ext`         json null comment '额外信息, 使用json便于查询',
-    `creator_id`  bigint       not null comment '创建者id',
-    `creator`     varchar(64)  not null comment '创建者',
-    `create_time` datetime(3)         not null default current_timestamp(3),
-    `modifier_id` bigint null comment '更新者id',
-    `modifier`    varchar(64) null comment '更新者',
-    `modify_time` datetime(3)         not null default current_timestamp(3) on update current_timestamp(3),
-    UNIQUE KEY `uc_org_code` (`code`, `tenant_id`),
-    KEY           `idx_uc_org_parent_id` (`parent_id`),
-    KEY           `idx_uc_org_leader_id` (`leader_id`)
-) comment = '组织部门';
+-- 组织部门已统一由主数据 md_org 维护，用户账号只存 person_id；本库不再建 uc_org。
 
 -- 租户
 create table `uc_tenant`
@@ -119,14 +91,14 @@ create table `uc_user`
     `id`          bigint unsigned primary key auto_increment,
     `username`    varchar(64)  not null default '' comment '用户名',
     `password`    varchar(128) not null default '' comment '加密密码',
+    `avatar`      varchar(256) not null default '' comment '头像地址（账号/个人中心维护）',
     `nick_name`   varchar(128) not null default '' comment '昵称',
     `gender`      varchar(8)   not null default 'OTHER' comment '性别：FEMALE / MALE / OTHER',
     `avatar`      varchar(256) not null default '' comment '头像',
     `email`       varchar(128) not null default '' comment '邮箱（@EncryptField 加密存储，列长已按密文预留）',
     `phone`       varchar(64)  not null default '' comment '手机号（@EncryptField 加密存储，列长已按密文预留）',
     `app_id`      bigint unsigned not null default 0 comment '所属应用ID，一个用户在一个应用下唯一',
-    `org_id`      bigint unsigned not null default 0 comment '所属部门ID',
-    `post_codes`  json null comment '岗位编码集合（主数据 md_post.code），存量不迁移、已清空',
+    `person_id`   bigint unsigned null comment '关联主数据人员 md_person.id；姓名/头像/部门/岗位均由人员主数据提供',
     `status`      varchar(16)  not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
 
     `tenant_id`   bigint not null default 0 comment '租户',
@@ -139,8 +111,9 @@ create table `uc_user`
     `modifier_id` bigint null comment '更新者id',
     `modifier`    varchar(64) null comment '更新者',
     `modify_time` datetime(3)         not null default current_timestamp(3) on update current_timestamp(3),
-    UNIQUE KEY `uc_user_app_username` (`username`, `app_id`, `tenant_id`)
-) comment = '用户';
+    UNIQUE KEY `uc_user_app_username` (`username`, `app_id`, `tenant_id`),
+    KEY `idx_uc_user_person_id` (`person_id`)
+) comment = '用户（仅账号信息；人员基本信息与部门岗位来自 md_person）';
 
 -- 应用：一个用户在一个应用下唯一（用户表 app_id 指向本表 id）
 create table `uc_app`

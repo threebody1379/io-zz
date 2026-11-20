@@ -24,14 +24,7 @@ insert into `uc_app_item`
 values
     (1, '{}', '2026-09-03 08:56:02.965', 'system', 1, NULL, 0, 1, '1.0.0', '1.0.0', 'admin', 1, '2026-09-03 14:46:25.738', 'WEB', 'ENABLE', 1);
 
--- 组织架构（根：IoZz；一级：科技部 / 销售部；研发部归属科技部）
-insert into `uc_org`
-    (`address`, `code`, `create_time`, `creator`, `creator_id`, `email`, `ext`, `feature`, `id`, `id_path`, `mobile`, `modifier`, `modifier_id`, `modify_time`, `name`, `parent_id`, `priority`, `status`, `tenant_id`)
-values
-    ('', 'HEAD', '2026-09-01 02:24:29.491', 'system', 1, '', NULL, 0, 1, ';1;', '', 'admin', 1, '2026-09-04 14:23:18.967', 'IoZz', NULL, 1, 'ENABLE', 1),
-    ('', 'TEC',  '2026-09-04 14:23:35.332', 'admin',  1, '', NULL, 0, 2, ';1;2;', '', 'admin', 1, '2026-09-16 03:03:22.014', '科技部', 1, 1, 'ENABLE', 1),
-    ('', 'SALE', '2026-09-04 14:24:07.183', 'admin',  1, '', NULL, 0, 3, ';1;3;', '', 'admin', 1, '2026-09-16 03:03:22.009', '销售部', 1, 1, 'ENABLE', 1),
-    ('', 'DEV',  '2026-09-04 14:24:17.996', 'admin',  1, '', NULL, 0, 4, ';1;2;4;', '', 'admin', 1, '2026-09-16 03:03:21.997', '研发部', 2, 1, 'ENABLE', 1);
+-- 组织已统一到主数据 md_org（HEAD / TEC / SALE / DEV，ID 1~4），本库仅保留角色 data_scope_org_ids 引用这些 ID。
 
 -- 角色（BASIC 基础角色 / ADMIN 超级管理员）
 insert into `uc_role`
@@ -224,11 +217,11 @@ values
     ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 883, 125, 2, 1),
     ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 884, 126, 2, 1);
 
--- 用户（admin 超级管理员，密码已加密；post_codes 为空置 NULL）
+-- 用户（admin 超级管理员，密码已加密；人员信息由 md_person 提供）
 insert into `uc_user`
-    (`app_id`, `avatar`, `create_time`, `creator`, `creator_id`, `email`, `ext`, `feature`, `gender`, `id`, `modifier`, `modifier_id`, `modify_time`, `nick_name`, `org_id`, `password`, `phone`, `post_codes`, `status`, `tenant_id`, `username`)
+    (`app_id`, `create_time`, `creator`, `creator_id`, `email`, `ext`, `feature`, `id`, `modifier`, `modifier_id`, `modify_time`, `password`, `person_id`, `phone`, `status`, `tenant_id`, `username`)
 values
-    (1, 'http://127.0.0.1:8091/static/public/avatar/1789783939277_cropped-1789783937211.png', '2026-09-01 02:24:29.579', 'system', 1, '8A5bGUBirSocfbNS9eJimuJcGKqQOw1sZKeCRVa7/uUAodld', NULL, 0, 'OTHER', 1, 'admin', 1, '2026-09-19 02:12:48.825', '管理员1', 1, '$2a$10$FafnlXVflBThWOtJPFJX7.i9qffiQsnh9tbNzrYMcUa1BqpYyaOi2', '', NULL, 'ENABLE', 1, 'admin');
+    (1, '2026-09-01 02:24:29.579', 'system', 1, '8A5bGUBirSocfbNS9eJimuJcGKqQOw1sZKeCRVa7/uUAodld', NULL, 0, 1, 'admin', 1, '2026-09-19 02:12:48.825', '$2a$10$FafnlXVflBThWOtJPFJX7.i9qffiQsnh9tbNzrYMcUa1BqpYyaOi2', 1, '', 'ENABLE', 1, 'admin');
 
 -- 用户-角色（admin 同时拥有 BASIC 与 ADMIN）
 insert into `uc_user_role`

@@ -18,10 +18,11 @@ import lombok.experimental.SuperBuilder;
 import java.time.LocalDate;
 
 /**
- * 人员主数据（租户内统一身份），只维护人员基本信息。
+ * 人员主数据（租户内统一身份），维护人员基本信息（含头像）。
  * <p>
- * 暂不与 uc 用户打通：不存 user_id、不创建登录账号、不消费 uc 组织 / 岗位；
- * 多组织 / 多岗位以关联表 md_person_org / md_person_post 承载（本域 md_org / md_post），后续打通时再做映射。
+ * 账号侧通过 uc_user.person_id 关联本表：人员主数据不存 user_id、不创建登录账号；
+ * 多组织 / 多岗位以关联表 md_person_org / md_person_post 承载（本域 md_org / md_post），
+ * 登录时由 PersonApi 一并返回人员及其组织 / 岗位。
  * <p>
  * 租户隔离，status 启停，不物理删除；code 租户内唯一且创建后不可变。
  * 手机号 / 邮箱 / 证件号为确定性加密列，只支持等值 / IN 查询，不纳入 keyword。

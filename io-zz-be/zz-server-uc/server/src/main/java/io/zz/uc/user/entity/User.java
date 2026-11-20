@@ -1,12 +1,9 @@
 package io.zz.uc.user.entity;
 
 import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
 import io.zz.support.common.enums.EnableEnum;
-import io.zz.support.common.enums.GenderEnum;
 import io.zz.support.common.mask.MaskType;
 import io.zz.support.dao.entity.UpsertTenantEntity;
 import io.zz.support.dao.mybatisplus.plugins.encrypt.EncryptField;
@@ -16,17 +13,18 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
-import java.util.Set;
-
 /**
- * 用户表
+ * 用户账号表：仅保存登录凭据与账号状态。
+ *
+ * <p>姓名 / 性别 / 部门 / 岗位等人员基本信息统一由人员主数据（md_person）维护，
+ * 通过 {@link #personId} 关联；头像属于账号自身资料，保存在本表。
  */
 @Data
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
-@TableName(value = "uc_user", autoResultMap = true)
+@TableName("uc_user")
 public class User extends UpsertTenantEntity {
     @TableId(type = IdType.AUTO)
     private Long id;
@@ -35,22 +33,17 @@ public class User extends UpsertTenantEntity {
      * 用户名
      */
     private String username;
+
     /**
      * 加密密码
      */
     private String password;
+
     /**
-     * 昵称
-     */
-    private String nickName;
-    /**
-     * 性别
-     */
-    private GenderEnum gender;
-    /**
-     * 头像
+     * 头像地址（账号资料，由个人中心维护）
      */
     private String avatar;
+
     /**
      * 邮箱（加密存储：写库自动加密、查询自动解密，支持 = / IN 等值检索，不支持模糊匹配）
      */
@@ -69,15 +62,9 @@ public class User extends UpsertTenantEntity {
     private Long appId;
 
     /**
-     * 最后活跃的orgId
+     * 关联人员主数据 md_person.id；姓名 / 性别 / 部门 / 岗位由此提供
      */
-    private Long orgId;
-
-    /**
-     * 岗位编码集合（主数据 md_post.code；存量不迁移、已清空）
-     */
-    @TableField(typeHandler = Jackson3TypeHandler.class)
-    private Set<String> postCodes;
+    private Long personId;
 
     /**
      * 状态：ENABLE / DISABLE

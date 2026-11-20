@@ -5,10 +5,8 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.google.common.base.Strings;
-import io.zz.mdm.org.PostApi;
-import io.zz.support.common.isolation.DataIsolationContext;
-import io.zz.support.common.isolation.OrgDataIsolation;
-import io.zz.support.common.enums.DataScopeEnum;
+import io.zz.mdm.org.MdmOrgApi;
+import io.zz.mdm.person.PersonApi;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
@@ -17,8 +15,6 @@ import io.zz.support.dao.support.converter.PageConverter;
 import io.zz.support.dao.support.mysql.MybatisPlusHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import io.zz.support.event.producer.EventProducer;
-import io.zz.uc.org.dao.OrgMapper;
-import io.zz.uc.org.entity.Org;
 import io.zz.uc.permission.dao.RoleMapper;
 import io.zz.uc.permission.dao.UserRoleMapper;
 import io.zz.uc.permission.entity.Role;
@@ -34,13 +30,12 @@ import io.zz.uc.user.service.UserService;
 import io.zz.uc.user.utils.PasswordUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.BooleanUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 
 import java.util.*;
-import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -49,21 +44,11 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements UserService {
 
-    /**
-     * 数据范围 -> 部门可见性判定, 规则与查询侧 OrgDataIsolationHandler 的行级过滤保持一致
-     */
-    private static final Map<DataScopeEnum, BiPredicate<OrgDataIsolation, Long>> ORG_VISIBLE_CHECKER = Map.of(
-            DataScopeEnum.ORG, (meta, orgId) -> Objects.equals(orgId, meta.getOrgId()),
-            DataScopeEnum.SELF, (meta, orgId) -> Objects.equals(orgId, meta.getOrgId()),
-            DataScopeEnum.ORG_AND_CHILD, (meta, orgId) -> visibleOrgIds(meta).contains(orgId),
-            DataScopeEnum.CUSTOM, (meta, orgId) -> visibleOrgIds(meta).contains(orgId));
-
     private final EventProducer eventProducer;
     private final UserBeanConverter userBeanConverter;
     private final UserRoleMapper userRoleMapper;
     private final RoleMapper roleMapper;
-    private final OrgMapper orgMapper;
-    private final PostApi postApi;
+    private final PersonApi personApi;
     private final UserProfileMapper userProfileMapper;
 
     @Override
@@ -73,11 +58,10 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         Zssert.checkNonNull(user, "用户不能为空");
         Zssert.checkNonNull(req.getOperator(), "操作人不能为空");
 
-
         UserDTO exist = Optional.ofNullable(user.getId())
                 .map(e -> list(ListReq.builder().id(e).needPlain(true).build()).stream().findFirst().orElse(null))
                 .orElse(null);
-        ensureOrg(user, exist);
+        ensureExisting(user, exist);
 
         boolean isChanged;
         String rawPassword = null;
@@ -151,31 +135,9 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
                 .build();
     }
 
-    /**
-     * 新增/编辑用户时确保操作人对用户所属部门(user.orgId)有数据权限, 规则与查询侧行级过滤一致:
-     * <ul>
-     *   <li>编辑时 exist 为空说明该用户不在当前数据权限内(查询已被 org 插件过滤), 直接拒绝;</li>
-     *   <li>无隔离上下文(内部调用/定时任务)或数据范围 ALL 时不限制;</li>
-     *   <li>未指定部门时依次取原部门、操作人部门兜底, 避免新增后连自己都查不到;</li>
-     *   <li>ORG/SELF 限定本部门, ORG_AND_CHILD/CUSTOM 限定可见部门集合.</li>
-     * </ul>
-     */
-    private void ensureOrg(User user, UserDTO exist) {
+    /** 编辑不存在的账号，或账号不在当前数据权限内时直接拒绝 */
+    private void ensureExisting(User user, UserDTO exist) {
         Zssert.check(user.getId() == null || exist != null, ResultCode.ENTITY_NOT_FOUND, "用户不存在或无数据权限");
-        OrgDataIsolation meta = DataIsolationContext.getOrg();
-        if (meta == null || meta.getDataScope() == null || meta.getDataScope() == DataScopeEnum.ALL) {
-            return;
-        }
-        Long orgId = Optional.ofNullable(user.getOrgId())
-                .or(() -> Optional.ofNullable(exist).map(UserDTO::getOrgId))
-                .orElse(meta.getOrgId());
-        user.setOrgId(orgId);
-        Zssert.check(ORG_VISIBLE_CHECKER.getOrDefault(meta.getDataScope(), (m, id) -> false).test(meta, orgId),
-                ResultCode.INVALID_PARAMS, "无部门[{}]的数据权限", orgId);
-    }
-
-    private static Set<Long> visibleOrgIds(OrgDataIsolation meta) {
-        return Optional.ofNullable(meta.getAllowOrgIds()).orElseGet(Set::of);
     }
 
     /**
@@ -253,6 +215,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         if (CollectionUtils.isEmpty(req.getSort())) {
             req.setSort(List.of("id__DESC"));
         }
+        resolvePersonIds(req);
         QueryWrapper<User> wrapper = req.toQueryWrapper();
         IPage<User> page = page(PageConverter.toMybatis(req, User.class), wrapper);
         IPage<UserDTO> converted = page.convert(user -> userBeanConverter.fromUser(user, req.getNeedPlain()));
@@ -262,6 +225,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
 
     @Override
     public List<UserDTO> list(ListReq req) {
+        resolvePersonIds(req);
         QueryWrapper<User> wrapper = req.toQueryWrapper()
                 .last("limit " + Optional.ofNullable(req.getLimitSize()).orElse(200));
         if (!CollectionUtils.isEmpty(req.getOrderByAsc())) {
@@ -275,53 +239,67 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         return records;
     }
 
+    /** 姓名 / 性别 / 部门 / 关键字等人员条件：先查主数据拿到人员ID，再收敛账号 */
+    private void resolvePersonIds(ListReq req) {
+        if (StringUtils.isBlank(req.getNickName()) && req.getGender() == null
+                && req.getOrgId() == null && StringUtils.isBlank(req.getKeyNo())) {
+            return;
+        }
+        List<PersonApi.PersonVO> persons = personApi.list(PersonApi.ListReq.builder()
+                .nameLike(StringUtils.isBlank(req.getNickName()) ? null : req.getNickName())
+                .gender(req.getGender())
+                .orgIds(req.getOrgId() == null ? null : Collections.singleton(req.getOrgId()))
+                .keyword(req.getKeyNo())
+                .limitSize(10000)
+                .build());
+        req.setPersonIds(persons.stream().map(PersonApi.PersonVO::getId).collect(Collectors.toSet()));
+    }
+
     @Override
     public List<Map<String, Object>> stat(StatReq req) {
         return SimpleStatHelper.stat(User.class, baseMapper, req.toQueryWrapper(), req.getStat());
     }
 
+    /** 装配主数据人员基本信息（姓名 / 性别 / 头像 / 组织 / 岗位），只读不落库 */
     private void assemble(List<UserDTO> records, ListReq req) {
         if (CollectionUtils.isEmpty(records)) {
             return;
         }
         Set<Long> userIds = records.stream().map(User::getId).collect(Collectors.toSet());
 
-        // 所属部门
-        if (BooleanUtils.isTrue(req.getNeedOrg())) {
-            Set<Long> orgIds = records.stream()
-                    .map(User::getOrgId)
-                    .filter(Objects::nonNull)
-                    .collect(Collectors.toSet());
-            if (!orgIds.isEmpty()) {
-                Map<Long, Org> orgMap = orgMapper.selectList(Wrappers.<Org>lambdaQuery()
-                                .in(Org::getId, orgIds)
-                                .last("limit 10000")).stream()
-                        .collect(Collectors.toMap(Org::getId, Function.identity()));
-                records.forEach(e -> e.setOrg(orgMap.get(e.getOrgId())));
-            }
+        Set<Long> personIds = records.stream()
+                .map(User::getPersonId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        if (!personIds.isEmpty()) {
+            Map<Long, PersonApi.PersonVO> personMap = personApi.list(PersonApi.ListReq.builder()
+                            .ids(personIds)
+                            .limitSize(Math.max(personIds.size(), 200))
+                            .build())
+                    .stream()
+                    .collect(Collectors.toMap(PersonApi.PersonVO::getId, Function.identity(), (a, b) -> a));
+            records.forEach(e -> {
+                PersonApi.PersonVO person = personMap.get(e.getPersonId());
+                if (person == null) {
+                    return;
+                }
+                e.setPerson(person);
+                e.setNickName(person.getName());
+                e.setGender(person.getGender());
+                PersonApi.OrgVO firstOrg = CollectionUtils.isEmpty(person.getOrgs()) ? null : person.getOrgs().getFirst();
+                e.setOrgId(firstOrg == null ? null : firstOrg.getId());
+                if (firstOrg != null) {
+                    MdmOrgApi.OrgVO org = new MdmOrgApi.OrgVO();
+                    org.setId(firstOrg.getId());
+                    org.setCode(firstOrg.getCode());
+                    org.setName(firstOrg.getName());
+                    e.setOrg(org);
+                }
+                e.setPosts(person.getPosts());
+            });
         }
 
-        // 岗位列表：按 post_codes 从主数据批量回显
-        if (BooleanUtils.isTrue(req.getNeedPosts())) {
-            Set<String> codes = records.stream()
-                    .map(User::getPostCodes)
-                    .filter(Objects::nonNull)
-                    .flatMap(Set::stream)
-                    .collect(Collectors.toSet());
-            if (!codes.isEmpty()) {
-                Map<String, PostApi.PostVO> postMap = postApi.list(PostApi.ListReq.builder()
-                                .codes(codes)
-                                .limitSize(codes.size())
-                                .build()).stream()
-                        .collect(Collectors.toMap(PostApi.PostVO::getCode, Function.identity()));
-                records.forEach(e -> e.setPosts(e.getPostCodes() == null ? null : e.getPostCodes().stream()
-                        .map(postMap::get)
-                        .filter(Objects::nonNull)
-                        .collect(Collectors.toList())));
-            }
-        }
-
-        if (BooleanUtils.isTrue(req.getNeedRoles())) {
+        if (org.apache.commons.lang3.BooleanUtils.isTrue(req.getNeedRoles())) {
             Map<Long, List<Long>> roleIdMap = userRoleMapper.selectList(Wrappers.<UserRole>lambdaQuery()
                             .in(UserRole::getUserId, userIds)
                             .last("limit 10000")).stream()
@@ -344,11 +322,12 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
             });
         }
 
-        if (BooleanUtils.isTrue(req.getNeedProfiles())) {
-            Map<Long, Map<UserProfile.ProfileType, UserProfile>> profileMap = userProfileMapper.selectList(Wrappers.<UserProfile>lambdaQuery()
-                            .in(UserProfile::getUserId, userIds)
-                            .in(!CollectionUtils.isEmpty(req.getProfileTypes()), UserProfile::getProfileType, req.getProfileTypes())
-                            .last("limit 10000")).stream()
+        if (org.apache.commons.lang3.BooleanUtils.isTrue(req.getNeedProfiles())) {
+            Map<Long, Map<UserProfile.ProfileType, UserProfile>> profileMap = userProfileMapper.selectList(
+                            Wrappers.<UserProfile>lambdaQuery()
+                                    .in(UserProfile::getUserId, userIds)
+                                    .in(!CollectionUtils.isEmpty(req.getProfileTypes()), UserProfile::getProfileType, req.getProfileTypes())
+                                    .last("limit 10000")).stream()
                     .collect(Collectors.groupingBy(UserProfile::getUserId,
                             Collectors.toMap(UserProfile::getProfileType, Function.identity())));
             records.forEach(e -> e.setProfiles(profileMap.get(e.getId())));

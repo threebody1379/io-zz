@@ -6,7 +6,7 @@ import type {
   AnnounceScope,
   AnnounceStatus,
   AnnounceUpsertParams,
-  OrgTreeNode,
+  MdmOrgTreeNode,
   UserDTO,
   WebOption,
 } from '#/api';
@@ -31,7 +31,7 @@ import {
   getAnnounceDetailApi,
   getAnnounceScopeOptions,
   getAnnounceStatusOptions,
-  getOrgTreeApi,
+  getMdmOrgTreeApi,
   getUserPageApi,
   upsertAnnounceApi,
 } from '#/api';
@@ -113,7 +113,7 @@ const editRules = computed<Record<string, RuleObject | RuleObject[]>>(() => ({
 }));
 
 /** 递归转换组织树为 a-tree-select 数据结构 */
-function toTreeData(nodes: OrgTreeNode[]): {
+function toTreeData(nodes: MdmOrgTreeNode[]): {
   children?: unknown[];
   title: string;
   value: number;
@@ -189,7 +189,7 @@ watch(
 async function loadOrgTree() {
   orgLoading.value = true;
   try {
-    orgTreeData.value = toTreeData(await getOrgTreeApi());
+    orgTreeData.value = toTreeData(await getMdmOrgTreeApi());
   } catch {
     orgTreeData.value = [];
   } finally {

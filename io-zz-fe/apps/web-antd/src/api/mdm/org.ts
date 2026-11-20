@@ -48,11 +48,20 @@ export interface MdmOrgDTO extends BaseDTO {
   mobile?: string;
   email?: string;
   address?: string;
-  /** 组织主管用户 ID（本域不装配用户信息） */
+  /** 组织主管用户 ID */
   leaderId?: number;
+  /** needLeader=true 时由后端按 leaderId 装配（账号信息仍来自 uc） */
+  leader?: MdmOrgLeaderDTO;
   status?: EnableStatus;
   /** needPosts=true 时装配 */
   posts?: MdmPostDTO[];
+}
+
+/** 组织主管精简账号信息 */
+export interface MdmOrgLeaderDTO {
+  id?: number;
+  username?: string;
+  nickName?: string;
 }
 
 export interface MdmOrgTreeNode extends MdmOrgDTO {
@@ -70,6 +79,8 @@ export interface MdmOrgQuery {
   parentId?: number;
   status?: EnableStatus;
   needPosts?: boolean;
+  /** 是否装配 leader 用户信息 */
+  needLeader?: boolean;
   limitSize?: number;
 }
 

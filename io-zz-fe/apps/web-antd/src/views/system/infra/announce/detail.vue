@@ -4,7 +4,7 @@ import type {
   AnnounceFeature,
   AnnounceScope,
   AnnounceStatus,
-  OrgTreeNode,
+  MdmOrgTreeNode,
   WebOption,
 } from '#/api';
 
@@ -17,7 +17,7 @@ import {
   getAnnounceFeatureOptions,
   getAnnounceScopeOptions,
   getAnnounceStatusOptions,
-  getOrgTreeApi,
+  getMdmOrgTreeApi,
 } from '#/api';
 import { formatDateTime } from '#/utils/time';
 
@@ -60,7 +60,7 @@ function featureText(feature?: AnnounceFeature) {
 }
 
 /** 递归构建机构树 ID→名称映射 */
-function buildOrgMap(nodes: OrgTreeNode[], map: Map<number, string>) {
+function buildOrgMap(nodes: MdmOrgTreeNode[], map: Map<number, string>) {
   for (const node of nodes) {
     if (node.id !== undefined) {
       map.set(node.id, node.name);
@@ -118,7 +118,7 @@ onMounted(() => {
   getAnnounceFeatureOptions().then((options) => {
     featureOptions.value = options;
   });
-  getOrgTreeApi()
+  getMdmOrgTreeApi()
     .then((nodes) => {
       const map = new Map<number, string>();
       buildOrgMap(nodes, map);

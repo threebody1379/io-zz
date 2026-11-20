@@ -3,18 +3,15 @@ package io.zz.uc.user.service;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
-import com.google.common.collect.Sets;
-import io.zz.mdm.org.PostApi;
+import io.zz.mdm.person.PersonApi;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.enums.GenderEnum;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.req.IPageReq;
-import io.zz.support.dao.support.mysql.MysqlJsonHelper;
 import io.zz.support.dao.support.mysql.QueryWrapperHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import io.zz.support.dao.support.wrapper.CriteriaField;
 import io.zz.support.dao.support.wrapper.Operator;
-import io.zz.uc.org.entity.Org;
 import io.zz.uc.permission.entity.Role;
 import io.zz.uc.user.entity.User;
 import io.zz.uc.user.entity.UserProfile;
@@ -22,12 +19,13 @@ import lombok.*;
 import lombok.experimental.SuperBuilder;
 import org.apache.commons.lang3.StringUtils;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * 用户Service
+ * 用户Service：账号本身只存凭据，人员基本信息 / 部门 / 岗位由主数据装配。
  */
 public interface UserService {
 
@@ -51,22 +49,29 @@ public interface UserService {
         @CriteriaField(field = "id", operator = Operator.IN)
         Set<Long> ids;
         String username;
-        String nickName;
-        /**
-         * 搜索关键字：用户名或昵称模糊匹配（人员选择器等搜索场景），
-         * 在 {@link #toQueryWrapper()} 中展开为两个条件的 OR。
-         */
-        @CriteriaField(ignore = true)
-        String keyNo;
-        GenderEnum gender;
+        /** 邮箱登录标识（账号字段，加密等值查询） */
         String email;
+        /** 手机号登录标识（账号字段，加密等值查询） */
         String phone;
         Long appId;
-        /** 岗位编码过滤：仅返回 post_codes 含该编码的用户 */
-        @CriteriaField(ignore = true)
-        String postCodesContains;
-        Long orgId;
+        /** 关联的人员ID（账号字段） */
+        Long personId;
         EnableEnum status;
+
+        /**
+         * 以下条件不在 uc_user 表中，先经 PersonApi 查出人员ID再收敛账号；
+         * 保持前端原有查询参数语义（姓名搜索 / 性别 / 部门 / 关键字）。
+         */
+        @CriteriaField(ignore = true)
+        String nickName;
+        @CriteriaField(ignore = true)
+        GenderEnum gender;
+        @CriteriaField(ignore = true)
+        Long orgId;
+        @CriteriaField(ignore = true)
+        String keyNo;
+        @CriteriaField(ignore = true)
+        Set<Long> personIds;
 
         /**
          * 是否返回明文敏感字段（@EncryptField）。detail / upsert / 内部调用设 true，list / page 默认打码
@@ -74,6 +79,9 @@ public interface UserService {
         @CriteriaField(ignore = true)
         Boolean needPlain;
 
+        /**
+         * 兼容旧调用方：人员 / 部门 / 岗位信息现在始终装配，以下开关保留但不再生效。
+         */
         @CriteriaField(ignore = true)
         Boolean needOrg;
         @CriteriaField(ignore = true)
@@ -93,16 +101,16 @@ public interface UserService {
 
         public QueryWrapper<User> toQueryWrapper() {
             QueryWrapper<User> query = QueryWrapperHelper.fromBean(this, User.class);
-            if (StringUtils.isNotBlank(postCodesContains)) {
-                MysqlJsonHelper.buildJsonContains(query, "post_codes", "$", Sets.newHashSet(postCodesContains));
+            if (personIds != null) {
+                query.lambda().in(User::getPersonId,
+                        personIds.isEmpty() ? Collections.singletonList(-1L) : personIds);
             }
-            // 关键字展开为 (username like %keyNo% or nick_name like %keyNo%)，
-            // 用 and(...) 包裹，避免 OR 破坏其它等值条件
+            // 关键字 = 账号名模糊 或 命中主数据人员的关键字搜索结果
             if (StringUtils.isNotBlank(keyNo)) {
-                query.lambda().and(wrapper -> wrapper
-                        .like(User::getUsername, keyNo)
+                query.lambda().and(w -> w.like(User::getUsername, keyNo)
                         .or()
-                        .like(User::getNickName, keyNo));
+                        .in(User::getPersonId, personIds == null || personIds.isEmpty()
+                                ? Collections.singletonList(-1L) : personIds));
             }
             return query;
         }
@@ -161,27 +169,29 @@ public interface UserService {
         String rawPassword;
     }
 
+    /**
+     * 账号 + 主数据人员信息的组合视图：人员字段为只读装配值，不落 uc_user。
+     */
     @Data
     @SuperBuilder
     //XXX 一定要写 避免反序列化失败
     @NoArgsConstructor
     @EqualsAndHashCode(callSuper = true)
     class UserDTO extends User {
-        /**
-         * 角色列表
-         */
+        /** 主数据人员ID对应的姓名 */
+        String nickName;
+        GenderEnum gender;
+        /** 主数据人员的首个组织ID（用于登录令牌 / 数据范围） */
+        Long orgId;
+        /** 主数据人员完整信息 */
+        PersonApi.PersonVO person;
+        /** 主数据组织的首个组织（兼容既有 org 读取方） */
+        io.zz.mdm.org.MdmOrgApi.OrgVO org;
+        /** 主数据岗位列表 */
+        List<PersonApi.PostVO> posts;
+        /** 角色列表 */
         List<Role> roles;
-        /**
-         * 所属部门
-         */
-        Org org;
-        /**
-         * 岗位列表（needPosts=true 时按 post_codes 从主数据装配）
-         */
-        List<PostApi.PostVO> posts;
-        /**
-         * 用户资料
-         */
+        /** 用户资料 */
         Map<UserProfile.ProfileType, UserProfile> profiles;
     }
 }

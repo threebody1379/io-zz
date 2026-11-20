@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import io.zz.mdm.org.domain.Org;
 import io.zz.mdm.org.domain.Post;
+import io.zz.uc.user.UserApi;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.enums.TreeDirectionEnum;
 import io.zz.support.common.utils.TreeUtils;
@@ -66,6 +67,10 @@ public interface OrgService {
         /** 是否装配岗位列表（needPosts=true 时按 md_org_post 批量回填） */
         @CriteriaField(ignore = true)
         Boolean needPosts;
+
+        /** 是否按 leaderId 装配部门主管用户信息 */
+        @CriteriaField(ignore = true)
+        Boolean needLeader;
 
         @CriteriaField(ignore = true)
         Integer limitSize;
@@ -132,6 +137,8 @@ public interface OrgService {
     class OrgDTO extends Org {
         /** needPosts=true 时装配 */
         private List<Post> posts;
+        /** needLeader=true 时按 leaderId 装配（仅 id / username / nickName） */
+        private UserApi.UserVO leader;
     }
 
     @Data

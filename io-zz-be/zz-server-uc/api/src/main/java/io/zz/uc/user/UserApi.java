@@ -59,11 +59,15 @@ public interface UserApi {
          */
         private String username;
         /**
-         * 昵称
+         * 关联人员ID
+         */
+        private Long personId;
+        /**
+         * 姓名（来自人员主数据）
          */
         private String nickName;
         /**
-         * 所属部门ID
+         * 所属部门ID（来自人员主数据）
          */
         private Long orgId;
     }
@@ -89,9 +93,9 @@ public interface UserApi {
          */
         private String password;
         /**
-         * 昵称
+         * 关联人员主数据ID；姓名/部门/岗位由人员主数据维护
          */
-        private String nickName;
+        private Long personId;
         /**
          * 邮箱
          */
@@ -108,14 +112,6 @@ public interface UserApi {
          * 所属应用编码，跨服务调用通常只有编码
          */
         private String appCode;
-        /**
-         * 所属部门ID，为空时取操作人部门
-         */
-        private Long orgId;
-        /**
-         * 岗位编码集合（主数据 md_post.code），全量替换
-         */
-        private Set<String> postCodes;
         /**
          * 角色ID集合，全量替换
          */

@@ -112,9 +112,7 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
         UserApi.UpsertResp resp = userApi.upsert(UserApi.UpsertReq.builder()
                 .username(phone)
                 .phone(phone)
-                .nickName(member.getNickname())
                 .appId(appId)
-                .orgId(operator.getOperatorOrgId())
                 .status(EnableEnum.ENABLE)
                 .build());
         Zssert.checkNonNull(resp == null ? null : resp.getUser(), "创建系统登录用户失败：uc 未返回用户信息");

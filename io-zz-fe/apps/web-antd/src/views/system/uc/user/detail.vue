@@ -2,7 +2,7 @@
 import type {
   EnableStatus,
   GenderType,
-  OrgTreeNode,
+  MdmOrgTreeNode,
   UserDTO,
   WebOption,
 } from '#/api';
@@ -14,7 +14,7 @@ import { message, Spin, Tag } from 'ant-design-vue';
 import {
   ENABLE_STATUS_OPTIONS,
   GENDER_OPTIONS,
-  getOrgTreeApi,
+  getMdmOrgTreeApi,
   getUserDetailApi,
   getUserGenderOptions,
 } from '#/api';
@@ -29,10 +29,10 @@ const detailData = ref<null | UserDTO>(null);
 const loading = ref(false);
 
 /** 机构树（orgId → 机构名映射候选） */
-const orgTree = ref<OrgTreeNode[]>([]);
+const orgTree = ref<MdmOrgTreeNode[]>([]);
 
 /** 按机构树递归查找机构名 */
-function findOrgName(nodes: OrgTreeNode[], id: number): string | undefined {
+function findOrgName(nodes: MdmOrgTreeNode[], id: number): string | undefined {
   for (const node of nodes) {
     if (node.id === id) {
       return node.name;
@@ -47,12 +47,16 @@ function findOrgName(nodes: OrgTreeNode[], id: number): string | undefined {
   return undefined;
 }
 
-/** 直属部门名称文本（orgId → 树映射，未分配返回 -） */
-function orgNameText(orgId?: number): string {
-  if (orgId === undefined || orgId === null) {
+/** 部门名称文本：优先主数据人员组织，旧账号回退机构树映射 */
+function orgNameText(record: UserDTO): string {
+  const names = record.person?.orgs?.map((item) => item.name).filter(Boolean);
+  if (names?.length) {
+    return names.join('、');
+  }
+  if (record.orgId === undefined || record.orgId === null) {
     return '-';
   }
-  return findOrgName(orgTree.value, orgId) ?? `#${orgId}`;
+  return findOrgName(orgTree.value, record.orgId) ?? `#${record.orgId}`;
 }
 
 /** 性别下拉（web-options genders 优先，内置字典兜底） */
@@ -87,7 +91,7 @@ watch(
     try {
       // 候选机构树（orgId → 名称映射），加载失败不影响详情
       if (!orgTree.value.length) {
-        orgTree.value = await getOrgTreeApi().catch(() => []);
+        orgTree.value = await getMdmOrgTreeApi().catch(() => []);
       }
       // 详情需带出岗位/角色明细（直属部门以单值 orgId 返回）
       detailData.value = await getUserDetailApi(id);
@@ -117,8 +121,12 @@ watch(
             <div class="mt-1 break-all text-sm">{{ detailData.username }}</div>
           </div>
           <div>
-            <div class="text-xs text-muted-foreground">昵称</div>
+            <div class="text-xs text-muted-foreground">姓名</div>
             <div class="mt-1 break-all text-sm">{{ detailData.nickName || '-' }}</div>
+          </div>
+          <div>
+            <div class="text-xs text-muted-foreground">工号</div>
+            <div class="mt-1 break-all text-sm">{{ detailData.person?.code || '-' }}</div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">性别</div>
@@ -157,7 +165,7 @@ watch(
           <div class="col-span-2">
             <div class="text-xs text-muted-foreground">所属机构</div>
             <div class="mt-1 break-all text-sm">
-              {{ orgNameText(detailData.orgId) }}
+              {{ orgNameText(detailData) }}
             </div>
           </div>
           <div class="col-span-2">

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { RuleObject } from 'ant-design-vue/es/form';
 
-import type { DataScopeType, OrgTreeNode, RoleDTO, RoleUpsertParams } from '#/api';
+import type { DataScopeType, MdmOrgTreeNode, RoleDTO, RoleUpsertParams } from '#/api';
 
 import { reactive, ref, watch } from 'vue';
 
@@ -17,7 +17,7 @@ import {
 
 import {
   DATA_SCOPE_OPTIONS,
-  getOrgTreeApi,
+  getMdmOrgTreeApi,
   getRoleDetailApi,
   upsertRoleApi,
 } from '#/api';
@@ -75,8 +75,8 @@ const orgTreeData = ref<TreeSelectData[]>([]);
 
 /** 加载组织树（CUSTOM 数据范围候选，仅取启用中的部门） */
 async function loadOrgTree() {
-  const tree = await getOrgTreeApi({ status: 'ENABLE' });
-  const toData = (nodes: OrgTreeNode[]): TreeSelectData[] =>
+  const tree = await getMdmOrgTreeApi({ status: 'ENABLE' });
+  const toData = (nodes: MdmOrgTreeNode[]): TreeSelectData[] =>
     nodes.map((node) => {
       const children = toData(node.children ?? []);
       return {

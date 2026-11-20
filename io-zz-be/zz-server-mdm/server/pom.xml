@@ -49,6 +49,12 @@
             <artifactId>zz-mdm-api</artifactId>
             <version>${revision}</version>
         </dependency>
+        <!-- 组织 needLeader 装配：按 leaderId 回查 uc 用户 -->
+        <dependency>
+            <groupId>io.zz</groupId>
+            <artifactId>zz-uc-api</artifactId>
+            <version>${revision}</version>
+        </dependency>
 
         <dependency>
             <groupId>org.apache.commons</groupId>

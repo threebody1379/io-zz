@@ -45,6 +45,9 @@ public class LoadUserPipeline implements LoginPipeline {
 
         Zssert.checkNonNull(provider, UcResultCode.UNSUPPORTED_LOGIN_TYPE);
 
+        // loader 内部走 UserService.list()：账号按 person_id 关联人员，
+        // 由 UserServiceImpl.assemble() 调用主数据 PersonApi 取回人员、组织与岗位，
+        // 供后续 LoginResult / JWT / 数据范围使用。
         UserService.UserDTO user = provider.load(context);
         Zssert.checkNonNull(user, UcResultCode.USER_NOT_FOUND);
         context.setUser(user);

@@ -1,18 +1,22 @@
 package io.zz.uc.sso.login.pipelines;
 
+import io.zz.mdm.org.MdmOrgApi;
 import io.zz.support.common.enums.DataScopeEnum;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.utils.TreeUtils;
-import io.zz.uc.org.entity.Org;
-import io.zz.uc.org.service.OrgService;
-import io.zz.uc.permission.entity.Role;
 import io.zz.uc.UcResultCode;
+import io.zz.uc.permission.entity.Role;
 import io.zz.uc.sso.login.LoginPipeline;
 import io.zz.uc.user.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-import java.util.*;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -21,41 +25,52 @@ import java.util.stream.Collectors;
  * 汇总用户全部已启用角色的 dataScope，得到主数据范围与可访问的部门集合（allowOrgIds），
  * 放入 LoginContext，由 BuildJwtTokenPipeline 签发进令牌，
  * 请求期再经 DataIsolationContextInterceptor 注入数据隔离上下文。
+ *
+ * <p>组织统一由主数据维护：orgId / allowOrgIds 都是 md_org.id。
  */
 @Component
 @RequiredArgsConstructor
 public class LoadDataScopePipeline implements LoginPipeline {
 
     private final UserService userService;
-    private final OrgService orgService;
+    private final MdmOrgApi mdmOrgApi;
 
     private final Map<DataScopeEnum, Function<UserService.UserDTO, Set<Long>>> ALLOW_ORG_SUPPLIER = Map.of(
             DataScopeEnum.ALL, new Function<>() {
                 @Override
                 public Set<Long> apply(UserService.UserDTO userDTO) {
-                    return orgService.list(OrgService.ListReq.builder()
-                            .status(EnableEnum.ENABLE)
-                            .build()).stream().map(Org::getId).collect(Collectors.toSet());
+                    return mdmOrgApi.list(MdmOrgApi.ListReq.builder()
+                                    .status(EnableEnum.ENABLE)
+                                    .limitSize(10000)
+                                    .build()).stream()
+                            .map(MdmOrgApi.OrgVO::getId)
+                            .filter(Objects::nonNull)
+                            .collect(Collectors.toSet());
                 }
             },
-            DataScopeEnum.ORG, userDTO -> Set.of(userDTO.getOrgId()),
+            DataScopeEnum.ORG, userDTO -> userDTO.getOrgId() == null
+                    ? Set.of() : Set.of(userDTO.getOrgId()),
             DataScopeEnum.ORG_AND_CHILD, new Function<>() {
                 @Override
                 public Set<Long> apply(UserService.UserDTO userDTO) {
-                    List<OrgService.OrgTreeNodeDTO> tree = orgService.tree(OrgService.TreeReq.builder()
+                    if (userDTO.getOrgId() == null) {
+                        return Set.of();
+                    }
+                    List<MdmOrgApi.OrgVO> tree = mdmOrgApi.tree(MdmOrgApi.TreeReq.builder()
                             .rootId(userDTO.getOrgId())
                             .status(EnableEnum.ENABLE)
                             .build());
-
                     return TreeUtils.flatTree(tree).stream()
-                            .map(Org::getId).collect(Collectors.toSet());
+                            .map(MdmOrgApi.OrgVO::getId)
+                            .filter(Objects::nonNull)
+                            .collect(Collectors.toSet());
                 }
             },
 
             DataScopeEnum.CUSTOM, userDTO -> userDTO.getRoles().stream()
-                     .filter(p -> p.getDataScope() == DataScopeEnum.CUSTOM)
-                     .flatMap(p -> Optional.ofNullable(p.getDataScopeOrgIds()).orElse(List.of()).stream())
-                     .collect(Collectors.toSet()),
+                    .filter(p -> p.getDataScope() == DataScopeEnum.CUSTOM)
+                    .flatMap(p -> Optional.ofNullable(p.getDataScopeOrgIds()).orElse(List.of()).stream())
+                    .collect(Collectors.toSet()),
             DataScopeEnum.SELF, userDTO -> Set.of()
 
     );

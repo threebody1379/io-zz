@@ -3,7 +3,7 @@ import type { RuleObject } from 'ant-design-vue/es/form';
 
 import type {
   CategoryTreeNode,
-  OrgTreeNode,
+  MdmOrgTreeNode,
   StartScope,
   TemplateFeature,
   TemplateStatus,
@@ -29,7 +29,7 @@ import {
   getCategoryTreeApi,
   getFormDetailApi,
   getFormListApi,
-  getOrgTreeApi,
+  getMdmOrgTreeApi,
   getStartScopeOptions,
   getTemplateDetailApi,
   getTemplateFeatureOptions,
@@ -221,7 +221,7 @@ const orgTreeData = ref<TreeSelectData[]>([]);
 const orgLoading = ref(false);
 
 /** 组织树 → 树形下拉数据 */
-function toOrgTreeData(nodes: OrgTreeNode[]): TreeSelectData[] {
+function toOrgTreeData(nodes: MdmOrgTreeNode[]): TreeSelectData[] {
   return nodes.map((node) => {
     const children = toOrgTreeData(node.children ?? []);
     return {
@@ -239,7 +239,7 @@ async function loadOrgTree() {
   }
   orgLoading.value = true;
   try {
-    const tree = await getOrgTreeApi();
+    const tree = await getMdmOrgTreeApi();
     orgTreeData.value = toOrgTreeData(tree);
   } finally {
     orgLoading.value = false;

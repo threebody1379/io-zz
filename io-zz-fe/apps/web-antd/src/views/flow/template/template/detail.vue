@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type {
   CategoryTreeNode,
-  OrgTreeNode,
+  MdmOrgTreeNode,
   StartScope,
   TemplateDTO,
   TemplateFeature,
@@ -17,7 +17,7 @@ import { formatDateTime } from '#/utils/time';
 import {
   getCategoryTreeApi,
   getFormListApi,
-  getOrgTreeApi,
+  getMdmOrgTreeApi,
   getStartScopeOptions,
   getTemplateDetailApi,
   getTemplateStatusOptions,
@@ -115,9 +115,9 @@ async function loadDataScopeNames(
   dataScopeNames.value = [];
   try {
     if (startScope === 'CUSTOM_ORG') {
-      const tree = await getOrgTreeApi();
+      const tree = await getMdmOrgTreeApi();
       const nameMap = new Map<number, string>();
-      const walk = (nodes: OrgTreeNode[]) => {
+      const walk = (nodes: MdmOrgTreeNode[]) => {
         nodes.forEach((node) => {
           nameMap.set(node.id, node.name);
           walk(node.children ?? []);

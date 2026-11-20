@@ -9,7 +9,7 @@ import {
   DATA_SCOPE_OPTIONS,
   ENABLE_STATUS_OPTIONS,
   RESOURCE_TYPE_OPTIONS,
-  getOrgTreeApi,
+  getMdmOrgTreeApi,
   getRoleDetailApi,
   getRoleTreeApi,
   type DataScopeType,
@@ -114,7 +114,7 @@ watch(
       // 并发加载辅助数据：上级角色名称 + 自定义数据范围的组织名称
       const [roleTree, orgTree] = await Promise.all([
         getRoleTreeApi({ limitSize: 1000 }).catch(() => []),
-        getOrgTreeApi().catch(() => []),
+        getMdmOrgTreeApi().catch(() => []),
       ]);
       roleNameById.value = new Map();
       fillNameMap(roleTree as never, roleNameById.value);

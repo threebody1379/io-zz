@@ -31,7 +31,7 @@ import java.util.stream.Stream;
 
 /**
  * 人员主档接口；服务内路径 /person/**，网关前缀 /mdm/**。
- * 暂不与 uc 用户打通，仅维护人员基本信息（可多组织、多岗位）。
+ * 维护人员基本信息（可多组织、多岗位），uc 账号通过 person_id 关联。
  */
 @RestController
 @RequestMapping("/person")

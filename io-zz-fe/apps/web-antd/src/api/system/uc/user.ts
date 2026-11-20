@@ -29,13 +29,12 @@ import { cachedWebOptions, GENDER_OPTIONS } from '../../common';
  * - 岗位/角色明细默认不返回，需传 needPosts/needRoles
  * - 分页排序 sort 形如 ["id__DESC"]，不传默认 id__DESC
  * - 用户详情走 POST /user/detail：ListReq 结构（传 { id }），
- *   需要岗位/角色明细时传 needPosts/needRoles（用户管理详情/编辑回填用）；
- *   直属部门以单值 orgId 返回，机构名称由前端按机构树映射
+ *   needPosts/needRoles 保留兼容，人员/部门/岗位始终从主数据装配到 person/posts；
  * - 用户新增/编辑走 POST /user/upsert：带 id 更新，不带 id 新增；
- *   新增必填 username/appId/password（同应用下 username 唯一）；
+ *   新增必填 username/appId/personId（同应用下 username 唯一）；
  *   编辑时 password 留空表示不修改；
- *   orgId 为单值直属部门：有值则更新，null/缺省表示不更新（保持现状）；
- *   postCodes/roleIds 均为全量覆盖：调用方固定携带，传空数组即清空对应关系
+ *   姓名/性别/部门/岗位由人员主数据维护，账号只提交 personId；头像由个人中心维护；
+ *   roleIds 全量覆盖：调用方固定携带，传空数组即清空对应关系
  * - 用户量统计走 POST /user/stat：请求体为「过滤条件 + stat 聚合配置」，
  *   过滤字段（appId/orgId/status/username 等）取值语义与 UserPageQuery 一致，
  *   stat 为分组聚合配置（groupByFields + items），用法同 /user-session/stat
@@ -43,39 +42,51 @@ import { cachedWebOptions, GENDER_OPTIONS } from '../../common';
  *   接口立即返回（不阻塞下载），后台生成文件，请到「下载中心」查看
  */
 
-/** 用户岗位回显（来自主数据 md_post，按 post_codes 装配） */
-export interface UserPostDTO {
+/** 主数据组织 / 岗位精简引用 */
+export interface UserPersonRefDTO {
   id?: number;
   code?: string;
   name?: string;
+}
+
+/** 主数据人员信息（uc 仅存 personId，其余字段由 /person/list 装配，只读） */
+export interface UserPersonDTO {
+  id?: number;
+  code?: string;
+  name?: string;
+  gender?: GenderType;
+  orgs?: UserPersonRefDTO[];
+  posts?: UserPersonRefDTO[];
 }
 
 /** 用户实体/DTO（POST /user/page 返回记录） */
 export interface UserDTO extends BaseDTO {
   /** 用户名 */
   username: string;
-  /** 昵称 */
+  /** 关联人员主数据 ID */
+  personId?: number;
+  /** 姓名（来自人员主数据，只读） */
   nickName?: string;
-  /** 性别（GenderEnum：女/男/其他） */
+  /** 性别（来自人员主数据，只读） */
   gender?: GenderType;
-  /** 头像 */
+  /** 头像（账号资料，由个人中心维护） */
   avatar?: string;
-  /** 邮箱 */
+  /** 邮箱（登录标识，账号字段） */
   email?: string;
-  /** 手机号 */
+  /** 手机号（登录标识，账号字段） */
   phone?: string;
   /** 所属应用 ID（一个用户在一个应用下唯一） */
   appId?: number;
-  /** 直属部门（实线部门）ID；单部门模型，可空 */
+  /** 所属部门 ID（来自人员主数据首个组织，只读） */
   orgId?: number;
-  /** 岗位编码集合（主数据 md_post.code；存量为空） */
-  postCodes?: string[];
   /** 状态（EnableEnum：启用/禁用） */
   status?: EnableStatus;
+  /** 人员主数据完整信息（只读） */
+  person?: UserPersonDTO;
   /** 角色列表（needRoles=true 时返回） */
   roles?: RoleDTO[];
-  /** 岗位列表（needPosts=true 时按 postCodes 从主数据装配） */
-  posts?: UserPostDTO[];
+  /** 岗位列表（来自人员主数据，只读） */
+  posts?: UserPersonRefDTO[];
 }
 
 /** 用户分页查询参数（对应后端 UserService.PageReq） */
@@ -86,9 +97,11 @@ export interface UserPageQuery extends PageParams {
   ids?: number[];
   /** 用户名（精确匹配） */
   username?: string;
-  /** 昵称（精确匹配） */
+  /** 关联人员 ID（精确匹配） */
+  personId?: number;
+  /** 人员姓名（经主数据人员查询后收敛账号） */
   nickName?: string;
-  /** 搜索关键字：用户名或昵称模糊匹配（人员选择器搜索用） */
+  /** 搜索关键字：账号名模糊匹配，或主数据人员编码/姓名匹配（人员选择器搜索用） */
   keyNo?: string;
   /** 性别（GenderEnum） */
   gender?: GenderType;
@@ -99,7 +112,7 @@ export interface UserPageQuery extends PageParams {
   /** 所属应用 ID */
   appId?: number;
   /**
-   * 直属部门（orgId）过滤：仅返回直属部门等于该 ID 的用户；
+   * 部门过滤：经主数据人员的组织关联反查账号；
    * 用户管理页点击左侧机构树节点时传 节点.id
    */
   orgId?: number;
@@ -107,7 +120,7 @@ export interface UserPageQuery extends PageParams {
   status?: EnableStatus;
   /** 是否携带角色列表（roles） */
   needRoles?: boolean;
-  /** 是否携带岗位列表（posts，按 postCodes 从主数据装配） */
+  /** 兼容旧调用方：岗位现在始终由人员主数据装配，该开关已不生效 */
   needPosts?: boolean;
   /** 排序（如 ["id__DESC"]，不传后端默认 id__DESC） */
   sort?: string[];
@@ -119,9 +132,8 @@ export interface UserPageQuery extends PageParams {
  * - 仅业务字段 + 可选 id；审计字段一律不传（由后端从登录上下文注入）
  * - 新增必填 username/appId/password（同应用下 username 唯一）
  * - 编辑传 id；password 留空表示不修改；username 建议不可变（登录账号）
- * - orgId 为单值直属部门：有值则更新为所选部门；
- *   null/缺省表示不更新（保持现状），即表单清空选择不会解除原部门
- * - postCodes/roleIds 均全量覆盖：传空数组即清空对应关系
+ * - personId 关联人员主数据；姓名/性别/部门/岗位由人员主数据维护，不在此提交；头像由个人中心维护
+ * - roleIds 全量覆盖：传空数组即清空对应关系
  * - 空字符串会触发后端参数校验失败，字符串字段仅传有值内容
  */
 export interface UserUpsertParams extends BaseUpsertParams {
@@ -144,20 +156,12 @@ export interface UserUpsertParams extends BaseUpsertParams {
    * 新增/普通编辑不传此字段
    */
   resetPassword?: boolean;
-  /** 昵称 */
-  nickName?: string;
-  /** 性别（GenderEnum） */
-  gender?: GenderType;
-  /** 头像（字段预留；暂未提供录入入口，后续对接上传后实现） */
-  avatar?: string;
-  /** 邮箱 */
+  /** 关联人员主数据 ID（姓名/性别/部门/岗位由此提供） */
+  personId?: number;
+  /** 邮箱（登录标识） */
   email?: string;
-  /** 手机号 */
+  /** 手机号（登录标识） */
   phone?: string;
-  /** 直属部门（实线部门）ID；有值则更新，null/缺省表示不更新（保持现状） */
-  orgId?: null | number;
-  /** 岗位编码集合（主数据 md_post.code，全量覆盖；存量为空） */
-  postCodes?: string[];
   /** 角色 ID 集合（全量替换，空数组清空） */
   roleIds?: number[];
   /** 状态（EnableEnum），不传默认启用 */
@@ -268,9 +272,7 @@ export interface UserStatParams {
   gender?: GenderType;
   /** 用户 ID 集合（IN 查询） */
   ids?: number[];
-  /** 岗位编码：仅统计 post_codes 含该编码的用户 */
-  postCodesContains?: string;
-  /** 直属部门 ID：仅统计该部门的直属用户 */
+  /** 部门 ID：经主数据人员的组织关联反查账号后统计 */
   orgId?: number;
   /** 状态（EnableEnum） */
   status?: EnableStatus;
@@ -326,38 +328,12 @@ export interface UserUpsertResult {
 /**
  * 新增/修改用户（幂等 upsert）
  * @description POST /user/upsert：带 id 更新，不带 id 新增；
- * orgId 单值直属部门（有值则更新，null/缺省不更新）；postCodes/roleIds 全量覆盖（空数组清空）；
+ * personId 关联人员主数据，姓名/部门/岗位不在账号侧维护；roleIds 全量覆盖（空数组清空）；
  * 请求体仅含业务字段，审计字段由后端注入；
  * 返回值见 UserUpsertResult（含可选的 rawPassword，需前端提示）
  */
 export async function upsertUserApi(params: UserUpsertParams) {
   return requestClient.post<UserUpsertResult>('/uc/user/upsert', params);
-}
-
-/**
- * 邀请注册返回结果
- * @description 对应后端 InvitationResp：invitationCode 邀请码、expireTime 过期时间（LocalDateTime）、
- * shortUrl 邀请短链（注册地址）、shortUrlExpireTime 短链过期时间（可能为 null，表示长期有效）
- */
-export interface InvitationResp {
-  /** 邀请码 */
-  invitationCode?: string;
-  /** 过期时间（LocalDateTime，ISO 字符串） */
-  expireTime?: string;
-  /** 邀请短链（注册地址） */
-  shortUrl?: string;
-  /** 短链过期时间（LocalDateTime，ISO 字符串，可能为 null 表示长期有效） */
-  shortUrlExpireTime?: string | null;
-}
-
-/**
- * 邀请注册
- * @description 请求 POST /uc/user/register/invitation，请求体为空对象 {}。
- * 返回 InvitationResp（邀请码 + 过期时间 + 短链）。后端统一信封 { code, msg, data } 由请求层剥离，
- * requestClient.post 直接返回 data 内的业务载荷；失败由请求层拦截器统一提示
- */
-export async function inviteRegisterApi(): Promise<InvitationResp> {
-  return requestClient.post<InvitationResp>('/uc/user/register/invitation', {});
 }
 
 /**

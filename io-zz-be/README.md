@@ -104,7 +104,7 @@ zz-server-report/server/src/test/resources/mysql/*.sql
 | `uc_tenant` | 系统租户 | `SYS`（id=1） |
 | `uc_app` | 应用 | `web-admin`（管理后台，id=1）。`allow_login_types` 为 JSON 数组：`USERNAME_PASSWORD` / `PHONE_SMS` / `EMAIL` / `REFRESH_TOKEN` |
 | `uc_app_item` | 应用发布项 | WEB 端 1.0.0（id=1） |
-| `uc_org` | 组织架构 | `IoZz`(根) → `科技部` / `销售部`；`研发部` 归属 `科技部` |
+| ~~`uc_org`~~ | 组织架构已迁至主数据 | `zz_mdm.md_org` 统一维护（ID 1~4：`HEAD` / `TEC` / `SALE` / `DEV`） |
 | `uc_post` | 岗位 | `CEO` / `CFO` / `COO` |
 | `uc_user` | 用户 | `admin`（超级管理员，密码已 BCrypt 加密；`post_ids` 为空置 `NULL`） |
 | `uc_role` | 角色 | `BASIC`(基础角色，数据权限 SELF) / `ADMIN`(超级管理员，数据权限 ALL) |

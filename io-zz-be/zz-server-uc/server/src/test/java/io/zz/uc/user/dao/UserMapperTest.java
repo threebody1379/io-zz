@@ -157,7 +157,7 @@ class UserMapperTest {
         User user = new User();
         user.setUsername("test_" + UUID.randomUUID().toString().substring(0, 8));
         user.setEmail(email);
-        user.setNickName("单元测试用户");
+        user.setPersonId(1L);
         user.setCreatorId(0L);
         user.setCreator("UserMapperTest");
         return user;

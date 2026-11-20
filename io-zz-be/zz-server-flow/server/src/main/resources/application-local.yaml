@@ -48,3 +48,6 @@ io:
           - servername: report-server
             instances:
               - url: http://127.0.0.1:8096
+          - servername: mdm-server
+            instances:
+              - url: http://127.0.0.1:8098

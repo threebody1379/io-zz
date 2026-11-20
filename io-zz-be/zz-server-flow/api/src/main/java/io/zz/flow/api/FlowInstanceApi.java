@@ -17,7 +17,7 @@ import java.util.Map;
  * 流程实例（申请单）跨服务契约：供 ticket-server 等调用方发起 / 撤销 / 查询流程实例。
  * <p>
  * 路径与 flow-server {@code InstanceController} 对齐：{@code lb://flow-server/instance} + {@code /start} 等。
- * 仅声明调用方关心的字段，服务端返回的其它字段在反序列化时忽略（与 uc {@code OrgApi} 同口径）。
+ * 仅声明调用方关心的字段，服务端返回的其它字段在反序列化时忽略（与 {@code MdmOrgApi} 同口径）。
  * 枚举（实例状态 / 任务状态 / 办理动作）一律按字符串接收，避免契约耦合 flow 内部枚举。
  */
 @HttpExchange("lb://flow-server/instance")

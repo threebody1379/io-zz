@@ -17,7 +17,7 @@ export const SUCCESS_CODE = '0000200';
 export const APP_CODE = import.meta.env.VITE_APP_CODE || 'console';
 
 /**
- * 客户端版本：登录/注册等鉴权请求携带的 version。
+ * 客户端版本：登录等鉴权请求携带的 version。
  * 读取 .env 的 VITE_APP_CLIENT_VERSION（不被 inject-metadata 插件覆盖，
  * 该插件仅 define 了 VITE_APP_VERSION 为 package.json 版本）。
  */
@@ -75,24 +75,6 @@ export namespace AuthApi {
     phone: string;
   }
 
-  /** 账号密码注册接口参数 */
-  export interface RegisterParams {
-    /** 注册方式，固定 USERNAME_PASSWORD */
-    action: string;
-    /** 应用编码 */
-    appCode: string;
-    /** 设备指纹 */
-    fingerprint: string;
-    /** 邀请码（8位数字） */
-    invitationCode: string;
-    /** 密码 */
-    password: string;
-    /** 用户名 */
-    username: string;
-    /** 应用版本 */
-    version: string;
-  }
-
   /** 登录/刷新令牌接口返回值 */
   export interface LoginResult {
     accessToken: string;
@@ -101,6 +83,9 @@ export namespace AuthApi {
     expiresIn?: number;
     userId?: number;
     username?: string;
+    /** 关联人员主数据 ID */
+    personId?: number;
+    /** 姓名（来自人员主数据） */
     nickName?: string;
     avatar?: string;
     appCode?: string;
@@ -117,28 +102,6 @@ export function loginApi(data: AuthApi.LoginParams) {
   return requestClient.post<AuthApi.LoginResult>('/uc/auth/username/login', {
     appCode: APP_CODE,
     fingerprint: getDeviceFingerprint(),
-    password: data.password,
-    username: data.username,
-    version: APP_CLIENT_VERSION,
-  });
-}
-
-/**
- * 账号密码注册
- * @description 请求 /uc/user/register，入参 appCode / version / fingerprint /
- * action(固定 USERNAME_PASSWORD) / username / password / invitationCode(8位邀请码)；version 统一使用 APP_CLIENT_VERSION，
- * 成功无业务响应体，失败由请求层拦截器统一提示。
- */
-export function registerApi(data: {
-  password: string;
-  username: string;
-  invitationCode: string;
-}) {
-  return requestClient.post<void>('/uc/user/register', {
-    action: 'USERNAME_PASSWORD',
-    appCode: APP_CODE,
-    fingerprint: getDeviceFingerprint(),
-    invitationCode: data.invitationCode,
     password: data.password,
     username: data.username,
     version: APP_CLIENT_VERSION,

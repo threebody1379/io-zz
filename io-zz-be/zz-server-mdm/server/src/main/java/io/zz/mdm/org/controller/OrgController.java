@@ -87,10 +87,24 @@ public class OrgController {
         /** 需要显式置空的实体属性名，如 ["leaderId", "mobile"] */
         List<String> updateNullFields;
 
+        /**
+         * 以下为内部服务调用显式传入的操作人信息：
+         * 内部调用没有登录上下文，WebOperatorResolver 只会给出 EMPTY，需由请求体补齐。
+         */
+        Long tenantId;
+        Long creatorId;
+        String creator;
+
         public OrgService.UpsertReq toReq(WebOperator operator) {
+            WebOperator effective = creatorId == null ? operator : WebOperator.builder()
+                    .tenantId(tenantId)
+                    .operatorId(creatorId)
+                    .operatorName(creator)
+                    .build();
             return OrgService.UpsertReq.builder()
                     .org(Org.builder()
                             .id(id)
+                            .tenantId(tenantId)
                             .code(code)
                             .name(name)
                             .orgType(orgType)
@@ -104,7 +118,7 @@ public class OrgController {
                             .build())
                     .postIds(postIds)
                     .updateNullFields(updateNullFields)
-                    .operator(operator)
+                    .operator(effective)
                     .build();
         }
     }

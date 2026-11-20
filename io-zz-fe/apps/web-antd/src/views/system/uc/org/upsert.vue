@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { RuleObject } from 'ant-design-vue/es/form';
 
-import type { EnableStatus, OrgTreeNode, OrgUpsertParams, UserDTO } from '#/api';
+import type { EnableStatus, MdmOrgTreeNode, MdmOrgUpsertParams, UserDTO } from '#/api';
 
 import { computed, reactive, ref, watch } from 'vue';
 
@@ -9,10 +9,10 @@ import { Form, Input, InputNumber, message, Select, Spin, TreeSelect } from 'ant
 
 import {
   ENABLE_STATUS_OPTIONS,
-  getOrgDetailApi,
-  getOrgTreeApi,
+  getMdmOrgDetailApi,
+  getMdmOrgTreeApi,
   getUserListApi,
-  upsertOrgApi,
+  upsertMdmOrgApi,
 } from '#/api';
 import { createEmailRule, createMobileRule } from '#/utils/validate';
 
@@ -80,7 +80,7 @@ const editRules = computed<Record<string, RuleObject | RuleObject[]>>(() => ({
 /** ---------- 上级部门（/org/tree 树形下拉，本地过滤） ---------- */
 const parentLoading = ref(false);
 /** 全量部门树（打开表单时加载一次） */
-const parentTree = ref<OrgTreeNode[]>([]);
+const parentTree = ref<MdmOrgTreeNode[]>([]);
 
 /** 树形下拉数据结构 */
 interface TreeSelectData {
@@ -94,7 +94,7 @@ interface TreeSelectData {
  * @returns 是否找到目标节点
  */
 function collectSubtreeIds(
-  nodes: OrgTreeNode[],
+  nodes: MdmOrgTreeNode[],
   rootId: number,
   acc: Set<number>,
 ): boolean {
@@ -124,7 +124,7 @@ const parentTreeData = computed<TreeSelectData[]>(() => {
   if (isEdit.value && editForm.id !== undefined) {
     collectSubtreeIds(parentTree.value, editForm.id, excluded);
   }
-  const toData = (nodes: OrgTreeNode[]): TreeSelectData[] =>
+  const toData = (nodes: MdmOrgTreeNode[]): TreeSelectData[] =>
     nodes
       .filter((node) => !excluded.has(node.id))
       .map((node) => {
@@ -142,7 +142,7 @@ const parentTreeData = computed<TreeSelectData[]>(() => {
 async function loadParents() {
   parentLoading.value = true;
   try {
-    parentTree.value = await getOrgTreeApi();
+    parentTree.value = await getMdmOrgTreeApi();
   } finally {
     parentLoading.value = false;
   }
@@ -199,7 +199,7 @@ watch(
       // 编辑：拉详情回填（上级部门名称由全量树自动展示，无需 needParent）
       loading.value = true;
       try {
-        const detail = await getOrgDetailApi({ id: id as number, needLeader: true });
+        const detail = await getMdmOrgDetailApi(id as number, { needLeader: true });
         editForm.id = detail.id;
         editForm.name = detail.name;
         editForm.code = detail.code || undefined;
@@ -211,7 +211,7 @@ watch(
         editForm.address = detail.address || undefined;
         editForm.leaderId = detail.leaderId ?? undefined;
         // 当前主管可能不在前 100 条候选用户里，补一条保证名称回显
-        if (detail.leader) {
+        if (detail.leader?.id !== undefined) {
           currentLeaderOption = {
             label:
               detail.leader.nickName ||
@@ -258,7 +258,7 @@ async function submit(): Promise<boolean> {
   }
   saving.value = true;
   try {
-    const params: OrgUpsertParams = {
+    const params: MdmOrgUpsertParams = {
       name: editForm.name,
     };
     if (isEdit.value && editForm.id) {
@@ -294,7 +294,7 @@ async function submit(): Promise<boolean> {
       params.leaderId = editForm.leaderId;
     }
     // 审计字段规范：不传创建人/时间、修改人/时间等，由后端注入（见 common.ts）
-    await upsertOrgApi(params);
+    await upsertMdmOrgApi(params);
     message.success(isEdit.value ? '修改成功' : '新增成功');
     emit('success');
     return true;

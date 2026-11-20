@@ -15,6 +15,7 @@ import io.zz.mdm.org.event.inner.OrgEventCode;
 import io.zz.mdm.org.event.inner.payload.OrgUpsertedPayload;
 import io.zz.mdm.org.service.BeanConverter;
 import io.zz.mdm.org.service.OrgService;
+import io.zz.uc.user.UserApi;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.enums.TreeDirectionEnum;
 import io.zz.support.common.exception.ResultCode;
@@ -58,6 +59,7 @@ public class OrgServiceImpl extends ServiceImpl<OrgMapper, Org> implements OrgSe
     private final PostMapper postMapper;
     private final BeanConverter beanConverter;
     private final EventProducer eventProducer;
+    private final UserApi userApi;
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
@@ -220,6 +222,7 @@ public class OrgServiceImpl extends ServiceImpl<OrgMapper, Org> implements OrgSe
                 .map(e -> {
                     OrgTreeNodeDTO node = beanConverter.orgToTree(e);
                     node.setPosts(e.getPosts());
+                    node.setLeader(e.getLeader());
                     return node;
                 })
                 .toList();
@@ -227,24 +230,40 @@ public class OrgServiceImpl extends ServiceImpl<OrgMapper, Org> implements OrgSe
     }
 
     private void assemble(List<OrgDTO> records, ListReq req) {
-        if (CollectionUtils.isEmpty(records) || !BooleanUtils.isTrue(req.getNeedPosts())) {
+        if (CollectionUtils.isEmpty(records)) {
             return;
         }
-        Set<Long> orgIds = records.stream().map(Org::getId).collect(Collectors.toSet());
-        List<OrgPost> links = orgPostMapper.selectList(Wrappers.<OrgPost>lambdaQuery()
-                .in(OrgPost::getOrgId, orgIds)
-                .last("limit 10000"));
-        if (links.isEmpty()) {
-            return;
+        if (BooleanUtils.isTrue(req.getNeedPosts())) {
+            Set<Long> orgIds = records.stream().map(Org::getId).collect(Collectors.toSet());
+            List<OrgPost> links = orgPostMapper.selectList(Wrappers.<OrgPost>lambdaQuery()
+                    .in(OrgPost::getOrgId, orgIds)
+                    .last("limit 10000"));
+            if (!links.isEmpty()) {
+                Set<Long> postIds = links.stream().map(OrgPost::getPostId).collect(Collectors.toSet());
+                Map<Long, Post> postMap = postMapper.selectList(Wrappers.<Post>lambdaQuery()
+                                .in(Post::getId, postIds)
+                                .last("limit 10000")).stream()
+                        .collect(Collectors.toMap(Post::getId, Function.identity()));
+                Map<Long, List<Post>> grouped = links.stream()
+                        .collect(Collectors.groupingBy(OrgPost::getOrgId,
+                                Collectors.mapping(link -> postMap.get(link.getPostId()), Collectors.toList())));
+                records.forEach(e -> e.setPosts(grouped.getOrDefault(e.getId(), Collections.emptyList())));
+            }
         }
-        Set<Long> postIds = links.stream().map(OrgPost::getPostId).collect(Collectors.toSet());
-        Map<Long, Post> postMap = postMapper.selectList(Wrappers.<Post>lambdaQuery()
-                        .in(Post::getId, postIds)
-                        .last("limit 10000")).stream()
-                .collect(Collectors.toMap(Post::getId, Function.identity()));
-        Map<Long, List<Post>> grouped = links.stream()
-                .collect(Collectors.groupingBy(OrgPost::getOrgId,
-                        Collectors.mapping(link -> postMap.get(link.getPostId()), Collectors.toList())));
-        records.forEach(e -> e.setPosts(grouped.getOrDefault(e.getId(), Collections.emptyList())));
+
+        // 部门主管：leaderId 来自组织主档，用户信息仍由 uc 账号域提供
+        if (BooleanUtils.isTrue(req.getNeedLeader())) {
+            Set<Long> leaderIds = records.stream()
+                    .map(Org::getLeaderId)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
+            if (!leaderIds.isEmpty()) {
+                Map<Long, UserApi.UserVO> leaderMap = userApi.list(UserApi.ListByIdsReq.builder()
+                                .ids(leaderIds)
+                                .build()).stream()
+                        .collect(Collectors.toMap(UserApi.UserVO::getId, Function.identity(), (a, b) -> a));
+                records.forEach(e -> e.setLeader(leaderMap.get(e.getLeaderId())));
+            }
+        }
     }
 }

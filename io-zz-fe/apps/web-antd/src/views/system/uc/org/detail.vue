@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import type { EnableStatus, OrgDTO } from '#/api';
+import type { EnableStatus, MdmOrgDTO } from '#/api';
 
 import { ref, watch } from 'vue';
 
 import { message, Spin, Tag } from 'ant-design-vue';
 
-import { ENABLE_STATUS_OPTIONS, getOrgDetailApi } from '#/api';
+import { ENABLE_STATUS_OPTIONS, getMdmOrgDetailApi } from '#/api';
 import { formatDateTime } from '#/utils/time';
 
 /** 需要展示详情的部门 ID，undefined 时抽屉内容为空 */
@@ -13,7 +13,7 @@ const props = defineProps<{
   id?: number;
 }>();
 
-const detailData = ref<null | OrgDTO>(null);
+const detailData = ref<null | MdmOrgDTO>(null);
 const loading = ref(false);
 
 /** 部门状态 → 文本（org 无 web-options，用 EnableEnum 内置字典） */
@@ -32,8 +32,8 @@ watch(
     }
     loading.value = true;
     try {
-      // needParent/needLeader=true：后端在 parent / leader 字段回填上级部门与部门主管
-      detailData.value = await getOrgDetailApi({ id, needLeader: true, needParent: true });
+      // needLeader=true：后端按 leaderId 回填部门主管账号信息
+      detailData.value = await getMdmOrgDetailApi(id, { needLeader: true });
     } catch {
       detailData.value = null;
       message.error('部门详情加载失败');
@@ -64,8 +64,8 @@ watch(
             <div class="mt-1 break-all text-sm">{{ detailData.code || '-' }}</div>
           </div>
           <div>
-            <div class="text-xs text-muted-foreground">上级部门</div>
-            <div class="mt-1 break-all text-sm">{{ detailData.parent?.name || '-' }}</div>
+            <div class="text-xs text-muted-foreground">上级部门 ID</div>
+            <div class="mt-1 break-all text-sm">{{ detailData.parentId ?? '-' }}</div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">部门主管</div>

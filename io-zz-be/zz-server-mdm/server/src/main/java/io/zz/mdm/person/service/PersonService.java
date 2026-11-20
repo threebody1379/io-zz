@@ -28,7 +28,7 @@ import java.util.Set;
 /**
  * 人员主档：page / list / detail / upsert；status 启停，不物理删除。
  * 主表为扁平结构；多组织 / 多岗位以关联表承载，随 upsert 全量覆盖。
- * 不与 uc 用户打通。
+ * uc 账号仅存 person_id，人员信息统一由此提供。
  */
 public interface PersonService {
 
