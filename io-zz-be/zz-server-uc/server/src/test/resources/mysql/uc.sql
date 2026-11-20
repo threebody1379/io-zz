@@ -1,6 +1,6 @@
 -- 统一用户中心(rbac权限/账户登录管理)建表脚本
 
--- 组织部门已统一由主数据 md_org 维护，账号只存 person_id；本库不再建 uc_org。
+-- 组织部门已统一由主数据 md_org 维护，账号只存 ref_type + ref_id；本库不再建 uc_org。
 
 -- 租户
 create table `uc_tenant`
@@ -98,7 +98,8 @@ create table `uc_account`
     `email`       varchar(128) not null default '' comment '邮箱（@EncryptField 加密存储，列长已按密文预留）',
     `phone`       varchar(64)  not null default '' comment '手机号（@EncryptField 加密存储，列长已按密文预留）',
     `app_id`      bigint unsigned not null default 0 comment '所属应用ID，一个账户在一个应用下唯一',
-    `person_id`   bigint unsigned null comment '关联主数据人员 md_person.id；姓名/头像/部门/岗位均由人员主数据提供',
+    `ref_type`    varchar(32)  not null default 'MDM_PERSON' comment '关联对象类型：MDM_PERSON 主数据人员；后续可扩展会员中心等外部用户主体',
+    `ref_id`      bigint unsigned null comment '关联对象ID：ref_type = MDM_PERSON 时为 md_person.id',
     `status`      varchar(16)  not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
 
     `tenant_id`   bigint not null default 0 comment '租户',
@@ -112,7 +113,7 @@ create table `uc_account`
     `modifier`    varchar(64) null comment '更新者',
     `modify_time` datetime(3)         not null default current_timestamp(3) on update current_timestamp(3),
     UNIQUE KEY `uc_account_app_account_name` (`account_name`, `app_id`, `tenant_id`),
-    KEY `idx_uc_account_person_id` (`person_id`)
+    KEY `idx_uc_account_ref` (`ref_type`, `ref_id`)
 ) comment = '账户（仅账号信息；人员基本信息与部门岗位来自 md_person）';
 
 -- 应用：一个账户在一个应用下唯一（账户表 app_id 指向本表 id）

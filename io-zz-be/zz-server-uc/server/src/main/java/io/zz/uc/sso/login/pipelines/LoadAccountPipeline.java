@@ -45,7 +45,7 @@ public class LoadAccountPipeline implements LoginPipeline {
 
         Zssert.checkNonNull(provider, UcResultCode.UNSUPPORTED_LOGIN_TYPE);
 
-        // loader 内部走 AccountService.list()：账号按 person_id 关联人员，
+        // loader 内部走 AccountService.list()：账号按 ref_type + ref_id 关联业务主体，
         // 由 AccountServiceImpl.assemble() 调用主数据 PersonApi 取回人员、组织与岗位，
         // 供后续 LoginResult / JWT / 数据范围使用。
         AccountService.AccountDTO account = provider.load(context);

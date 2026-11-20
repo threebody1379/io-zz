@@ -8,6 +8,7 @@ import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.WebOption;
 import io.zz.uc.app.service.AppService;
+import io.zz.uc.account.RefType;
 import io.zz.uc.account.entity.Account;
 import io.zz.uc.account.entity.AccountProfile;
 import io.zz.uc.account.service.AccountService;
@@ -94,9 +95,13 @@ public class AccountController {
          */
         String appCode;
         /**
-         * 关联主数据人员ID；姓名/头像/部门/岗位由人员主数据维护
+         * 关联对象类型；为空默认 MDM_PERSON
          */
-        Long personId;
+        RefType refType;
+        /**
+         * 关联对象ID；refType = MDM_PERSON 时为 md_person.id
+         */
+        Long refId;
         EnableEnum status;
         List<Long> roleIds;
         Map<AccountProfile.ProfileType, AccountProfile> profiles;
@@ -111,7 +116,8 @@ public class AccountController {
                             .email(email)
                             .phone(phone)
                             .appId(resolvedAppId)
-                            .personId(personId)
+                            .refType(refType)
+                            .refId(refId)
                             .status(status)
                             .build())
                     .roleIds(roleIds)

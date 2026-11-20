@@ -83,8 +83,10 @@ export namespace AuthApi {
     expiresIn?: number;
     userId?: number;
     username?: string;
-    /** 关联人员主数据 ID */
-    personId?: number;
+    /** 关联对象类型 */
+    refType?: 'MDM_PERSON';
+    /** 关联对象 ID */
+    refId?: number;
     /** 姓名（来自人员主数据） */
     nickName?: string;
     avatar?: string;

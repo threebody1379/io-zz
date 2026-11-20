@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.mask.MaskType;
+import io.zz.uc.account.RefType;
 import io.zz.support.dao.entity.UpsertTenantEntity;
 import io.zz.support.dao.mybatisplus.plugins.encrypt.EncryptField;
 import lombok.AllArgsConstructor;
@@ -16,8 +17,8 @@ import lombok.experimental.SuperBuilder;
 /**
  * 账户表：仅保存登录凭据与账号状态。
  *
- * <p>姓名 / 性别 / 部门 / 岗位等人员基本信息统一由人员主数据（md_person）维护，
- * 通过 {@link #personId} 关联；头像属于账号自身资料，保存在本表。
+ * <p>账号通过 {@link #refType} + {@link #refId} 关联业务主体；目前仅主数据人员（md_person），
+ * 人员基本信息（姓名 / 性别 / 部门 / 岗位）由人员主数据维护。头像属于账号自身资料，保存在本表。
  */
 @Data
 @SuperBuilder
@@ -62,9 +63,14 @@ public class Account extends UpsertTenantEntity {
     private Long appId;
 
     /**
-     * 关联人员主数据 md_person.id；姓名 / 性别 / 部门 / 岗位由此提供
+     * 关联对象类型：MDM_PERSON = 主数据人员；后续可扩展会员中心等外部用户主体
      */
-    private Long personId;
+    private RefType refType;
+
+    /**
+     * 关联对象ID：refType = MDM_PERSON 时为 md_person.id
+     */
+    private Long refId;
 
     /**
      * 状态：ENABLE / DISABLE

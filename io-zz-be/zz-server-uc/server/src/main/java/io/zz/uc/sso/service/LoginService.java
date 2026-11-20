@@ -1,5 +1,6 @@
 package io.zz.uc.sso.service;
 
+import io.zz.uc.account.RefType;
 import io.zz.uc.sso.login.LoginParam;
 import io.zz.uc.sso.login.LoginType;
 import io.zz.uc.sso.login.params.RefreshTokenParam;
@@ -48,9 +49,13 @@ public interface LoginService {
          */
         String accountName;
         /**
-         * 关联人员ID（来自账号 person_id）
+         * 关联对象类型
          */
-        Long personId;
+        RefType refType;
+        /**
+         * 关联对象ID
+         */
+        Long refId;
         /**
          * 姓名 / 昵称（来自人员主数据）
          */

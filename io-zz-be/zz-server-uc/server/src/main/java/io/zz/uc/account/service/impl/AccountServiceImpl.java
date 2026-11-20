@@ -19,6 +19,7 @@ import io.zz.uc.permission.dao.RoleMapper;
 import io.zz.uc.permission.dao.AccountRoleMapper;
 import io.zz.uc.permission.entity.Role;
 import io.zz.uc.permission.entity.AccountRole;
+import io.zz.uc.account.RefType;
 import io.zz.uc.account.dao.AccountMapper;
 import io.zz.uc.account.dao.AccountProfileMapper;
 import io.zz.uc.account.entity.Account;
@@ -57,6 +58,9 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
         Account account = req.getAccount();
         Zssert.checkNonNull(account, "账户不能为空");
         Zssert.checkNonNull(req.getOperator(), "操作人不能为空");
+        if (account.getRefType() == null) {
+            account.setRefType(RefType.MDM_PERSON);
+        }
 
         AccountDTO exist = Optional.ofNullable(account.getId())
                 .map(e -> list(ListReq.builder().id(e).needPlain(true).build()).stream().findFirst().orElse(null))
@@ -215,7 +219,7 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
         if (CollectionUtils.isEmpty(req.getSort())) {
             req.setSort(List.of("id__DESC"));
         }
-        resolvePersonIds(req);
+        resolveRefIds(req);
         QueryWrapper<Account> wrapper = req.toQueryWrapper();
         IPage<Account> page = page(PageConverter.toMybatis(req, Account.class), wrapper);
         IPage<AccountDTO> converted = page.convert(account -> accountBeanConverter.fromAccount(account, req.getNeedPlain()));
@@ -225,7 +229,7 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
 
     @Override
     public List<AccountDTO> list(ListReq req) {
-        resolvePersonIds(req);
+        resolveRefIds(req);
         QueryWrapper<Account> wrapper = req.toQueryWrapper()
                 .last("limit " + Optional.ofNullable(req.getLimitSize()).orElse(200));
         if (!CollectionUtils.isEmpty(req.getOrderByAsc())) {
@@ -239,10 +243,15 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
         return records;
     }
 
-    /** 姓名 / 性别 / 部门 / 关键字等人员条件：先查主数据拿到人员ID，再收敛账号 */
-    private void resolvePersonIds(ListReq req) {
-        if (StringUtils.isBlank(req.getNickName()) && req.getGender() == null
-                && req.getOrgId() == null && StringUtils.isBlank(req.getKeyNo())) {
+    /** 姓名 / 性别 / 部门 / 关键字等人员条件：仅 refType = MDM_PERSON 时先查主数据拿到人员ID，再收敛账号 */
+    private void resolveRefIds(ListReq req) {
+        boolean hasPersonCondition = StringUtils.isNotBlank(req.getNickName()) || req.getGender() != null
+                || req.getOrgId() != null || StringUtils.isNotBlank(req.getKeyNo());
+        if (!hasPersonCondition) {
+            return;
+        }
+        if (req.getRefType() != null && req.getRefType() != RefType.MDM_PERSON) {
+            req.setRefIds(Collections.emptySet());
             return;
         }
         List<PersonApi.PersonVO> persons = personApi.list(PersonApi.ListReq.builder()
@@ -252,7 +261,7 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
                 .keyword(req.getKeyNo())
                 .limitSize(10000)
                 .build());
-        req.setPersonIds(persons.stream().map(PersonApi.PersonVO::getId).collect(Collectors.toSet()));
+        req.setRefIds(persons.stream().map(PersonApi.PersonVO::getId).collect(Collectors.toSet()));
     }
 
     @Override
@@ -267,19 +276,23 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
         }
         Set<Long> accountIds = records.stream().map(Account::getId).collect(Collectors.toSet());
 
-        Set<Long> personIds = records.stream()
-                .map(Account::getPersonId)
+        Set<Long> refIds = records.stream()
+                .filter(e -> e.getRefType() == RefType.MDM_PERSON)
+                .map(Account::getRefId)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
-        if (!personIds.isEmpty()) {
+        if (!refIds.isEmpty()) {
             Map<Long, PersonApi.PersonVO> personMap = personApi.list(PersonApi.ListReq.builder()
-                            .ids(personIds)
-                            .limitSize(Math.max(personIds.size(), 200))
+                            .ids(refIds)
+                            .limitSize(Math.max(refIds.size(), 200))
                             .build())
                     .stream()
                     .collect(Collectors.toMap(PersonApi.PersonVO::getId, Function.identity(), (a, b) -> a));
             records.forEach(e -> {
-                PersonApi.PersonVO person = personMap.get(e.getPersonId());
+                if (e.getRefType() != RefType.MDM_PERSON) {
+                    return;
+                }
+                PersonApi.PersonVO person = personMap.get(e.getRefId());
                 if (person == null) {
                     return;
                 }

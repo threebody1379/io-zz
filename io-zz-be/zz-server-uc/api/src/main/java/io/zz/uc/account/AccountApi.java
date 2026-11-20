@@ -59,9 +59,13 @@ public interface AccountApi {
          */
         private String accountName;
         /**
-         * 关联人员ID
+         * 关联对象类型
          */
-        private Long personId;
+        private RefType refType;
+        /**
+         * 关联对象ID
+         */
+        private Long refId;
         /**
          * 姓名（来自人员主数据）
          */
@@ -93,9 +97,13 @@ public interface AccountApi {
          */
         private String password;
         /**
-         * 关联人员主数据ID；姓名/部门/岗位由人员主数据维护
+         * 关联对象类型；为空默认 MDM_PERSON
          */
-        private Long personId;
+        private RefType refType;
+        /**
+         * 关联对象ID；refType = MDM_PERSON 时为 md_person.id
+         */
+        private Long refId;
         /**
          * 邮箱
          */

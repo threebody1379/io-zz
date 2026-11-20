@@ -12,6 +12,7 @@ import io.zz.support.dao.support.mysql.QueryWrapperHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import io.zz.support.dao.support.wrapper.CriteriaField;
 import io.zz.support.dao.support.wrapper.Operator;
+import io.zz.uc.account.RefType;
 import io.zz.uc.permission.entity.Role;
 import io.zz.uc.account.entity.Account;
 import io.zz.uc.account.entity.AccountProfile;
@@ -54,12 +55,14 @@ public interface AccountService {
         /** 手机号登录标识（账号字段，加密等值查询） */
         String phone;
         Long appId;
-        /** 关联的人员ID（账号字段） */
-        Long personId;
+        /** 关联对象类型（账号字段） */
+        RefType refType;
+        /** 关联对象ID（账号字段） */
+        Long refId;
         EnableEnum status;
 
         /**
-         * 以下条件不在 uc_account 表中，先经 PersonApi 查出人员ID再收敛账号；
+         * 以下条件不在 uc_account 表中，refType = MDM_PERSON 时先经 PersonApi 查出人员ID再收敛账号；
          * 保持前端原有查询参数语义（姓名搜索 / 性别 / 部门 / 关键字）。
          */
         @CriteriaField(ignore = true)
@@ -71,7 +74,7 @@ public interface AccountService {
         @CriteriaField(ignore = true)
         String keyNo;
         @CriteriaField(ignore = true)
-        Set<Long> personIds;
+        Set<Long> refIds;
 
         /**
          * 是否返回明文敏感字段（@EncryptField）。detail / upsert / 内部调用设 true，list / page 默认打码
@@ -101,16 +104,16 @@ public interface AccountService {
 
         public QueryWrapper<Account> toQueryWrapper() {
             QueryWrapper<Account> query = QueryWrapperHelper.fromBean(this, Account.class);
-            if (personIds != null) {
-                query.lambda().in(Account::getPersonId,
-                        personIds.isEmpty() ? Collections.singletonList(-1L) : personIds);
+            if (refIds != null) {
+                query.lambda().in(Account::getRefId,
+                        refIds.isEmpty() ? Collections.singletonList(-1L) : refIds);
             }
             // 关键字 = 账号名模糊 或 命中主数据人员的关键字搜索结果
             if (StringUtils.isNotBlank(keyNo)) {
                 query.lambda().and(w -> w.like(Account::getAccountName, keyNo)
                         .or()
-                        .in(Account::getPersonId, personIds == null || personIds.isEmpty()
-                                ? Collections.singletonList(-1L) : personIds));
+                        .in(Account::getRefId, refIds == null || refIds.isEmpty()
+                                ? Collections.singletonList(-1L) : refIds));
             }
             return query;
         }
