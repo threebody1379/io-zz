@@ -89,7 +89,7 @@ create table `uc_role`
 create table `uc_account`
 (
     `id`          bigint unsigned primary key auto_increment,
-    `username`    varchar(64)  not null default '' comment '用户名',
+    `account_name`    varchar(64)  not null default '' comment '账户名',
     `password`    varchar(128) not null default '' comment '加密密码',
     `avatar`      varchar(256) not null default '' comment '头像地址（账号/个人中心维护）',
     `nick_name`   varchar(128) not null default '' comment '昵称',
@@ -111,7 +111,7 @@ create table `uc_account`
     `modifier_id` bigint null comment '更新者id',
     `modifier`    varchar(64) null comment '更新者',
     `modify_time` datetime(3)         not null default current_timestamp(3) on update current_timestamp(3),
-    UNIQUE KEY `uc_account_app_username` (`username`, `app_id`, `tenant_id`),
+    UNIQUE KEY `uc_account_app_account_name` (`account_name`, `app_id`, `tenant_id`),
     KEY `idx_uc_account_person_id` (`person_id`)
 ) comment = '账户（仅账号信息；人员基本信息与部门岗位来自 md_person）';
 
@@ -232,7 +232,7 @@ create table `uc_account_session`
     `app_id`              bigint unsigned not null default 0 comment '所属应用ID',
     `app_name`            varchar(128) not null default '' comment '应用名称',
     `account_id`             bigint unsigned not null default 0 comment '账户ID',
-    `username`            varchar(64)  not null default '' comment '用户名',
+    `account_name`            varchar(64)  not null default '' comment '账户名',
     `status`              varchar(16)  not null default 'LOGGED_IN' comment '会话状态：LOGGED_IN / LOGGED_OUT',
     `login_type`          varchar(32)  not null default '' comment '登录方式：USERNAME_PASSWORD / PHONE_SMS / REFRESH_TOKEN',
     `login_ip`            varchar(64)  not null default '' comment '登录IP',
@@ -297,7 +297,7 @@ create table `uc_agreement_sign_record`
     `id`                bigint unsigned primary key auto_increment,
     `agreement_id`      bigint unsigned not null default 0 comment '协议ID（具体版本记录，编码/名称/版本从协议表获取）',
     `account_id`           bigint unsigned null comment '签署账户ID，匿名签署为 null',
-    `username`          varchar(64)  not null default '' comment '签署用户名（冗余快照），匿名签署为空串',
+    `account_name`          varchar(64)  not null default '' comment '签署账户名（冗余快照），匿名签署为空串',
     `sign_ip`           varchar(64)  not null default '' comment '签署IP',
     `sign_os`           varchar(32)  not null default '' comment '签署平台：ANDROID / IOS / WEB / API / HARMONYOS / WX_MINI_PROGRAM',
     `sign_version`      varchar(64)  not null default '' comment '客户端版本',

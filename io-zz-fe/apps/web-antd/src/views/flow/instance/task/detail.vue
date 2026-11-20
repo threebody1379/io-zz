@@ -197,7 +197,7 @@ async function loadAssigneeNames(tasks: InstanceTaskDTO[]) {
   try {
     const pageData = await getAccountPageApi({ ids: missing, page: 1, pageSize: 100 });
     (pageData.records ?? []).forEach((user) =>
-      assigneeNameMap.value.set(user.id, user.nickName || user.username),
+      assigneeNameMap.value.set(user.id, user.nickName || user.accountName),
     );
   } catch {
     // 名称反查失败回退展示 ID
@@ -300,7 +300,7 @@ async function searchUsers(keyword: string) {
       pageSize: 20,
     });
     userOptions.value = (pageData.records ?? []).map((user) => ({
-      label: user.nickName || user.username,
+      label: user.nickName || user.accountName,
       value: user.id,
     }));
   } finally {

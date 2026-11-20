@@ -51,7 +51,7 @@ const editForm = reactive<{
   phone?: string;
   roleIds: number[];
   status?: EnableStatus;
-  username: string;
+  accountName: string;
 }>({
   appId: undefined,
   email: undefined,
@@ -61,7 +61,7 @@ const editForm = reactive<{
   phone: undefined,
   roleIds: [],
   status: 'ENABLE',
-  username: '',
+  accountName: '',
 });
 
 /** 编辑时来自主数据的人员信息（只读展示） */
@@ -79,7 +79,7 @@ const editRules = computed<Record<string, RuleObject | RuleObject[]>>(() => ({
   email: [{ type: 'email', message: '请输入正确的邮箱地址', trigger: 'blur' }],
   personId: [{ required: true, message: '请选择关联人员', trigger: 'change' }],
   status: [{ required: true, message: '请选择状态', trigger: 'change' }],
-  username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
+  accountName: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
 }));
 
 /** 所属应用 */
@@ -165,7 +165,7 @@ function resetForm() {
   editForm.phone = undefined;
   editForm.roleIds = [];
   editForm.status = 'ENABLE';
-  editForm.username = '';
+  editForm.accountName = '';
   personInfo.value = undefined;
 }
 
@@ -186,7 +186,7 @@ watch(
         const detail = await getAccountDetailApi(id as number);
         editForm.id = detail.id;
         editForm.appId = detail.appId ?? undefined;
-        editForm.username = detail.username;
+        editForm.accountName = detail.accountName;
         editForm.email = detail.email || undefined;
         editForm.phone = detail.phone || undefined;
         editForm.personId = detail.personId ?? undefined;
@@ -231,8 +231,8 @@ async function submit(): Promise<boolean> {
   } catch {
     return false;
   }
-  const username = normalize(editForm.username);
-  if (!username) {
+  const accountName = normalize(editForm.accountName);
+  if (!accountName) {
     message.warning('请输入用户名');
     return false;
   }
@@ -243,7 +243,7 @@ async function submit(): Promise<boolean> {
       personId: editForm.personId,
       roleIds: editForm.roleIds,
       status: editForm.status ?? 'ENABLE',
-      username,
+      accountName,
     };
     if (isEdit.value && editForm.id !== undefined) {
       params.id = editForm.id;
@@ -295,14 +295,14 @@ defineExpose({ saving, submit });
           placeholder="请选择所属应用"
         />
       </Form.Item>
-      <Form.Item label="用户名" name="username">
+      <Form.Item label="用户名" name="accountName">
         <template #extra>
           <span v-if="isEdit" class="text-xs text-text-tertiary">
             登录账号创建后不可修改
           </span>
         </template>
         <Input
-          v-model:value="editForm.username"
+          v-model:value="editForm.accountName"
           :disabled="isEdit"
           placeholder="请输入用户名（登录账号）"
         />

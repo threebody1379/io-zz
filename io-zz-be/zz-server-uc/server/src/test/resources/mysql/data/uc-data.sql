@@ -219,7 +219,7 @@ values
 
 -- 账户（admin 超级管理员，密码已加密；人员信息由 md_person 提供）
 insert into `uc_account`
-    (`app_id`, `create_time`, `creator`, `creator_id`, `email`, `ext`, `feature`, `id`, `modifier`, `modifier_id`, `modify_time`, `password`, `person_id`, `phone`, `status`, `tenant_id`, `username`)
+    (`app_id`, `create_time`, `creator`, `creator_id`, `email`, `ext`, `feature`, `id`, `modifier`, `modifier_id`, `modify_time`, `password`, `person_id`, `phone`, `status`, `tenant_id`, `account_name`)
 values
     (1, '2026-09-01 02:24:29.579', 'system', 1, '8A5bGUBirSocfbNS9eJimuJcGKqQOw1sZKeCRVa7/uUAodld', NULL, 0, 1, 'admin', 1, '2026-09-19 02:12:48.825', '$2a$10$FafnlXVflBThWOtJPFJX7.i9qffiQsnh9tbNzrYMcUa1BqpYyaOi2', 1, '', 'ENABLE', 1, 'admin');
 

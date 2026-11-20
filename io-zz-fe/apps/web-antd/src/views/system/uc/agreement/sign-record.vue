@@ -27,10 +27,10 @@ const props = defineProps<{
 /** 查询表单 */
 const queryForm = reactive<{
   agreementId?: number;
-  username?: string;
+  accountName?: string;
 }>({
   agreementId: props.agreementId,
-  username: undefined,
+  accountName: undefined,
 });
 
 /** 分页状态（手动维护） */
@@ -50,7 +50,7 @@ const detailId = ref<number>();
 /** 列表列定义 */
 const columns: TableColumnsType = [
   { dataIndex: 'agreementId', key: 'agreementId', title: '协议', width: 180 },
-  { dataIndex: 'username', key: 'username', title: '签署用户', width: 130 },
+  { dataIndex: 'accountName', key: 'accountName', title: '签署用户', width: 130 },
   { dataIndex: 'signOs', key: 'signOs', title: '签署平台', width: 120 },
   { dataIndex: 'signVersion', key: 'signVersion', title: '客户端版本', width: 130 },
   { dataIndex: 'signIp', key: 'signIp', title: '签署 IP', width: 140 },
@@ -67,13 +67,13 @@ function agreementText(agreementId: number) {
 async function loadData() {
   loading.value = true;
   try {
-    const { agreementId, username } = queryForm;
+    const { agreementId, accountName } = queryForm;
     const params: AgreementSignRecordPageQuery = {
       page: pager.current,
       pageSize: pager.pageSize,
     };
     if (agreementId) params.agreementId = agreementId;
-    if (username) params.username = username;
+    if (accountName) params.accountName = accountName;
     const pageData = await getAgreementSignRecordPageApi(params);
     records.value = pageData.records ?? [];
     total.value = pageData.total ?? 0;
@@ -89,7 +89,7 @@ function handleSearch() {
 
 function handleReset() {
   queryForm.agreementId = props.agreementId;
-  queryForm.username = undefined;
+  queryForm.accountName = undefined;
   handleSearch();
 }
 
@@ -133,9 +133,9 @@ onMounted(() => {
           :options="agreementOptions"
         />
       </Form.Item>
-      <Form.Item label="签署用户" name="username">
+      <Form.Item label="签署用户" name="accountName">
         <Input
-          v-model:value="queryForm.username"
+          v-model:value="queryForm.accountName"
           allow-clear
           class="w-44"
           placeholder="请输入用户名"

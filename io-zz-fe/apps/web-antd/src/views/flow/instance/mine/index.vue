@@ -155,7 +155,7 @@ async function loadAssigneeNames(list: InstanceDTO[]) {
   try {
     const pageData = await getAccountPageApi({ ids: missing, page: 1, pageSize: 100 });
     (pageData.records ?? []).forEach((user) =>
-      assigneeNameMap.value.set(user.id, user.nickName || user.username),
+      assigneeNameMap.value.set(user.id, user.nickName || user.accountName),
     );
   } catch {
     // 名称反查失败不阻塞列表展示

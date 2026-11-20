@@ -55,9 +55,9 @@ public interface AccountApi {
          */
         private Long id;
         /**
-         * 用户名
+         * 账户名
          */
-        private String username;
+        private String accountName;
         /**
          * 关联人员ID
          */
@@ -85,9 +85,9 @@ public interface AccountApi {
          */
         private Long id;
         /**
-         * 用户名，新增必填
+         * 账户名，新增必填
          */
-        private String username;
+        private String accountName;
         /**
          * 密码，新增时为空则由 uc 生成随机密码
          */

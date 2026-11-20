@@ -39,8 +39,8 @@ let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** 用户展示标签：昵称（用户名） */
 function userLabel(user: AccountDTO) {
-  const name = user.nickName || user.username || `用户#${user.id}`;
-  return user.username && user.username !== name ? `${name}（${user.username}）` : name;
+  const name = user.nickName || user.accountName || `用户#${user.id}`;
+  return user.accountName && user.accountName !== name ? `${name}（${user.accountName}）` : name;
 }
 
 function toOptions(users: AccountDTO[]) {

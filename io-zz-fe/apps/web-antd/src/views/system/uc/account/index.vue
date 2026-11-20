@@ -58,13 +58,13 @@ const queryForm = reactive<{
   nickName?: string;
   phone?: string;
   status?: EnableStatus;
-  username?: string;
+  accountName?: string;
 }>({
   gender: undefined,
   nickName: undefined,
   phone: undefined,
   status: undefined,
-  username: undefined,
+  accountName: undefined,
 });
 
 /** 分页状态 */
@@ -178,10 +178,10 @@ async function selectOrg(id?: number) {
  * 机构树联动：单部门模型下按选中机构 ID 精确过滤直属部门
  */
 function buildFilterParams(): Omit<AccountExportQuery, 'needOrg'> {
-  const { gender, nickName, phone, status, username } = queryForm;
+  const { gender, nickName, phone, status, accountName } = queryForm;
   const params: Omit<AccountExportQuery, 'needOrg'> = { needRoles: true };
-  if (username) {
-    params.username = username;
+  if (accountName) {
+    params.accountName = accountName;
   }
   if (nickName) {
     params.nickName = nickName;
@@ -241,7 +241,7 @@ function handleSearch() {
 
 /** 重置 */
 function handleReset() {
-  queryForm.username = undefined;
+  queryForm.accountName = undefined;
   queryForm.nickName = undefined;
   queryForm.phone = undefined;
   queryForm.gender = undefined;
@@ -291,7 +291,7 @@ const assignRoleOpen = ref(false);
 /** 打开分配角色抽屉 */
 function openAssignRole(row: AccountDTO) {
   assignRoleId.value = row.id;
-  assignRoleName.value = row.username;
+  assignRoleName.value = row.accountName;
   assignRoleOpen.value = true;
 }
 
@@ -319,7 +319,7 @@ const rawPasswordOpen = ref(false);
 /** 打开重置密码弹窗 */
 function openResetPwd(row: AccountDTO) {
   resetPwdId.value = row.id;
-  resetPwdName.value = row.username;
+  resetPwdName.value = row.accountName;
   resetPwdOpen.value = true;
 }
 
@@ -411,7 +411,7 @@ function roleNames(record: AccountDTO): string {
 
 /** 列表列定义 */
 const columns: TableColumnsType<AccountDTO> = [
-  { dataIndex: 'username', key: 'username', title: '用户名', width: 140 },
+  { dataIndex: 'accountName', key: 'accountName', title: '用户名', width: 140 },
   { dataIndex: 'nickName', key: 'nickName', title: '姓名', width: 130 },
   { key: 'personCode', title: '工号', width: 110 },
   { dataIndex: 'gender', key: 'gender', title: '性别', width: 80 },
@@ -494,9 +494,9 @@ onMounted(() => {
       <!-- 右侧用户列表 -->
       <Col :span="18" class="h-full">
         <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
-          <Form.Item label="用户名" name="username">
+          <Form.Item label="用户名" name="accountName">
             <Input
-              v-model:value="queryForm.username"
+              v-model:value="queryForm.accountName"
               allow-clear
               class="w-44"
               placeholder="请输入用户名"

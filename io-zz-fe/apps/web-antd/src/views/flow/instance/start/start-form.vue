@@ -100,7 +100,7 @@ async function loadForm(formId: number): Promise<void> {
 async function loadUsers(): Promise<void> {
   const users = await getAccountListApi({}).catch(() => []);
   userOptions.value = users.map((user) => ({
-    label: user.nickName || user.username,
+    label: user.nickName || user.accountName,
     value: user.id,
   }));
 }

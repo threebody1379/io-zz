@@ -44,12 +44,12 @@ const queryForm = reactive<{
   appNameLike?: string;
   loginType?: AppLoginType;
   status?: AccountSessionStatus;
-  usernameLike?: string;
+  accountNameLike?: string;
 }>({
   appNameLike: undefined,
   loginType: undefined,
   status: undefined,
-  usernameLike: undefined,
+  accountNameLike: undefined,
 });
 
 /** 分页状态 */
@@ -70,7 +70,7 @@ const detailId = ref<number>();
 
 /** 列表列定义 */
 const columns: TableColumnsType = [
-  { dataIndex: 'username', key: 'username', title: '用户名', width: 120 },
+  { dataIndex: 'accountName', key: 'accountName', title: '用户名', width: 120 },
   { dataIndex: 'appName', key: 'appName', title: '应用名称', minWidth: 140 },
   { dataIndex: 'loginType', key: 'loginType', title: '登录方式', width: 140 },
   { dataIndex: 'loginOs', key: 'loginOs', title: '登录平台', width: 120 },
@@ -96,9 +96,9 @@ function optionText(options: WebOption[], code?: string) {
 async function loadData() {
   loading.value = true;
   try {
-    const { appNameLike, loginType, status, usernameLike } = queryForm;
+    const { appNameLike, loginType, status, accountNameLike } = queryForm;
     // uc-server 空字符串会触发参数校验失败，仅传有值字段；
-    // 用户名/应用名称模糊匹配传 usernameLike/appNameLike（LIKE）
+    // 用户名/应用名称模糊匹配传 accountNameLike/appNameLike（LIKE）
     const params: AccountSessionPageQuery = {
       page: pager.current,
       pageSize: pager.pageSize,
@@ -106,8 +106,8 @@ async function loadData() {
     if (appNameLike) {
       params.appNameLike = appNameLike;
     }
-    if (usernameLike) {
-      params.usernameLike = usernameLike;
+    if (accountNameLike) {
+      params.accountNameLike = accountNameLike;
     }
     if (loginType) {
       params.loginType = loginType;
@@ -133,7 +133,7 @@ function handleSearch() {
 /** 重置 */
 function handleReset() {
   queryForm.appNameLike = undefined;
-  queryForm.usernameLike = undefined;
+  queryForm.accountNameLike = undefined;
   queryForm.loginType = undefined;
   queryForm.status = undefined;
   handleSearch();
@@ -155,7 +155,7 @@ function openDetail(row: AccountSessionDTO) {
 /** 强制下线（走 /account-session/upsert，将状态更新为 LOGGED_OUT） */
 function handleLogout(row: AccountSessionDTO) {
   Modal.confirm({
-    content: `确定要将用户【${row.username ?? '-'}】的会话下线吗？下线后该会话将立即失效，需重新登录。`,
+    content: `确定要将用户【${row.accountName ?? '-'}】的会话下线吗？下线后该会话将立即失效，需重新登录。`,
     okButtonProps: { danger: true },
     okText: '下线',
     title: '确认下线',
@@ -189,9 +189,9 @@ onMounted(() => {
 <template>
   <Page>
     <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
-      <Form.Item label="用户名" name="usernameLike">
+      <Form.Item label="用户名" name="accountNameLike">
         <Input
-          v-model:value="queryForm.usernameLike"
+          v-model:value="queryForm.accountNameLike"
           allow-clear
           class="w-48"
           placeholder="请输入用户名"

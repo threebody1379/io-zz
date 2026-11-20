@@ -161,7 +161,7 @@ getTicketStatusOptions().then((options) => {
 getAccountListApi({ status: 'ENABLE' })
   .then((users) => {
     userOptions.value = users.map((user) => ({
-      label: user.nickName || user.username,
+      label: user.nickName || user.accountName,
       value: user.id,
     }));
   })

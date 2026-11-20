@@ -17,7 +17,7 @@ public class UsernameLoader implements LoadAccountProvider<UsernamePasswordParam
     public AccountService.AccountDTO load(LoginPipeline.LoginContext<UsernamePasswordParam> context) {
         return accountService.list(AccountService.ListReq.builder()
                         .appId(context.getApp().getId())
-                        .username(context.getParam().getUsername())
+                        .accountName(context.getParam().getUsername())
                         .needOrg(true)
                         .build())
                 .stream().findFirst().orElse(null);

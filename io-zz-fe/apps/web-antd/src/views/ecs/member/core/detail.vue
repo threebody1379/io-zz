@@ -116,7 +116,7 @@ getMemberSourceOptions().then((options) => {
             </div>
             <div>
               <div class="text-xs text-muted-foreground">登录账号</div>
-              <div class="mt-1 break-all text-sm">{{ detailData.user?.username || '-' }}</div>
+              <div class="mt-1 break-all text-sm">{{ detailData.user?.accountName || '-' }}</div>
             </div>
             <div>
               <div class="text-xs text-muted-foreground">所属组织</div>

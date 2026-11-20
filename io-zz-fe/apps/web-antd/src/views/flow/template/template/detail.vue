@@ -135,7 +135,7 @@ async function loadDataScopeNames(
       });
       const nameMap = new Map<number, string>();
       (pageData.records ?? []).forEach((user) =>
-        nameMap.set(user.id, user.nickName || user.username),
+        nameMap.set(user.id, user.nickName || user.accountName),
       );
       dataScopeNames.value = dataScopeIds.map(
         (id) => nameMap.get(id) ?? `#${id}`,

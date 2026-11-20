@@ -51,7 +51,7 @@ public interface AgreementSignRecordService {
         @CriteriaField(field = "agreementId", operator = Operator.IN)
         Set<Long> agreementIds;
         Long accountId;
-        String username;
+        String accountName;
         String signFingerprint;
 
         @CriteriaField(ignore = true)

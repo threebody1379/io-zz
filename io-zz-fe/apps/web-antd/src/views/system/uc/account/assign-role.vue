@@ -169,7 +169,7 @@ async function handleSave() {
   try {
     const params: AccountUpsertParams = {
       id: detail.id,
-      username: detail.username,
+      accountName: detail.accountName,
       appId: detail.appId,
       // 人员关联保持不变；姓名/性别/部门/岗位均由主数据维护
       personId: detail.personId,
@@ -210,7 +210,7 @@ function handleCancel() {
         <div class="grid grid-cols-2 gap-x-6 gap-y-4">
           <div>
             <div class="text-xs text-muted-foreground">用户名</div>
-            <div class="mt-1 break-all text-sm">{{ userInfo.username }}</div>
+            <div class="mt-1 break-all text-sm">{{ userInfo.accountName }}</div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">姓名</div>

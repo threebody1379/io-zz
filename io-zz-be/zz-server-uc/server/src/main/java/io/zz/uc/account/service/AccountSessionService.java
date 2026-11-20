@@ -61,14 +61,14 @@ public interface AccountSessionService {
          */
         Long accountId;
         /**
-         * 用户名（精确）
+         * 账户名（精确）
          */
-        String username;
+        String accountName;
         /**
-         * 用户名（模糊）
+         * 账户名（模糊）
          */
-        @CriteriaField(field = "username", operator = Operator.LIKE)
-        String usernameLike;
+        @CriteriaField(field = "account_name", operator = Operator.LIKE)
+        String accountNameLike;
         /**
          * 会话状态：LOGGED_IN / LOGGED_OUT
          */

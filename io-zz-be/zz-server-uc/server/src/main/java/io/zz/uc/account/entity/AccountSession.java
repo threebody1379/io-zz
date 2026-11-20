@@ -39,9 +39,9 @@ public class AccountSession extends UpsertTenantEntity {
     private Long accountId;
 
     /**
-     * 用户名
+     * 账户名
      */
-    private String username;
+    private String accountName;
 
     /**
      * 会话状态：LOGGED_IN / LOGGED_OUT

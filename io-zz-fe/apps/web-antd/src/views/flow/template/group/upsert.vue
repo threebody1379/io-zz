@@ -68,11 +68,11 @@ let searchTimer: ReturnType<typeof setTimeout> | undefined;
 function userLabel(user: {
   id?: number;
   nickName?: string;
-  username?: string;
+  accountName?: string;
 }) {
-  const name = user.nickName || user.username || `用户#${user.id}`;
-  return user.username && user.username !== name
-    ? `${name}（${user.username}）`
+  const name = user.nickName || user.accountName || `用户#${user.id}`;
+  return user.accountName && user.accountName !== name
+    ? `${name}（${user.accountName}）`
     : name;
 }
 
@@ -89,7 +89,7 @@ async function loadUsers(keyword = '') {
       .filter((user) => typeof user.id === 'number')
       .map((user) => {
         const id = user.id as number;
-        memberNameMap.set(id, user.nickName || user.username || `用户#${id}`);
+        memberNameMap.set(id, user.nickName || user.accountName || `用户#${id}`);
         return { label: userLabel(user), value: id };
       });
     const selected = memberOptions.value.filter((option) =>

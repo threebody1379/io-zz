@@ -320,7 +320,7 @@ watch(
           getAccountPageApi({ page: 1, pageSize: 100 })
             .then((pageData) => {
               userOptions.value = (pageData.records ?? []).map((user) => ({
-                label: user.nickName || user.username,
+                label: user.nickName || user.accountName,
                 value: user.id,
               }));
             })

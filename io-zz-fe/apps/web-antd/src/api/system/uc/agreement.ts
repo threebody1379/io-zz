@@ -107,7 +107,7 @@ export interface AgreementSignRecordDTO extends BaseDTO {
   /** 签署用户 ID；匿名签署为 null */
   userId?: null | number;
   /** 签署用户名（冗余快照） */
-  username?: string;
+  accountName?: string;
   /** 签署 IP */
   signIp?: string;
   /** 签署平台 */
@@ -125,7 +125,7 @@ export interface AgreementSignRecordPageQuery extends PageParams {
   /** 签署用户 ID（精确匹配） */
   userId?: number;
   /** 签署用户名（精确匹配） */
-  username?: string;
+  accountName?: string;
 }
 
 /** 面向用户端：按应用编码 + 场景查询当前生效协议（可匿名访问） */

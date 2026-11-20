@@ -405,7 +405,7 @@ public abstract class AbstractInstanceTaskProcessor implements InstanceTaskProce
     /** 用户显示名：昵称 → 登录名 → ID，保证非空（姓名要落库） */
     protected String displayName(AccountApi.AccountVO user) {
         return StringUtils.defaultIfBlank(
-                StringUtils.defaultIfBlank(user.getNickName(), user.getUsername()),
+                StringUtils.defaultIfBlank(user.getNickName(), user.getAccountName()),
                 String.valueOf(user.getId()));
     }
 }

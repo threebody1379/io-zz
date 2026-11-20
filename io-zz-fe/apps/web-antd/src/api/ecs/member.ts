@@ -29,7 +29,7 @@ export interface MemberUserDTO {
   /** 用户ID */
   id?: number;
   /** 用户名（登录名） */
-  username?: string;
+  accountName?: string;
   /** 昵称 */
   nickName?: string;
   /** 所属部门ID */

@@ -137,7 +137,7 @@ async function resolveUserName(userId?: number) {
   }
   try {
     const user = await getAccountDetailApi(userId);
-    userNameText.value = user.nickName || user.username || `用户#${userId}`;
+    userNameText.value = user.nickName || user.accountName || `用户#${userId}`;
   } catch {
     userNameText.value = `用户#${userId}`;
   }

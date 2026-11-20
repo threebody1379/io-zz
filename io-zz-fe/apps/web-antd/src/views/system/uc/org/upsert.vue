@@ -162,7 +162,7 @@ async function loadLeaders(orgId?: number) {
   try {
     const records = await getAccountListApi(orgId === undefined ? {} : { orgId });
     leaderOptions.value = records.map((item: AccountDTO) => ({
-      label: item.nickName || item.username,
+      label: item.nickName || item.accountName,
       value: item.id,
     }));
   } catch {

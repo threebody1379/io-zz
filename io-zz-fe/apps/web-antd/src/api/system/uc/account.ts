@@ -23,7 +23,7 @@ import { cachedWebOptions, GENDER_OPTIONS } from '../../common';
  * @description 对接 uc-server /account/**（实体 uc_account）：
  * - 查询接口以 POST + JSON body 提交筛选条件，空字段不传
  *   （空字符串会触发参数校验失败，与 post/role 模块约定一致）
- * - username/email/phone 等为精确匹配；orgId 为部门过滤：
+ * - accountName/email/phone 等为精确匹配；orgId 为部门过滤：
  *   传入部门 ID，仅返回直属部门（实线部门）等于该 ID 的用户；
  *   用户管理页点击左侧机构树时传 点击机构.id
  * - 岗位/角色明细默认不返回，需传 needPosts/needRoles
@@ -31,12 +31,12 @@ import { cachedWebOptions, GENDER_OPTIONS } from '../../common';
  * - 账号详情走 POST /account/detail：ListReq 结构（传 { id }），
  *   needPosts/needRoles 保留兼容，人员/部门/岗位始终从主数据装配到 person/posts；
  * - 账号新增/编辑走 POST /account/upsert：带 id 更新，不带 id 新增；
- *   新增必填 username/appId/personId（同应用下 username 唯一）；
+ *   新增必填 accountName/appId/personId（同应用下 accountName 唯一）；
  *   编辑时 password 留空表示不修改；
  *   姓名/性别/部门/岗位由人员主数据维护，账号只提交 personId；头像由个人中心维护；
  *   roleIds 全量覆盖：调用方固定携带，传空数组即清空对应关系
  * - 账号量统计走 POST /account/stat：请求体为「过滤条件 + stat 聚合配置」，
- *   过滤字段（appId/orgId/status/username 等）取值语义与 AccountPageQuery 一致，
+ *   过滤字段（appId/orgId/status/accountName 等）取值语义与 AccountPageQuery 一致，
  *   stat 为分组聚合配置（groupByFields + items），用法同 /account-session/stat
  * - 用户导出走 POST /account/export/async：请求体为 ListReq（过滤条件，不含分页），
  *   接口立即返回（不阻塞下载），后台生成文件，请到「下载中心」查看
@@ -62,7 +62,7 @@ export interface PersonDTO {
 /** 用户实体/DTO（POST /account/page 返回记录） */
 export interface AccountDTO extends BaseDTO {
   /** 用户名 */
-  username: string;
+  accountName: string;
   /** 关联人员主数据 ID */
   personId?: number;
   /** 姓名（来自人员主数据，只读） */
@@ -96,7 +96,7 @@ export interface AccountPageQuery extends PageParams {
   /** 用户 ID 集合（IN 查询） */
   ids?: number[];
   /** 用户名（精确匹配） */
-  username?: string;
+  accountName?: string;
   /** 关联人员 ID（精确匹配） */
   personId?: number;
   /** 人员姓名（经主数据人员查询后收敛账号） */
@@ -130,8 +130,8 @@ export interface AccountPageQuery extends PageParams {
  * 用户新增/修改参数
  * @description 对应 POST /account/upsert 请求体（UpsertReq）：
  * - 仅业务字段 + 可选 id；审计字段一律不传（由后端从登录上下文注入）
- * - 新增必填 username/appId/password（同应用下 username 唯一）
- * - 编辑传 id；password 留空表示不修改；username 建议不可变（登录账号）
+ * - 新增必填 accountName/appId/password（同应用下 accountName 唯一）
+ * - 编辑传 id；password 留空表示不修改；accountName 建议不可变（登录账号）
  * - personId 关联人员主数据；姓名/性别/部门/岗位由人员主数据维护，不在此提交；头像由个人中心维护
  * - roleIds 全量覆盖：传空数组即清空对应关系
  * - 空字符串会触发后端参数校验失败，字符串字段仅传有值内容
@@ -143,7 +143,7 @@ export interface AccountUpsertParams extends BaseUpsertParams {
    * 用户名（登录账号，同应用下唯一）
    * @description 新增必填；编辑/重置场景仅传 id 时无需携带（后端按 id 定位用户）
    */
-  username?: string;
+  accountName?: string;
   /**
    * 密码
    * @description 新增时由后端生成（前端不收集，生成的明文经 rawPassword 一次性回显）；
@@ -279,7 +279,7 @@ export interface AccountStatParams {
   /** 统计配置（分组字段 + 聚合指标） */
   stat: AccountStatGroup;
   /** 用户名（精确匹配） */
-  username?: string;
+  accountName?: string;
 }
 
 /** 用户统计结果行：分组字段值 + 各聚合指标值（未指定 alias 时 key 由后端决定） */
@@ -365,11 +365,11 @@ export async function getUserInfoApi() {
     avatar: user.avatar ?? '',
     desc: '',
     homePath: '',
-    realName: user.nickName || user.username,
+    realName: user.nickName || user.accountName,
     roles: user.roles?.map((item) => item.code) ?? [],
     token: '',
     userId: String(user.id),
-    username: user.username,
+    username: user.accountName,
   };
 
   return userInfo;

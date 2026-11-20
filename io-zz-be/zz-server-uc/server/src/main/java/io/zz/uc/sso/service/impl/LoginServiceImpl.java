@@ -75,7 +75,7 @@ public class LoginServiceImpl implements LoginService {
                 .refreshToken(refreshToken)
                 .expiresIn(expiresIn)
                 .accountId(account.getId())
-                .username(account.getUsername())
+                .accountName(account.getAccountName())
                 .personId(account.getPersonId())
                 .nickName(account.getNickName())
                 .avatar(account.getAvatar())

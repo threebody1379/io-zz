@@ -33,7 +33,7 @@ function toUser(user: AccountDTO): WflowOrgItem {
   return {
     avatar: user.avatar,
     id: user.id as number,
-    name: user.nickName || user.username,
+    name: user.nickName || user.accountName,
     type: 'user',
   };
 }
@@ -117,7 +117,7 @@ export async function getOrgTree(params: {
 
 /**
  * 按关键字搜索人员
- * @description 后端 nickname 为模糊查询、username 为精确匹配，先按昵称查，查不到再按账号精确查
+ * @description 后端 nickname 为模糊查询、accountName 为精确匹配，先按昵称查，查不到再按账号精确查
  */
 export async function getUserByName(params: {
   userName?: string;
@@ -137,7 +137,7 @@ export async function getUserByName(params: {
   const byUsername = await getAccountPageApi({
     page: 1,
     pageSize: USER_PAGE_SIZE,
-    username: keyword,
+    accountName: keyword,
   });
   return { data: (byUsername.records ?? []).map((user) => toUser(user)) };
 }

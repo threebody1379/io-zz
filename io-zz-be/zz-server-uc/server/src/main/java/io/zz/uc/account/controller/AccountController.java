@@ -84,7 +84,7 @@ public class AccountController {
     @Data
     static class UpsertReq {
         Long id;
-        String username;
+        String accountName;
         String password;
         String email;
         String phone;
@@ -106,7 +106,7 @@ public class AccountController {
             return AccountService.UpsertReq.builder()
                     .account(Account.builder()
                             .id(id)
-                            .username(username)
+                            .accountName(accountName)
                             .password(password)
                             .email(email)
                             .phone(phone)

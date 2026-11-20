@@ -179,14 +179,14 @@ const userOptions = ref<{ label: string; value: number }[]>([]);
 const userSearching = ref(false);
 
 function userLabel(user: AccountDTO) {
-  return user.nickName || user.username;
+  return user.nickName || user.accountName;
 }
 
 /**
  * 远程搜索用户（合并已选项，保证编辑回显标签不丢失）
- * @param params.ids 按ID批量查询（回显已选用户）；params.username 按用户名精确搜索
+ * @param params.ids 按ID批量查询（回显已选用户）；params.accountName 按用户名精确搜索
  */
-async function fetchUsers(params: { ids?: number[]; username?: string }) {
+async function fetchUsers(params: { ids?: number[]; accountName?: string }) {
   userSearching.value = true;
   try {
     const pageData = await getAccountPageApi({
@@ -496,7 +496,7 @@ defineExpose({ saving, submit });
           :loading="userSearching"
           :options="userOptions"
           @change="handleOwnerChange"
-          @search="(keyword: string) => fetchUsers(keyword ? { username: keyword } : {})"
+          @search="(keyword: string) => fetchUsers(keyword ? { accountName: keyword } : {})"
         />
       </Form.Item>
       <Form.Item label="可发起范围" name="startScope">
@@ -540,7 +540,7 @@ defineExpose({ saving, submit });
           :filter-option="false"
           :loading="userSearching"
           :options="userOptions"
-          @search="(keyword: string) => fetchUsers(keyword ? { username: keyword } : {})"
+          @search="(keyword: string) => fetchUsers(keyword ? { accountName: keyword } : {})"
         />
       </Form.Item>
       <Form.Item label="排序" name="priority">

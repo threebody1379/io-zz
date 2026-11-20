@@ -44,9 +44,9 @@ public interface LoginService {
          */
         Long accountId;
         /**
-         * 用户名
+         * 账户名
          */
-        String username;
+        String accountName;
         /**
          * 关联人员ID（来自账号 person_id）
          */

@@ -307,7 +307,7 @@ onMounted(() => {
     .then((res) => {
       const map: Record<number, string> = {};
       for (const item of res.records ?? []) {
-        map[item.id] = (item as AccountDTO).nickName || (item as AccountDTO).username || `用户#${item.id}`;
+        map[item.id] = (item as AccountDTO).nickName || (item as AccountDTO).accountName || `用户#${item.id}`;
       }
       userMap.value = map;
     })

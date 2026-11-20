@@ -29,7 +29,7 @@ public class AccountExportController {
 
     private static final int EXPORT_LIMIT = 10000;
     private static final List<Header> HEADER = List.of(
-            Header.of("用户名", "/username"),
+            Header.of("用户名", "/accountName"),
             Header.of("昵称", "/nickName"),
             Header.of("邮箱", "/email"),
             Header.of("手机号", "/phone"),

@@ -67,8 +67,8 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
         String rawPassword = null;
         if (account.getId() == null) {
             Zssert.checkNonNull(account.getAppId(), "所属应用不能为空");
-            Zssert.checkStringNotEmpty(account.getUsername(), "用户名不能为空");
-            ensureUsernameUnique(account, exist);
+            Zssert.checkStringNotEmpty(account.getAccountName(), "账户名不能为空");
+            ensureAccountNameUnique(account, exist);
             if (Strings.isNullOrEmpty(account.getPassword())) {
                 rawPassword = PasswordUtils.generateRandomPassword();
                 account.setPassword(PasswordUtils.encode(rawPassword));
@@ -85,8 +85,8 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
             isChanged = true;
             save(account);
         } else {
-            // 编辑时校验同一应用下用户名唯一（排除自身）
-            ensureUsernameUnique(account, exist);
+            // 编辑时校验同一应用下账户名唯一（排除自身）
+            ensureAccountNameUnique(account, exist);
             // 编辑时密码留空表示不修改；resetPassword=true 则重新生成随机密码并写入
             if (req.isResetPassword()) {
                 rawPassword = PasswordUtils.generateRandomPassword();
@@ -141,15 +141,15 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
     }
 
     /**
-     * 校验 username 在同一应用(appId)下唯一（对应唯一键 uc_account_app_username）：
+     * 校验 accountName 在同一应用(appId)下唯一（对应唯一键 uc_account_app_account_name）：
      * <ul>
-     *   <li>编辑时未传 username 表示不修改，跳过校验；</li>
+     *   <li>编辑时未传 accountName 表示不修改，跳过校验；</li>
      *   <li>appId 取入参，缺失时回退到原账户（编辑场景）；</li>
      *   <li>排除自身 id，避免编辑自己时报冲突。</li>
      * </ul>
      */
-    private void ensureUsernameUnique(Account account, AccountDTO exist) {
-        if (Strings.isNullOrEmpty(account.getUsername())) {
+    private void ensureAccountNameUnique(Account account, AccountDTO exist) {
+        if (Strings.isNullOrEmpty(account.getAccountName())) {
             return;
         }
         Long appId = Optional.ofNullable(account.getAppId())
@@ -158,9 +158,9 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
         Zssert.checkNonNull(appId, "所属应用不能为空");
         Zssert.check(count(Wrappers.<Account>lambdaQuery()
                         .eq(Account::getAppId, appId)
-                        .eq(Account::getUsername, account.getUsername())
+                        .eq(Account::getAccountName, account.getAccountName())
                         .ne(account.getId() != null, Account::getId, account.getId())) == 0,
-                ResultCode.INVALID_PARAMS, "应用下用户名[{}]已存在", account.getUsername());
+                ResultCode.INVALID_PARAMS, "应用下账户名[{}]已存在", account.getAccountName());
     }
 
     /**

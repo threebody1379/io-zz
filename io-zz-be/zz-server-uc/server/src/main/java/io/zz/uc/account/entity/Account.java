@@ -30,9 +30,9 @@ public class Account extends UpsertTenantEntity {
     private Long id;
 
     /**
-     * 用户名
+     * 账户名
      */
-    private String username;
+    private String accountName;
 
     /**
      * 加密密码

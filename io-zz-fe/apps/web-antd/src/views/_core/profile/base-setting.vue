@@ -201,7 +201,7 @@ onMounted(async () => {
           :wrapper-col="{ span: 18 }"
         >
           <Form.Item label="用户名">
-            <span class="text-sm">{{ mineUser.username }}</span>
+            <span class="text-sm">{{ mineUser.accountName }}</span>
           </Form.Item>
           <Form.Item label="头像" name="avatar">
             <div class="flex items-center gap-3">
@@ -258,7 +258,7 @@ onMounted(async () => {
         <div v-else class="grid grid-cols-2 gap-x-6 gap-y-4">
           <div>
             <div class="text-xs text-muted-foreground">用户名</div>
-            <div class="mt-1 break-all text-sm">{{ mineUser.username }}</div>
+            <div class="mt-1 break-all text-sm">{{ mineUser.accountName }}</div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">昵称</div>

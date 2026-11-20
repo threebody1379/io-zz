@@ -113,7 +113,7 @@ async function loadNameMaps(model: SimpleFlowModel): Promise<OrgNameMap> {
   ]);
   const userMap = new Map<string, string>();
   users.forEach((user) => {
-    userMap.set(String(user.id), user.nickName || user.username);
+    userMap.set(String(user.id), user.nickName || user.accountName);
   });
   const deptMap = new Map<string, string>();
   const walkOrg = (nodes: MdmOrgTreeNode[]) => {

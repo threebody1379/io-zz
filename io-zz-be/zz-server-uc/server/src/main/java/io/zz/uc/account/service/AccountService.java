@@ -48,7 +48,7 @@ public interface AccountService {
         Long id;
         @CriteriaField(field = "id", operator = Operator.IN)
         Set<Long> ids;
-        String username;
+        String accountName;
         /** 邮箱登录标识（账号字段，加密等值查询） */
         String email;
         /** 手机号登录标识（账号字段，加密等值查询） */
@@ -107,7 +107,7 @@ public interface AccountService {
             }
             // 关键字 = 账号名模糊 或 命中主数据人员的关键字搜索结果
             if (StringUtils.isNotBlank(keyNo)) {
-                query.lambda().and(w -> w.like(Account::getUsername, keyNo)
+                query.lambda().and(w -> w.like(Account::getAccountName, keyNo)
                         .or()
                         .in(Account::getPersonId, personIds == null || personIds.isEmpty()
                                 ? Collections.singletonList(-1L) : personIds));

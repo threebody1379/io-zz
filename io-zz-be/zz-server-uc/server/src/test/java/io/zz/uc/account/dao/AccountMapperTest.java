@@ -65,7 +65,7 @@ class AccountMapperTest {
         Account db = accountMapper.selectById(account.getId());
         assertNotNull(db);
         assertEquals(email, db.getEmail());
-        assertEquals(account.getUsername(), db.getUsername());
+        assertEquals(account.getAccountName(), db.getAccountName());
     }
 
     /**
@@ -96,13 +96,13 @@ class AccountMapperTest {
         String email = account.getEmail();
 
         List<Account> hit = accountMapper.selectList(new QueryWrapper<Account>()
-                .eq("username", account.getUsername())
+                .eq("account_name", account.getAccountName())
                 .eq("email", email));
         assertEquals(1, hit.size());
         assertEquals(account.getId(), hit.getFirst().getId());
 
         List<Account> miss = accountMapper.selectList(new QueryWrapper<Account>()
-                .eq("username", account.getUsername())
+                .eq("account_name", account.getAccountName())
                 .eq("email", "zzz_not_exist@gmail.com"));
         assertTrue(miss.isEmpty());
     }
@@ -155,7 +155,7 @@ class AccountMapperTest {
 
     private static Account newAccount(String email) {
         Account account = new Account();
-        account.setUsername("test_" + UUID.randomUUID().toString().substring(0, 8));
+        account.setAccountName("test_" + UUID.randomUUID().toString().substring(0, 8));
         account.setEmail(email);
         account.setPersonId(1L);
         account.setCreatorId(0L);

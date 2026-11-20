@@ -21,7 +21,7 @@ import { APP_LOGIN_TYPE_OPTIONS } from './app';
  *   POST /account-session/upsert 传 { id, status: 'LOGGED_OUT' }，将 LOGGED_IN 更新为
  *   LOGGED_OUT（后端仅支持该状态，不支持人工新增 LOGGED_IN 会话）
  * - 查询以 POST + JSON body 提交筛选条件，空字段不传（空字符串会触发参数校验失败）；
- *   username/appName 精确匹配走 username/appName，模糊匹配传 usernameLike/appNameLike（LIKE）
+ *   accountName/appName 精确匹配走 accountName/appName，模糊匹配传 accountNameLike/appNameLike（LIKE）
  * - /account-session/web-options 返回 { sessionStatuses, loginTypes, loginOss } 三组字典
  * - 审计字段规范同 common.ts：更新请求只传 id/status，其余字段由后端处理
  */
@@ -41,7 +41,7 @@ export interface AccountSessionDTO extends BaseDTO {
   /** 账号 ID */
   accountId?: number;
   /** 用户名 */
-  username?: string;
+  accountName?: string;
   /** 会话状态（LOGGED_IN 已登录 / LOGGED_OUT 已退出） */
   status?: AccountSessionStatus;
   /** 登录方式（对应后端 LoginType） */
@@ -79,9 +79,9 @@ export interface AccountSessionPageQuery extends PageParams {
   /** 账号 ID（精确匹配） */
   accountId?: number;
   /** 用户名（精确匹配） */
-  username?: string;
+  accountName?: string;
   /** 用户名（模糊匹配） */
-  usernameLike?: string;
+  accountNameLike?: string;
   /** 会话状态（LOGGED_IN / LOGGED_OUT） */
   status?: AccountSessionStatus;
   /** 登录方式 */

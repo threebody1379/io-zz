@@ -64,7 +64,7 @@ watch(
         </div>
         <div>
           <div class="text-xs text-muted-foreground">签署用户</div>
-          <div class="mt-1 break-all text-sm">{{ detailData.username || '-' }}</div>
+          <div class="mt-1 break-all text-sm">{{ detailData.accountName || '-' }}</div>
         </div>
         <div>
           <div class="text-xs text-muted-foreground">签署平台</div>

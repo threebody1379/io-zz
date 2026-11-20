@@ -110,7 +110,7 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
         Zssert.checkStringNotEmpty(phone, "创建系统登录用户时手机号不能为空");
         Zssert.checkNonNull(appId, "创建系统登录用户时请选择所属应用");
         AccountApi.UpsertResp resp = userApi.upsert(AccountApi.UpsertReq.builder()
-                .username(phone)
+                .accountName(phone)
                 .phone(phone)
                 .appId(appId)
                 .status(EnableEnum.ENABLE)

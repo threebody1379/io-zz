@@ -81,7 +81,7 @@ public class AgreementSignRecordServiceImpl extends ServiceImpl<AgreementSignRec
         AgreementSignRecord record = AgreementSignRecord.builder()
                 .agreementId(agreement.getId())
                 .accountId(loggedIn ? operator.getOperatorId() : null)
-                .username(loggedIn ? Optional.ofNullable(operator.getOperatorName()).orElse("") : "")
+                .accountName(loggedIn ? Optional.ofNullable(operator.getOperatorName()).orElse("") : "")
                 .signIp(Optional.ofNullable(req.getSignIp()).orElse(""))
                 .signOs(Optional.ofNullable(req.getSignOs()).orElse(""))
                 .signVersion(Optional.ofNullable(req.getSignVersion()).orElse(""))

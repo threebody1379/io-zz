@@ -52,7 +52,7 @@ public class AccountSessionServiceImpl extends ServiceImpl<AccountSessionMapper,
         if (accountSession.getId() == null) {
             // 新增会话（登录流程写入）：登录信息必须完整
             Zssert.checkNonNull(accountSession.getAccountId(), "账号ID不能为空");
-            Zssert.checkStringNotEmpty(accountSession.getUsername(), "用户名不能为空");
+            Zssert.checkStringNotEmpty(accountSession.getAccountName(), "账户名不能为空");
             Zssert.checkNonNull(accountSession.getLoginType(), "登录方式不能为空");
             if (accountSession.getStatus() == null) {
                 accountSession.setStatus(AccountSession.Status.LOGGED_IN);

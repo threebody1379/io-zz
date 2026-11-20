@@ -73,7 +73,7 @@ getAccountSessionLoginOsOptions().then((options) => {
         <div class="grid grid-cols-2 gap-x-6 gap-y-4">
           <div>
             <div class="text-xs text-muted-foreground">用户名</div>
-            <div class="mt-1 break-all text-sm">{{ detailData.username || '-' }}</div>
+            <div class="mt-1 break-all text-sm">{{ detailData.accountName || '-' }}</div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">账号 ID</div>

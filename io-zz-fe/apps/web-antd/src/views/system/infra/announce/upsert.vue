@@ -203,7 +203,7 @@ async function loadUsers() {
   try {
     const res = await getAccountPageApi({ page: 1, pageSize: 100 });
     userOptions.value = (res.records ?? []).map((item: AccountDTO) => ({
-      label: item.nickName || item.username,
+      label: item.nickName || item.accountName,
       value: item.id,
     }));
   } catch {

@@ -153,7 +153,7 @@ async function loadAssigneeNames(tasks: InstanceTaskDTO[]) {
   try {
     const pageData = await getAccountPageApi({ ids: missing, page: 1, pageSize: 100 });
     (pageData.records ?? []).forEach((user) =>
-      assigneeNameMap.value.set(user.id, user.nickName || user.username),
+      assigneeNameMap.value.set(user.id, user.nickName || user.accountName),
     );
   } catch {
     // 名称反查失败回退展示 ID
@@ -196,7 +196,7 @@ async function loadCcNames(model: SimpleFlowModel) {
     });
     const names = new Map(ccNameMap.value);
     (pageData.records ?? []).forEach((user) =>
-      names.set(String(user.id), user.nickName || user.username),
+      names.set(String(user.id), user.nickName || user.accountName),
     );
     ccNameMap.value = names;
   } catch {
