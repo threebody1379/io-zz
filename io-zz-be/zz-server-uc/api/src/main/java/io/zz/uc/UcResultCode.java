@@ -19,6 +19,7 @@ public enum UcResultCode implements IResultCode {
     UNSUPPORTED_LOGIN_TYPE("1208", "不支持的登录方式"),
     APP_VERSION_TOO_LOW("1209", "当前版本过低，请升级后再登录"),
     ACCOUNT_NO_ROLE("1210", "账号未分配角色，请联系管理员"),
+    UNSUPPORTED_REF_TYPE("1211", "不支持的账号关联类型"),
 
     //用户协议相关 13xx
     AGREEMENT_NOT_FOUND("1301", "协议不存在或已停用"),

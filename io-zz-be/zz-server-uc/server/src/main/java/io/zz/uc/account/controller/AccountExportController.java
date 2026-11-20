@@ -44,7 +44,6 @@ public class AccountExportController {
      */
     @PostMapping("/account/export/async")
     public Map<String, Long> export(@RequestBody AccountService.PageReq req) {
-        req.setNeedOrg(true);
         req.setPageSize(100);
 
         Exporter exporter = exporterBuilder.build(ExportMeta.builder()

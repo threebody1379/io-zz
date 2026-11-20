@@ -18,7 +18,6 @@ public class EmailLoader implements LoadAccountProvider<EmailParam> {
         return accountService.list(AccountService.ListReq.builder()
                         .appId(context.getApp().getId())
                         .email(context.getParam().getEmail())
-                        .needOrg(true)
                         .build())
                 .stream().findFirst().orElse(null);
     }

@@ -12,7 +12,7 @@ import lombok.NoArgsConstructor;
 import java.util.Set;
 
 /**
- * 登录流水线：LoadClient -> LoadAccount -> Verify -> BuildJwtToken
+ * 登录流水线：LoadApp -> LoadAccount -> Verify -> LoadRefDomain -> UpsertSession -> LoadDataScope -> BuildJwtToken
  */
 public interface LoginPipeline {
 
@@ -37,6 +37,11 @@ public interface LoginPipeline {
          * 登录账户
          */
         AccountService.AccountDTO account;
+
+        /**
+         * 按账号 refType 装配的领域主体（如 PersonApi.PersonVO，后续可为会员信息）
+         */
+        Object domainData;
 
         /**
          *

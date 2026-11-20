@@ -18,7 +18,6 @@ public class UsernameLoader implements LoadAccountProvider<UsernamePasswordParam
         return accountService.list(AccountService.ListReq.builder()
                         .appId(context.getApp().getId())
                         .accountName(context.getParam().getUsername())
-                        .needOrg(true)
                         .build())
                 .stream().findFirst().orElse(null);
     }

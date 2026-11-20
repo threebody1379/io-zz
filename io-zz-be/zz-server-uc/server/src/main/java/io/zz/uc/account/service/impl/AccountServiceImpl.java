@@ -5,8 +5,6 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.google.common.base.Strings;
-import io.zz.mdm.org.MdmOrgApi;
-import io.zz.mdm.person.PersonApi;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
@@ -31,7 +29,6 @@ import io.zz.uc.account.service.AccountService;
 import io.zz.uc.account.utils.PasswordUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
@@ -49,7 +46,6 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
     private final AccountBeanConverter accountBeanConverter;
     private final AccountRoleMapper accountRoleMapper;
     private final RoleMapper roleMapper;
-    private final PersonApi personApi;
     private final AccountProfileMapper accountProfileMapper;
 
     @Override
@@ -219,7 +215,6 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
         if (CollectionUtils.isEmpty(req.getSort())) {
             req.setSort(List.of("id__DESC"));
         }
-        resolveRefIds(req);
         QueryWrapper<Account> wrapper = req.toQueryWrapper();
         IPage<Account> page = page(PageConverter.toMybatis(req, Account.class), wrapper);
         IPage<AccountDTO> converted = page.convert(account -> accountBeanConverter.fromAccount(account, req.getNeedPlain()));
@@ -229,7 +224,6 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
 
     @Override
     public List<AccountDTO> list(ListReq req) {
-        resolveRefIds(req);
         QueryWrapper<Account> wrapper = req.toQueryWrapper()
                 .last("limit " + Optional.ofNullable(req.getLimitSize()).orElse(200));
         if (!CollectionUtils.isEmpty(req.getOrderByAsc())) {
@@ -243,74 +237,17 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
         return records;
     }
 
-    /** 姓名 / 性别 / 部门 / 关键字等人员条件：仅 refType = MDM_PERSON 时先查主数据拿到人员ID，再收敛账号 */
-    private void resolveRefIds(ListReq req) {
-        boolean hasPersonCondition = StringUtils.isNotBlank(req.getNickName()) || req.getGender() != null
-                || req.getOrgId() != null || StringUtils.isNotBlank(req.getKeyNo());
-        if (!hasPersonCondition) {
-            return;
-        }
-        if (req.getRefType() != null && req.getRefType() != RefType.MDM_PERSON) {
-            req.setRefIds(Collections.emptySet());
-            return;
-        }
-        List<PersonApi.PersonVO> persons = personApi.list(PersonApi.ListReq.builder()
-                .nameLike(StringUtils.isBlank(req.getNickName()) ? null : req.getNickName())
-                .gender(req.getGender())
-                .orgIds(req.getOrgId() == null ? null : Collections.singleton(req.getOrgId()))
-                .keyword(req.getKeyNo())
-                .limitSize(10000)
-                .build());
-        req.setRefIds(persons.stream().map(PersonApi.PersonVO::getId).collect(Collectors.toSet()));
-    }
-
     @Override
     public List<Map<String, Object>> stat(StatReq req) {
         return SimpleStatHelper.stat(Account.class, baseMapper, req.toQueryWrapper(), req.getStat());
     }
 
-    /** 装配主数据人员基本信息（姓名 / 性别 / 头像 / 组织 / 岗位），只读不落库 */
+    /** 装配角色 / 资料，只读不落库；领域主体由登录流水线中的领域 loader 装配 */
     private void assemble(List<AccountDTO> records, ListReq req) {
         if (CollectionUtils.isEmpty(records)) {
             return;
         }
         Set<Long> accountIds = records.stream().map(Account::getId).collect(Collectors.toSet());
-
-        Set<Long> refIds = records.stream()
-                .filter(e -> e.getRefType() == RefType.MDM_PERSON)
-                .map(Account::getRefId)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
-        if (!refIds.isEmpty()) {
-            Map<Long, PersonApi.PersonVO> personMap = personApi.list(PersonApi.ListReq.builder()
-                            .ids(refIds)
-                            .limitSize(Math.max(refIds.size(), 200))
-                            .build())
-                    .stream()
-                    .collect(Collectors.toMap(PersonApi.PersonVO::getId, Function.identity(), (a, b) -> a));
-            records.forEach(e -> {
-                if (e.getRefType() != RefType.MDM_PERSON) {
-                    return;
-                }
-                PersonApi.PersonVO person = personMap.get(e.getRefId());
-                if (person == null) {
-                    return;
-                }
-                e.setPerson(person);
-                e.setNickName(person.getName());
-                e.setGender(person.getGender());
-                PersonApi.OrgVO firstOrg = CollectionUtils.isEmpty(person.getOrgs()) ? null : person.getOrgs().getFirst();
-                e.setOrgId(firstOrg == null ? null : firstOrg.getId());
-                if (firstOrg != null) {
-                    MdmOrgApi.OrgVO org = new MdmOrgApi.OrgVO();
-                    org.setId(firstOrg.getId());
-                    org.setCode(firstOrg.getCode());
-                    org.setName(firstOrg.getName());
-                    e.setOrg(org);
-                }
-                e.setPosts(person.getPosts());
-            });
-        }
 
         if (org.apache.commons.lang3.BooleanUtils.isTrue(req.getNeedRoles())) {
             Map<Long, List<Long>> roleIdMap = accountRoleMapper.selectList(Wrappers.<AccountRole>lambdaQuery()

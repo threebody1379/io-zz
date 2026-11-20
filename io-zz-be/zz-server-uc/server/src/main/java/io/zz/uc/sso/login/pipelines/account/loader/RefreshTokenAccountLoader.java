@@ -36,7 +36,6 @@ public class RefreshTokenAccountLoader implements LoadAccountProvider<RefreshTok
         // 校验Session是否退出
         return accountService.list(AccountService.ListReq.builder()
                 .id(zzAccount.getAccountId())
-                .needOrg(true)
                 .build()).stream().findFirst().orElse(null);
     }
 }

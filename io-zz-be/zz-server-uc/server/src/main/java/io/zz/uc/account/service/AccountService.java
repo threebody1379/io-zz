@@ -18,15 +18,13 @@ import io.zz.uc.account.entity.Account;
 import io.zz.uc.account.entity.AccountProfile;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
-import org.apache.commons.lang3.StringUtils;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * 账户Service：账号本身只存凭据，人员基本信息 / 部门 / 岗位由主数据装配。
+ * 账户Service：账号本身只存凭据；登录时人员 / 组织 / 岗位由领域 loader 查询主数据装配。
  */
 public interface AccountService {
 
@@ -62,35 +60,13 @@ public interface AccountService {
         EnableEnum status;
 
         /**
-         * 以下条件不在 uc_account 表中，refType = MDM_PERSON 时先经 PersonApi 查出人员ID再收敛账号；
-         * 保持前端原有查询参数语义（姓名搜索 / 性别 / 部门 / 关键字）。
-         */
-        @CriteriaField(ignore = true)
-        String nickName;
-        @CriteriaField(ignore = true)
-        GenderEnum gender;
-        @CriteriaField(ignore = true)
-        Long orgId;
-        @CriteriaField(ignore = true)
-        String keyNo;
-        @CriteriaField(ignore = true)
-        Set<Long> refIds;
-
-        /**
          * 是否返回明文敏感字段（@EncryptField）。detail / upsert / 内部调用设 true，list / page 默认打码
          */
         @CriteriaField(ignore = true)
         Boolean needPlain;
 
-        /**
-         * 兼容旧调用方：人员 / 部门 / 岗位信息现在始终装配，以下开关保留但不再生效。
-         */
-        @CriteriaField(ignore = true)
-        Boolean needOrg;
         @CriteriaField(ignore = true)
         Boolean needRoles;
-        @CriteriaField(ignore = true)
-        Boolean needPosts;
 
         @CriteriaField(ignore = true)
         Boolean needProfiles;
@@ -103,19 +79,7 @@ public interface AccountService {
         List<SFunction<Account, ?>> orderByAsc;
 
         public QueryWrapper<Account> toQueryWrapper() {
-            QueryWrapper<Account> query = QueryWrapperHelper.fromBean(this, Account.class);
-            if (refIds != null) {
-                query.lambda().in(Account::getRefId,
-                        refIds.isEmpty() ? Collections.singletonList(-1L) : refIds);
-            }
-            // 关键字 = 账号名模糊 或 命中主数据人员的关键字搜索结果
-            if (StringUtils.isNotBlank(keyNo)) {
-                query.lambda().and(w -> w.like(Account::getAccountName, keyNo)
-                        .or()
-                        .in(Account::getRefId, refIds == null || refIds.isEmpty()
-                                ? Collections.singletonList(-1L) : refIds));
-            }
-            return query;
+            return QueryWrapperHelper.fromBean(this, Account.class);
         }
     }
 
@@ -173,7 +137,7 @@ public interface AccountService {
     }
 
     /**
-     * 账号 + 主数据人员信息的组合视图：人员字段为只读装配值，不落 uc_account。
+     * 账号 + 关联领域数据的组合视图：领域主体按 refType 装配（当前主数据人员），只读不落库。
      */
     @Data
     @SuperBuilder

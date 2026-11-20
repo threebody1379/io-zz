@@ -19,7 +19,6 @@ public class PhoneLoader implements LoadAccountProvider<PhoneParam> {
         return accountService.list(AccountService.ListReq.builder()
                 .appId(context.getApp().getId())
                 .phone(context.getParam().getPhone())
-                .needOrg(true)
                 .build()).stream().findFirst().orElse(null);
     }
 }

@@ -46,9 +46,7 @@ public class MineController {
         return accountService.list(AccountService.ListReq.builder()
                         .id(zzAccount.getAccountId())
                         .status(EnableEnum.ENABLE)
-                        .needOrg(true)
                         .needRoles(true)
-                        .needPosts(true)
                         .needPlain(true)
                         .build()).stream().findFirst()
                 .orElseThrow(UcResultCode.ACCOUNT_NOT_FOUND::toException);

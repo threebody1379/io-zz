@@ -77,11 +77,14 @@ public class LoadDataScopePipeline implements LoginPipeline {
 
     @Override
     public void login(LoginContext context) {
-        AccountService.AccountDTO account = accountService.list(AccountService.ListReq.builder()
+        // 只补查角色；orgId / org 已由领域 loader 装配到 context.account，数据范围基于该账号计算
+        AccountService.AccountDTO withRoles = accountService.list(AccountService.ListReq.builder()
                         .id(context.getAccount().getId())
                         .needRoles(true)
                         .build()).stream().findFirst()
                 .orElseThrow(UcResultCode.ACCOUNT_NOT_FOUND::toException);
+        AccountService.AccountDTO account = context.getAccount();
+        account.setRoles(withRoles.getRoles());
 
         if (Objects.isNull(account.getRoles()) || account.getRoles().isEmpty()) {
             throw UcResultCode.ACCOUNT_NO_ROLE.toException();

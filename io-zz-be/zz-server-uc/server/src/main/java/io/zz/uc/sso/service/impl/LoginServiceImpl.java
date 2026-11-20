@@ -32,6 +32,7 @@ public class LoginServiceImpl implements LoginService {
                 applicationContext.getBean(LoadAppPipeline.class),
                 applicationContext.getBean(LoadAccountPipeline.class),
                 applicationContext.getBean(VerifyPipeline.class),
+                applicationContext.getBean(LoadRefDomainPipeline.class),
                 applicationContext.getBean(UpsertSessionPipeline.class),
                 applicationContext.getBean(LoadDataScopePipeline.class),
                 applicationContext.getBean(BuildJwtTokenPipeline.class)
