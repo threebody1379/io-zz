@@ -6,11 +6,13 @@ import type {
   BrandDTO,
   EnableStatus,
   MaterialDTO,
+  MaterialType,
   OssUploadResp,
   SkuAttributeDTO,
   SkuAttachmentInput,
   SkuAttrValueInput,
   SkuCategoryTreeNode,
+  SkuDeliveryMethod,
   SkuFileType,
   SkuUpsertParams,
   WebOption,
@@ -39,7 +41,9 @@ import {
   getMaterialListApi,
   getSkuAttributeListApi,
   getSkuCategoryTreeApi,
+  getSkuDeliveryMethodOptions,
   getSkuDetailApi,
+  getSkuMaterialTypeOptions,
   getSkuStatusOptions,
   upsertSkuApi,
 } from '#/api';
@@ -65,9 +69,13 @@ const editForm = reactive<{
   brandId?: number;
   categoryId?: number;
   code?: string;
+  deliverCode?: string;
+  deliveryMethods?: SkuDeliveryMethod[];
   id?: number;
+  image?: string;
   materialId?: number;
   name: string;
+  price?: number;
   remark?: string;
   spec?: string;
   status?: EnableStatus;
@@ -81,6 +89,10 @@ const editForm = reactive<{
   brandId: undefined,
   spec: undefined,
   barcode: undefined,
+  image: undefined,
+  price: undefined,
+  deliveryMethods: undefined,
+  deliverCode: undefined,
   remark: undefined,
   status: 'ENABLE',
   version: undefined,
@@ -91,12 +103,18 @@ const originalNullable = reactive<{
   barcode?: string;
   brandId?: number;
   categoryId?: number;
+  deliverCode?: string;
+  image?: string;
+  price?: number;
   remark?: string;
   spec?: string;
 }>({
   barcode: undefined,
   brandId: undefined,
   categoryId: undefined,
+  deliverCode: undefined,
+  image: undefined,
+  price: undefined,
   remark: undefined,
   spec: undefined,
 });
@@ -143,6 +161,24 @@ const categoryTree = ref<SkuCategoryTreeNode[]>([]);
 const brandOptions = ref<BrandDTO[]>([]);
 const attrList = ref<SkuAttributeDTO[]>([]);
 const statusOptions = ref<WebOption[]>([]);
+const materialTypeOptions = ref<WebOption[]>([]);
+const deliveryMethodOptions = ref<WebOption[]>([]);
+
+/** 当前物料类型（后端按物料同步，前端只读）；决定履约方式候选与交付物编码是否可填 */
+const selectedMaterialType = computed<MaterialType | undefined>(() =>
+  materials.value.find((item) => item.id === editForm.materialId)?.materialType,
+);
+const isVirtualMaterial = computed(() => selectedMaterialType.value === 'VIRTUAL');
+const allowedDeliveryMethods = computed<SkuDeliveryMethod[]>(() =>
+  isVirtualMaterial.value ? ['VIRTUAL'] : ['EXPRESS', 'PICKUP', 'VERIFY'],
+);
+const deliveryMethodCandidates = computed(() =>
+  deliveryMethodOptions.value.filter(
+    (item) =>
+      !selectedMaterialType.value ||
+      allowedDeliveryMethods.value.includes(item.code as SkuDeliveryMethod),
+  ),
+);
 
 const editRules: Record<string, RuleObject | RuleObject[]> = {
   name: [{ required: true, message: '请输入SKU名称', trigger: 'blur' }],
@@ -341,11 +377,18 @@ function resetForm() {
   editForm.brandId = undefined;
   editForm.spec = undefined;
   editForm.barcode = undefined;
+  editForm.image = undefined;
+  editForm.price = undefined;
+  editForm.deliveryMethods = undefined;
+  editForm.deliverCode = undefined;
   editForm.remark = undefined;
   editForm.status = 'ENABLE';
   editForm.version = undefined;
   originalNullable.spec = undefined;
   originalNullable.barcode = undefined;
+  originalNullable.image = undefined;
+  originalNullable.price = undefined;
+  originalNullable.deliverCode = undefined;
   originalNullable.remark = undefined;
   originalNullable.categoryId = undefined;
   originalNullable.brandId = undefined;
@@ -378,11 +421,20 @@ watch(
       editForm.brandId = detail.brandId ?? undefined;
       editForm.spec = detail.spec || undefined;
       editForm.barcode = detail.barcode || undefined;
+      editForm.image = detail.image || undefined;
+      editForm.price = detail.price ?? undefined;
+      editForm.deliveryMethods = detail.deliveryMethods?.length
+        ? detail.deliveryMethods
+        : undefined;
+      editForm.deliverCode = detail.deliverCode || undefined;
       editForm.remark = detail.remark || undefined;
       editForm.status = detail.status ?? 'ENABLE';
       editForm.version = detail.version;
       originalNullable.spec = detail.spec || undefined;
       originalNullable.barcode = detail.barcode || undefined;
+      originalNullable.image = detail.image || undefined;
+      originalNullable.price = detail.price ?? undefined;
+      originalNullable.deliverCode = detail.deliverCode || undefined;
       originalNullable.remark = detail.remark || undefined;
       originalNullable.categoryId = detail.categoryId ?? undefined;
       originalNullable.brandId = detail.brandId ?? undefined;
@@ -394,6 +446,7 @@ watch(
             id: detail.materialId,
             code: detail.materialCode,
             name: detail.materialName || `物料ID ${detail.materialId}`,
+            materialType: detail.materialType,
           } as MaterialDTO,
           ...materials.value,
         ];
@@ -444,6 +497,12 @@ watch(
 getSkuStatusOptions().then((options) => {
   statusOptions.value = options;
 });
+getSkuMaterialTypeOptions().then((options) => {
+  materialTypeOptions.value = options;
+});
+getSkuDeliveryMethodOptions().then((options) => {
+  deliveryMethodOptions.value = options;
+});
 
 /** 提交新增/修改（由抽屉底栏按钮调用） */
 async function submit(): Promise<boolean> {
@@ -491,8 +550,17 @@ async function submit(): Promise<boolean> {
       if (originalNullable.barcode && !editForm.barcode?.trim()) {
         updateNullFields.push('barcode');
       }
+      if (originalNullable.image && !editForm.image?.trim()) {
+        updateNullFields.push('image');
+      }
+      if (originalNullable.price !== undefined && editForm.price === undefined) {
+        updateNullFields.push('price');
+      }
       if (originalNullable.remark && !editForm.remark?.trim()) {
         updateNullFields.push('remark');
+      }
+      if (originalNullable.deliverCode && !editForm.deliverCode?.trim()) {
+        updateNullFields.push('deliverCode');
       }
       if (updateNullFields.length > 0) params.updateNullFields = updateNullFields;
     } else {
@@ -502,6 +570,10 @@ async function submit(): Promise<boolean> {
     if (editForm.brandId !== undefined) params.brandId = editForm.brandId;
     if (editForm.spec?.trim()) params.spec = editForm.spec.trim();
     if (editForm.barcode?.trim()) params.barcode = editForm.barcode.trim();
+    if (editForm.image?.trim()) params.image = editForm.image.trim();
+    if (editForm.price !== undefined) params.price = editForm.price;
+    if (editForm.deliveryMethods?.length) params.deliveryMethods = editForm.deliveryMethods;
+    if (editForm.deliverCode?.trim()) params.deliverCode = editForm.deliverCode.trim();
     if (editForm.remark?.trim()) params.remark = editForm.remark.trim();
 
     // 附件全量覆盖：未上传地址的行过滤掉，保留行 ID 以便服务端就地更新
@@ -555,7 +627,8 @@ defineExpose({ saving, submit });
     >
       <template #description>
         <ul class="ml-4 list-disc space-y-1">
-          <li>一个物料可关联多个 SKU，SKU 继承物料的基础计量单位。</li>
+          <li>一个物料可关联多个 SKU，SKU 继承物料的基础计量单位与物料类型。</li>
+          <li>履约方式按物料类型生成：虚拟物料仅「虚拟发货」，实物物料为快递/自提/核销，可声明子集。</li>
           <li>SKU 分类与属性分别在「分类」「属性」页的 SKU 页签维护，属性不绑定分类、全局可用。</li>
           <li>SKU 编码创建后不可修改，更新必须回传列表/详情中的 version。</li>
         </ul>
@@ -586,6 +659,16 @@ defineExpose({ saving, submit });
                 }))
               "
             />
+          </Form.Item>
+          <Form.Item label="物料类型">
+            <span class="text-sm">
+              {{
+                materialTypeOptions.find((item) => item.code === selectedMaterialType)?.name ??
+                selectedMaterialType ??
+                '-'
+              }}
+            </span>
+            <span class="ml-2 text-xs text-muted-foreground">由物料决定，SKU 不可修改</span>
           </Form.Item>
           <Form.Item label="SKU分类" name="categoryId">
             <TreeSelect
@@ -618,11 +701,43 @@ defineExpose({ saving, submit });
               placeholder="留空由系统生成（创建后不可修改）"
             />
           </Form.Item>
+          <Form.Item label="主图" name="image">
+            <Input v-model:value="editForm.image" placeholder="主图 URL（OSS 等）" />
+          </Form.Item>
+          <Form.Item label="推荐售价" name="price">
+            <InputNumber
+              v-model:value="editForm.price"
+              :min="0"
+              :precision="2"
+              class="w-full"
+              placeholder="静态参考价，非实时成交价"
+            />
+          </Form.Item>
           <Form.Item label="销售规格" name="spec">
             <Input v-model:value="editForm.spec" placeholder="如 黑色/256G" />
           </Form.Item>
           <Form.Item label="SKU条码" name="barcode">
             <Input v-model:value="editForm.barcode" placeholder="租户内唯一，可留空" />
+          </Form.Item>
+          <Form.Item label="履约方式" name="deliveryMethods">
+            <Select
+              v-model:value="editForm.deliveryMethods"
+              mode="multiple"
+              allow-clear
+              placeholder="不填则按物料类型自动填充"
+              :options="
+                deliveryMethodCandidates.map((item) => ({
+                  label: item.name,
+                  value: item.code,
+                }))
+              "
+            />
+          </Form.Item>
+          <Form.Item v-if="isVirtualMaterial" label="交付物编码" name="deliverCode">
+            <Input
+              v-model:value="editForm.deliverCode"
+              placeholder="虚拟交付物业务编码，仅虚拟物料可填"
+            />
           </Form.Item>
           <Form.Item label="状态" name="status">
             <Select

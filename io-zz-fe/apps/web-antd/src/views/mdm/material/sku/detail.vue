@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import type { EnableStatus, SkuDTO, SkuFileType, WebOption } from '#/api';
+import type {
+  EnableStatus,
+  MaterialType,
+  SkuDTO,
+  SkuDeliveryMethod,
+  SkuFileType,
+  WebOption,
+} from '#/api';
 
 import { ref, watch } from 'vue';
 
@@ -7,7 +14,9 @@ import { message, Spin, Tag } from 'ant-design-vue';
 
 import {
   formatSkuAttrValue,
+  getSkuDeliveryMethodOptions,
   getSkuDetailApi,
+  getSkuMaterialTypeOptions,
   getSkuStatusOptions,
   SKU_FILE_TYPE_OPTIONS,
 } from '#/api';
@@ -20,6 +29,8 @@ const props = defineProps<{
 const detailData = ref<null | SkuDTO>(null);
 const loading = ref(false);
 const statusOptions = ref<WebOption[]>([]);
+const materialTypeOptions = ref<WebOption[]>([]);
+const deliveryMethodOptions = ref<WebOption[]>([]);
 
 function statusText(status?: EnableStatus) {
   if (status === 'ENABLE') return '启用';
@@ -40,6 +51,22 @@ function fileTypeText(fileType?: SkuFileType) {
     fileType ??
     '-'
   );
+}
+
+function materialTypeText(type?: MaterialType) {
+  return (
+    materialTypeOptions.value.find((item) => item.code === type)?.name ?? type ?? '-'
+  );
+}
+
+function deliveryMethodsText(methods?: SkuDeliveryMethod[]) {
+  if (!methods?.length) return '-';
+  return methods
+    .map(
+      (item) =>
+        deliveryMethodOptions.value.find((option) => option.code === item)?.name ?? item,
+    )
+    .join('、');
 }
 
 watch(
@@ -68,6 +95,12 @@ watch(
 getSkuStatusOptions().then((options) => {
   statusOptions.value = options;
 });
+getSkuMaterialTypeOptions().then((options) => {
+  materialTypeOptions.value = options;
+});
+getSkuDeliveryMethodOptions().then((options) => {
+  deliveryMethodOptions.value = options;
+});
 </script>
 
 <template>
@@ -87,6 +120,21 @@ getSkuStatusOptions().then((options) => {
           <div class="mt-1 break-all text-sm">{{ detailData.name || '-' }}</div>
         </div>
         <div>
+          <div class="text-xs text-muted-foreground">推荐售价</div>
+          <div class="mt-1 break-all text-sm">
+            {{ detailData.price !== undefined && detailData.price !== null ? `¥${detailData.price}` : '-' }}
+          </div>
+        </div>
+        <div>
+          <div class="text-xs text-muted-foreground">主图</div>
+          <div class="mt-1 break-all text-sm">
+            <a v-if="detailData.image" :href="detailData.image" target="_blank" class="text-primary">
+              {{ detailData.image }}
+            </a>
+            <span v-else>-</span>
+          </div>
+        </div>
+        <div>
           <div class="text-xs text-muted-foreground">销售规格</div>
           <div class="mt-1 break-all text-sm">{{ detailData.spec || '-' }}</div>
         </div>
@@ -101,6 +149,20 @@ getSkuStatusOptions().then((options) => {
         <div>
           <div class="text-xs text-muted-foreground">品牌</div>
           <div class="mt-1 break-all text-sm">{{ detailData.brandName || '-' }}</div>
+        </div>
+        <div>
+          <div class="text-xs text-muted-foreground">物料类型</div>
+          <div class="mt-1 break-all text-sm">{{ materialTypeText(detailData.materialType) }}</div>
+        </div>
+        <div>
+          <div class="text-xs text-muted-foreground">履约方式</div>
+          <div class="mt-1 break-all text-sm">
+            {{ deliveryMethodsText(detailData.deliveryMethods) }}
+          </div>
+        </div>
+        <div v-if="detailData.deliverCode">
+          <div class="text-xs text-muted-foreground">交付物编码</div>
+          <div class="mt-1 break-all text-sm">{{ detailData.deliverCode }}</div>
         </div>
         <div>
           <div class="text-xs text-muted-foreground">状态</div>

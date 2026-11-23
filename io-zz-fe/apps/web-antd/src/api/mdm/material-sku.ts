@@ -15,9 +15,22 @@ import type {
 import { requestClient } from '#/api/request';
 
 import { cachedWebOptions, ENABLE_STATUS_OPTIONS } from '../common';
+import { MATERIAL_TYPE_OPTIONS } from './material';
+import type { MaterialType } from './material';
 
 /** web-options 缓存路径 */
 const OPTIONS_PATH = '/mdm/sku/web-options';
+
+/** 履约方式（对应后端 Sku.DeliveryType） */
+export type SkuDeliveryMethod = 'EXPRESS' | 'PICKUP' | 'VERIFY' | 'VIRTUAL';
+
+/** 履约方式兜底字典（与后端 DeliveryType 中文 desc 对齐） */
+export const SKU_DELIVERY_METHOD_OPTIONS: WebOption[] = [
+  { code: 'EXPRESS', name: '快递发货' },
+  { code: 'PICKUP', name: '门店自提' },
+  { code: 'VERIFY', name: '到店核销' },
+  { code: 'VIRTUAL', name: '虚拟发货' },
+];
 
 /** SKU 附件文件类型（对应后端 foundation Attachment.FileTypeEnum） */
 export type SkuFileType = 'DOC' | 'IMAGE' | 'OTHER' | 'VIDEO';
@@ -71,6 +84,8 @@ export interface SkuDTO extends BaseDTO {
   materialName?: string;
   /** 所属物料规格（后端按 materialId 批量回填，仅展示） */
   materialSpec?: string;
+  /** 物料类型（冗余自物料，后端维护，前端只读） */
+  materialType?: MaterialType;
   /** SKU 分类 ID（md_category.id，type = SKU） */
   categoryId?: number;
   /** SKU 分类名称（后端批量回填，仅展示） */
@@ -79,6 +94,10 @@ export interface SkuDTO extends BaseDTO {
   brandId?: number;
   /** 品牌名称（后端按 brandId 批量回填，仅展示） */
   brandName?: string;
+  /** 推荐售价（元，静态参考价，非实时成交价） */
+  price?: number;
+  /** 主图 URL */
+  image?: string;
   /** 扩展属性取值（needAttrValues 为 true 时返回） */
   attrValues?: SkuAttrValueInput[];
   /** 附件（needAttachments 为 true 时返回） */
@@ -87,6 +106,10 @@ export interface SkuDTO extends BaseDTO {
   spec?: string;
   /** SKU 条码（租户内可空唯一） */
   barcode?: string;
+  /** 支持的履约方式（后端按物料类型生成/校验） */
+  deliveryMethods?: SkuDeliveryMethod[];
+  /** 虚拟交付物业务编码，仅虚拟物料的 SKU 可填 */
+  deliverCode?: string;
   /** 备注 */
   remark?: string;
   /** 状态（EnableEnum） */
@@ -109,6 +132,8 @@ export interface SkuQuery {
   nameLike?: string;
   /** 所属物料 ID（精确匹配，按物料查其全部 SKU） */
   materialId?: number;
+  /** 物料类型（精确匹配，命中 SKU 冗余列） */
+  materialType?: MaterialType;
   /** SKU 分类 ID（精确匹配，不含下级） */
   categoryId?: number;
   /** 品牌 ID（精确匹配） */
@@ -148,6 +173,10 @@ export interface SkuUpsertParams extends BaseUpsertParams {
   categoryId?: number;
   /** 品牌 ID（md_brand.id，可为空） */
   brandId?: number;
+  /** 推荐售价（元，静态参考价，非实时成交价） */
+  price?: number;
+  /** 主图 URL */
+  image?: string;
   /** 扩展属性取值：不传不改、空数组清空、传值全量覆盖 */
   attrValues?: SkuAttrValueInput[];
   /** 附件：不传不改、空数组清空、传值全量覆盖 */
@@ -156,6 +185,10 @@ export interface SkuUpsertParams extends BaseUpsertParams {
   spec?: string;
   /** SKU 条码（租户内可空唯一） */
   barcode?: string;
+  /** 支持的履约方式：不传按物料类型填缺省，传值须为缺省集合的非空子集 */
+  deliveryMethods?: SkuDeliveryMethod[];
+  /** 虚拟交付物业务编码：仅虚拟物料的 SKU 可填 */
+  deliverCode?: string;
   /** 备注 */
   remark?: string;
   /** 状态 */
@@ -196,6 +229,24 @@ export function getSkuStatusOptions(): Promise<WebOption[]> {
   return cachedWebOptions(OPTIONS_PATH, skuWebOptionsApi)
     .then((groups) => (groups.statuses?.length ? groups.statuses : ENABLE_STATUS_OPTIONS))
     .catch(() => ENABLE_STATUS_OPTIONS);
+}
+
+/** 物料类型下拉选项（只读展示，与物料主档同字典） */
+export function getSkuMaterialTypeOptions(): Promise<WebOption[]> {
+  return cachedWebOptions(OPTIONS_PATH, skuWebOptionsApi)
+    .then((groups) =>
+      groups.materialTypes?.length ? groups.materialTypes : MATERIAL_TYPE_OPTIONS,
+    )
+    .catch(() => MATERIAL_TYPE_OPTIONS);
+}
+
+/** 履约方式下拉选项（web-options 缓存，含内置兜底） */
+export function getSkuDeliveryMethodOptions(): Promise<WebOption[]> {
+  return cachedWebOptions(OPTIONS_PATH, skuWebOptionsApi)
+    .then((groups) =>
+      groups.deliveryMethods?.length ? groups.deliveryMethods : SKU_DELIVERY_METHOD_OPTIONS,
+    )
+    .catch(() => SKU_DELIVERY_METHOD_OPTIONS);
 }
 
 /** 多选属性值（JSON 数组文本）转为可读文本 */

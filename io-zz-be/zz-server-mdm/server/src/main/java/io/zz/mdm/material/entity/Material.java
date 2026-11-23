@@ -123,13 +123,16 @@ public class Material extends UpsertTenantEntity {
     @Getter
     @AllArgsConstructor
     public enum MaterialType {
-        RAW("原料"),
-        WIP("半成品"),
-        FG("成品"),
-        PACK("包材"),
-        CONSUMABLE("耗材"),
+        RAW("原料", false),
+        WIP("半成品", false),
+        FG("成品", false),
+        PACK("包材", false),
+        CONSUMABLE("耗材", false),
+        VIRTUAL("虚拟", true),
         ;
 
         private final String desc;
+        /** 是否虚拟交付：SKU 的履约方式缺省与 deliverCode 校验统一读取本属性，禁止散落 == VIRTUAL 硬编码 */
+        private final boolean virtual;
     }
 }

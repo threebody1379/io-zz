@@ -839,7 +839,7 @@ Authorization: Raw {}
   "limitSize": 200
 }
 
-### SKU 分页（按物料过滤可查某物料的全部 SKU）
+### SKU 分页（按物料过滤可查某物料的全部 SKU；materialType 命中 SKU 冗余列免 join）
 POST {{host}}/sku/page
 Accept: application/json
 Content-Type: application/json
@@ -848,10 +848,12 @@ Authorization: Raw {}
 {
   "page": 1,
   "pageSize": 10,
-  "materialId": 1
+  "materialId": 1,
+  "materialType": "FG"
 }
 
 ### SKU 新增（code 留空由 MD_SKU 场景发号；materialId 必填且物料须启用；categoryId 为 SKU 分类）
+### materialType 由服务端从物料复制，前端不可传；deliveryMethods 不传按物料类型填缺省
 POST {{host}}/sku/upsert
 Accept: application/json
 Content-Type: application/json
@@ -862,8 +864,11 @@ Authorization: Raw {}
   "materialId": 1,
   "categoryId": 1,
   "brandId": 1,
+  "price": 5999.00,
+  "image": "https://example.com/img/iphone15-black.png",
   "spec": "黑色/256G",
   "barcode": "SKU-BLK-256G-001",
+  "deliveryMethods": ["EXPRESS", "PICKUP"],
   "status": "ENABLE",
   "attrValues": [
     { "attrId": 1, "attrValue": "黑色" }
@@ -886,6 +891,20 @@ Authorization: Raw {}
   "spec": "黑色/512G",
   "status": "ENABLE",
   "version": 0
+}
+
+### 虚拟 SKU 新增（materialId 须指向 VIRTUAL 物料；履约方式只能 VIRTUAL，可填交付物编码）
+POST {{host}}/sku/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "会员年卡",
+  "materialId": 2,
+  "deliveryMethods": ["VIRTUAL"],
+  "deliverCode": "BR20260001",
+  "status": "ENABLE"
 }
 
 ### SKU 详情

@@ -5,6 +5,7 @@ import type {
   BrandDTO,
   EnableStatus,
   MaterialDTO,
+  MaterialType,
   SkuCategoryTreeNode,
   SkuDTO,
   SkuPageQuery,
@@ -31,6 +32,7 @@ import {
   getBrandListApi,
   getMaterialListApi,
   getSkuCategoryTreeApi,
+  getSkuMaterialTypeOptions,
   getSkuPageApi,
   getSkuStatusOptions,
 } from '#/api';
@@ -49,6 +51,7 @@ const queryForm = reactive<{
   code?: string;
   keyword?: string;
   materialId?: number;
+  materialType?: MaterialType;
   status?: EnableStatus;
 }>({
   barcode: undefined,
@@ -57,6 +60,7 @@ const queryForm = reactive<{
   code: undefined,
   keyword: undefined,
   materialId: undefined,
+  materialType: undefined,
   status: undefined,
 });
 
@@ -72,6 +76,7 @@ const materials = ref<MaterialDTO[]>([]);
 const categories = ref<SkuCategoryTreeNode[]>([]);
 const brandOptions = ref<BrandDTO[]>([]);
 const statusOptions = ref<WebOption[]>([]);
+const materialTypeOptions = ref<WebOption[]>([]);
 
 /** 详情抽屉 */
 const detailOpen = ref(false);
@@ -87,8 +92,11 @@ const columns: TableColumnsType = [
   { dataIndex: 'code', key: 'code', title: 'SKU编码', width: 150 },
   { dataIndex: 'name', key: 'name', title: 'SKU名称', minWidth: 160 },
   { dataIndex: 'materialName', key: 'materialName', title: '所属物料', minWidth: 180 },
+  { dataIndex: 'materialType', key: 'materialType', title: '物料类型', width: 110 },
   { dataIndex: 'categoryName', key: 'categoryName', title: 'SKU分类', width: 140 },
   { dataIndex: 'brandName', key: 'brandName', title: '品牌', width: 120 },
+  { dataIndex: 'image', key: 'image', title: '主图', width: 70 },
+  { dataIndex: 'price', key: 'price', title: '推荐售价', width: 110 },
   { dataIndex: 'spec', key: 'spec', title: '销售规格', width: 140 },
   { dataIndex: 'barcode', key: 'barcode', title: 'SKU条码', width: 150 },
   { dataIndex: 'status', key: 'status', title: '状态', width: 90 },
@@ -139,11 +147,18 @@ function statusText(status?: EnableStatus) {
   );
 }
 
+function materialTypeText(type?: MaterialType) {
+  return (
+    materialTypeOptions.value.find((item) => item.code === type)?.name ?? type ?? '-'
+  );
+}
+
 /** 加载列表（只传有值字段） */
 async function loadData() {
   loading.value = true;
   try {
-    const { barcode, brandId, categoryId, code, keyword, materialId, status } = queryForm;
+    const { barcode, brandId, categoryId, code, keyword, materialId, materialType, status } =
+      queryForm;
     const params: SkuPageQuery = {
       page: pager.current,
       pageSize: pager.pageSize,
@@ -154,6 +169,7 @@ async function loadData() {
     if (code?.trim()) params.code = code.trim();
     if (keyword?.trim()) params.keyword = keyword.trim();
     if (materialId !== undefined) params.materialId = materialId;
+    if (materialType) params.materialType = materialType;
     if (status) params.status = status;
     const pageData = await getSkuPageApi(params);
     records.value = pageData.records ?? [];
@@ -175,6 +191,7 @@ function handleReset() {
   queryForm.code = undefined;
   queryForm.keyword = undefined;
   queryForm.materialId = undefined;
+  queryForm.materialType = undefined;
   queryForm.status = undefined;
   handleSearch();
 }
@@ -223,6 +240,9 @@ onMounted(() => {
   loadData();
   getSkuStatusOptions().then((options) => {
     statusOptions.value = options;
+  });
+  getSkuMaterialTypeOptions().then((options) => {
+    materialTypeOptions.value = options;
   });
   getMaterialListApi({ status: 'ENABLE', limitSize: 1000 })
     .then((list) => {
@@ -287,6 +307,17 @@ onMounted(() => {
               label: materialLabel(item),
               value: item.id,
             }))
+          "
+        />
+      </Form.Item>
+      <Form.Item label="物料类型" name="materialType">
+        <Select
+          v-model:value="queryForm.materialType"
+          allow-clear
+          class="w-32"
+          placeholder="请选择类型"
+          :options="
+            materialTypeOptions.map((item) => ({ label: item.name, value: item.code }))
           "
         />
       </Form.Item>
@@ -367,11 +398,21 @@ onMounted(() => {
           <template v-if="column.key === 'materialName'">
             {{ materialText(record as SkuDTO) }}
           </template>
+          <template v-if="column.key === 'materialType'">
+            {{ materialTypeText(record.materialType) }}
+          </template>
           <template v-if="column.key === 'categoryName'">
             {{ record.categoryName || '-' }}
           </template>
           <template v-if="column.key === 'brandName'">
             {{ record.brandName || '-' }}
+          </template>
+          <template v-if="column.key === 'image'">
+            <a v-if="record.image" :href="record.image" target="_blank" class="text-primary">查看</a>
+            <span v-else>-</span>
+          </template>
+          <template v-if="column.key === 'price'">
+            {{ record.price !== undefined && record.price !== null ? `¥${record.price}` : '-' }}
           </template>
           <template v-if="column.key === 'spec'">
             {{ record.spec || '-' }}

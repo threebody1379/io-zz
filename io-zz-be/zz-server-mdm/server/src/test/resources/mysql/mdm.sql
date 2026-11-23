@@ -9,6 +9,8 @@
 --      品牌被启用的物料或 SKU 引用时禁止禁用，名称在列表/详情按 brand_id 批量回填
 -- 条码：md_material_barcode 独立成表并建 tenant_id —— 扫码反查是主数据的主要消费方式，需要索引与库级唯一
 -- SKU：md_sku 独立主档（tenant_id + status），material_id 一对多归属物料；计量单位继承物料，不重复维护
+--      material_type 冗余自物料（创建时复制、物料改类型时同步），用于免 join 筛选；
+--      delivery_methods 由服务端按物料类型生成并校验，deliver_code 仅虚拟物料的 SKU 可填
 --      SKU 分类复用 md_category（type = SKU），SKU 属性复用 md_attr（type = SKU），
 --      属性值存 md_sku_attr_value（无 tenant_id，靠 sku_id 隔离，随 SKU upsert 全量覆盖）
 --      SKU 附件复用 md_attachment（ref_type = SKU、ref_id = sku_id，随 SKU upsert 全量覆盖）
@@ -85,7 +87,7 @@ CREATE TABLE `md_material`
     `height`          decimal(20, 6) null comment '高（mm）',
     `volume`          decimal(20, 6) null comment '体积（cm³），独立维护',
     `weight`          decimal(20, 6) null comment '重量（kg），1 个基础计量单位的净重',
-    `material_type`   varchar(16)   not null default 'FG' comment '物料类型：RAW 原料 / WIP 半成品 / FG 成品 / PACK 包材 / CONSUMABLE 耗材',
+    `material_type`   varchar(16)   not null default 'FG' comment '物料类型：RAW 原料 / WIP 半成品 / FG 成品 / PACK 包材 / CONSUMABLE 耗材 / VIRTUAL 虚拟',
     `category_id`     bigint unsigned null default null comment '所属分类ID（md_category.id，type = MATERIAL）',
     `brand_id`        bigint unsigned null default null comment '品牌ID（md_brand.id）',
     `base_unit_code`  varchar(64)   not null default '' comment '基础计量单位编码（md_unit.code）',
@@ -137,9 +139,14 @@ CREATE TABLE `md_sku`
     `id`          bigint unsigned primary key auto_increment,
     `code`        varchar(64)   not null default '' comment 'SKU编码（租户内唯一，创建后不可变，缺省由发号器生成）',
     `name`        varchar(255)  not null default '' comment 'SKU名称（必填）',
-    `material_id` bigint unsigned not null comment '所属物料ID（md_material.id，一个物料可关联多个SKU）',
+    `material_id`      bigint unsigned not null comment '所属物料ID（md_material.id，一个物料可关联多个SKU）',
+    `material_type`    varchar(16)     not null default 'FG' comment '物料类型（冗余自 md_material.material_type，创建时复制、物料改类型时同步）',
+    `delivery_methods` json            null comment '支持的履约方式：EXPRESS/PICKUP/VERIFY/VIRTUAL，服务端按物料类型生成并校验',
+    `deliver_code`     varchar(64)     null default null comment '虚拟交付物业务编码，仅虚拟物料的 SKU 可填',
     `category_id` bigint unsigned null default null comment 'SKU分类ID（md_category.id，type = SKU）',
     `brand_id`    bigint unsigned null default null comment '品牌ID（md_brand.id）',
+    `price`       decimal(12, 2) null default null comment '推荐售价（元，静态参考价，非实时成交价）',
+    `image`       varchar(512)  null default null comment '主图URL（OSS 等）',
     `spec`        varchar(255)  null default null comment '销售规格，如 黑色/256G',
     `barcode`     varchar(64)   null default null comment 'SKU条码（租户内可空唯一）',
     `remark`      varchar(512)  null default null comment '备注',
@@ -159,6 +166,7 @@ CREATE TABLE `md_sku`
     UNIQUE KEY `uk_md_sku_tenant_code` (`tenant_id`, `code`),
     UNIQUE KEY `uk_md_sku_tenant_barcode` (`tenant_id`, `barcode`),
     KEY `idx_md_sku_tenant_material` (`tenant_id`, `material_id`),
+    KEY `idx_md_sku_tenant_material_type` (`tenant_id`, `material_type`),
     KEY `idx_md_sku_tenant_category` (`tenant_id`, `category_id`),
     KEY `idx_md_sku_tenant_brand` (`tenant_id`, `brand_id`),
     KEY `idx_md_sku_tenant_name` (`tenant_id`, `name`)

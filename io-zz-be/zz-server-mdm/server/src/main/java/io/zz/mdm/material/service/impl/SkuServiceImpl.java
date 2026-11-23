@@ -23,6 +23,7 @@ import io.zz.mdm.material.dao.SkuMapper;
 import io.zz.mdm.material.entity.Brand;
 import io.zz.mdm.material.entity.Material;
 import io.zz.mdm.material.entity.Sku;
+import io.zz.mdm.material.entity.Sku.DeliveryType;
 import io.zz.mdm.material.entity.SkuAttrValue;
 import io.zz.mdm.material.event.inner.MdmEventCode;
 import io.zz.mdm.material.event.inner.payload.SkuUpsertedPayload;
@@ -67,7 +68,7 @@ public class SkuServiceImpl extends ServiceImpl<SkuMapper, Sku> implements SkuSe
 
     /** 允许显式置空的属性（与 md_sku 可空列一一对应） */
     private static final Set<String> SKU_NULLABLE_FIELDS = Set.of(
-            "categoryId", "brandId", "spec", "barcode", "remark");
+            "categoryId", "brandId", "price", "image", "spec", "barcode", "deliverCode", "remark");
 
     private final BeanConverter beanConverter;
     private final SeqnoClient seqnoClient;
@@ -99,6 +100,17 @@ public class SkuServiceImpl extends ServiceImpl<SkuMapper, Sku> implements SkuSe
         List<String> nullFields = req.getUpdateNullFields() == null
                 ? new ArrayList<>() : new ArrayList<>(req.getUpdateNullFields());
         req.setUpdateNullFields(nullFields);
+        if (sku.getPrice() != null) {
+            Zssert.check(sku.getPrice().signum() >= 0, ResultCode.INVALID_PARAMS,
+                    "推荐售价不能为负数");
+            Zssert.check(sku.getPrice().scale() <= 2, ResultCode.INVALID_PARAMS,
+                    "推荐售价最多保留 2 位小数");
+        }
+        normalizeNullable(sku::getImage, sku::setImage, "image", nullFields, sku.getId() != null);
+        if (StringUtils.isNotBlank(sku.getImage())) {
+            Zssert.check(sku.getImage().length() <= 512, ResultCode.INVALID_PARAMS,
+                    "主图地址不能超过 512 字符");
+        }
         normalizeNullable(sku::getSpec, sku::setSpec, "spec", nullFields, sku.getId() != null);
         normalizeNullable(sku::getBarcode, sku::setBarcode, "barcode", nullFields, sku.getId() != null);
         normalizeNullable(sku::getRemark, sku::setRemark, "remark", nullFields, sku.getId() != null);
@@ -113,6 +125,34 @@ public class SkuServiceImpl extends ServiceImpl<SkuMapper, Sku> implements SkuSe
         Zssert.check(material.getStatus() == EnableEnum.ENABLE, ResultCode.INVALID_PARAMS,
                 "物料[{}]已禁用", material.getCode());
         sku.setMaterialId(materialId);
+
+        // 物料类型冗余自物料，前端不可指定；换物料或类型变更时强制推进版本并回填，保证冗余列与物料同步
+        sku.setMaterialType(material.getMaterialType());
+        boolean materialChanged = exist != null && !Objects.equals(exist.getMaterialId(), materialId);
+        boolean typeChanged = exist != null && exist.getMaterialType() != material.getMaterialType();
+        if (typeChanged) {
+            nonNullContent = true;
+        }
+
+        // 履约方式：新增 / 换物料 / 物料类型变更时未声明填缺省，显式声明须为缺省集合的非空子集；
+        // 普通更新未传时保持原值，不把已声明的子集冲成全缺省
+        List<DeliveryType> allowed = Sku.defaultDeliveryTypes(material.getMaterialType());
+        List<DeliveryType> declared = sku.getDeliveryMethods();
+        if (exist == null || materialChanged || typeChanged) {
+            if (declared == null || declared.isEmpty()) {
+                sku.setDeliveryMethods(allowed);
+            } else {
+                checkDeliveryMethods(declared, allowed);
+            }
+        } else if (declared != null && !declared.isEmpty()) {
+            checkDeliveryMethods(declared, allowed);
+        }
+
+        // 交付物编码仅虚拟物料可填，实物 SKU 必须为空；换物料到实物料时原编码需显式置空
+        if (StringUtils.isNotBlank(sku.getDeliverCode())) {
+            Zssert.check(material.getMaterialType().isVirtual(), ResultCode.INVALID_PARAMS,
+                    "仅有虚拟物料的 SKU 可填交付物编码");
+        }
 
         // SKU 分类：存在、类型匹配且启用；显式置空 categoryId 时按「无分类」处理
         boolean clearingCategory = nullFields.contains("categoryId");
@@ -240,6 +280,14 @@ public class SkuServiceImpl extends ServiceImpl<SkuMapper, Sku> implements SkuSe
                     .build());
         }
         return UpsertDTO.builder().sku(upserted).build();
+    }
+
+    /** 显式声明的履约方式必须非空且落在物料类型允许的缺省集合内 */
+    private void checkDeliveryMethods(List<DeliveryType> declared, List<DeliveryType> allowed) {
+        Zssert.check(declared.stream().noneMatch(Objects::isNull), ResultCode.INVALID_PARAMS,
+                "履约方式不能包含空值");
+        Zssert.check(allowed.containsAll(declared), ResultCode.INVALID_PARAMS,
+                "履约方式只能是允许集合{}的子集", allowed);
     }
 
     /** 空串按「清空」处理：新增直接存 NULL，更新追加到 updateNullFields */

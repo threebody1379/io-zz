@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import io.zz.mdm.foundation.entity.Attachment;
 import io.zz.mdm.material.dao.SkuAttrValueMapper;
+import io.zz.mdm.material.entity.Material.MaterialType;
 import io.zz.mdm.material.entity.Sku;
 import io.zz.mdm.material.entity.SkuAttrValue;
 import io.zz.support.common.enums.EnableEnum;
@@ -58,6 +59,9 @@ public interface SkuService {
 
         /** 所属物料 ID（精确匹配，用于按物料查其全部 SKU） */
         Long materialId;
+
+        /** 物料类型（精确匹配，命中 SKU 冗余列，免 join 筛选） */
+        MaterialType materialType;
 
         /** SKU 分类 ID（精确匹配，不含下级） */
         Long categoryId;

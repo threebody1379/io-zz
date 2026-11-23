@@ -28,7 +28,13 @@ import { cachedWebOptions, ENABLE_STATUS_OPTIONS } from '../common';
 const OPTIONS_PATH = '/mdm/material/web-options';
 
 /** 物料类型（对应后端 Material.MaterialType） */
-export type MaterialType = 'CONSUMABLE' | 'FG' | 'PACK' | 'RAW' | 'WIP';
+export type MaterialType =
+  | 'CONSUMABLE'
+  | 'FG'
+  | 'PACK'
+  | 'RAW'
+  | 'VIRTUAL'
+  | 'WIP';
 
 /** 危化等级（对应后端 Material.HazardLevel） */
 export type MaterialHazardLevel =
@@ -56,6 +62,7 @@ export const MATERIAL_TYPE_OPTIONS: WebOption[] = [
   { code: 'FG', name: '成品' },
   { code: 'PACK', name: '包材' },
   { code: 'CONSUMABLE', name: '耗材' },
+  { code: 'VIRTUAL', name: '虚拟' },
 ];
 
 /** 危化等级内置兜底字典（与后端 HazardLevel 中文 desc 对齐） */

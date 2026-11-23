@@ -21,10 +21,13 @@ import io.zz.mdm.material.dao.MaterialAttrValueMapper;
 import io.zz.mdm.material.dao.MaterialBarcodeMapper;
 import io.zz.mdm.material.dao.MaterialMapper;
 import io.zz.mdm.material.dao.MaterialUnitConversionMapper;
+import io.zz.mdm.material.dao.SkuMapper;
 import io.zz.mdm.material.dao.UnitMapper;
 import io.zz.mdm.material.entity.Material;
 import io.zz.mdm.material.entity.Material.HazardLevel;
 import io.zz.mdm.material.entity.Material.MaterialType;
+import io.zz.mdm.material.entity.Sku;
+import io.zz.mdm.material.entity.Sku.DeliveryType;
 import io.zz.mdm.foundation.entity.Attr;
 import io.zz.mdm.foundation.entity.Attr.AttrType;
 import io.zz.mdm.foundation.entity.Attr.ValueType;
@@ -98,6 +101,7 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
     private final AttrMapper attrMapper;
     private final MaterialAttrValueMapper attrValueMapper;
     private final MaterialUnitConversionMapper conversionMapper;
+    private final SkuMapper skuMapper;
     private final AttachmentMapper attachmentMapper;
     private final MaterialBarcodeMapper barcodeMapper;
     private final LogMapper logMapper;
@@ -281,6 +285,12 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
             }
         }
 
+        // 物料类型变更时同步 SKU 冗余列，避免 SKU 筛选结果与物料实际类型不一致
+        if (exist != null && material.getMaterialType() != null
+                && material.getMaterialType() != exist.getMaterialType()) {
+            syncSkuMaterialType(material.getId(), material.getMaterialType(), req.getOperator());
+        }
+
         // 子表整体维护：传 null 不改动，传空列表清空；任一侧有增删改都算「实际变更」。
         // 换算先落库，条码单位校验要用到刚写入的换算行。
         // 每个子域自己留下「提交值」与「旧行」，回查时不再为快照重新装配子表。
@@ -337,6 +347,35 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
                     MaterialUpsertedPayload.builder().newValue(upserted).oldValue(before).build());
         }
         return UpsertDTO.builder().material(upserted).build();
+    }
+
+    /**
+     * 物料类型变更时同步其全部 SKU：刷新冗余的 material_type；
+     * 履约方式不在新类型允许集合内的重置为缺省；切到实物时清空交付物编码。
+     * 同步推进 SKU 版本号，避免与 SKU 侧乐观锁冲突。
+     */
+    private void syncSkuMaterialType(Long materialId, MaterialType newType, WebOperator operator) {
+        List<Sku> skus = skuMapper.selectList(Wrappers.<Sku>lambdaQuery()
+                .eq(Sku::getMaterialId, materialId).last("limit 10000"));
+        if (skus.isEmpty()) {
+            return;
+        }
+        List<DeliveryType> allowed = Sku.defaultDeliveryTypes(newType);
+        skus.forEach(sku -> {
+            List<DeliveryType> methods = sku.getDeliveryMethods();
+            boolean needReset = methods == null || methods.isEmpty() || !allowed.containsAll(methods);
+            sku.setMaterialType(newType);
+            if (needReset) {
+                sku.setDeliveryMethods(allowed);
+            }
+            if (!newType.isVirtual() && StringUtils.isNotBlank(sku.getDeliverCode())) {
+                sku.setDeliverCode(null);
+            }
+            sku.setVersion((sku.getVersion() == null ? 0 : sku.getVersion()) + 1);
+            sku.setModifier(operator.getOperatorName());
+            sku.setModifierId(operator.getOperatorId());
+            skuMapper.updateById(sku);
+        });
     }
 
     /** 变更历史：人类可读摘要 + 前后快照；ignore 技术字段，子表键（barcodes 等）差异也会被记录 */
