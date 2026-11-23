@@ -124,14 +124,20 @@ function handleTableChange(pagination: {
   loadUsers();
 }
 
-/** ---------- 新增/编辑/详情 ---------- */
+/** ---------- 创建/编辑/详情 ---------- */
 /** 详情抽屉 */
 const detailOpen = ref(false);
 const detailId = ref<number>();
-/** 编辑抽屉 */
+/** 表单抽屉 */
 const upsertOpen = ref(false);
-/** 编辑时的用户 ID */
+/** 编辑时的账号 ID；undefined 表示创建账号 */
 const upsertId = ref<number>();
+
+/** 打开创建账号抽屉：从主数据人员档案选择人员，并指定所属应用 */
+function openCreate() {
+  upsertId.value = undefined;
+  upsertOpen.value = true;
+}
 
 /** 打开编辑抽屉 */
 function openEdit(row: AccountDTO) {
@@ -328,6 +334,10 @@ onMounted(() => {
     </QueryCard>
 
     <TableCard>
+      <template #actions>
+        <Button type="primary" @click="openCreate">创建账号</Button>
+      </template>
+
       <!-- 数据表格 -->
       <Table
         :columns="columns"
@@ -418,12 +428,12 @@ onMounted(() => {
       </template>
     </Drawer>
 
-    <!-- 修改抽屉 -->
+    <!-- 创建/修改抽屉 -->
     <Drawer
       v-model:open="upsertOpen"
       destroy-on-close
       placement="right"
-      title="修改用户"
+      :title="upsertId === undefined ? '创建账号' : '修改用户'"
       width="560px"
     >
       <AccountUpsert

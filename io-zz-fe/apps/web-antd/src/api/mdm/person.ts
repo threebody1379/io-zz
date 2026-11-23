@@ -53,9 +53,9 @@ export interface PersonDTO extends BaseDTO {
   gender?: GenderType;
   /** 出生日期（yyyy-MM-dd） */
   birthday?: string;
-  /** 手机号（加密存储，返回按后端脱敏策略展示） */
+  /** 手机号（加密存储；查询接口返回解密后的明文，创建账号时直接回填） */
   mobile?: string;
-  /** 邮箱（加密存储） */
+  /** 邮箱（加密存储；查询接口返回解密后的明文，创建账号时直接回填） */
   email?: string;
   /** 证件类型 */
   idType?: PersonIdType;

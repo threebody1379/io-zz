@@ -69,6 +69,14 @@ public class AccountServiceImpl extends ServiceImpl<AccountMapper, Account> impl
             Zssert.checkNonNull(account.getAppId(), "所属应用不能为空");
             Zssert.checkStringNotEmpty(account.getAccountName(), "账户名不能为空");
             ensureAccountNameUnique(account, exist);
+            // 按人员主档开通账号时，同一人员在同一应用下只允许一个账号；domainId 为空的账号（如会员登录）不受限制
+            if (account.getDomainId() != null) {
+                Zssert.check(count(Wrappers.<Account>lambdaQuery()
+                                .eq(Account::getAppId, account.getAppId())
+                                .eq(Account::getDomainType, account.getDomainType())
+                                .eq(Account::getDomainId, account.getDomainId())) == 0,
+                        ResultCode.INVALID_PARAMS, "该人员在此应用下已存在账号");
+            }
             if (Strings.isNullOrEmpty(account.getPassword())) {
                 rawPassword = PasswordUtils.generateRandomPassword();
                 account.setPassword(PasswordUtils.encode(rawPassword));

@@ -18,6 +18,7 @@ import {
   getPersonListApi,
   getRoleListApi,
   getAccountDetailApi,
+  getAccountListApi,
   upsertAccountApi,
 } from '#/api';
 
@@ -86,19 +87,27 @@ const editRules = computed<Record<string, RuleObject | RuleObject[]>>(() => ({
 const appLoading = ref(false);
 const appOptions = ref<{ label: string; value: number }[]>([]);
 
-/** 关联人员（主数据远程搜索） */
+/** 关联人员（主数据远程搜索，保留工号/联系方式用于创建时回填账号） */
+interface PersonOption {
+  code?: string;
+  email?: string;
+  label: string;
+  mobile?: string;
+  name?: string;
+  value: number;
+}
 const personLoading = ref(false);
-const personOptions = ref<{ label: string; value: number }[]>([]);
+const personOptions = ref<PersonOption[]>([]);
 
 /** 角色多选 */
 const roleLoading = ref(false);
 const roleOptions = ref<{ label: string; value: number }[]>([]);
 
-/** 加载所属应用选项 */
+/** 加载所属应用选项（仅启用应用可作为新账号的所属应用） */
 async function loadApps() {
   appLoading.value = true;
   try {
-    const list = await getAppListApi();
+    const list = await getAppListApi({ status: 'ENABLE' });
     appOptions.value = list.map((item) => ({
       label: item.name,
       value: item.id,
@@ -129,7 +138,11 @@ async function loadPersons(keyword?: string) {
     personOptions.value = list
       .filter((item) => item.id !== undefined)
       .map((item) => ({
+        code: item.code,
+        email: item.email,
         label: item.code ? `${item.name}（${item.code}）` : item.name,
+        mobile: item.mobile,
+        name: item.name,
         value: item.id as number,
       }));
   } catch {
@@ -153,6 +166,22 @@ async function loadRoles() {
   } finally {
     roleLoading.value = false;
   }
+}
+
+/** 创建模式下选择人员：工号作为登录账号、手机号与邮箱一并回填，均可在保存前调整 */
+function handlePersonChange(value: unknown) {
+  if (isEdit.value || typeof value !== 'number') {
+    return;
+  }
+  const person = personOptions.value.find((item) => item.value === value);
+  if (!person) {
+    return;
+  }
+  if (person.code) {
+    editForm.accountName = person.code;
+  }
+  editForm.phone = person.mobile || undefined;
+  editForm.email = person.email || undefined;
 }
 
 /** 重置为新增默认值 */
@@ -197,9 +226,11 @@ watch(
         if (detail.person?.id) {
           personOptions.value = [
             {
+              code: detail.person.code,
               label: detail.person.code
                 ? `${detail.person.name}（${detail.person.code}）`
                 : detail.person.name || '',
+              name: detail.person.name,
               value: detail.person.id,
             },
             ...personOptions.value.filter((item) => item.value !== detail.person?.id),
@@ -238,6 +269,18 @@ async function submit(): Promise<boolean> {
   }
   saving.value = true;
   try {
+    // 创建前校验同一人员在同一应用下尚未开通账号，避免重复创建
+    if (!isEdit.value && editForm.appId !== undefined && editForm.domainId !== undefined) {
+      const exist = await getAccountListApi({
+        appId: editForm.appId,
+        domainId: editForm.domainId,
+        domainType: 'EMPLOYEE',
+      });
+      if (exist.length > 0) {
+        message.error('该人员在此应用下已存在账号');
+        return false;
+      }
+    }
     const params: AccountUpsertParams = {
       appId: editForm.appId,
       domainId: editForm.domainId,
@@ -247,6 +290,9 @@ async function submit(): Promise<boolean> {
     };
     if (isEdit.value && editForm.id !== undefined) {
       params.id = editForm.id;
+    } else {
+      // 创建账号固定关联人员主档（domainId 即 md_person.id）
+      params.domainType = 'EMPLOYEE';
     }
     const email = normalize(editForm.email);
     if (email) {
@@ -262,7 +308,7 @@ async function submit(): Promise<boolean> {
       params.password = password;
     }
     const result = await upsertAccountApi(params);
-    message.success(isEdit.value ? '修改成功' : '新增成功');
+    message.success(isEdit.value ? '修改成功' : '创建成功');
     if (result.rawPassword) {
       emit('rawPassword', result.rawPassword);
     }
@@ -286,31 +332,10 @@ defineExpose({ saving, submit });
       :rules="editRules"
       :wrapper-col="{ span: 19 }"
     >
-      <Form.Item label="所属应用" name="appId">
-        <Select
-          v-model:value="editForm.appId"
-          :disabled="isEdit"
-          :loading="appLoading"
-          :options="appOptions"
-          placeholder="请选择所属应用"
-        />
-      </Form.Item>
-      <Form.Item label="用户名" name="accountName">
-        <template #extra>
-          <span v-if="isEdit" class="text-xs text-text-tertiary">
-            登录账号创建后不可修改
-          </span>
-        </template>
-        <Input
-          v-model:value="editForm.accountName"
-          :disabled="isEdit"
-          placeholder="请输入用户名（登录账号）"
-        />
-      </Form.Item>
       <Form.Item label="关联人员" name="domainId">
         <template #extra>
           <span class="text-xs text-text-tertiary">
-            姓名 / 头像 / 部门 / 岗位由人员主数据维护，请在人员档案中调整
+            先搜索并选择人员，工号 / 手机号 / 邮箱将自动回填；姓名 / 头像 / 部门 / 岗位由人员主数据维护
             <template v-if="personInfo?.orgs?.length">
               ；当前部门：{{ personInfo.orgs.map((item) => item.name).join('、') }}
             </template>
@@ -326,7 +351,54 @@ defineExpose({ saving, submit });
           :show-search="true"
           :filter-option="false"
           placeholder="输入姓名或工号搜索人员"
+          @change="handlePersonChange"
           @search="loadPersons"
+        />
+      </Form.Item>
+      <Form.Item label="用户名" name="accountName">
+        <template #extra>
+          <span v-if="isEdit" class="text-xs text-text-tertiary">
+            登录账号创建后不可修改
+          </span>
+          <span v-else class="text-xs text-text-tertiary">
+            默认取关联人员的工号，可修改（同一应用下唯一）
+          </span>
+        </template>
+        <Input
+          v-model:value="editForm.accountName"
+          :disabled="isEdit"
+          placeholder="请输入用户名（登录账号）"
+        />
+      </Form.Item>
+      <Form.Item label="手机号" name="phone">
+        <template #extra>
+          <span v-if="!isEdit" class="text-xs text-text-tertiary">
+            默认取关联人员的手机号，可修改
+          </span>
+        </template>
+        <Input
+          v-model:value="editForm.phone"
+          placeholder="请输入手机号（可选，登录标识）"
+        />
+      </Form.Item>
+      <Form.Item label="邮箱" name="email">
+        <template #extra>
+          <span v-if="!isEdit" class="text-xs text-text-tertiary">
+            默认取关联人员的邮箱，可修改
+          </span>
+        </template>
+        <Input
+          v-model:value="editForm.email"
+          placeholder="请输入邮箱（可选，登录标识）"
+        />
+      </Form.Item>
+      <Form.Item label="所属应用" name="appId">
+        <Select
+          v-model:value="editForm.appId"
+          :disabled="isEdit"
+          :loading="appLoading"
+          :options="appOptions"
+          placeholder="请选择所属应用"
         />
       </Form.Item>
       <Form.Item v-if="!isEdit" label="初始密码" name="password">
@@ -335,18 +407,6 @@ defineExpose({ saving, submit });
           autocomplete="new-password"
           placeholder="请输入初始密码（可选，留空则由系统生成）"
           type="password"
-        />
-      </Form.Item>
-      <Form.Item label="手机号" name="phone">
-        <Input
-          v-model:value="editForm.phone"
-          placeholder="请输入手机号（可选，登录标识）"
-        />
-      </Form.Item>
-      <Form.Item label="邮箱" name="email">
-        <Input
-          v-model:value="editForm.email"
-          placeholder="请输入邮箱（可选，登录标识）"
         />
       </Form.Item>
       <Form.Item label="角色" name="roleIds">

@@ -34,8 +34,10 @@ export type AccountDomainType = 'EMPLOYEE';
  * - 账号详情走 POST /account/detail：ListReq 结构（传 { id }），
  *   needPosts/needRoles 保留兼容，人员/部门/岗位始终从主数据装配到 person/posts；
  * - 账号新增/编辑走 POST /account/upsert：带 id 更新，不带 id 新增；
- *   新增必填 accountName/appId/domainId（同应用下 accountName 唯一）；
- *   编辑时 password 留空表示不修改；
+ *   创建账号先选择人员档案（domainId = md_person.id）：工号 / 手机号 / 邮箱自动回填
+ *   accountName / phone / email（均可修改），再指定所属应用（appId）；
+ *   同一应用下账号名唯一，同一人员同一应用只允许一个账号；
+ *   password 留空由后端生成随机初始密码（经 rawPassword 一次性回显），编辑时留空表示不修改；
  *   姓名/性别/部门/岗位由人员主数据维护，账号只提交 domainId；头像由个人中心维护；
  *   roleIds 全量覆盖：调用方固定携带，传空数组即清空对应关系
  * - 账号量统计走 POST /account/stat：请求体为「过滤条件 + stat 聚合配置」，
@@ -135,9 +137,11 @@ export interface AccountPageQuery extends PageParams {
  * 用户新增/修改参数
  * @description 对应 POST /account/upsert 请求体（UpsertReq）：
  * - 仅业务字段 + 可选 id；审计字段一律不传（由后端从登录上下文注入）
- * - 新增必填 accountName/appId/password（同应用下 accountName 唯一）
+ * - 新增必填 accountName/appId/domainId（同应用下 accountName 唯一，同一人员同一应用唯一）；
+ *   password 留空由后端生成随机初始密码并一次性回显
  * - 编辑传 id；password 留空表示不修改；accountName 建议不可变（登录账号）
- * - domainId 关联人员主数据；姓名/性别/部门/岗位由人员主数据维护，不在此提交；头像由个人中心维护
+ * - domainId 关联人员主数据（domainType 固定 EMPLOYEE）；姓名/性别/部门/岗位由人员主数据维护，
+ *   不在此提交；头像由个人中心维护
  * - roleIds 全量覆盖：传空数组即清空对应关系
  * - 空字符串会触发后端参数校验失败，字符串字段仅传有值内容
  */
