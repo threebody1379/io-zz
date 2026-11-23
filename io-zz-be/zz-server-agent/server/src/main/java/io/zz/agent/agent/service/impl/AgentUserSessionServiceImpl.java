@@ -57,7 +57,7 @@ public class AgentUserSessionServiceImpl extends ServiceImpl<AgentUserSessionMap
     private final AgentUserMsgMapper agentUserMsgMapper;
 
     /**
-     * 按业务键 {@code agentId#userId#threadId} 缓存会话：同一会话的后续请求直接命中缓存，不再回表。
+     * 按业务键 {@code agentId#accountId#threadId} 缓存会话：同一会话的后续请求直接命中缓存，不再回表。
      * loader 查不到返回 {@link Optional#empty()}（空值同样进缓存），调用方据此判断"首次发起会话"；
      * upsert 成功后主动 {@code put} 覆盖，避免空值过期前重复插入。
      */
@@ -70,7 +70,7 @@ public class AgentUserSessionServiceImpl extends ServiceImpl<AgentUserSessionMap
                     String[] parts = key.split(SESSION_KEY_SEPARATOR, 3);
                     return list(ListReq.builder()
                             .agentId(Long.valueOf(parts[0]))
-                            .userId(Long.valueOf(parts[1]))
+                            .accountId(Long.valueOf(parts[1]))
                             .threadId(parts[2])
                             .limitSize(1)
                             .build()).stream().findFirst();
@@ -81,10 +81,10 @@ public class AgentUserSessionServiceImpl extends ServiceImpl<AgentUserSessionMap
     @Transactional(rollbackFor = Throwable.class)
     public UpsertDTO upsert(UpsertReq req) {
         AgentUserSession session = req.getSession();
-        Zssert.checkNonNull(session, "用户会话不能为空");
+        Zssert.checkNonNull(session, "会话不能为空");
         Zssert.checkNonNull(req.getOperator(), "操作人不能为空");
         Zssert.checkNonNull(session.getAgentId(), "智能体不能为空");
-        Zssert.checkNonNull(session.getUserId(), "用户不能为空");
+        Zssert.checkNonNull(session.getAccountId(), "账号不能为空");
         Zssert.checkStringNotEmpty(session.getThreadId(), ResultCode.INVALID_PARAMS, "会话id不能为空");
         Zssert.checkNonNull(agentMapper.selectById(session.getAgentId()),
                 ResultCode.INVALID_PARAMS, "智能体不存在");
@@ -96,8 +96,8 @@ public class AgentUserSessionServiceImpl extends ServiceImpl<AgentUserSessionMap
             // 子表外键不可改
             Zssert.check(Objects.equals(exist.getAgentId(), session.getAgentId()),
                     ResultCode.INVALID_PARAMS, "智能体不能修改");
-            Zssert.check(Objects.equals(exist.getUserId(), session.getUserId()),
-                    ResultCode.INVALID_PARAMS, "用户不能修改");
+            Zssert.check(Objects.equals(exist.getAccountId(), session.getAccountId()),
+                    ResultCode.INVALID_PARAMS, "账号不能修改");
             Zssert.check(Objects.equals(exist.getThreadId(), session.getThreadId()),
                     ResultCode.INVALID_PARAMS, "会话id不能修改");
         }
@@ -106,9 +106,9 @@ public class AgentUserSessionServiceImpl extends ServiceImpl<AgentUserSessionMap
         if (session.getId() == null) {
             Zssert.check(count(Wrappers.<AgentUserSession>lambdaQuery()
                             .eq(AgentUserSession::getAgentId, session.getAgentId())
-                            .eq(AgentUserSession::getUserId, session.getUserId())
+                            .eq(AgentUserSession::getAccountId, session.getAccountId())
                             .eq(AgentUserSession::getThreadId, session.getThreadId())) == 0,
-                    ResultCode.INVALID_PARAMS, "用户会话已存在");
+                    ResultCode.INVALID_PARAMS, "会话已存在");
             session.setCreator(req.getOperator().getOperatorName());
             session.setCreatorId(req.getOperator().getOperatorId());
             // 标题仅首次创建时落库，后续不再修改
@@ -124,7 +124,7 @@ public class AgentUserSessionServiceImpl extends ServiceImpl<AgentUserSessionMap
         AgentUserSessionDTO upserted = list(ListReq.builder().id(session.getId()).build())
                 .stream().findFirst().orElseThrow(ResultCode.INVALID_PARAMS::toException);
         // 写入缓存：同一会话的后续请求直接命中，不必再回表
-        sessionCache.put(threadKey(upserted.getAgentId(), upserted.getUserId(), upserted.getThreadId()),
+        sessionCache.put(threadKey(upserted.getAgentId(), upserted.getAccountId(), upserted.getThreadId()),
                 Optional.of(upserted));
         if (isChanged) {
             eventProducer.send(AgentEventCode.AGENT_USER_SESSION_UPSERTED,
@@ -145,15 +145,15 @@ public class AgentUserSessionServiceImpl extends ServiceImpl<AgentUserSessionMap
     public AgentUserSessionDTO getOrCreate(GetOrCreateReq req) {
         Zssert.checkNonNull(req, "请求不能为空");
         Zssert.checkNonNull(req.getAgentId(), "智能体不能为空");
-        Zssert.checkNonNull(req.getUserId(), "用户不能为空");
+        Zssert.checkNonNull(req.getAccountId(), "账号不能为空");
         Zssert.checkStringNotEmpty(req.getThreadId(), ResultCode.INVALID_PARAMS, "会话id不能为空");
 
         // 命中 LoadingCache 直接返回（不回表）；未命中说明是首次发起，走 upsert 创建
-        return sessionCache.getUnchecked(threadKey(req.getAgentId(), req.getUserId(), req.getThreadId()))
+        return sessionCache.getUnchecked(threadKey(req.getAgentId(), req.getAccountId(), req.getThreadId()))
                 .orElseGet(() -> upsert(UpsertReq.builder()
                         .session(AgentUserSession.builder()
                                 .agentId(req.getAgentId())
-                                .userId(req.getUserId())
+                                .accountId(req.getAccountId())
                                 .threadId(req.getThreadId())
                                 .title(req.getTitle())
                                 .build())
@@ -177,8 +177,8 @@ public class AgentUserSessionServiceImpl extends ServiceImpl<AgentUserSessionMap
         return text.substring(0, text.offsetByCodePoints(0, TITLE_MAX_LENGTH));
     }
 
-    private static String threadKey(Long agentId, Long userId, String threadId) {
-        return agentId + SESSION_KEY_SEPARATOR + userId + SESSION_KEY_SEPARATOR + threadId;
+    private static String threadKey(Long agentId, Long accountId, String threadId) {
+        return agentId + SESSION_KEY_SEPARATOR + accountId + SESSION_KEY_SEPARATOR + threadId;
     }
 
     @Override

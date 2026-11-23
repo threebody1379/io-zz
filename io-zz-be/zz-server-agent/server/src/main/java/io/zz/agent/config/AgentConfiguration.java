@@ -20,7 +20,7 @@ public class AgentConfiguration {
     /**
      * 沙箱服务装配。
      * <p>
-     * {@link SandboxService} 是管理沙箱容器的<b>进程级单例</b>：负责按 (userId, sessionId, sandboxType) 创建/复用/回收容器，
+     * {@link SandboxService} 是管理沙箱容器的<b>进程级单例</b>：负责按 (账号ID（框架字段仍名 userId）, sessionId, sandboxType) 创建/复用/回收容器，
      * 具体某个沙箱（如 {@code BaseSandbox}）只是它的轻量句柄，工具调用时才真正创建容器。
      * <p>
      * 由 {@code io.zz.agent.sandbox.enabled=false} 关闭，关闭后依赖沙箱的工具不再下发。

@@ -17,11 +17,11 @@ create table `model_credential`
 
     `feature`       bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
     `ext`           json null comment '额外信息',
-    `creator_id`    bigint       not null comment '创建者id',
-    `creator`       varchar(64)  not null comment '创建者',
+    `creator_id`    bigint       not null comment '创建账号ID（iam_account.id）',
+    `creator`       varchar(64)  not null comment '创建账号名（登录昵称/账号名）',
     `create_time`   datetime(3)         not null default current_timestamp(3),
-    `modifier_id`   bigint null comment '更新者id',
-    `modifier`      varchar(64) null comment '更新者',
+    `modifier_id`   bigint null comment '更新账号ID（iam_account.id）',
+    `modifier`      varchar(64) null comment '更新账号名（登录昵称/账号名）',
     `modify_time`   datetime(3)         not null default current_timestamp(3) on update current_timestamp(3),
     UNIQUE KEY `model_credential_code` (`code`, `tenant_id`),
     KEY `idx_model_credential_vendor_id` (`vendor_id`)
@@ -44,11 +44,11 @@ create table `model_vendor`
 
     `feature`        bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
     `ext`            json null comment '额外信息',
-    `creator_id`     bigint       not null comment '创建者id',
-    `creator`        varchar(64)  not null comment '创建者',
+    `creator_id`     bigint       not null comment '创建账号ID（iam_account.id）',
+    `creator`        varchar(64)  not null comment '创建账号名（登录昵称/账号名）',
     `create_time`    datetime(3)         not null default current_timestamp(3),
-    `modifier_id`    bigint null comment '更新者id',
-    `modifier`       varchar(64) null comment '更新者',
+    `modifier_id`    bigint null comment '更新账号ID（iam_account.id）',
+    `modifier`       varchar(64) null comment '更新账号名（登录昵称/账号名）',
     `modify_time`    datetime(3)         not null default current_timestamp(3) on update current_timestamp(3),
     UNIQUE KEY `model_vendor_code` (`code`)
 ) default charset = utf8mb4 collate = utf8mb4_general_ci comment = '模型厂商';
@@ -71,11 +71,11 @@ create table `model`
 
     `feature`             bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性（TOOL_CALL_ENABLED / STREAM_ENABLED）',
     `ext`                 json null comment '额外信息',
-    `creator_id`          bigint       not null comment '创建者id',
-    `creator`             varchar(64)  not null comment '创建者',
+    `creator_id`          bigint       not null comment '创建账号ID（iam_account.id）',
+    `creator`             varchar(64)  not null comment '创建账号名（登录昵称/账号名）',
     `create_time`         datetime(3)         not null default current_timestamp(3),
-    `modifier_id`         bigint null comment '更新者id',
-    `modifier`            varchar(64) null comment '更新者',
+    `modifier_id`         bigint null comment '更新账号ID（iam_account.id）',
+    `modifier`            varchar(64) null comment '更新账号名（登录昵称/账号名）',
     `modify_time`         datetime(3)         not null default current_timestamp(3) on update current_timestamp(3),
     UNIQUE KEY `model_code` (`credential_id`, `code`, `tenant_id`),
     KEY `idx_model_credential_id` (`credential_id`)
@@ -97,11 +97,11 @@ create table `skill`
 
     `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
     `ext`         json null comment '额外信息',
-    `creator_id`  bigint       not null comment '创建者id',
-    `creator`     varchar(64)  not null comment '创建者',
+    `creator_id`  bigint       not null comment '创建账号ID（iam_account.id）',
+    `creator`     varchar(64)  not null comment '创建账号名（登录昵称/账号名）',
     `create_time` datetime(3)         not null default current_timestamp(3),
-    `modifier_id` bigint null comment '更新者id',
-    `modifier`    varchar(64) null comment '更新者',
+    `modifier_id` bigint null comment '更新账号ID（iam_account.id）',
+    `modifier`    varchar(64) null comment '更新账号名（登录昵称/账号名）',
     `modify_time` datetime(3)         not null default current_timestamp(3) on update current_timestamp(3),
     UNIQUE KEY `skill_code` (`code`, `tenant_id`)
 ) default charset = utf8mb4 collate = utf8mb4_general_ci comment = '用户技能';
@@ -122,11 +122,11 @@ create table `skill_tool`
 
     `feature`      bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
     `ext`          json null comment '额外信息, 使用json便于查询',
-    `creator_id`   bigint       not null comment '创建者id',
-    `creator`      varchar(64)  not null comment '创建者',
+    `creator_id`   bigint       not null comment '创建账号ID（iam_account.id）',
+    `creator`      varchar(64)  not null comment '创建账号名（登录昵称/账号名）',
     `create_time`  datetime(3)         not null default current_timestamp(3),
-    `modifier_id`  bigint null comment '更新者id',
-    `modifier`     varchar(64) null comment '更新者',
+    `modifier_id`  bigint null comment '更新账号ID（iam_account.id）',
+    `modifier`     varchar(64) null comment '更新账号名（登录昵称/账号名）',
     `modify_time`  datetime(3)         not null default current_timestamp(3) on update current_timestamp(3),
     UNIQUE KEY `skill_tool_unique` (`skill_id`, `type`, `tool_name`, `tenant_id`),
     KEY `idx_skill_tool_mcp_tool_id` (`mcp_tool_id`),

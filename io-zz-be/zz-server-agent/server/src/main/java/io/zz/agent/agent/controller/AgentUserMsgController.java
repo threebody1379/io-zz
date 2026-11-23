@@ -75,7 +75,7 @@ public class AgentUserMsgController {
     /**
      * HTTP 层请求体：字段与 {@link AgentMessage} 对齐，{@code toReq()} 转成 Service 领域模型。
      * <p>
-     * sessionId 决定归属（agentId / userId 由 Service 从会话反查回填）；
+     * sessionId 决定归属（agentId / accountId 由 Service 从会话反查回填）；
      * msgs 里的多模态分片只传引用（mimeType + url / fileId），分片 type 由 Service 按 mimeType 推导。
      */
     @Data

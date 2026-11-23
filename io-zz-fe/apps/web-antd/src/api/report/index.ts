@@ -45,7 +45,7 @@ export interface ReportDataSourceDTO extends BaseDTO {
   jdbcUrl?: string;
   /** 驱动类 */
   driverClass?: string;
-  /** 用户名 */
+  /** 数据库连接用户名（非平台账号） */
   username?: string;
   /** 连接测试语句 */
   testQuery?: string;
@@ -126,7 +126,7 @@ export interface ReportDataSourceUpsertParams extends BaseUpsertParams {
   jdbcUrl?: string;
   /** 驱动类，空则用类型默认驱动 */
   driverClass?: string;
-  /** 用户名 */
+  /** 数据库连接用户名（非平台账号） */
   username?: string;
   /** 密码：留空表示不修改（新增时表示无密码） */
   password?: string;

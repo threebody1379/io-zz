@@ -264,7 +264,7 @@ public class SkillBuilder {
      * 构建 {@code run_python_code} 工具所需的沙箱，并回包成工具回调。
      * <p>
      * 沙箱句柄本身很轻，只有工具被调用时才会通过 {@link SandboxService} 创建/复用容器
-     * （key = userId + sessionId + sandboxType，同 key 复用同一个容器）。
+     * （key = 账号ID（框架字段仍名 userId）+ sessionId + sandboxType，同 key 复用同一个容器）。
      * 当前智能体实例在 {@code DefaultAgentLoader} 里按 agentCode 缓存，故暂以 agentCode 作会话维度
      * （与 {@code ShellToolAgentHook} 用 {@code user.dir} 做全局会话一致）；
      * 后续要按会话隔离，需把 tenantId + threadId 带进 agent 构建（或按会话构建 agent）。

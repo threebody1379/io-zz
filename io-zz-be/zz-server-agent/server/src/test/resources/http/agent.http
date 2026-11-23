@@ -410,7 +410,7 @@ Content-Type: application/json
 Authorization: Raw {}
 
 {
-  "userId": 1,
+  "accountId": 1,
   "needAgent": true
 }
 
@@ -471,7 +471,7 @@ Authorization: Raw {}
   "sessionId": 1
 }
 
-### 会话消息：按会话 id 集合查（消息只挂 sessionId，先按 agentId/userId/threadId 取会话，再按 sessionIds 过滤）
+### 会话消息：按会话 id 集合查（消息只挂 sessionId，先按 agentId/accountId/threadId 取会话，再按 sessionIds 过滤）
 POST {{host}}/agent-user-msg/list
 Accept: application/json
 Content-Type: application/json
@@ -514,7 +514,7 @@ Authorization: Raw {}
   "id": 1
 }
 
-### 会话消息：新增（agentId / userId / threadId 由 sessionId 反查回填）
+### 会话消息：新增（agentId / accountId / threadId 由 sessionId 反查回填）
 POST {{host}}/agent-user-msg/upsert
 Accept: application/json
 Content-Type: application/json

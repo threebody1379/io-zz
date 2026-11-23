@@ -55,6 +55,7 @@ public class ReportDataSource extends UpsertTenantEntity {
     /** 驱动类：空则用类型默认驱动 */
     private String driverClass;
 
+    /** 数据库连接用户名（目标库的登录名，非平台 IAM 账号） */
     private String username;
 
     /** 访问密码（加密存储；查询自动解密，对外输出打码） */

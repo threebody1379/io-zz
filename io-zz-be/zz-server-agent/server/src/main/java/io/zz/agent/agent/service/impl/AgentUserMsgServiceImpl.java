@@ -208,7 +208,7 @@ public class AgentUserMsgServiceImpl extends ServiceImpl<AgentUserMsgMapper, Age
     }
 
     /**
-     * 校验会话存在：消息归属（agentId / userId / threadId）全部挂在会话上，不在此冗余存储；
+     * 校验会话存在：消息归属（agentId / accountId / threadId）全部挂在会话上，不在此冗余存储；
      * 只允许挂到真实存在的会话，避免产生孤儿消息。
      */
     private void checkSession(Long sessionId) {

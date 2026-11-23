@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 用户-智能体会话关联。
+ * 账号-智能体会话关联（只关联 IAM 账号）。
  */
 @RestController
 @RequestMapping("/agent-user-session")
@@ -54,7 +54,8 @@ public class AgentUserSessionController {
     static class UpsertReq {
         Long id;
         Long agentId;
-        Long userId;
+        /** IAM 账号 ID（iam_account.id） */
+        Long accountId;
         String threadId;
         /**
          * 会话名称（对话标题）
@@ -66,11 +67,11 @@ public class AgentUserSessionController {
                     .session(AgentUserSession.builder()
                             .id(id)
                             .agentId(agentId)
-                            .userId(userId)
+                            .accountId(accountId)
                             .threadId(threadId)
                             .title(title)
                             .build())
-                    .scene(id == null ? "新增用户会话" : "更新用户会话")
+                    .scene(id == null ? "新增账号会话" : "更新账号会话")
                     .operator(operator)
                     .build();
         }

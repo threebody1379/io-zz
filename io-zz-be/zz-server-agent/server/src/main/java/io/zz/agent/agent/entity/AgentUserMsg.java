@@ -41,8 +41,8 @@ public class AgentUserMsg extends UpsertTenantEntity {
     /**
      * 所属会话 {@link AgentUserSession#getId()}
      * <p>
-     * 消息归属（agentId / userId / threadId）全部由会话承载，这里不冗余存储；
-     * 按智能体 / 用户 / thread 查消息时，先取 sessionIds 再按 {@code sessionIds} 过滤即可。
+     * 消息归属（agentId / accountId / threadId）全部由会话承载，这里不冗余存储；
+     * 按智能体 / 账号 / thread 查消息时，先取 sessionIds 再按 {@code sessionIds} 过滤即可。
      */
     private Long sessionId;
 

@@ -82,7 +82,7 @@ public class HarnessChatController {
     @IgnoreAuth
     @IgnoreResponseWrapper
     @PostMapping(value = "/stream/debug", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public Flux<ServerSentEvent<String>> stream(@RequestBody ChatReq req, ZzAccount user) {
+    public Flux<ServerSentEvent<String>> stream(@RequestBody ChatReq req, ZzAccount account) {
         Zssert.checkStringNotEmpty(req.getAgentCode(), ResultCode.INVALID_PARAMS, "agentCode 不能为空");
         Zssert.checkStringNotEmpty(req.getMessage(), ResultCode.INVALID_PARAMS, "message 不能为空");
 
@@ -101,19 +101,19 @@ public class HarnessChatController {
 
         // 会话：已存在则命中缓存直接返回，不存在时创建（标题取首条消息）。
         // sessionId(threadId) 同时作为 AgentScope RuntimeContext 的会话隔离键。
-        AgentUserSessionService.AgentUserSessionDTO session = user == null
+        AgentUserSessionService.AgentUserSessionDTO session = account == null
                 ? null
                 : agentUserSessionService.getOrCreate(AgentUserSessionService.GetOrCreateReq.builder()
                 .agentId(agentDsl.getId())
-                .userId(user.getAccountId())
+                .accountId(account.getAccountId())
                 .threadId(sessionId)
                 .title(req.getMessage())
-                .operator(user.toOperator())
+                .operator(account.toOperator())
                 .build());
 
         RuntimeContext context = RuntimeContext.builder()
                 .sessionId(sessionId)
-                .userId(user != null ? String.valueOf(user.getAccountId()) : "anonymous")
+                .userId(account != null ? String.valueOf(account.getAccountId()) : "anonymous")
                 .build();
 
         AgentMessageBuilder messageBuilder = AgentMessageBuilder.of(sessionId, agentDsl.getType(),
@@ -157,7 +157,7 @@ public class HarnessChatController {
                                 msgs.add(userMsg(session.getId(), sessionId, agentDsl.getType(), agentDsl.getCode(), req));
                                 msgs.addAll(recorder.toMsgs(session.getId()));
                                 agentUserMsgService.append(AgentUserMsgService.AppendReq.builder()
-                                        .operator(user.toOperator())
+                                        .operator(account.toOperator())
                                         .msgs(msgs)
                                         .build());
                             }
