@@ -90,12 +90,12 @@ const upsertRef = ref<InstanceType<typeof SkuUpsert>>();
 
 const columns: TableColumnsType = [
   { dataIndex: 'code', key: 'code', title: 'SKU编码', width: 150 },
-  { dataIndex: 'name', key: 'name', title: 'SKU名称', minWidth: 160 },
-  { dataIndex: 'materialName', key: 'materialName', title: '所属物料', minWidth: 180 },
+  { dataIndex: 'name', key: 'name', title: 'SKU名称', width: 160 },
+  { dataIndex: 'materialName', key: 'materialName', title: '所属物料', width: 180 },
   { dataIndex: 'materialType', key: 'materialType', title: '物料类型', width: 110 },
   { dataIndex: 'categoryName', key: 'categoryName', title: 'SKU分类', width: 140 },
   { dataIndex: 'brandName', key: 'brandName', title: '品牌', width: 120 },
-  { dataIndex: 'image', key: 'image', title: '主图', width: 70 },
+  { dataIndex: 'image', key: 'image', title: '主图', width: 80 },
   { dataIndex: 'price', key: 'price', title: '推荐售价', width: 110 },
   { dataIndex: 'spec', key: 'spec', title: '销售规格', width: 140 },
   { dataIndex: 'barcode', key: 'barcode', title: 'SKU条码', width: 150 },
@@ -386,6 +386,7 @@ onMounted(() => {
           total,
         }"
         row-key="id"
+        :scroll="{ x: 1850 }"
         @change="handleTableChange"
       >
         <template #bodyCell="{ column, record }">

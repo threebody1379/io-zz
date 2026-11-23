@@ -127,7 +127,7 @@ const upsertRef = ref<InstanceType<typeof MaterialUpsert>>();
 /** 列表列定义 */
 const columns: TableColumnsType = [
   { dataIndex: 'code', key: 'code', title: '物料编码', width: 170 },
-  { dataIndex: 'name', key: 'name', title: '物料名称', minWidth: 180 },
+  { dataIndex: 'name', key: 'name', title: '物料名称', width: 180 },
   { dataIndex: 'spec', key: 'spec', title: '规格型号', width: 140 },
   { dataIndex: 'materialType', key: 'materialType', title: '物料类型', width: 100 },
   { dataIndex: 'categoryId', key: 'categoryId', title: '所属分类', width: 160 },
@@ -382,7 +382,7 @@ onMounted(() => {
           total,
         }"
         row-key="id"
-        :scroll="{ x: 1460 }"
+        :scroll="{ x: 1560 }"
         @change="handleTableChange"
       >
         <template #bodyCell="{ column, record }">

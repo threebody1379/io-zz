@@ -389,6 +389,7 @@ onMounted(() => {
               total,
             }"
             row-key="id"
+            :scroll="{ x: 1210 }"
             @change="handleTableChange"
           >
             <template #bodyCell="{ column, record }">
