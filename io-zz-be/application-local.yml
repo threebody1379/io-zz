@@ -53,3 +53,6 @@ io:
           - servername: mdm-server
             instances:
               - url: http://127.0.0.1:8098
+          - servername: wms-server
+            instances:
+              - url: http://127.0.0.1:8099

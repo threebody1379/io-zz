@@ -117,6 +117,9 @@ export default defineConfig(async () => {
 
           // 对接本地 mdm-server 后端（主数据业务域，前缀 /api/mdm）
           '/api/mdm': createServerProxy('/api/mdm', 'http://localhost:8098'),
+
+          // 对接本地 wms-server 后端（仓储业务域，前缀 /api/wms）
+          '/api/wms': createServerProxy('/api/wms', 'http://localhost:8099'),
         },
       },
     },

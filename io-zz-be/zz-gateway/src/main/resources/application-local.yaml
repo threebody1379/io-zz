@@ -54,6 +54,12 @@ spring:
                 - Path=/mdm/**
               filters:
                 - StripPrefix=1
+            - id: wms-server
+              uri: http://127.0.0.1:8099
+              predicates:
+                - Path=/wms/**
+              filters:
+                - StripPrefix=1
 logging:
   level:
     org.springframework.cloud.gateway: debug

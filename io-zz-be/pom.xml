@@ -19,6 +19,7 @@
         <module>zz-server-ticket</module>
         <module>zz-server-report</module>
         <module>zz-server-mdm</module>
+        <module>zz-server-wms</module>
     </modules>
 
     <properties>

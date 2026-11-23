@@ -27,5 +27,8 @@ export * from './foundation';
 // 主数据业务域模块（与 /mdm/** 页面一一对应，对接 mdm-server /api/mdm）
 export * from './mdm';
 
+// 仓储业务域模块（与 /wms/** 页面一一对应，对接 wms-server /api/wms）
+export * from './wms';
+
 // 报表对外分享（对接 report-server /share/**，含免登录公开端点）
 export * from './report/share';
