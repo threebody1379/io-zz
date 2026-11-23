@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
+import io.zz.support.common.enums.DomainType;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.dao.entity.UpsertTenantEntity;
 import io.zz.iam.sso.login.LoginType;
@@ -40,10 +41,10 @@ public class App extends UpsertTenantEntity {
     private String name;
 
     /**
-     * 应用领域类型：内部应用 / 外部应用（对应数据库列 app_type）
+     * 应用领域类型（对应数据库列 app_type）
      */
     @TableField("app_type")
-    private AppType domainType;
+    private DomainType domainType;
 
     /**
      * 应用密钥（接口签名/服务端调用凭证）

@@ -10,7 +10,7 @@ import {
   getAppLoginTypeOptions,
   getAppOsOptions,
   getAppStatusOptions,
-  getAppTypeOptions,
+  getAppDomainTypeOptions,
 } from '#/api';
 import { formatDateTime } from '#/utils/time';
 
@@ -23,7 +23,7 @@ const props = defineProps<{
 const loginTypeOptions = ref<WebOption[]>([]);
 const osOptions = ref<WebOption[]>([]);
 const statusOptions = ref<WebOption[]>([]);
-const appTypeOptions = ref<WebOption[]>([]);
+const appDomainTypeOptions = ref<WebOption[]>([]);
 const detailData = ref<AppDTO | null>(null);
 const loading = ref(false);
 
@@ -89,8 +89,8 @@ getAppOsOptions().then((options) => {
 getAppStatusOptions().then((options) => {
   statusOptions.value = options;
 });
-getAppTypeOptions().then((options) => {
-  appTypeOptions.value = options;
+getAppDomainTypeOptions().then((options) => {
+  appDomainTypeOptions.value = options;
 });
 </script>
 
@@ -113,9 +113,9 @@ getAppTypeOptions().then((options) => {
             <div class="mt-1 break-all text-sm">{{ detailData.name }}</div>
           </div>
           <div>
-            <div class="text-xs text-muted-foreground">应用类型</div>
+            <div class="text-xs text-muted-foreground">领域类型</div>
             <div class="mt-1 break-all text-sm">
-              {{ appTypeOptions.find((item) => item.code === detailData?.domainType)?.name ?? detailData.domainType ?? '-' }}
+              {{ appDomainTypeOptions.find((item) => item.code === detailData?.domainType)?.name ?? detailData.domainType ?? '-' }}
             </div>
           </div>
           <div class="col-span-2">

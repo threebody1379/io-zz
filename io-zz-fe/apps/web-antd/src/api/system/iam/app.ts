@@ -19,7 +19,7 @@ import { cachedWebOptions, ENABLE_STATUS_OPTIONS } from '../../common';
  * - 登录/刷新接口的 appCode 即 iam_app.code（如 console），详见 auth.ts
  * - 查询以 POST + JSON body 提交筛选条件，空字段不传（空字符串会触发参数校验失败）
  * - code/status 为精确匹配（EQ），名称模糊匹配需传 nameLike（LIKE）
- * - /app/web-options 返回 { loginTypes, oses, statuses } 三组字典
+ * - /app/web-options 返回 { loginTypes, oses, domainTypes, statuses } 等字典
  * - upsert 幂等：带 id 更新，不带 id 新增；编码唯一性仅新增时后端校验
  * - AppDTO.items（各端发布项）需查询传 needItems=true 才随结果返回
  * - 审计字段规范同 common.ts：新增/编辑一律不传，由后端从登录上下文注入
@@ -42,13 +42,12 @@ export type AppOs =
 /** 登录方式（对应后端 LoginType） */
 export type AppLoginType = 'PHONE_SMS' | 'REFRESH_TOKEN' | 'USERNAME_PASSWORD';
 
-/** 应用类型（对应后端 AppType） */
-export type AppType = 'EXTERNAL' | 'INTERNAL';
+/** 应用领域类型（对应后端 io.zz.support.common.enums.DomainType） */
+export type AppDomainType = 'EMPLOYEE';
 
-/** 应用类型内置兜底字典 */
-export const APP_TYPE_OPTIONS: WebOption[] = [
-  { code: 'INTERNAL', name: '内部应用' },
-  { code: 'EXTERNAL', name: '外部应用' },
+/** 应用领域类型内置兜底字典 */
+export const APP_DOMAIN_TYPE_OPTIONS: WebOption[] = [
+  { code: 'EMPLOYEE', name: '企业内部员工' },
 ];
 
 /** 应用发布项：同一应用不同平台（OS）的配置与版本 */
@@ -87,8 +86,8 @@ export interface AppDTO extends BaseDTO {
   code: string;
   /** 应用名称 */
   name: string;
-  /** 应用类型（内部/外部） */
-  domainType?: AppType;
+  /** 应用领域类型（DomainType） */
+  domainType?: AppDomainType;
   /** 应用密钥（接口签名/服务端调用凭证） */
   appSecret?: string;
   /** 允许的登录方式（为空表示不限制） */
@@ -109,8 +108,8 @@ export interface AppPageQuery extends PageParams {
   code?: string;
   /** 应用名称（模糊匹配） */
   nameLike?: string;
-  /** 应用类型（精确匹配） */
-  domainType?: AppType;
+  /** 应用领域类型（精确匹配） */
+  domainType?: AppDomainType;
   /** 状态（EnableEnum） */
   status?: EnableStatus;
   /** 是否携带各端发布项 items */
@@ -123,8 +122,8 @@ export interface AppListQuery {
   code?: string;
   /** 应用名称（模糊匹配） */
   nameLike?: string;
-  /** 应用类型（精确匹配） */
-  domainType?: AppType;
+  /** 应用领域类型（精确匹配） */
+  domainType?: AppDomainType;
   /** 状态（EnableEnum） */
   status?: EnableStatus;
   /** 是否携带各端发布项 items */
@@ -143,8 +142,8 @@ export interface AppUpsertParams extends BaseUpsertParams {
   code?: string;
   /** 应用名称（必填） */
   name: string;
-  /** 应用类型（默认 INTERNAL） */
-  domainType?: AppType;
+  /** 应用领域类型（默认 EMPLOYEE） */
+  domainType?: AppDomainType;
   /** 应用密钥（新增留空自动生成；编辑留空表示不修改） */
   appSecret?: string;
   /** 允许的登录方式（留空表示不限制） */
@@ -168,7 +167,7 @@ export const APP_LOGIN_TYPE_OPTIONS: WebOption[] = [
 
 /**
  * 应用字典（web-options）
- * @description POST /app/web-options，返回 { loginTypes, oses, statuses }
+ * @description POST /app/web-options，返回 { loginTypes, oses, domainTypes, statuses } 等
  */
 async function appWebOptionsApi() {
   return requestClient.post<WebOptionGroup>(APP_OPTIONS_PATH);
@@ -222,13 +221,15 @@ export function getAppLoginTypeOptions(): Promise<WebOption[]> {
 }
 
 /**
- * 应用类型下拉选项
- * @description 优先取 /app/web-options 的 appTypes，接口不可用时用内置字典兜底
+ * 应用领域类型下拉选项
+ * @description 优先取 /app/web-options 的 domainTypes，接口不可用时用内置字典兜底
  */
-export function getAppTypeOptions(): Promise<WebOption[]> {
+export function getAppDomainTypeOptions(): Promise<WebOption[]> {
   return cachedWebOptions(APP_OPTIONS_PATH, appWebOptionsApi)
-    .then((groups) => (groups.appTypes?.length ? groups.appTypes : APP_TYPE_OPTIONS))
-    .catch(() => APP_TYPE_OPTIONS);
+    .then((groups) =>
+      groups.domainTypes?.length ? groups.domainTypes : APP_DOMAIN_TYPE_OPTIONS,
+    )
+    .catch(() => APP_DOMAIN_TYPE_OPTIONS);
 }
 
 /**
@@ -287,8 +288,8 @@ export interface AppStatParams {
   code?: string;
   /** 应用名称（模糊匹配） */
   nameLike?: string;
-  /** 应用类型（精确匹配） */
-  domainType?: AppType;
+  /** 应用领域类型（精确匹配） */
+  domainType?: AppDomainType;
   /** 状态（EnableEnum） */
   status?: EnableStatus;
   /** 统计配置（分组字段 + 聚合指标） */

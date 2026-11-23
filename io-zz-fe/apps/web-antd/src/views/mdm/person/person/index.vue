@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { TableColumnsType } from 'ant-design-vue';
+import type { DataNode } from 'ant-design-vue/es/tree';
 
 import type {
   EnableStatus,
@@ -11,20 +12,22 @@ import type {
   WebOption,
 } from '#/api';
 
-import { onMounted, reactive, ref } from 'vue';
-
-import { Page } from '@vben/common-ui';
+import { computed, onMounted, reactive, ref } from 'vue';
 
 import {
   Button,
+  Card,
+  Col,
   Drawer,
   Form,
   Input,
+  Row,
   Select,
   Space,
+  Spin,
   Table,
   Tag,
-  TreeSelect,
+  Tree,
 } from 'ant-design-vue';
 
 import {
@@ -46,14 +49,12 @@ const queryForm = reactive<{
   code?: string;
   gender?: GenderType;
   keyword?: string;
-  orgIds?: number[];
   postIds?: number[];
   status?: EnableStatus;
 }>({
   code: undefined,
   gender: undefined,
   keyword: undefined,
-  orgIds: undefined,
   postIds: undefined,
   status: undefined,
 });
@@ -65,10 +66,29 @@ const loading = ref(false);
 const records = ref<PersonDTO[]>([]);
 const total = ref(0);
 
+/** ---------- 左侧组织机构树 ---------- */
+const orgLoading = ref(false);
+const orgTree = ref<MdmOrgTreeNode[]>([]);
+/** 展开的节点 ID（默认全部展开） */
+const expandedOrgKeys = ref<number[]>([]);
+/** 当前选中的机构 ID，undefined 表示查看全部人员 */
+const selectedOrgId = ref<number>();
+/** 当前选中机构名称（卡片 extra 展示用） */
+const selectedOrgName = ref<string>();
+/** 组织树 → AntD Tree 数据（显式 key/title，避免类型不匹配） */
+const orgTreeData = computed<DataNode[]>(() => {
+  const convert = (nodes: MdmOrgTreeNode[]): DataNode[] =>
+    nodes.map((node) => ({
+      key: node.id,
+      title: node.name,
+      disabled: node.status === 'DISABLE',
+      children: convert(node.children ?? []),
+    }));
+  return convert(orgTree.value);
+});
+
 const genderOptions = ref<WebOption[]>([]);
 const statusOptions = ref<WebOption[]>([]);
-/** 组织树（TreeSelect 候选） */
-const orgTree = ref<MdmOrgTreeNode[]>([]);
 /** 岗位下拉候选 */
 const postOptions = ref<MdmPostDTO[]>([]);
 
@@ -98,14 +118,62 @@ function optionText(options: WebOption[], code?: string) {
   return options.find((item) => item.code === code)?.name ?? code ?? '-';
 }
 
-/** 组织树 → TreeSelect 数据 */
-function toTreeSelectData(nodes: MdmOrgTreeNode[]): any[] {
-  return nodes.map((node) => ({
-    title: node.name,
-    value: node.id,
-    disabled: node.status === 'DISABLE',
-    children: node.children?.length ? toTreeSelectData(node.children) : undefined,
-  }));
+/** 收集子树所有节点 ID（含自身） */
+function collectIds(nodes: MdmOrgTreeNode[]): number[] {
+  const ids: number[] = [];
+  const walk = (list: MdmOrgTreeNode[]) => {
+    list.forEach((node) => {
+      ids.push(node.id);
+      walk(node.children ?? []);
+    });
+  };
+  walk(nodes);
+  return ids;
+}
+
+/** 按 ID 查找机构节点 */
+function findOrgNode(
+  nodes: MdmOrgTreeNode[],
+  id: number,
+): MdmOrgTreeNode | undefined {
+  for (const node of nodes) {
+    if (node.id === id) return node;
+    const found = findOrgNode(node.children ?? [], id);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/** 加载左侧机构树 */
+async function loadOrgTree() {
+  orgLoading.value = true;
+  try {
+    orgTree.value = (await getMdmOrgTreeApi({ limitSize: 2000 })) ?? [];
+    expandedOrgKeys.value = collectIds(orgTree.value);
+  } catch {
+    orgTree.value = [];
+  } finally {
+    orgLoading.value = false;
+  }
+}
+
+/** 展开/收起变化 */
+function handleOrgExpand(keys: readonly (number | string)[]) {
+  expandedOrgKeys.value = keys.map(Number);
+}
+
+/** 点击机构树节点：选中则按该机构过滤，再次点击取消则回到全部人员 */
+function handleOrgSelect(keys: (number | string)[]) {
+  selectOrg(keys.length > 0 ? Number(keys[0]) : undefined);
+}
+
+/** 切换过滤机构（undefined 表示全部人员） */
+async function selectOrg(id?: number) {
+  selectedOrgId.value = id;
+  selectedOrgName.value =
+    id === undefined ? undefined : (findOrgNode(orgTree.value, id)?.name ?? '');
+  pager.current = 1;
+  await loadData();
 }
 
 /** 加载列表（只传有值字段） */
@@ -119,9 +187,13 @@ async function loadData() {
     if (queryForm.keyword?.trim()) params.keyword = queryForm.keyword.trim();
     if (queryForm.code?.trim()) params.code = queryForm.code.trim();
     if (queryForm.gender) params.gender = queryForm.gender;
-    if (queryForm.orgIds?.length) params.orgIds = queryForm.orgIds;
     if (queryForm.postIds?.length) params.postIds = queryForm.postIds;
     if (queryForm.status) params.status = queryForm.status;
+    // 机构树选中节点后，按该机构及其下级机构过滤（orgIds 任一匹配取并集）
+    if (selectedOrgId.value !== undefined) {
+      const node = findOrgNode(orgTree.value, selectedOrgId.value);
+      params.orgIds = node ? collectIds([node]) : [selectedOrgId.value];
+    }
     const pageData = await getPersonPageApi(params);
     records.value = pageData.records ?? [];
     total.value = pageData.total ?? 0;
@@ -139,7 +211,6 @@ function handleReset() {
   queryForm.keyword = undefined;
   queryForm.code = undefined;
   queryForm.gender = undefined;
-  queryForm.orgIds = undefined;
   queryForm.postIds = undefined;
   queryForm.status = undefined;
   handleSearch();
@@ -192,13 +263,7 @@ onMounted(() => {
   getPersonStatusOptions().then((options) => {
     statusOptions.value = options;
   });
-  getMdmOrgTreeApi({ limitSize: 2000 })
-    .then((tree) => {
-      orgTree.value = tree ?? [];
-    })
-    .catch(() => {
-      orgTree.value = [];
-    });
+  loadOrgTree();
   getMdmPostListApi({ status: 'ENABLE', limitSize: 2000 })
     .then((posts) => {
       postOptions.value = posts ?? [];
@@ -210,127 +275,158 @@ onMounted(() => {
 </script>
 
 <template>
-  <Page>
-    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
-      <template #tip>
-        <span class="text-xs text-muted-foreground">
-          人员主档仅维护基本信息，暂不与 iam 用户打通；手机号 / 邮箱 / 证件号加密存储。
-        </span>
-      </template>
-      <Form.Item label="关键字" name="keyword">
-        <Input
-          v-model:value="queryForm.keyword"
-          allow-clear
-          class="w-48"
-          placeholder="编码 / 姓名模糊匹配"
-          @press-enter="handleSearch"
-        />
-      </Form.Item>
-      <Form.Item label="人员编码" name="code">
-        <Input
-          v-model:value="queryForm.code"
-          allow-clear
-          class="w-40"
-          placeholder="请输入人员编码"
-          @press-enter="handleSearch"
-        />
-      </Form.Item>
-      <Form.Item label="性别" name="gender">
-        <Select
-          v-model:value="queryForm.gender"
-          allow-clear
-          class="w-28"
-          placeholder="请选择性别"
-          :options="genderOptions.map((item) => ({ label: item.name, value: item.code }))"
-        />
-      </Form.Item>
-      <Form.Item label="所属组织" name="orgIds">
-        <TreeSelect
-          v-model:value="queryForm.orgIds"
-          allow-clear
-          multiple
-          class="w-56"
-          placeholder="可多选组织"
-          tree-default-expand-all
-          :tree-data="toTreeSelectData(orgTree)"
-        />
-      </Form.Item>
-      <Form.Item label="岗位" name="postIds">
-        <Select
-          v-model:value="queryForm.postIds"
-          allow-clear
-          mode="multiple"
-          class="w-52"
-          placeholder="可多选岗位"
-          :options="
-            postOptions.map((item) => ({ label: item.name, value: item.id }))
-          "
-        />
-      </Form.Item>
-      <Form.Item label="状态" name="status">
-        <Select
-          v-model:value="queryForm.status"
-          allow-clear
-          class="w-28"
-          placeholder="请选择状态"
-          :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
-        />
-      </Form.Item>
-    </QueryCard>
+  <div class="h-full p-4">
+    <Row :gutter="16" class="h-full">
+      <!-- 左侧组织机构树 -->
+      <Col :span="6" class="h-full">
+        <Card class="h-full" title="组织机构">
+          <template #extra>
+            <Button
+              v-if="selectedOrgId !== undefined"
+              size="small"
+              type="link"
+              @click="selectOrg(undefined)"
+            >
+              查看全部
+            </Button>
+          </template>
+          <Spin :spinning="orgLoading">
+            <Tree
+              v-if="orgTreeData.length"
+              :block-node="true"
+              :expanded-keys="expandedOrgKeys"
+              :selected-keys="selectedOrgId === undefined ? [] : [selectedOrgId]"
+              :tree-data="orgTreeData"
+              @expand="handleOrgExpand"
+              @select="handleOrgSelect"
+            />
+          </Spin>
+        </Card>
+      </Col>
 
-    <TableCard>
-      <template #actions>
-        <Button type="primary" @click="openCreate">新增人员</Button>
-      </template>
+      <!-- 右侧人员列表 -->
+      <Col :span="18" class="h-full">
+        <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+          <template #tip>
+            <span class="text-xs text-muted-foreground">
+              人员主档仅维护基本信息，暂不与 iam 用户打通；手机号 / 邮箱 / 证件号加密存储。
+            </span>
+          </template>
+          <Form.Item label="关键字" name="keyword">
+            <Input
+              v-model:value="queryForm.keyword"
+              allow-clear
+              class="w-48"
+              placeholder="编码 / 姓名模糊匹配"
+              @press-enter="handleSearch"
+            />
+          </Form.Item>
+          <Form.Item label="人员编码" name="code">
+            <Input
+              v-model:value="queryForm.code"
+              allow-clear
+              class="w-40"
+              placeholder="请输入人员编码"
+              @press-enter="handleSearch"
+            />
+          </Form.Item>
+          <Form.Item label="性别" name="gender">
+            <Select
+              v-model:value="queryForm.gender"
+              allow-clear
+              class="w-28"
+              placeholder="请选择性别"
+              :options="genderOptions.map((item) => ({ label: item.name, value: item.code }))"
+            />
+          </Form.Item>
+          <Form.Item label="岗位" name="postIds">
+            <Select
+              v-model:value="queryForm.postIds"
+              allow-clear
+              mode="multiple"
+              class="w-52"
+              placeholder="可多选岗位"
+              :options="
+                postOptions.map((item) => ({ label: item.name, value: item.id }))
+              "
+            />
+          </Form.Item>
+          <Form.Item label="状态" name="status">
+            <Select
+              v-model:value="queryForm.status"
+              allow-clear
+              class="w-28"
+              placeholder="请选择状态"
+              :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
+            />
+          </Form.Item>
+        </QueryCard>
 
-      <Table
-        :columns="columns"
-        :data-source="records"
-        :loading="loading"
-        :pagination="{
-          current: pager.current,
-          pageSize: pager.pageSize,
-          showSizeChanger: true,
-          showTotal: (t: number) => `共 ${t} 条`,
-          total,
-        }"
-        row-key="id"
-        @change="handleTableChange"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'gender'">
-            {{ optionText(genderOptions, record.gender) }}
+        <TableCard>
+          <template #actions>
+            <Button type="primary" @click="openCreate">新增人员</Button>
           </template>
-          <template v-if="column.key === 'mobile'">
-            {{ record.mobile || '-' }}
+          <template #extra>
+            <span class="text-text-tertiary">
+              当前范围：
+              {{
+                selectedOrgId === undefined
+                  ? '全部人员'
+                  : (selectedOrgName ?? '-')
+              }}
+            </span>
           </template>
-          <template v-if="column.key === 'orgs'">
-            {{ (record.orgs || []).map((item: any) => item.name).join('、') || '-' }}
-          </template>
-          <template v-if="column.key === 'posts'">
-            {{ (record.posts || []).map((item: any) => item.name).join('、') || '-' }}
-          </template>
-          <template v-if="column.key === 'status'">
-            <Tag :color="record.status === 'ENABLE' ? 'success' : 'error'">
-              {{ optionText(statusOptions, record.status) }}
-            </Tag>
-          </template>
-          <template v-if="column.key === 'createTime'">
-            {{ formatDateTime(record.createTime) }}
-          </template>
-          <template v-if="column.key === 'operation'">
-            <Space>
-              <Button size="small" type="link" @click="openDetail(record as PersonDTO)">
-                详情
-              </Button>
-              <Button size="small" type="link" @click="openEdit(record as PersonDTO)">
-                修改
-              </Button>
-            </Space>
-          </template>
-        </template>
-      </Table>
-    </TableCard>
+
+          <Table
+            :columns="columns"
+            :data-source="records"
+            :loading="loading"
+            :pagination="{
+              current: pager.current,
+              pageSize: pager.pageSize,
+              showSizeChanger: true,
+              showTotal: (t: number) => `共 ${t} 条`,
+              total,
+            }"
+            row-key="id"
+            @change="handleTableChange"
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'gender'">
+                {{ optionText(genderOptions, record.gender) }}
+              </template>
+              <template v-if="column.key === 'mobile'">
+                {{ record.mobile || '-' }}
+              </template>
+              <template v-if="column.key === 'orgs'">
+                {{ (record.orgs || []).map((item: any) => item.name).join('、') || '-' }}
+              </template>
+              <template v-if="column.key === 'posts'">
+                {{ (record.posts || []).map((item: any) => item.name).join('、') || '-' }}
+              </template>
+              <template v-if="column.key === 'status'">
+                <Tag :color="record.status === 'ENABLE' ? 'success' : 'error'">
+                  {{ optionText(statusOptions, record.status) }}
+                </Tag>
+              </template>
+              <template v-if="column.key === 'createTime'">
+                {{ formatDateTime(record.createTime) }}
+              </template>
+              <template v-if="column.key === 'operation'">
+                <Space>
+                  <Button size="small" type="link" @click="openDetail(record as PersonDTO)">
+                    详情
+                  </Button>
+                  <Button size="small" type="link" @click="openEdit(record as PersonDTO)">
+                    修改
+                  </Button>
+                </Space>
+              </template>
+            </template>
+          </Table>
+        </TableCard>
+      </Col>
+    </Row>
 
     <Drawer
       v-model:open="detailOpen"
@@ -373,5 +469,5 @@ onMounted(() => {
         </Space>
       </template>
     </Drawer>
-  </Page>
+  </div>
 </template>

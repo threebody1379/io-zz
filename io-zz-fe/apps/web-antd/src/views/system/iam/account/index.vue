@@ -1,21 +1,14 @@
 <script setup lang="ts">
 import type { TableColumnsType } from 'ant-design-vue';
 
-import type {
-  EnableStatus,
-  GenderType,
-  MdmOrgTreeNode,
-  AccountDTO,
-  AccountPageQuery,
-  WebOption,
-} from '#/api';
+import type { EnableStatus, AccountDTO, AccountPageQuery } from '#/api';
 
 import { onMounted, reactive, ref } from 'vue';
 
+import { Page } from '@vben/common-ui';
+
 import {
   Button,
-  Card,
-  Col,
   Drawer,
   Dropdown,
   Form,
@@ -23,20 +16,14 @@ import {
   Menu,
   message,
   Modal,
-  Row,
   Select,
   Space,
-  Spin,
   Table,
   Tag,
-  Tree,
 } from 'ant-design-vue';
 
 import {
   ENABLE_STATUS_OPTIONS,
-  GENDER_OPTIONS,
-  getMdmOrgTreeApi,
-  getAccountGenderOptions,
   getAccountPageApi,
   upsertAccountApi,
 } from '#/api';
@@ -51,14 +38,10 @@ import AccountUpsert from './upsert.vue';
 
 /** 查询表单 */
 const queryForm = reactive<{
-  gender?: GenderType;
-  nickName?: string;
   phone?: string;
   status?: EnableStatus;
   accountName?: string;
 }>({
-  gender: undefined,
-  nickName: undefined,
   phone: undefined,
   status: undefined,
   accountName: undefined,
@@ -71,22 +54,6 @@ const loading = ref(false);
 const records = ref<AccountDTO[]>([]);
 const total = ref(0);
 
-/** ---------- 左侧组织机构树 ---------- */
-const orgLoading = ref(false);
-const orgTree = ref<MdmOrgTreeNode[]>([]);
-/** 展开的节点 ID（默认全部展开） */
-const expandedOrgKeys = ref<number[]>([]);
-/** 当前选中的机构 ID，undefined 表示查看全部用户 */
-const selectedOrgId = ref<number>();
-/** 当前选中机构名称（卡片 extra 展示用） */
-const selectedOrgName = ref<string>();
-
-/** 性别下拉选项（web-options 优先，内置字典兜底） */
-const genderOptions = ref<WebOption[]>([...GENDER_OPTIONS]);
-
-/** 组织树节点 key 映射（字段对齐 MdmOrgTreeNode） */
-const orgTreeFieldNames = { children: 'children', key: 'id', title: 'name' };
-
 /** 状态 → 文本 */
 function statusText(status?: EnableStatus) {
   return (
@@ -96,104 +63,21 @@ function statusText(status?: EnableStatus) {
   );
 }
 
-/** 性别 → 文本 */
-function genderText(gender?: GenderType) {
-  return (
-    genderOptions.value.find((item) => item.code === gender)?.name ??
-    gender ??
-    '-'
-  );
-}
-
-/** 收集整棵树的所有节点 ID */
-function collectIds(nodes: MdmOrgTreeNode[]): number[] {
-  const ids: number[] = [];
-  const walk = (list: MdmOrgTreeNode[]) => {
-    list.forEach((node) => {
-      ids.push(node.id);
-      walk(node.children ?? []);
-    });
-  };
-  walk(nodes);
-  return ids;
-}
-
-/** 根据 ID 查找机构名 */
-function findOrgName(nodes: MdmOrgTreeNode[], id: number): string | undefined {
-  for (const node of nodes) {
-    if (node.id === id) {
-      return node.name;
-    }
-    if (node.children?.length) {
-      const name = findOrgName(node.children, id);
-      if (name) {
-        return name;
-      }
-    }
-  }
-  return undefined;
-}
-
-/** 加载左侧机构树 */
-async function loadOrgTree() {
-  orgLoading.value = true;
-  try {
-    orgTree.value = await getMdmOrgTreeApi();
-    expandedOrgKeys.value = collectIds(orgTree.value);
-  } finally {
-    orgLoading.value = false;
-  }
-}
-
-/** 展开/收起变化 */
-function handleOrgExpand(keys: readonly (number | string)[]) {
-  expandedOrgKeys.value = keys.map(Number);
-}
-
-/**
- * 点击机构树节点
- * @description 选中某机构后，用户列表以该机构过滤（orgId: 机构.id，直属部门精确匹配）；
- * 取消选中则回到全部用户
- */
-function handleOrgSelect(keys: (number | string)[]) {
-  const id = keys.length > 0 ? Number(keys[0]) : undefined;
-  selectOrg(id);
-}
-
-/** 切换过滤机构（undefined 表示全部用户） */
-async function selectOrg(id?: number) {
-  selectedOrgId.value = id;
-  selectedOrgName.value =
-    id === undefined ? undefined : (findOrgName(orgTree.value, id) ?? '');
-  pager.current = 1;
-  await loadUsers();
-}
-
 /**
  * 收集查询条件
- * @description iam-server 空字符串/空数组会触发参数校验失败，仅传有值字段；
- * 机构树联动：单部门模型下按选中机构 ID 精确过滤直属部门
+ * @description 仅下发账号本体字段；空字符串不传，避免后端参数校验失败
  */
 function buildFilterParams(): AccountPageQuery {
-  const { gender, nickName, phone, status, accountName } = queryForm;
+  const { phone, status, accountName } = queryForm;
   const params: AccountPageQuery = { needRoles: true };
   if (accountName) {
     params.accountName = accountName;
   }
-  if (nickName) {
-    params.nickName = nickName;
-  }
   if (phone) {
     params.phone = phone;
   }
-  if (gender) {
-    params.gender = gender;
-  }
   if (status) {
     params.status = status;
-  }
-  if (selectedOrgId.value !== undefined) {
-    params.orgId = selectedOrgId.value;
   }
   return params;
 }
@@ -225,9 +109,7 @@ function handleSearch() {
 /** 重置 */
 function handleReset() {
   queryForm.accountName = undefined;
-  queryForm.nickName = undefined;
   queryForm.phone = undefined;
-  queryForm.gender = undefined;
   queryForm.status = undefined;
   handleSearch();
 }
@@ -246,16 +128,10 @@ function handleTableChange(pagination: {
 /** 详情抽屉 */
 const detailOpen = ref(false);
 const detailId = ref<number>();
-/** 新增/编辑抽屉 */
+/** 编辑抽屉 */
 const upsertOpen = ref(false);
-/** 编辑时的用户 ID，undefined 表示新增 */
+/** 编辑时的用户 ID */
 const upsertId = ref<number>();
-
-/** 打开新增抽屉 */
-function openCreate() {
-  upsertId.value = undefined;
-  upsertOpen.value = true;
-}
 
 /** 打开编辑抽屉 */
 function openEdit(row: AccountDTO) {
@@ -374,18 +250,6 @@ function handleUpsertCancel() {
   upsertOpen.value = false;
 }
 
-/** 所属机构列展示：优先取主数据人员的组织，旧账号回退左侧机构树映射 */
-function orgName(record: AccountDTO): string {
-  const mdmNames = record.person?.orgs?.map((item) => item.name).filter(Boolean);
-  if (mdmNames?.length) {
-    return mdmNames.join('、');
-  }
-  if (record.orgId === undefined || record.orgId === null) {
-    return '-';
-  }
-  return findOrgName(orgTree.value, record.orgId) ?? `#${record.orgId}`;
-}
-
 /** 角色名称列展示 */
 function roleNames(record: AccountDTO): string {
   const names = record.roles?.map((item) => item.name).filter(Boolean);
@@ -395,22 +259,12 @@ function roleNames(record: AccountDTO): string {
 /** 列表列定义 */
 const columns: TableColumnsType<AccountDTO> = [
   { dataIndex: 'accountName', key: 'accountName', title: '用户名', width: 140 },
-  { dataIndex: 'nickName', key: 'nickName', title: '姓名', width: 130 },
-  { key: 'personCode', title: '工号', width: 110 },
-  { dataIndex: 'gender', key: 'gender', title: '性别', width: 80 },
   { dataIndex: 'phone', key: 'phone', title: '手机号', width: 130 },
   {
     dataIndex: 'email',
     key: 'email',
     title: '邮箱',
     width: 200,
-    ellipsis: true,
-  },
-  {
-    dataIndex: 'orgId',
-    key: 'orgId',
-    title: '所属机构',
-    width: 160,
     ellipsis: true,
   },
   {
@@ -433,207 +287,120 @@ const columns: TableColumnsType<AccountDTO> = [
 
 onMounted(() => {
   loadUsers();
-  loadOrgTree();
-  // 性别字典走 web-options 缓存，内部含内置兜底，不会抛错
-  getAccountGenderOptions().then((options) => {
-    genderOptions.value = options;
-  });
 });
 </script>
 
 <template>
-  <div class="h-full p-4">
-    <Row :gutter="16" class="h-full">
-      <!-- 左侧组织机构树 -->
-      <Col :span="6" class="h-full">
-        <Card class="h-full" title="组织机构">
-          <template #extra>
-            <Button
-              v-if="selectedOrgId !== undefined"
-              size="small"
-              type="link"
-              @click="selectOrg(undefined)"
+  <Page>
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <Form.Item label="用户名" name="accountName">
+        <Input
+          v-model:value="queryForm.accountName"
+          allow-clear
+          class="w-44"
+          placeholder="请输入用户名"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="手机号" name="phone">
+        <Input
+          v-model:value="queryForm.phone"
+          allow-clear
+          class="w-44"
+          placeholder="请输入手机号"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="状态" name="status">
+        <Select
+          v-model:value="queryForm.status"
+          allow-clear
+          class="w-28"
+          placeholder="请选择状态"
+          :options="
+            ENABLE_STATUS_OPTIONS.map((item) => ({
+              label: item.name,
+              value: item.code,
+            }))
+          "
+        />
+      </Form.Item>
+    </QueryCard>
+
+    <TableCard>
+      <!-- 数据表格 -->
+      <Table
+        :columns="columns"
+        :data-source="records"
+        :loading="loading"
+        :pagination="{
+          current: pager.current,
+          pageSize: pager.pageSize,
+          showSizeChanger: true,
+          showTotal: (t: number) => `共 ${t} 条`,
+          total,
+        }"
+        :row-key="(record) => record.id"
+        :scroll="{ x: 1100 }"
+        @change="handleTableChange"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'roles'">
+            {{ roleNames(record as AccountDTO) }}
+          </template>
+          <template v-if="column.key === 'status'">
+            <Tag
+              :color="
+                (record as AccountDTO).status === 'ENABLE'
+                  ? 'success'
+                  : 'error'
+              "
             >
-              查看全部
-            </Button>
+              {{ statusText((record as AccountDTO).status) }}
+            </Tag>
           </template>
-          <Spin :spinning="orgLoading">
-            <Tree
-              v-if="orgTree.length"
-              :block-node="true"
-              :expanded-keys="expandedOrgKeys"
-              :field-names="orgTreeFieldNames"
-              :selected-keys="
-                selectedOrgId === undefined ? [] : [selectedOrgId]
-              "
-              :tree-data="orgTree"
-              @expand="handleOrgExpand"
-              @select="handleOrgSelect"
-            />
-          </Spin>
-        </Card>
-      </Col>
-
-      <!-- 右侧用户列表 -->
-      <Col :span="18" class="h-full">
-        <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
-          <Form.Item label="用户名" name="accountName">
-            <Input
-              v-model:value="queryForm.accountName"
-              allow-clear
-              class="w-44"
-              placeholder="请输入用户名"
-              @press-enter="handleSearch"
-            />
-          </Form.Item>
-          <Form.Item label="昵称" name="nickName">
-            <Input
-              v-model:value="queryForm.nickName"
-              allow-clear
-              class="w-44"
-              placeholder="请输入昵称"
-              @press-enter="handleSearch"
-            />
-          </Form.Item>
-          <Form.Item label="手机号" name="phone">
-            <Input
-              v-model:value="queryForm.phone"
-              allow-clear
-              class="w-44"
-              placeholder="请输入手机号"
-              @press-enter="handleSearch"
-            />
-          </Form.Item>
-          <Form.Item label="性别" name="gender">
-            <Select
-              v-model:value="queryForm.gender"
-              allow-clear
-              class="w-28"
-              placeholder="请选择性别"
-              :options="
-                genderOptions.map((item) => ({
-                  label: item.name,
-                  value: item.code,
-                }))
-              "
-            />
-          </Form.Item>
-          <Form.Item label="状态" name="status">
-            <Select
-              v-model:value="queryForm.status"
-              allow-clear
-              class="w-28"
-              placeholder="请选择状态"
-              :options="
-                ENABLE_STATUS_OPTIONS.map((item) => ({
-                  label: item.name,
-                  value: item.code,
-                }))
-              "
-            />
-          </Form.Item>
-        </QueryCard>
-
-        <TableCard>
-          <template #actions>
-            <Button type="primary" @click="openCreate">新增用户</Button>
+          <template v-if="column.key === 'createTime'">
+            {{ formatDateTime((record as AccountDTO).createTime) }}
           </template>
-
-          <template #extra>
-            <span class="text-text-tertiary">
-              当前范围：
-              {{
-                selectedOrgId === undefined
-                  ? '全部用户'
-                  : (selectedOrgName ?? '-')
-              }}
-            </span>
+          <template v-if="column.key === 'operation'">
+            <Space size="small">
+              <Button
+                size="small"
+                type="link"
+                @click="openDetail(record as AccountDTO)"
+              >
+                详情
+              </Button>
+              <Dropdown>
+                <Button size="small" type="link">更多</Button>
+                <template #overlay>
+                  <Menu>
+                    <Menu.Item
+                      key="edit"
+                      @click="openEdit(record as AccountDTO)"
+                    >
+                      编辑
+                    </Menu.Item>
+                    <Menu.Item
+                      key="assignRole"
+                      @click="openAssignRole(record as AccountDTO)"
+                    >
+                      分配角色
+                    </Menu.Item>
+                    <Menu.Item
+                      key="resetPwd"
+                      @click="openResetPwd(record as AccountDTO)"
+                    >
+                      重置密码
+                    </Menu.Item>
+                  </Menu>
+                </template>
+              </Dropdown>
+            </Space>
           </template>
-
-          <!-- 数据表格 -->
-          <Table
-            :columns="columns"
-            :data-source="records"
-            :loading="loading"
-            :pagination="{
-              current: pager.current,
-              pageSize: pager.pageSize,
-              showSizeChanger: true,
-              showTotal: (t: number) => `共 ${t} 条`,
-              total,
-            }"
-            :row-key="(record) => record.id"
-            :scroll="{ x: 1620 }"
-            @change="handleTableChange"
-          >
-            <template #bodyCell="{ column, record }">
-              <template v-if="column.key === 'personCode'">
-                {{ (record as AccountDTO).person?.code || '-' }}
-              </template>
-              <template v-if="column.key === 'gender'">
-                {{ genderText((record as AccountDTO).gender) }}
-              </template>
-              <template v-if="column.key === 'orgId'">
-                {{ orgName(record as AccountDTO) }}
-              </template>
-              <template v-if="column.key === 'roles'">
-                {{ roleNames(record as AccountDTO) }}
-              </template>
-              <template v-if="column.key === 'status'">
-                <Tag
-                  :color="
-                    (record as AccountDTO).status === 'ENABLE'
-                      ? 'success'
-                      : 'error'
-                  "
-                >
-                  {{ statusText((record as AccountDTO).status) }}
-                </Tag>
-              </template>
-              <template v-if="column.key === 'createTime'">
-                {{ formatDateTime((record as AccountDTO).createTime) }}
-              </template>
-              <template v-if="column.key === 'operation'">
-                <Space size="small">
-                  <Button
-                    size="small"
-                    type="link"
-                    @click="openDetail(record as AccountDTO)"
-                  >
-                    详情
-                  </Button>
-                  <Dropdown>
-                    <Button size="small" type="link">更多</Button>
-                    <template #overlay>
-                      <Menu>
-                        <Menu.Item
-                          key="edit"
-                          @click="openEdit(record as AccountDTO)"
-                        >
-                          编辑
-                        </Menu.Item>
-                        <Menu.Item
-                          key="assignRole"
-                          @click="openAssignRole(record as AccountDTO)"
-                        >
-                          分配角色
-                        </Menu.Item>
-                        <Menu.Item
-                          key="resetPwd"
-                          @click="openResetPwd(record as AccountDTO)"
-                        >
-                          重置密码
-                        </Menu.Item>
-                      </Menu>
-                    </template>
-                  </Dropdown>
-                </Space>
-              </template>
-            </template>
-          </Table>
-        </TableCard>
-      </Col>
-    </Row>
+        </template>
+      </Table>
+    </TableCard>
 
     <!-- 详情抽屉 -->
     <Drawer
@@ -651,12 +418,12 @@ onMounted(() => {
       </template>
     </Drawer>
 
-    <!-- 新增/修改抽屉 -->
+    <!-- 修改抽屉 -->
     <Drawer
       v-model:open="upsertOpen"
       destroy-on-close
       placement="right"
-      :title="upsertId === undefined ? '新增用户' : '修改用户'"
+      title="修改用户"
       width="560px"
     >
       <AccountUpsert
@@ -715,5 +482,5 @@ onMounted(() => {
     <!-- 一次性初始/重置密码提示 -->
     <RawPasswordModal v-model:open="rawPasswordOpen" :password="rawPassword" />
 
-  </div>
+  </Page>
 </template>

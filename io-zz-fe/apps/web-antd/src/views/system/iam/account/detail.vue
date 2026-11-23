@@ -1,11 +1,5 @@
 <script setup lang="ts">
-import type {
-  EnableStatus,
-  GenderType,
-  MdmOrgTreeNode,
-  AccountDTO,
-  WebOption,
-} from '#/api';
+import type { AccountDTO, EnableStatus, WebOption } from '#/api';
 
 import { ref, watch } from 'vue';
 
@@ -13,90 +7,98 @@ import { message, Spin, Tag } from 'ant-design-vue';
 
 import {
   ENABLE_STATUS_OPTIONS,
-  GENDER_OPTIONS,
-  getMdmOrgTreeApi,
   getAccountDetailApi,
-  getAccountGenderOptions,
+  getPersonDetailApi,
+  getPersonGenderOptions,
+  getPersonIdTypeOptions,
 } from '#/api';
 import { formatDateTime } from '#/utils/time';
 
-/** 需要展示详情的用户 ID，undefined 时抽屉内容为空 */
+/** 领域对象：由 domainType 决定具体类型，当前仅人员主档 */
+type DomainPerson = Awaited<ReturnType<typeof getPersonDetailApi>>;
+
+/** 需要展示详情的账号 ID，undefined 时抽屉内容为空 */
 const props = defineProps<{
   id?: number;
 }>();
 
 const detailData = ref<null | AccountDTO>(null);
+/** 按 domainType + domainId 反查到的业务对象 */
+const domainData = ref<null | DomainPerson>(null);
 const loading = ref(false);
+const domainLoading = ref(false);
 
-/** 机构树（orgId → 机构名映射候选） */
-const orgTree = ref<MdmOrgTreeNode[]>([]);
+/** 字典兜底为空时，code 原样展示 */
+const genderOptions = ref<WebOption[]>([]);
+const idTypeOptions = ref<WebOption[]>([]);
 
-/** 按机构树递归查找机构名 */
-function findOrgName(nodes: MdmOrgTreeNode[], id: number): string | undefined {
-  for (const node of nodes) {
-    if (node.id === id) {
-      return node.name;
-    }
-    if (node.children?.length) {
-      const name = findOrgName(node.children, id);
-      if (name) {
-        return name;
-      }
-    }
-  }
-  return undefined;
+const DOMAIN_TYPE_TEXT: Record<string, string> = {
+  EMPLOYEE: '企业内部员工',
+};
+
+function domainTypeText(type?: AccountDTO['domainType']) {
+  return (type && DOMAIN_TYPE_TEXT[type]) || type || '-';
 }
 
-/** 部门名称文本：优先主数据人员组织，旧账号回退机构树映射 */
-function orgNameText(record: AccountDTO): string {
-  const names = record.person?.orgs?.map((item) => item.name).filter(Boolean);
-  if (names?.length) {
-    return names.join('、');
-  }
-  if (record.orgId === undefined || record.orgId === null) {
-    return '-';
-  }
-  return findOrgName(orgTree.value, record.orgId) ?? `#${record.orgId}`;
+function optionText(options: WebOption[], code?: string) {
+  return options.find((item) => item.code === code)?.name ?? code ?? '-';
 }
 
-/** 性别下拉（web-options genders 优先，内置字典兜底） */
-const genderOptions = ref<WebOption[]>([...GENDER_OPTIONS]);
-
-/** 性别 → 文本 */
-function genderText(gender?: GenderType) {
-  return (
-    genderOptions.value.find((item) => item.code === gender)?.name ?? gender ?? '-'
-  );
-}
-
-/** 状态 → 文本 */
 function statusText(status?: EnableStatus) {
   return (
-    ENABLE_STATUS_OPTIONS.find((item) => item.code === status)?.name ?? status ?? '-'
+    ENABLE_STATUS_OPTIONS.find((item) => item.code === status)?.name ??
+    status ??
+    '-'
   );
+}
+
+/**
+ * 按 domainType 调用对应接口反查业务对象
+ * @description EMPLOYEE 走 /mdm/person/detail；后续新增领域类型在此扩展分支。
+ * 关联对象加载失败只隐藏对应字段，不阻断账号详情本身。
+ */
+async function loadDomainData(account: AccountDTO) {
+  domainData.value = null;
+  const { domainType, domainId } = account;
+  if (domainId === undefined || domainId === null) {
+    return;
+  }
+  if (domainType === 'EMPLOYEE') {
+    domainLoading.value = true;
+    try {
+      domainData.value = await getPersonDetailApi(domainId);
+    } catch {
+      // 人员主数据不可用时保持为空，页面展示 '-'
+    } finally {
+      domainLoading.value = false;
+    }
+  }
 }
 
 watch(
   () => props.id,
   async (id) => {
+    domainData.value = null;
     if (id === undefined || !Number.isInteger(id) || id <= 0) {
       detailData.value = null;
       return;
     }
-    // 性别字典走 web-options（同路径缓存，不会重复请求）
-    getAccountGenderOptions().then((options) => {
-      genderOptions.value = options;
-    });
     loading.value = true;
     try {
-      // 候选机构树（orgId → 名称映射），加载失败不影响详情
-      if (!orgTree.value.length) {
-        orgTree.value = await getMdmOrgTreeApi().catch(() => []);
-      }
-      // 详情需带出岗位/角色明细（直属部门以单值 orgId 返回）
-      detailData.value = await getAccountDetailApi(id);
+      // 字典走 web-options 缓存，加载失败不影响详情
+      getPersonGenderOptions().then((options) => {
+        genderOptions.value = options;
+      });
+      getPersonIdTypeOptions().then((options) => {
+        idTypeOptions.value = options;
+      });
+      // 账号详情只含账号本体与角色，主数据字段按 domainType/domainId 另行反查
+      const account = await getAccountDetailApi(id);
+      detailData.value = account;
+      await loadDomainData(account);
     } catch {
       detailData.value = null;
+      domainData.value = null;
       message.error('用户详情加载失败');
     } finally {
       loading.value = false;
@@ -109,11 +111,11 @@ watch(
 <template>
   <Spin :spinning="loading">
     <div v-if="detailData">
-      <!-- 用户信息 -->
+      <!-- 账号信息 -->
       <section>
         <div class="mb-3 flex items-center gap-2">
           <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
-          <span class="text-sm font-semibold">用户信息</span>
+          <span class="text-sm font-semibold">账号信息</span>
         </div>
         <div class="grid grid-cols-2 gap-x-6 gap-y-4">
           <div>
@@ -121,26 +123,15 @@ watch(
             <div class="mt-1 break-all text-sm">{{ detailData.accountName }}</div>
           </div>
           <div>
-            <div class="text-xs text-muted-foreground">姓名</div>
-            <div class="mt-1 break-all text-sm">{{ detailData.nickName || '-' }}</div>
-          </div>
-          <div>
-            <div class="text-xs text-muted-foreground">工号</div>
-            <div class="mt-1 break-all text-sm">{{ detailData.person?.code || '-' }}</div>
-          </div>
-          <div>
-            <div class="text-xs text-muted-foreground">性别</div>
-            <div class="mt-1 text-sm">{{ genderText(detailData.gender) }}</div>
-          </div>
-          <div>
             <div class="text-xs text-muted-foreground">状态</div>
             <div class="mt-1">
-              <template v-if="detailData.status">
-                <Tag :color="detailData.status === 'ENABLE' ? 'success' : 'error'">
-                  {{ statusText(detailData.status) }}
-                </Tag>
-              </template>
-              <template v-else>-</template>
+              <Tag
+                v-if="detailData.status"
+                :color="detailData.status === 'ENABLE' ? 'success' : 'error'"
+              >
+                {{ statusText(detailData.status) }}
+              </Tag>
+              <span v-else>-</span>
             </div>
           </div>
           <div>
@@ -154,45 +145,120 @@ watch(
         </div>
       </section>
 
-      <!-- 关联信息 -->
+      <!-- 关联对象：账号本体不存储这些字段，由 domainType/domainId 反查 -->
       <div class="my-5 border-t border-dashed border-border"></div>
       <section>
         <div class="mb-3 flex items-center gap-2">
           <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
           <span class="text-sm font-semibold">关联信息</span>
         </div>
-        <div class="grid grid-cols-2 gap-x-6 gap-y-4">
-          <div class="col-span-2">
-            <div class="text-xs text-muted-foreground">所属机构</div>
-            <div class="mt-1 break-all text-sm">
-              {{ orgNameText(detailData) }}
+        <div class="mb-3 text-xs text-muted-foreground">
+          关联类型：{{ domainTypeText(detailData.domainType) }}
+        </div>
+        <Spin :spinning="domainLoading">
+          <div class="grid grid-cols-2 gap-x-6 gap-y-4">
+            <template v-if="detailData.domainType === 'EMPLOYEE' && domainData">
+              <div>
+                <div class="text-xs text-muted-foreground">姓名</div>
+                <div class="mt-1 break-all text-sm">{{ domainData.name || '-' }}</div>
+              </div>
+              <div>
+                <div class="text-xs text-muted-foreground">工号</div>
+                <div class="mt-1 break-all text-sm">{{ domainData.code || '-' }}</div>
+              </div>
+              <div>
+                <div class="text-xs text-muted-foreground">性别</div>
+                <div class="mt-1 text-sm">
+                  {{ optionText(genderOptions, domainData.gender) }}
+                </div>
+              </div>
+              <div>
+                <div class="text-xs text-muted-foreground">出生日期</div>
+                <div class="mt-1 text-sm">{{ domainData.birthday || '-' }}</div>
+              </div>
+              <div>
+                <div class="text-xs text-muted-foreground">手机号</div>
+                <div class="mt-1 break-all text-sm">{{ domainData.mobile || '-' }}</div>
+              </div>
+              <div>
+                <div class="text-xs text-muted-foreground">邮箱</div>
+                <div class="mt-1 break-all text-sm">{{ domainData.email || '-' }}</div>
+              </div>
+              <div>
+                <div class="text-xs text-muted-foreground">证件类型</div>
+                <div class="mt-1 text-sm">
+                  {{ optionText(idTypeOptions, domainData.idType) }}
+                </div>
+              </div>
+              <div>
+                <div class="text-xs text-muted-foreground">证件号码</div>
+                <div class="mt-1 break-all text-sm">{{ domainData.idNo || '-' }}</div>
+              </div>
+              <div>
+                <div class="text-xs text-muted-foreground">人员状态</div>
+                <div class="mt-1">
+                  <Tag
+                    v-if="domainData.status"
+                    :color="domainData.status === 'ENABLE' ? 'success' : 'error'"
+                  >
+                    {{ statusText(domainData.status) }}
+                  </Tag>
+                  <span v-else>-</span>
+                </div>
+              </div>
+              <div class="col-span-2">
+                <div class="text-xs text-muted-foreground">备注</div>
+                <div class="mt-1 break-all text-sm">{{ domainData.remark || '-' }}</div>
+              </div>
+              <div class="col-span-2">
+                <div class="text-xs text-muted-foreground">所属组织</div>
+                <div class="mt-1">
+                  <div v-if="domainData.orgs?.length" class="flex flex-wrap gap-1">
+                    <Tag
+                      v-for="org in domainData.orgs"
+                      :key="org.id"
+                      color="cyan"
+                    >
+                      {{ org.name }}
+                    </Tag>
+                  </div>
+                  <span v-else>-</span>
+                </div>
+              </div>
+              <div class="col-span-2">
+                <div class="text-xs text-muted-foreground">岗位</div>
+                <div class="mt-1">
+                  <div v-if="domainData.posts?.length" class="flex flex-wrap gap-1">
+                    <Tag
+                      v-for="post in domainData.posts"
+                      :key="post.id"
+                      color="blue"
+                    >
+                      {{ post.name }}
+                    </Tag>
+                  </div>
+                  <span v-else>-</span>
+                </div>
+              </div>
+            </template>
+            <div v-else-if="!domainLoading" class="col-span-2 text-sm text-muted-foreground">
+              暂无可展示的关联对象信息
             </div>
           </div>
-          <div class="col-span-2">
-            <div class="text-xs text-muted-foreground">岗位</div>
-            <div class="mt-1">
-              <template v-if="detailData.posts?.length">
-                <div class="flex flex-wrap gap-1">
-                  <Tag v-for="post in detailData.posts" :key="post.code ?? post.id" color="cyan">
-                    {{ post.name }}
-                  </Tag>
-                </div>
-              </template>
-              <template v-else>-</template>
+        </Spin>
+        <div class="mt-4">
+          <div class="text-xs text-muted-foreground">角色</div>
+          <div class="mt-1">
+            <div v-if="detailData.roles?.length" class="flex flex-wrap gap-1">
+              <Tag
+                v-for="role in detailData.roles"
+                :key="role.id"
+                color="purple"
+              >
+                {{ role.name }}
+              </Tag>
             </div>
-          </div>
-          <div class="col-span-2">
-            <div class="text-xs text-muted-foreground">角色</div>
-            <div class="mt-1">
-              <template v-if="detailData.roles?.length">
-                <div class="flex flex-wrap gap-1">
-                  <Tag v-for="role in detailData.roles" :key="role.id" color="purple">
-                    {{ role.name }}
-                  </Tag>
-                </div>
-              </template>
-              <template v-else>-</template>
-            </div>
+            <span v-else>-</span>
           </div>
         </div>
       </section>

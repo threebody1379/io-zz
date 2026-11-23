@@ -1,6 +1,7 @@
 package io.zz.iam.app.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import io.zz.support.common.enums.DomainType;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.enums.OsEnum;
 import io.zz.support.common.exception.ResultCode;
@@ -9,7 +10,6 @@ import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.WebOption;
 import io.zz.iam.app.entity.App;
 import io.zz.iam.app.entity.AppItem;
-import io.zz.iam.app.entity.AppType;
 import io.zz.iam.app.service.AppService;
 import io.zz.iam.sso.login.LoginType;
 import lombok.Data;
@@ -44,7 +44,7 @@ public class AppController {
                 "oses", Arrays.stream(OsEnum.values())
                         .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build())
                         .collect(Collectors.toList()),
-                "appTypes", Arrays.stream(AppType.values())
+                "domainTypes", Arrays.stream(DomainType.values())
                         .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build())
                         .collect(Collectors.toList()),
                 "statuses", Arrays.stream(EnableEnum.values())
@@ -87,7 +87,7 @@ public class AppController {
         Long id;
         String code;
         String name;
-        AppType domainType;
+        DomainType domainType;
         String appSecret;
         Set<LoginType> allowLoginTypes;
         Integer accessTokenTtl;

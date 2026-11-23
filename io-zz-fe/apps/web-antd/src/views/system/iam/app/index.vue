@@ -5,7 +5,7 @@ import type {
   AppDTO,
   AppLoginType,
   AppPageQuery,
-  AppType,
+  AppDomainType,
   EnableStatus,
   WebOption,
 } from '#/api';
@@ -29,7 +29,7 @@ import {
   getAppLoginTypeOptions,
   getAppPageApi,
   getAppStatusOptions,
-  getAppTypeOptions,
+  getAppDomainTypeOptions,
 } from '#/api';
 import QueryCard from '#/components/list-page/QueryCard.vue';
 import TableCard from '#/components/list-page/TableCard.vue';
@@ -41,7 +41,7 @@ import AppUpsert from './upsert.vue';
 /** 查询表单 */
 const queryForm = reactive<{
   code?: string;
-  domainType?: AppType;
+  domainType?: AppDomainType;
   nameLike?: string;
   status?: EnableStatus;
 }>({
@@ -61,7 +61,7 @@ const total = ref(0);
 /** 登录方式/状态下拉选项 */
 const loginTypeOptions = ref<WebOption[]>([]);
 const statusOptions = ref<WebOption[]>([]);
-const appTypeOptions = ref<WebOption[]>([]);
+const appDomainTypeOptions = ref<WebOption[]>([]);
 
 /** ---------- 详情抽屉 ---------- */
 const detailOpen = ref(false);
@@ -76,7 +76,7 @@ const upsertId = ref<number>();
 const columns: TableColumnsType = [
   { dataIndex: 'code', key: 'code', title: '应用编码', width: 120 },
   { dataIndex: 'name', key: 'name', title: '应用名称', minWidth: 140 },
-  { dataIndex: 'domainType', key: 'domainType', title: '应用类型', width: 110 },
+  { dataIndex: 'domainType', key: 'domainType', title: '领域类型', width: 110 },
   {
     dataIndex: 'allowLoginTypes',
     key: 'allowLoginTypes',
@@ -222,8 +222,8 @@ onMounted(() => {
   getAppStatusOptions().then((options) => {
     statusOptions.value = options;
   });
-  getAppTypeOptions().then((options) => {
-    appTypeOptions.value = options;
+  getAppDomainTypeOptions().then((options) => {
+    appDomainTypeOptions.value = options;
   });
 });
 </script>
@@ -249,13 +249,13 @@ onMounted(() => {
           @press-enter="handleSearch"
         />
       </Form.Item>
-      <Form.Item label="应用类型" name="domainType">
+      <Form.Item label="领域类型" name="domainType">
         <Select
           v-model:value="queryForm.domainType"
           allow-clear
           class="w-36"
-          placeholder="请选择应用类型"
-          :options="appTypeOptions.map((item) => ({ label: item.name, value: item.code }))"
+          placeholder="请选择领域类型"
+          :options="appDomainTypeOptions.map((item) => ({ label: item.name, value: item.code }))"
         />
       </Form.Item>
       <Form.Item label="状态" name="status">
@@ -291,7 +291,7 @@ onMounted(() => {
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'domainType'">
-            {{ appTypeOptions.find((item) => item.code === record.domainType)?.name ?? record.domainType ?? '-' }}
+            {{ appDomainTypeOptions.find((item) => item.code === record.domainType)?.name ?? record.domainType ?? '-' }}
           </template>
           <template v-if="column.key === 'allowLoginTypes'">
             <template v-if="loginTypeTags(record.allowLoginTypes).length">

@@ -119,7 +119,7 @@ create table `iam_app`
     `id`                bigint unsigned primary key auto_increment,
     `code`              varchar(64)  not null default '' comment '应用编码(登录参数 appCode)',
     `name`              varchar(128) not null default '' comment '应用名称',
-    `app_type`          varchar(16)  not null default 'INTERNAL' comment '应用类型：INTERNAL / EXTERNAL',
+    `app_type`          varchar(16)  not null default 'EMPLOYEE' comment '应用领域类型（DomainType）：EMPLOYEE 企业内部员工',
     `app_secret`        varchar(64)  not null default '' comment '应用密钥',
     `allow_login_types` json null comment '允许登录方式，为空不限制',
     `access_token_ttl`  int null comment 'accessToken有效期(秒)，为空使用全局默认',

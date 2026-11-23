@@ -3,6 +3,7 @@ package io.zz.iam.app.service;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
+import io.zz.support.common.enums.DomainType;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.req.IPageReq;
@@ -12,7 +13,6 @@ import io.zz.support.dao.support.wrapper.CriteriaField;
 import io.zz.support.dao.support.wrapper.Operator;
 import io.zz.iam.app.entity.App;
 import io.zz.iam.app.entity.AppItem;
-import io.zz.iam.app.entity.AppType;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
@@ -53,7 +53,7 @@ public interface AppService {
         @CriteriaField(field = "name", operator = Operator.LIKE)
         String nameLike;
         String code;
-        AppType domainType;
+        DomainType domainType;
         EnableEnum status;
 
         @CriteriaField(ignore = true)
