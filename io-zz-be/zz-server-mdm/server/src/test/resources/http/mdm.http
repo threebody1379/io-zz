@@ -808,3 +808,114 @@ Authorization: Raw {}
   "orgIds": [1],
   "postIds": [2, 3]
 }
+
+### SKU 下拉选项（statuses）
+POST {{host}}/sku/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### SKU 分类树（type = SKU，属性页签同理：/attr/web-options 返回 types）
+POST {{host}}/category/tree
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "type": "SKU"
+}
+
+### SKU 属性定义列表（type = SKU）
+POST {{host}}/attr/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "type": "SKU",
+  "limitSize": 200
+}
+
+### SKU 分页（按物料过滤可查某物料的全部 SKU）
+POST {{host}}/sku/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "materialId": 1
+}
+
+### SKU 新增（code 留空由 MD_SKU 场景发号；materialId 必填且物料须启用；categoryId 为 SKU 分类）
+POST {{host}}/sku/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "黑色 256G",
+  "materialId": 1,
+  "categoryId": 1,
+  "brandId": 1,
+  "spec": "黑色/256G",
+  "barcode": "SKU-BLK-256G-001",
+  "status": "ENABLE",
+  "attrValues": [
+    { "attrId": 1, "attrValue": "黑色" }
+  ],
+  "attachments": [
+    { "name": "规格书.pdf", "fileType": "DOC", "url": "https://example.com/spec.pdf", "priority": 1 }
+  ]
+}
+
+### SKU 更新（必须回传 version；清空 spec / barcode / remark 用 updateNullFields）
+POST {{host}}/sku/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "name": "黑色 512G",
+  "materialId": 1,
+  "spec": "黑色/512G",
+  "status": "ENABLE",
+  "version": 0
+}
+
+### SKU 详情
+POST {{host}}/sku/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 品牌分页（物料与 SKU 共用）
+POST {{host}}/brand/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10
+}
+
+### 品牌新增（code 留空由 MD_BRAND 场景发号）
+POST {{host}}/brand/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "示例品牌",
+  "remark": "物料与 SKU 共用"
+}

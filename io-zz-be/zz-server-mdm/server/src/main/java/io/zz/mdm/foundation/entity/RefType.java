@@ -11,6 +11,7 @@ import lombok.AllArgsConstructor;
 @AllArgsConstructor
 public enum RefType {
     MATERIAL("物料"),
+    SKU("SKU"),
     SUPPLIER("供应商"),
     CUSTOMER("客户"),
     ;

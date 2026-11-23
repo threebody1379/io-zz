@@ -65,6 +65,9 @@ public interface MaterialService {
 
         Long categoryId;
 
+        /** 品牌 ID（精确匹配，不含下级，品牌为平表） */
+        Long brandId;
+
         String baseUnitCode;
 
         EnableEnum status;
@@ -232,6 +235,8 @@ public interface MaterialService {
     @NoArgsConstructor
     @EqualsAndHashCode(callSuper = true)
     class MaterialDTO extends Material {
+        /** 品牌名称（按 brandId 批量回填，仅展示用） */
+        private String brandName;
         private String primaryBarcode;
         private List<MaterialBarcode> barcodes;
         private List<MaterialAttrValue> attrValues;

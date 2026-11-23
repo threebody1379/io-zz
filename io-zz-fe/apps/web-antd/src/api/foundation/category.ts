@@ -1,5 +1,5 @@
 // MDM 通用分类（md_category）模块接口
-// 对接 mdm-server /category/**（网关前缀 /mdm）；物料 / 供应商 / 客户 / 岗位共用一套接口，由 type 区分
+// 对接 mdm-server /category/**（网关前缀 /mdm）；物料 / SKU / 供应商 / 客户 / 岗位共用一套接口，由 type 区分
 // 约定：POST + JSON body；upsert 幂等（带 id 更新、不带新增）；审计字段由后端注入
 // 关键语义：树形基础数据，parentId 指向上级（根节点为空），idPath 由后端维护；
 // 上级分类创建后不可修改；分类只做分类管理，不绑定扩展属性
@@ -20,8 +20,8 @@ import { cachedWebOptions, ENABLE_STATUS_OPTIONS } from '../common';
 const OPTIONS_PATH = '/mdm/category/web-options';
 const BASE_PATH = '/mdm/category';
 
-/** 分类域：物料 / 供应商 / 客户 / 岗位 */
-export type CategoryType = 'CUSTOMER' | 'MATERIAL' | 'POST' | 'SUPPLIER';
+/** 分类域：物料 / SKU / 供应商 / 客户 / 岗位 */
+export type CategoryType = 'CUSTOMER' | 'MATERIAL' | 'POST' | 'SKU' | 'SUPPLIER';
 
 export interface CategoryDTO extends BaseDTO {
   code?: string;
@@ -99,12 +99,14 @@ export function getCategoryTypeOptions(): Promise<WebOption[]> {
   return cachedWebOptions(OPTIONS_PATH, categoryWebOptionsApi)
     .then((groups) => groups.types?.length ? groups.types : [
       { code: 'MATERIAL', name: '物料分类' },
+      { code: 'SKU', name: 'SKU分类' },
       { code: 'SUPPLIER', name: '供应商分类' },
       { code: 'CUSTOMER', name: '客户分类' },
       { code: 'POST', name: '岗位分类' },
     ])
     .catch(() => [
       { code: 'MATERIAL', name: '物料分类' },
+      { code: 'SKU', name: 'SKU分类' },
       { code: 'SUPPLIER', name: '供应商分类' },
       { code: 'CUSTOMER', name: '客户分类' },
       { code: 'POST', name: '岗位分类' },
@@ -124,6 +126,25 @@ export type MaterialCategoryQuery = CategoryQuery;
 export type MaterialCategoryPageQuery = CategoryPageQuery;
 export type MaterialCategoryTreeQuery = CategoryTreeQuery;
 export type MaterialCategoryUpsertParams = Omit<CategoryUpsertParams, 'type'> & { type?: CategoryType };
+// SKU 页面入口：底层统一走 /category，由 type = SKU 区分
+export type SkuCategoryDTO = CategoryDTO;
+export type SkuCategoryTreeNode = CategoryTreeNode;
+export type SkuCategoryQuery = CategoryQuery;
+export type SkuCategoryTreeQuery = CategoryTreeQuery;
+export type SkuCategoryUpsertParams = Omit<CategoryUpsertParams, 'type'> & { type?: CategoryType };
+
+export const getSkuCategoryPageApi = (params: SkuCategoryQuery & PageParams) =>
+  getCategoryPageApi({ ...params, type: 'SKU' });
+export const getSkuCategoryListApi = (params?: SkuCategoryQuery) =>
+  getCategoryListApi({ ...params, type: 'SKU' });
+export const getSkuCategoryTreeApi = (params?: SkuCategoryTreeQuery) =>
+  getCategoryTreeApi({ ...params, type: 'SKU' });
+export const getSkuCategoryDetailApi = (id: number, params?: SkuCategoryQuery) =>
+  getCategoryDetailApi(id, { ...params, type: 'SKU' });
+export const upsertSkuCategoryApi = (params: SkuCategoryUpsertParams) =>
+  upsertCategoryApi({ ...params, type: 'SKU' });
+export const getSkuCategoryStatusOptions = getCategoryStatusOptions;
+
 export type SupplierCategoryDTO = CategoryDTO;
 export type SupplierCategoryTreeNode = CategoryTreeNode;
 export type SupplierCategoryQuery = CategoryQuery;

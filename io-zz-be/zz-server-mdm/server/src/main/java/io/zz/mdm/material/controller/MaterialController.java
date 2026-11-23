@@ -112,6 +112,7 @@ public class MaterialController {
         BigDecimal weight;
         MaterialType materialType;
         Long categoryId;
+        Long brandId;
         String baseUnitCode;
         Integer shelfLifeDays;
         Boolean batchManaged;
@@ -155,6 +156,7 @@ public class MaterialController {
                             .weight(weight)
                             .materialType(materialType)
                             .categoryId(categoryId)
+                            .brandId(brandId)
                             .baseUnitCode(baseUnitCode)
                             .shelfLifeDays(shelfLifeDays)
                             .status(status)

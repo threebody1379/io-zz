@@ -6,7 +6,7 @@
 // - 更新（含仅改子表）必须回传列表/详情拿到的 version（聚合乐观锁）；
 // - 子表 barcodes / attrValues / unitConversions / attachments 在 upsert 中全量覆盖：
 //   传 null 不修改，传空数组清空，传列表即最终集合；
-// - 可置空列仅 length/width/height/volume/weight/categoryId/shelfLifeDays，
+// - 可置空列仅 length/width/height/volume/weight/categoryId/brandId/shelfLifeDays，
 //   清除已有值时通过 updateNullFields 显式声明实体属性名；
 // - 条码的 unitCode 必须等于物料基础单位或已配置换算的辅助单位；
 // - 属性取值 attrValue 为业务原文：MULTI_SELECT 存 JSON 数组文本，NUMBER/DATE 存格式化文本。
@@ -187,6 +187,10 @@ export interface MaterialDTO extends BaseDTO {
   materialType?: MaterialType;
   /** 所属分类 ID */
   categoryId?: number;
+  /** 品牌 ID（md_brand.id） */
+  brandId?: number;
+  /** 品牌名称（后端按 brandId 回填，仅展示） */
+  brandName?: string;
   /** 基础计量单位编码（md_unit.code） */
   baseUnitCode?: string;
   /** 保质期（天），空表示不管理 */
@@ -229,6 +233,8 @@ export interface MaterialQuery {
   materialType?: MaterialType;
   /** 所属分类 ID（精确匹配） */
   categoryId?: number;
+  /** 品牌 ID（精确匹配） */
+  brandId?: number;
   /** 基础计量单位编码 */
   baseUnitCode?: string;
   /** 状态 */
@@ -285,6 +291,8 @@ export interface MaterialUpsertParams extends BaseUpsertParams {
   materialType?: MaterialType;
   /** 所属分类 ID */
   categoryId?: number;
+  /** 品牌 ID */
+  brandId?: number;
   /** 基础计量单位编码 */
   baseUnitCode?: string;
   /** 保质期（天） */
@@ -305,7 +313,7 @@ export interface MaterialUpsertParams extends BaseUpsertParams {
   unitConversions?: MaterialUnitConversionInput[];
   /** 附件：不传不修改，空数组清空，列表即全量覆盖 */
   attachments?: MaterialAttachmentInput[];
-  /** 需要显式置空的实体属性名，如 ['categoryId', 'shelfLifeDays'] */
+  /** 需要显式置空的实体属性名，如 ['categoryId', 'brandId', 'shelfLifeDays'] */
   updateNullFields?: string[];
 }
 
@@ -405,7 +413,7 @@ export function formatMaterialAttrValue(value?: null | string): string {
     try {
       const parsed: unknown = JSON.parse(text);
       if (Array.isArray(parsed)) {
-        return parsed.length ? parsed.map((item) => String(item)).join('、') : '-';
+        return parsed.length > 0 ? parsed.map(String).join('、') : '-';
       }
     } catch {
       return text;

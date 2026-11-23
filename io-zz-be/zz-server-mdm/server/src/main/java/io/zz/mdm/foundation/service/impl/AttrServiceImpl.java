@@ -13,6 +13,8 @@ import io.zz.mdm.foundation.service.AttrService;
 import io.zz.mdm.foundation.service.BeanConverter;
 import io.zz.mdm.material.dao.MaterialAttrValueMapper;
 import io.zz.mdm.material.entity.MaterialAttrValue;
+import io.zz.mdm.material.dao.SkuAttrValueMapper;
+import io.zz.mdm.material.entity.SkuAttrValue;
 import io.zz.support.common.cloud.SeqnoClient;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
@@ -44,7 +46,8 @@ public class AttrServiceImpl extends ServiceImpl<AttrMapper, Attr> implements At
 
     private final BeanConverter beanConverter;
     private final SeqnoClient seqnoClient;
-    private final MaterialAttrValueMapper attrValueMapper;
+    private final MaterialAttrValueMapper materialAttrValueMapper;
+    private final SkuAttrValueMapper skuAttrValueMapper;
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
@@ -98,9 +101,14 @@ public class AttrServiceImpl extends ServiceImpl<AttrMapper, Attr> implements At
         EnableEnum targetStatus = Optional.ofNullable(attr.getStatus())
                 .orElse(exist == null ? EnableEnum.ENABLE : exist.getStatus());
         if (targetStatus == EnableEnum.DISABLE && exist != null) {
-            Zssert.check(attrValueMapper.selectCount(Wrappers.<MaterialAttrValue>lambdaQuery()
-                            .eq(MaterialAttrValue::getAttrId, attr.getId())) == 0,
-                    ResultCode.INVALID_PARAMS, "属性已有物料取值，不能禁用");
+            long refCount = switch (type) {
+                case MATERIAL -> materialAttrValueMapper.selectCount(Wrappers.<MaterialAttrValue>lambdaQuery()
+                        .eq(MaterialAttrValue::getAttrId, attr.getId()));
+                case SKU -> skuAttrValueMapper.selectCount(Wrappers.<SkuAttrValue>lambdaQuery()
+                        .eq(SkuAttrValue::getAttrId, attr.getId()));
+            };
+            Zssert.check(refCount == 0, ResultCode.INVALID_PARAMS,
+                    "属性已有%s取值，不能禁用", type.getDesc());
         }
 
         if (exist == null) {

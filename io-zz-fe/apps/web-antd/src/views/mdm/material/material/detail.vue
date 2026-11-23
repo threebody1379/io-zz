@@ -6,6 +6,7 @@ import type {
   MaterialFileType,
   MaterialHazardLevel,
   MaterialType,
+  SkuDTO,
   UnitDTO,
   WebOption,
 } from '#/api';
@@ -21,6 +22,7 @@ import {
   getMaterialDetailApi,
   getMaterialHazardLevelOptions,
   getMaterialTypeOptions,
+  getSkuListApi,
   getUnitListApi,
 } from '#/api';
 import { formatDateTime } from '#/utils/time';
@@ -41,6 +43,8 @@ const hazardOptions = ref<WebOption[]>([]);
 const barcodeTypeOptions = ref<WebOption[]>([]);
 const categoryTree = ref<MaterialCategoryTreeNode[]>([]);
 const unitList = ref<UnitDTO[]>([]);
+/** 当前物料关联的 SKU（按 materialId 反查） */
+const relatedSkus = ref<SkuDTO[]>([]);
 
 /** 分类 ID → 名称 */
 const categoryNameMap = computed(() => {
@@ -137,6 +141,15 @@ const barcodeColumns = [
   { dataIndex: 'isPrimary', key: 'isPrimary', title: '主条码', width: 90 },
 ];
 
+/** 关联 SKU 列 */
+const skuColumns = [
+  { dataIndex: 'code', key: 'code', title: 'SKU编码', width: 150 },
+  { dataIndex: 'name', key: 'name', title: 'SKU名称', minWidth: 160 },
+  { dataIndex: 'spec', key: 'spec', title: '销售规格', width: 140 },
+  { dataIndex: 'barcode', key: 'barcode', title: 'SKU条码', width: 150 },
+  { dataIndex: 'status', key: 'status', title: '状态', width: 90 },
+];
+
 /** 换算列 */
 const conversionColumns = [
   { dataIndex: 'fromUnitCode', key: 'fromUnitCode', title: '辅助单位', width: 180 },
@@ -157,6 +170,7 @@ watch(
     activeTab.value = 'barcode';
     if (id === undefined || !Number.isInteger(id) || id <= 0) {
       detailData.value = null;
+      relatedSkus.value = [];
       return;
     }
     loading.value = true;
@@ -183,6 +197,13 @@ watch(
           })
           .catch(() => {
             unitList.value = [];
+          }),
+        getSkuListApi({ materialId: id, limitSize: 1000 })
+          .then((list) => {
+            relatedSkus.value = list ?? [];
+          })
+          .catch(() => {
+            relatedSkus.value = [];
           }),
       ]);
       detailData.value = detail;
@@ -243,6 +264,10 @@ getMaterialBarcodeTypeOptions().then((options) => {
             <div class="mt-1 break-all text-sm">
               {{ categoryName(detailData.categoryId) }}
             </div>
+          </div>
+          <div>
+            <div class="text-xs text-muted-foreground">品牌</div>
+            <div class="mt-1 break-all text-sm">{{ detailData.brandName || '-' }}</div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">基础计量单位</div>
@@ -376,6 +401,27 @@ getMaterialBarcodeTypeOptions().then((options) => {
             </template>
             <template #emptyText>
               <span class="text-muted-foreground">暂无条码</span>
+            </template>
+          </Table>
+        </TabPane>
+
+        <TabPane key="sku" tab="关联SKU">
+          <div class="mb-3 text-sm font-semibold">
+            SKU（{{ relatedSkus.length }}）
+          </div>
+          <Table
+            :columns="skuColumns"
+            :data-source="relatedSkus"
+            :pagination="false"
+            row-key="id"
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'status'">
+                {{ record.status === 'ENABLE' ? '启用' : '禁用' }}
+              </template>
+            </template>
+            <template #emptyText>
+              <span class="text-muted-foreground">暂无关联 SKU</span>
             </template>
           </Table>
         </TabPane>

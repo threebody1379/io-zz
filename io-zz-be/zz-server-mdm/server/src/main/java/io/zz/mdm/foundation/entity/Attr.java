@@ -18,7 +18,7 @@ import lombok.experimental.SuperBuilder;
 import java.util.List;
 
 /**
- * MDM 通用扩展属性定义：物料属性（md_attr），属性全局可用，不绑定分类。
+ * MDM 通用扩展属性定义：物料 / SKU 属性（md_attr），按 type 隔离；属性全局可用，不绑定分类。
  */
 @Data
 @SuperBuilder
@@ -36,7 +36,7 @@ public class Attr extends UpsertTenantEntity {
 
     private String name;
 
-    /** 属性域：当前仅物料属性，决定发号场景与隔离口径 */
+    /** 属性域：物料 / SKU，决定发号场景与隔离口径 */
     private AttrType type;
 
     /** 录入方式：SELECT / MULTI_SELECT 用 options 承载候选项 */
@@ -71,6 +71,7 @@ public class Attr extends UpsertTenantEntity {
     @AllArgsConstructor
     public enum AttrType {
         MATERIAL("物料属性", "MD_MATERIAL_ATTR"),
+        SKU("SKU属性", "MD_SKU_ATTR"),
         ;
 
         private final String desc;

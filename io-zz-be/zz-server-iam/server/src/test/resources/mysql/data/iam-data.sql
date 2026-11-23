@@ -121,7 +121,11 @@ values
     (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:id-card', 124, ';111;122;124;', 'admin', 1, '2026-11-19 00:00:00.000', '岗位主档', NULL, 122, '/mdm/org/post', 'mdm:org:post', 2, 'C', 'ENABLE', 1),
     -- 人员主数据：独立分组 + 人员主档；基本信息暂不与 iam 账户打通
     (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:user-round', 125, ';111;125;', 'admin', 1, '2026-11-19 00:00:00.000', '人员', NULL, 111, '/mdm/person-group', 'mdm:person-group', 5, 'M', 'ENABLE', 1),
-    (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:contact', 126, ';111;125;126;', 'admin', 1, '2026-11-19 00:00:00.000', '人员主档', NULL, 125, '/mdm/person/person', 'mdm:person:person', 1, 'C', 'ENABLE', 1);
+    (1, '2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:contact', 126, ';111;125;126;', 'admin', 1, '2026-11-19 00:00:00.000', '人员主档', NULL, 125, '/mdm/person/person', 'mdm:person:person', 1, 'C', 'ENABLE', 1),
+    -- SKU 主数据：挂在「主数据 > 物料」分组下，path 与前端 views/mdm/material/sku 目录一致
+    (1, '2026-11-23 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:barcode', 127, ';111;116;127;', 'admin', 1, '2026-11-23 00:00:00.000', 'SKU主档', NULL, 116, '/mdm/material/sku', 'mdm:material:sku', 2, 'C', 'ENABLE', 1),
+    -- 品牌主档：物料与 SKU 共用，挂在「主数据 > 物料」分组下
+    (1, '2026-11-23 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:award', 128, ';111;116;128;', 'admin', 1, '2026-11-23 00:00:00.000', '品牌主档', NULL, 116, '/mdm/material/brand', 'mdm:material:brand', 3, 'C', 'ENABLE', 1);
 
 -- 角色-资源授权
 -- BASIC（基础角色）：仅 Dashboard 工作台相关 3 个菜单
@@ -237,3 +241,15 @@ values
     ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 883, 122, 2, 1),
     ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 884, 123, 2, 1),
     ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 885, 124, 2, 1);
+
+-- SKU 主档菜单授权（ADMIN 角色）
+insert into `iam_role_resource`
+    (`create_time`, `creator`, `creator_id`, `ext`, `feature`, `id`, `resource_id`, `role_id`, `tenant_id`)
+values
+    ('2026-11-23 00:00:00.000', 'admin', 1, NULL, 0, 886, 127, 2, 1);
+
+-- 品牌主档菜单授权（ADMIN 角色）
+insert into `iam_role_resource`
+    (`create_time`, `creator`, `creator_id`, `ext`, `feature`, `id`, `resource_id`, `role_id`, `tenant_id`)
+values
+    ('2026-11-23 00:00:00.000', 'admin', 1, NULL, 0, 887, 128, 2, 1);

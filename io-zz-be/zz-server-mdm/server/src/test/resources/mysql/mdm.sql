@@ -1,16 +1,22 @@
 -- 主数据建表脚本（ADR-0002 + ADR-0003 + ADR-0004 + ADR-0005 + ADR-0006 + ADR-0007 + 组织域基线，全新环境初始化用）
 -- 该服务尚未发布，脚本即当前全量基线，不含存量库迁移语句
--- 主档：md_material / md_category / md_attr / md_unit / md_region / md_supplier / md_customer / md_person / md_org / md_post（tenant_id + status 启停）
+-- 主档：md_brand / md_material / md_sku / md_category / md_attr / md_unit / md_region / md_supplier / md_customer / md_person / md_org / md_post（tenant_id + status 启停）
 -- 组织域：md_org_post 为组织-岗位纯关联表（无 tenant_id，靠 org_id / post_id 隔离，物理删除）
 --        岗位分类复用通用 md_category（type = POST），岗位实体保持扁平，不建岗位树
 -- 人员域：md_person_org / md_person_post 为人员-组织 / 人员-岗位纯关联表（无 tenant_id，靠 person_id 隔离，物理删除），
 --        一人可多组织多岗位，随人员 upsert 全量覆盖
+-- 品牌：md_brand 为物料 / SKU 共用主档；md_material.brand_id 与 md_sku.brand_id 均可空，
+--      品牌被启用的物料或 SKU 引用时禁止禁用，名称在列表/详情按 brand_id 批量回填
 -- 条码：md_material_barcode 独立成表并建 tenant_id —— 扫码反查是主数据的主要消费方式，需要索引与库级唯一
+-- SKU：md_sku 独立主档（tenant_id + status），material_id 一对多归属物料；计量单位继承物料，不重复维护
+--      SKU 分类复用 md_category（type = SKU），SKU 属性复用 md_attr（type = SKU），
+--      属性值存 md_sku_attr_value（无 tenant_id，靠 sku_id 隔离，随 SKU upsert 全量覆盖）
+--      SKU 附件复用 md_attachment（ref_type = SKU、ref_id = sku_id，随 SKU upsert 全量覆盖）
 -- 通用子表：md_attachment / md_contact / md_bank / md_address（靠 ref_type + ref_id 隔离，可物理删除）
---      ref_type 当前取值：MATERIAL / SUPPLIER / CUSTOMER
--- 通用分类：md_category（物料 / 供应商 / 客户 / 岗位分类合一，type = MATERIAL / SUPPLIER / CUSTOMER / POST，树形按 type 隔离）
--- 通用属性：md_attr（仅物料属性，type = MATERIAL，全局可用不绑定分类）
--- 子表：md_material_attr_value / md_material_unit_conversion
+--      ref_type 当前取值：MATERIAL / SKU / SUPPLIER / CUSTOMER
+-- 通用分类：md_category（物料 / SKU / 供应商 / 客户 / 岗位分类合一，type = MATERIAL / SKU / SUPPLIER / CUSTOMER / POST，树形按 type 隔离）
+-- 通用属性：md_attr（物料 / SKU 属性，type = MATERIAL / SKU，全局可用不绑定分类）
+-- 子表：md_material_attr_value / md_sku_attr_value / md_material_unit_conversion
 --      不建 tenant_id，靠父表 ID 隔离，可物理删除
 -- 联系人 / 银行账户从表随主表 upsert 全量维护，不建 tenant_id，靠 ref_type + ref_id 间接隔离
 -- 历史：md_log（append-only，无 tenant_id，靠 ref_type + ref_id 间接隔离）
@@ -23,9 +29,13 @@
 --   md_contact.feature             PRIMARY       = 1<<0（主联系人，每主档最多一条，服务层保证）
 --   md_bank.feature                DEFAULT       = 1<<0（默认账户，每主档最多一条，服务层保证）
 --
--- 编码：物料 / 分类 / 单位 / 属性 / 供应商 / 供应商分类 / 客户 / 客户分类 / 岗位分类编码在未传时由 infra 发号器生成（SeqnoClient），
+-- 编码：品牌 / 物料 / SKU / 分类 / 单位 / 属性 / 供应商 / 供应商分类 / 客户 / 客户分类 / 岗位分类编码在未传时由 infra 发号器生成（SeqnoClient），
 --      需先在 infra 库的 seqno_scene 配置以下场景（owner 建议 mdm-server）：
+--        MD_BRAND             pattern=MDBRD${seq:6}       reset_type=NONE
 --        MD_MATERIAL          pattern=MD${date}${seq:6}   reset_type=DAILY
+--        MD_SKU               pattern=MDSKU${seq:6}       reset_type=NONE
+--        MD_SKU_CATEGORY      pattern=MDSKUC${seq:6}       reset_type=NONE
+--        MD_SKU_ATTR          pattern=MDSKUA${seq:6}       reset_type=NONE
 --        MD_MATERIAL_CATEGORY pattern=MDC${seq:6}         reset_type=NONE
 --        MD_UNIT              pattern=MDU${seq:6}         reset_type=NONE
 --        MD_MATERIAL_ATTR     pattern=MDA${seq:6}         reset_type=NONE
@@ -39,6 +49,28 @@
 -- 敏感字段加密（@EncryptField，确定性密文，列宽按约 2 倍预留，只支持 = / IN 等值检索，不纳入 keyword）：
 --   md_supplier.tax_no / md_customer.tax_no / md_contact.phone,email / md_bank.account_no
 --   md_person.mobile / md_person.email / md_person.id_no（人员基本信息暂不与 iam 用户打通）
+
+CREATE TABLE `md_brand`
+(
+    `id`          bigint unsigned primary key auto_increment,
+    `code`        varchar(64)   not null default '' comment '品牌编码（租户内唯一，创建后不可变，缺省由发号器生成）',
+    `name`        varchar(255)  not null default '' comment '品牌名称',
+    `remark`      varchar(512)  null default null comment '备注',
+    `status`      varchar(16)   not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
+    `version`     int unsigned  not null default 0 comment '乐观锁版本号',
+
+    `tenant_id`   bigint          not null default 0 comment '租户',
+    `feature`     bigint unsigned not null default 0 comment '特性标识（首期无已登记位）',
+    `ext`         json           null comment '额外信息，使用 json 便于查询',
+    `creator_id`  bigint         not null comment '创建者id',
+    `creator`     varchar(64)    not null comment '创建者',
+    `create_time` datetime(3)    not null default current_timestamp(3),
+    `modifier_id` bigint         null comment '更新者id',
+    `modifier`    varchar(64)    null comment '更新者',
+    `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `uk_md_brand_tenant_code` (`tenant_id`, `code`),
+    KEY `idx_md_brand_tenant_name` (`tenant_id`, `name`)
+) COMMENT ='品牌主档（物料与SKU共用，被引用时禁止禁用）';
 
 CREATE TABLE `md_material`
 (
@@ -55,6 +87,7 @@ CREATE TABLE `md_material`
     `weight`          decimal(20, 6) null comment '重量（kg），1 个基础计量单位的净重',
     `material_type`   varchar(16)   not null default 'FG' comment '物料类型：RAW 原料 / WIP 半成品 / FG 成品 / PACK 包材 / CONSUMABLE 耗材',
     `category_id`     bigint unsigned null default null comment '所属分类ID（md_category.id，type = MATERIAL）',
+    `brand_id`        bigint unsigned null default null comment '品牌ID（md_brand.id）',
     `base_unit_code`  varchar(64)   not null default '' comment '基础计量单位编码（md_unit.code）',
     `shelf_life_days` int           null default null comment '保质期（天），NULL 表示不管理',
     `status`          varchar(16)   not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
@@ -72,6 +105,7 @@ CREATE TABLE `md_material`
     UNIQUE KEY `uk_md_material_tenant_code` (`tenant_id`, `code`),
     KEY `idx_md_material_tenant_type` (`tenant_id`, `material_type`),
     KEY `idx_md_material_tenant_category` (`tenant_id`, `category_id`),
+    KEY `idx_md_material_tenant_brand` (`tenant_id`, `brand_id`),
     KEY `idx_md_material_tenant_unit` (`tenant_id`, `base_unit_code`)
 ) COMMENT ='物料主数据（实物身份与基础属性）';
 
@@ -97,6 +131,60 @@ CREATE TABLE `md_material_barcode`
     UNIQUE KEY `uk_md_material_barcode_tenant_code` (`tenant_id`, `code`),
     KEY `idx_md_material_barcode_material` (`material_id`)
 ) COMMENT ='物料条码（一物多码，租户内跨物料唯一）';
+
+CREATE TABLE `md_sku`
+(
+    `id`          bigint unsigned primary key auto_increment,
+    `code`        varchar(64)   not null default '' comment 'SKU编码（租户内唯一，创建后不可变，缺省由发号器生成）',
+    `name`        varchar(255)  not null default '' comment 'SKU名称（必填）',
+    `material_id` bigint unsigned not null comment '所属物料ID（md_material.id，一个物料可关联多个SKU）',
+    `category_id` bigint unsigned null default null comment 'SKU分类ID（md_category.id，type = SKU）',
+    `brand_id`    bigint unsigned null default null comment '品牌ID（md_brand.id）',
+    `spec`        varchar(255)  null default null comment '销售规格，如 黑色/256G',
+    `barcode`     varchar(64)   null default null comment 'SKU条码（租户内可空唯一）',
+    `remark`      varchar(512)  null default null comment '备注',
+    `status`      varchar(16)   not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
+    `version`     int unsigned  not null default 0 comment '乐观锁版本号（更新必须携带）',
+
+    -- 可独立检索与管理，因此建 tenant_id；material_id 做一对多归属，不冗余物料字段
+    `tenant_id`   bigint          not null default 0 comment '租户',
+    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性（首期无已登记位）',
+    `ext`         json           null comment '额外信息，使用 json 便于查询',
+    `creator_id`  bigint         not null comment '创建者id',
+    `creator`     varchar(64)    not null comment '创建者',
+    `create_time` datetime(3)    not null default current_timestamp(3),
+    `modifier_id` bigint         null comment '更新者id',
+    `modifier`    varchar(64)    null comment '更新者',
+    `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `uk_md_sku_tenant_code` (`tenant_id`, `code`),
+    UNIQUE KEY `uk_md_sku_tenant_barcode` (`tenant_id`, `barcode`),
+    KEY `idx_md_sku_tenant_material` (`tenant_id`, `material_id`),
+    KEY `idx_md_sku_tenant_category` (`tenant_id`, `category_id`),
+    KEY `idx_md_sku_tenant_brand` (`tenant_id`, `brand_id`),
+    KEY `idx_md_sku_tenant_name` (`tenant_id`, `name`)
+) COMMENT ='SKU 主数据（一个物料可关联多个SKU）';
+
+CREATE TABLE `md_sku_attr_value`
+(
+    `id`         bigint unsigned primary key auto_increment,
+    `sku_id`     bigint unsigned not null comment 'SKU ID（md_sku.id）',
+    `attr_id`    bigint unsigned not null comment '属性定义ID（md_attr.id，type = SKU）',
+    `attr_code`  varchar(64)  not null default '' comment '属性编码冗余，便于展示与过滤',
+    `attr_name`  varchar(128) not null default '' comment '属性名称冗余，便于展示',
+    `attr_value` varchar(2048) not null default '' comment '属性值：SELECT 存选项 value，MULTI_SELECT 存 JSON 数组，NUMBER/DATE 存格式化文本',
+
+    -- 无 tenant_id，靠 sku_id 隔离；随 SKU upsert 全量覆盖，可物理删除
+    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
+    `ext`         json           null comment '额外信息，使用 json 便于查询',
+    `creator_id`  bigint         not null comment '创建者id',
+    `creator`     varchar(64)    not null comment '创建者',
+    `create_time` datetime(3)    not null default current_timestamp(3),
+    `modifier_id` bigint         null comment '更新者id',
+    `modifier`    varchar(64)    null comment '更新者',
+    `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `uk_md_sku_attr_value_sku_attr` (`sku_id`, `attr_id`),
+    KEY `idx_md_sku_attr_value_attr` (`attr_id`, `attr_value`(64))
+) COMMENT ='SKU扩展属性值（一个SKU同一属性一条）';
 
 CREATE TABLE `md_category`
 (
@@ -197,7 +285,7 @@ CREATE TABLE `md_attachment`
     `modifier`    varchar(64)    null comment '更新者',
     `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
     KEY `idx_md_attachment_ref` (`ref_type`, `ref_id`)
-) COMMENT ='MDM 通用附件（物料/供应商合一，靠 ref_type + ref_id 隔离，可物理删除）';
+) COMMENT ='MDM 通用附件（物料/SKU/供应商共用，靠 ref_type + ref_id 隔离，可物理删除）';
 
 CREATE TABLE `md_attr`
 (

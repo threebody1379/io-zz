@@ -2,6 +2,7 @@
 import type { RuleObject } from 'ant-design-vue/es/form';
 
 import type {
+  BrandDTO,
   EnableStatus,
   MaterialAttachmentInput,
   MaterialAttrDTO,
@@ -38,6 +39,7 @@ import {
 } from 'ant-design-vue';
 
 import {
+  getBrandListApi,
   getMaterialAttrListApi,
   getMaterialBarcodeTypeOptions,
   getMaterialCategoryTreeApi,
@@ -79,6 +81,7 @@ interface AttrInputRow {
 
 /** 允许显式置空的实体属性（与后端 MATERIAL_NULLABLE_FIELDS 对齐） */
 type NullableField =
+  | 'brandId'
   | 'categoryId'
   | 'height'
   | 'length'
@@ -101,6 +104,7 @@ const editFormRef = ref();
 const editForm = reactive<{
   baseUnitCode?: string;
   batchManaged: boolean;
+  brandId?: number;
   categoryId?: number;
   code?: string;
   expiryManaged: boolean;
@@ -126,6 +130,7 @@ const editForm = reactive<{
   hazardLevel: 'NON_HAZARDOUS',
   materialType: 'FG',
   categoryId: undefined,
+  brandId: undefined,
   baseUnitCode: undefined,
   length: undefined,
   width: undefined,
@@ -140,6 +145,7 @@ const editForm = reactive<{
 
 /** 编辑前的可空字段值（用于识别「清空」并生成 updateNullFields） */
 const initialNullable = ref<Record<NullableField, number | undefined>>({
+  brandId: undefined,
   categoryId: undefined,
   height: undefined,
   length: undefined,
@@ -168,6 +174,8 @@ const statusOptions = ref<WebOption[]>([]);
 /** 分类树（上级分类候选） */
 const categoryTree = ref<MaterialCategoryTreeNode[]>([]);
 const treeLoading = ref(false);
+/** 品牌候选（物料与 SKU 共用） */
+const brandOptions = ref<BrandDTO[]>([]);
 /** 扩展属性定义 */
 const attrList = ref<MaterialAttrDTO[]>([]);
 /** 计量单位 */
@@ -380,7 +388,7 @@ function fromAttrValueText(attr: MaterialAttrDTO | undefined, text?: string) {
   if (attrTypeOf(attr) === 'MULTI_SELECT') {
     try {
       const parsed: unknown = JSON.parse(text);
-      return Array.isArray(parsed) ? parsed.map((item) => String(item)) : [text];
+      return Array.isArray(parsed) ? parsed.map(String) : [text];
     } catch {
       return [text];
     }
@@ -432,9 +440,11 @@ function removeAttachment(index: number) {
 }
 
 function nextAttachmentPriority() {
-  return (
-    attachments.value.reduce((max, item) => Math.max(max, item.priority ?? 0), 0) + 1
-  );
+  let max = 0;
+  for (const item of attachments.value) {
+    max = Math.max(max, item.priority ?? 0);
+  }
+  return max + 1;
 }
 
 /* ---------------- 附件上传 ---------------- */
@@ -491,6 +501,15 @@ async function loadCategoryTree() {
   }
 }
 
+/** 品牌候选（失败不影响主流程） */
+async function loadBrands() {
+  try {
+    brandOptions.value = (await getBrandListApi({ status: 'ENABLE', limitSize: 1000 })) ?? [];
+  } catch {
+    brandOptions.value = [];
+  }
+}
+
 /** 扩展属性定义 */
 async function loadAttrs() {
   try {
@@ -527,6 +546,7 @@ function resetForm() {
   editForm.hazardLevel = 'NON_HAZARDOUS';
   editForm.materialType = 'FG';
   editForm.categoryId = undefined;
+  editForm.brandId = undefined;
   editForm.baseUnitCode = undefined;
   editForm.length = undefined;
   editForm.width = undefined;
@@ -538,6 +558,7 @@ function resetForm() {
   editForm.expiryManaged = false;
   editForm.status = 'ENABLE';
   initialNullable.value = {
+    brandId: undefined,
     categoryId: undefined,
     height: undefined,
     length: undefined,
@@ -566,7 +587,7 @@ watch(
     resetForm();
     detailReady.value = true;
     // 候选数据并发加载：任一失败不阻塞主流程
-    await Promise.all([loadCategoryTree(), loadAttrs(), loadUnits()]);
+    await Promise.all([loadCategoryTree(), loadAttrs(), loadUnits(), loadBrands()]);
     if (!isEdit.value) {
       return;
     }
@@ -588,6 +609,7 @@ watch(
       editForm.hazardLevel = detail.hazardLevel ?? 'NON_HAZARDOUS';
       editForm.materialType = detail.materialType ?? 'FG';
       editForm.categoryId = detail.categoryId ?? undefined;
+      editForm.brandId = detail.brandId ?? undefined;
       editForm.baseUnitCode = detail.baseUnitCode || undefined;
       editForm.length = detail.length ?? undefined;
       editForm.width = detail.width ?? undefined;
@@ -599,6 +621,7 @@ watch(
       editForm.expiryManaged = Boolean(detail.expiryManaged);
       editForm.status = detail.status ?? 'ENABLE';
       initialNullable.value = {
+        brandId: detail.brandId ?? undefined,
         categoryId: detail.categoryId ?? undefined,
         height: detail.height ?? undefined,
         length: detail.length ?? undefined,
@@ -608,6 +631,16 @@ watch(
         width: detail.width ?? undefined,
       };
       initialBaseUnitCode.value = detail.baseUnitCode || undefined;
+      // 品牌可能已停用而不在候选中，补一条保证编辑态正确回显
+      if (detail.brandId && !brandOptions.value.some((item) => item.id === detail.brandId)) {
+        brandOptions.value = [
+          {
+            id: detail.brandId,
+            name: detail.brandName || `品牌ID ${detail.brandId}`,
+          } as BrandDTO,
+          ...brandOptions.value,
+        ];
+      }
 
       barcodes.value = (detail.barcodes ?? []).map((item) => ({
         ...item,
@@ -787,6 +820,7 @@ async function submit(): Promise<boolean> {
     }
     // 可空字段：清空已有值时通过 updateNullFields 显式置空
     applyNullable(params, 'categoryId');
+    applyNullable(params, 'brandId');
     applyNullable(params, 'length');
     applyNullable(params, 'width');
     applyNullable(params, 'height');
@@ -909,6 +943,21 @@ defineExpose({ saving, submit });
             show-search
             tree-default-expand-all
             tree-node-filter-prop="title"
+          />
+        </Form.Item>
+        <Form.Item label="品牌" name="brandId">
+          <Select
+            v-model:value="editForm.brandId"
+            allow-clear
+            placeholder="请选择品牌（可选）"
+            show-search
+            :field-names="{ label: 'label', value: 'value' }"
+            :options="
+              brandOptions.map((item) => ({
+                label: item.code ? `${item.name}（${item.code}）` : item.name,
+                value: item.id,
+              }))
+            "
           />
         </Form.Item>
         <Form.Item label="基础计量单位" name="baseUnitCode">

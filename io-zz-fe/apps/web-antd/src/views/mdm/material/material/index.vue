@@ -2,6 +2,7 @@
 import type { TableColumnsType } from 'ant-design-vue';
 
 import type {
+  BrandDTO,
   EnableStatus,
   MaterialCategoryTreeNode,
   MaterialDTO,
@@ -27,6 +28,7 @@ import {
 } from 'ant-design-vue';
 
 import {
+  getBrandListApi,
   getMaterialCategoryTreeApi,
   getMaterialPageApi,
   getMaterialStatusOptions,
@@ -42,6 +44,7 @@ import MaterialUpsert from './upsert.vue';
 /** 查询表单 */
 const queryForm = reactive<{
   barcode?: string;
+  brandId?: number;
   categoryId?: number;
   code?: string;
   keyword?: string;
@@ -49,6 +52,7 @@ const queryForm = reactive<{
   status?: EnableStatus;
 }>({
   barcode: undefined,
+  brandId: undefined,
   categoryId: undefined,
   code: undefined,
   keyword: undefined,
@@ -69,6 +73,8 @@ const statusOptions = ref<WebOption[]>([]);
 
 /** 分类树（用于分类下拉与名称反查） */
 const categoryTree = ref<MaterialCategoryTreeNode[]>([]);
+/** 品牌候选（物料与 SKU 共用） */
+const brandOptions = ref<BrandDTO[]>([]);
 
 interface TreeSelectData {
   children?: TreeSelectData[];
@@ -125,6 +131,7 @@ const columns: TableColumnsType = [
   { dataIndex: 'spec', key: 'spec', title: '规格型号', width: 140 },
   { dataIndex: 'materialType', key: 'materialType', title: '物料类型', width: 100 },
   { dataIndex: 'categoryId', key: 'categoryId', title: '所属分类', width: 160 },
+  { dataIndex: 'brandName', key: 'brandName', title: '品牌', width: 120 },
   { dataIndex: 'baseUnitCode', key: 'baseUnitCode', title: '基础单位', width: 110 },
   { dataIndex: 'primaryBarcode', key: 'primaryBarcode', title: '主条码', width: 170 },
   { dataIndex: 'status', key: 'status', title: '状态', width: 100 },
@@ -163,11 +170,20 @@ async function loadCategoryTree() {
   }
 }
 
+/** 加载品牌候选（失败不影响列表） */
+async function loadBrands() {
+  try {
+    brandOptions.value = (await getBrandListApi({ status: 'ENABLE', limitSize: 1000 })) ?? [];
+  } catch {
+    brandOptions.value = [];
+  }
+}
+
 /** 加载列表（只传有值字段） */
 async function loadData() {
   loading.value = true;
   try {
-    const { barcode, categoryId, code, keyword, materialType, status } =
+    const { barcode, brandId, categoryId, code, keyword, materialType, status } =
       queryForm;
     const params: MaterialPageQuery = {
       page: pager.current,
@@ -176,6 +192,7 @@ async function loadData() {
       needPrimaryBarcode: true,
     };
     if (barcode?.trim()) params.barcode = barcode.trim();
+    if (brandId !== undefined) params.brandId = brandId;
     if (categoryId !== undefined) params.categoryId = categoryId;
     if (code?.trim()) params.code = code.trim();
     if (keyword?.trim()) params.keyword = keyword.trim();
@@ -196,6 +213,7 @@ function handleSearch() {
 
 function handleReset() {
   queryForm.barcode = undefined;
+  queryForm.brandId = undefined;
   queryForm.categoryId = undefined;
   queryForm.code = undefined;
   queryForm.keyword = undefined;
@@ -249,6 +267,7 @@ function handleUpsertSuccess() {
 onMounted(() => {
   loadData();
   loadCategoryTree();
+  loadBrands();
   getMaterialTypeOptions().then((options) => {
     typeOptions.value = options;
   });
@@ -317,6 +336,22 @@ onMounted(() => {
           tree-node-filter-prop="title"
         />
       </Form.Item>
+      <Form.Item label="品牌" name="brandId">
+        <Select
+          v-model:value="queryForm.brandId"
+          allow-clear
+          class="w-40"
+          placeholder="请选择品牌"
+          show-search
+          :field-names="{ label: 'label', value: 'value' }"
+          :options="
+            brandOptions.map((item) => ({
+              label: item.code ? `${item.name}（${item.code}）` : item.name,
+              value: item.id,
+            }))
+          "
+        />
+      </Form.Item>
       <Form.Item label="状态" name="status">
         <Select
           v-model:value="queryForm.status"
@@ -366,6 +401,9 @@ onMounted(() => {
                 ? '-'
                 : (categoryNameMap.get(record.categoryId) ?? '-')
             }}
+          </template>
+          <template v-if="column.key === 'brandName'">
+            {{ record.brandName || '-' }}
           </template>
           <template v-if="column.key === 'baseUnitCode'">
             {{ record.baseUnitCode || '-' }}

@@ -5,6 +5,8 @@ import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import io.zz.mdm.material.dao.BrandMapper;
+import io.zz.mdm.material.entity.Brand;
 import io.zz.mdm.foundation.dao.AttachmentMapper;
 import io.zz.mdm.foundation.dao.CategoryMapper;
 import io.zz.mdm.foundation.dao.LogMapper;
@@ -79,7 +81,7 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
 
     /** 允许显式置空的属性（与 md_material 可空列一一对应，避免把 NOT NULL 列传成 null 触发 SQL 异常） */
     private static final Set<String> MATERIAL_NULLABLE_FIELDS = Set.of(
-            "length", "width", "height", "volume", "weight", "categoryId", "shelfLifeDays");
+            "length", "width", "height", "volume", "weight", "categoryId", "brandId", "shelfLifeDays");
 
     /** 变更历史 diff 时忽略的技术字段 */
     private static final Set<String> DIFF_IGNORED_FIELDS = Set.of(
@@ -91,6 +93,7 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
     private final EventProducer eventProducer;
     private final SeqnoClient seqnoClient;
     private final CategoryMapper categoryMapper;
+    private final BrandMapper brandMapper;
     private final UnitMapper unitMapper;
     private final AttrMapper attrMapper;
     private final MaterialAttrValueMapper attrValueMapper;
@@ -147,6 +150,16 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
                     ResultCode.INVALID_PARAMS, "物料分类不存在");
             Zssert.check(category.getStatus() == EnableEnum.ENABLE,
                     ResultCode.INVALID_PARAMS, "物料分类[{}]已禁用", category.getName());
+        }
+
+        // 品牌：显式置空时跳过校验；传入品牌须存在且启用（更新未传时沿用库中值，不重复校验）
+        boolean clearingBrand = req.getUpdateNullFields() != null
+                && req.getUpdateNullFields().contains("brandId");
+        if (!clearingBrand && material.getBrandId() != null) {
+            Brand brand = brandMapper.selectById(material.getBrandId());
+            Zssert.checkNonNull(brand, ResultCode.INVALID_PARAMS, "品牌不存在");
+            Zssert.check(brand.getStatus() == EnableEnum.ENABLE,
+                    ResultCode.INVALID_PARAMS, "品牌[{}]已禁用", brand.getCode());
         }
 
         // 基础单位：存在且启用
@@ -868,6 +881,14 @@ public class MaterialServiceImpl extends ServiceImpl<MaterialMapper, Material> i
             return;
         }
         Set<Long> materialIds = records.stream().map(Material::getId).collect(Collectors.toSet());
+        Set<Long> brandIds = records.stream().map(Material::getBrandId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        if (!brandIds.isEmpty()) {
+            Map<Long, String> brandNames = brandMapper.selectList(Wrappers.<Brand>lambdaQuery()
+                            .in(Brand::getId, brandIds).last("limit 10000")).stream()
+                    .collect(Collectors.toMap(Brand::getId, Brand::getName, (a, b) -> a));
+            records.forEach(e -> e.setBrandName(brandNames.get(e.getBrandId())));
+        }
         if (Boolean.TRUE.equals(req.getNeedBarcodes()) || Boolean.TRUE.equals(req.getNeedPrimaryBarcode())) {
             Map<Long, List<MaterialBarcode>> barcodes = barcodeMapper.selectList(
                             Wrappers.<MaterialBarcode>lambdaQuery()

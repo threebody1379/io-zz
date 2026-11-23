@@ -1,6 +1,8 @@
 package io.zz.mdm.material.service;
 
+import io.zz.mdm.material.entity.Brand;
 import io.zz.mdm.material.entity.Material;
+import io.zz.mdm.material.entity.Sku;
 import io.zz.mdm.material.entity.Unit;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Builder;
@@ -19,6 +21,9 @@ public interface BeanConverter {
     @BeanMapping(builder = @Builder(disableBuilder = true))
     UnitService.UnitDTO fromUnit(Unit unit);
 
+    @BeanMapping(builder = @Builder(disableBuilder = true))
+    BrandService.BrandDTO fromBrand(Brand brand);
 
-
+    @BeanMapping(builder = @Builder(disableBuilder = true))
+    SkuService.SkuDTO fromSku(Sku sku);
 }

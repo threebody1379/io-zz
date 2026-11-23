@@ -13,7 +13,7 @@ import lombok.experimental.SuperBuilder;
 
 /**
  * MDM 通用附件：从属主档的子表，无 tenant_id，靠 ref_type + ref_id 隔离，可物理删除。
- * 物料附件与供应商附件合并至此，ref_type 区分归属对象类型。
+ * 物料 / SKU / 供应商附件合并至此，ref_type 区分归属对象类型。
  */
 @Data
 @SuperBuilder(toBuilder = true)
@@ -26,10 +26,10 @@ public class Attachment extends UpsertEntity {
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    /** 归属对象类型：MATERIAL / SUPPLIER */
+    /** 归属对象类型：MATERIAL / SKU / SUPPLIER */
     private RefType refType;
 
-    /** 归属对象ID（material_id / supplier_id） */
+    /** 归属对象ID（material_id / sku_id / supplier_id） */
     private Long refId;
 
     /** 附件名称 */

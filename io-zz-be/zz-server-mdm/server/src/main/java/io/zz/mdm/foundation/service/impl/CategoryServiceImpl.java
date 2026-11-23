@@ -8,9 +8,15 @@ import io.zz.mdm.foundation.dao.CategoryMapper;
 import io.zz.mdm.foundation.entity.Category;
 import io.zz.mdm.foundation.entity.Category.CategoryType;
 import io.zz.mdm.foundation.service.BeanConverter;
+import io.zz.mdm.customer.dao.CustomerMapper;
+import io.zz.mdm.customer.domain.Customer;
 import io.zz.mdm.foundation.service.CategoryService;
 import io.zz.mdm.material.dao.MaterialMapper;
 import io.zz.mdm.material.entity.Material;
+import io.zz.mdm.org.dao.PostMapper;
+import io.zz.mdm.org.domain.Post;
+import io.zz.mdm.material.dao.SkuMapper;
+import io.zz.mdm.material.entity.Sku;
 import io.zz.mdm.supplier.dao.SupplierMapper;
 import io.zz.mdm.supplier.domain.Supplier;
 import io.zz.support.common.cloud.SeqnoClient;
@@ -49,6 +55,9 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, Category> i
     private final SeqnoClient seqnoClient;
     private final MaterialMapper materialMapper;
     private final SupplierMapper supplierMapper;
+    private final CustomerMapper customerMapper;
+    private final PostMapper postMapper;
+    private final SkuMapper skuMapper;
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
@@ -90,13 +99,23 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, Category> i
                             .eq(Category::getParentId, category.getId())
                             .eq(Category::getStatus, EnableEnum.ENABLE)) == 0,
                     ResultCode.INVALID_PARAMS, "存在启用的子分类，不能禁用");
-            long refCount = type == CategoryType.MATERIAL
-                    ? materialMapper.selectCount(Wrappers.<Material>lambdaQuery()
-                            .eq(Material::getCategoryId, category.getId())
-                            .eq(Material::getStatus, EnableEnum.ENABLE))
-                    : supplierMapper.selectCount(Wrappers.<Supplier>lambdaQuery()
-                            .eq(Supplier::getCategoryId, category.getId())
-                            .eq(Supplier::getStatus, EnableEnum.ENABLE));
+            long refCount = switch (type) {
+                case MATERIAL -> materialMapper.selectCount(Wrappers.<Material>lambdaQuery()
+                        .eq(Material::getCategoryId, category.getId())
+                        .eq(Material::getStatus, EnableEnum.ENABLE));
+                case SKU -> skuMapper.selectCount(Wrappers.<Sku>lambdaQuery()
+                        .eq(Sku::getCategoryId, category.getId())
+                        .eq(Sku::getStatus, EnableEnum.ENABLE));
+                case SUPPLIER -> supplierMapper.selectCount(Wrappers.<Supplier>lambdaQuery()
+                        .eq(Supplier::getCategoryId, category.getId())
+                        .eq(Supplier::getStatus, EnableEnum.ENABLE));
+                case CUSTOMER -> customerMapper.selectCount(Wrappers.<Customer>lambdaQuery()
+                        .eq(Customer::getCategoryId, category.getId())
+                        .eq(Customer::getStatus, EnableEnum.ENABLE));
+                case POST -> postMapper.selectCount(Wrappers.<Post>lambdaQuery()
+                        .eq(Post::getCategoryId, category.getId())
+                        .eq(Post::getStatus, EnableEnum.ENABLE));
+            };
             Zssert.check(refCount == 0,
                     ResultCode.INVALID_PARAMS, "存在启用的%s引用，不能禁用", label);
         }
