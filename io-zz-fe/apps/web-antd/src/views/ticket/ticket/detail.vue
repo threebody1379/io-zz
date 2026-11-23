@@ -364,7 +364,7 @@ async function onSyncFlowStatus() {
         </div>
         <div>
           <div class="text-xs text-muted-foreground">处理人</div>
-          <div class="mt-1 break-all text-sm">{{ detailData.assigneeName || '-' }}</div>
+          <div class="mt-1 break-all text-sm">{{ detailData.assigneePersonName || '-' }}</div>
         </div>
         <div>
           <div class="text-xs text-muted-foreground">联系人</div>
@@ -458,7 +458,7 @@ async function onSyncFlowStatus() {
               </Space>
             </div>
             <div class="mt-1 text-xs text-muted-foreground">
-              审批人：{{ task.assigneeName || '公共待办' }}
+              审批人：{{ task.assigneePersonName || '公共待办' }}
             </div>
             <div v-if="task.comment" class="mt-1 break-all text-sm">意见：{{ task.comment }}</div>
             <div class="mt-1 text-xs text-muted-foreground">

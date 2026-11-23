@@ -14,7 +14,7 @@ import { cachedWebOptions } from '../common';
 /**
  * 流程审批任务（办理记录）模块接口
  * @description 对接 flow-server /instance-task/**：
- * - 「待办审批 / 已办」按 mine=true + assigneeId（当前登录用户ID）查询，
+ * - 「待办审批 / 已办」按 mine=true + assigneePersonId（当前登录用户ID）查询，
  *   语义为 assignee = 我 或 公共待办（未指定审批人，任一用户可签收办理）
  * - 审批（/approve）：同意推进流程 / 驳回终止流程，需传办理动作与审批意见
  * - 查询接口以 POST + JSON body 提交筛选条件，空字段不传（空字符串会触发参数校验失败）
@@ -48,9 +48,9 @@ export interface InstanceTaskDTO extends BaseDTO {
    */
   formPermissions?: Record<string, FormFieldPermission>;
   /** 审批人ID（公共待办为空；办理后回填实际办理人） */
-  assigneeId?: null | number;
+  assigneePersonId?: null | number;
   /** 审批人姓名 */
-  assigneeName?: null | string;
+  assigneePersonName?: null | string;
   /** 审批意见 */
   comment?: string;
   /** 办理时间 */
@@ -68,13 +68,13 @@ export interface InstanceTaskDTO extends BaseDTO {
   /** 流程节点名称 */
   nodeName?: string;
   /** 委托人ID（代办：任务原审批人，为空表示未委托） */
-  ownerId?: null | number;
+  ownerPersonId?: null | number;
   /** 委托人姓名 */
-  ownerName?: null | string;
+  ownerPersonName?: null | string;
   /** 加签发起人ID（非空表示该记录由加签产生） */
-  signFromId?: null | number;
+  signFromPersonId?: null | number;
   /** 加签发起人姓名 */
-  signFromName?: null | string;
+  signFromPersonName?: null | string;
   /** 加签类型（非空表示该记录由加签产生） */
   signType?: InstanceTaskSignType;
   /** 任务状态 */
@@ -94,9 +94,9 @@ export interface InstanceTaskQuery {
   /** 办理动作 */
   action?: InstanceTaskAction;
   /** 审批人ID（精确匹配） */
-  assigneeId?: number;
+  assigneePersonId?: number;
   /** 委托人ID（查「我委托出去的」待办） */
-  ownerId?: number;
+  ownerPersonId?: number;
   /** 是否只看「我的」：assignee = 我 或 公共待办 */
   mine?: boolean;
   /** 是否返回所属流程实例摘要 */
@@ -114,9 +114,9 @@ export interface InstanceTaskPageQuery extends PageParams {
   /** 办理动作 */
   action?: InstanceTaskAction;
   /** 审批人ID（精确匹配） */
-  assigneeId?: number;
+  assigneePersonId?: number;
   /** 委托人ID（查「我委托出去的」待办） */
-  ownerId?: number;
+  ownerPersonId?: number;
   /** 是否只看「我的」：assignee = 我 或 公共待办 */
   mine?: boolean;
   /** 是否返回所属流程实例摘要 */
@@ -202,7 +202,7 @@ export interface TransferInstanceTaskParams {
   /** 审批任务ID（flow_instance_task.id） */
   id: number;
   /** 目标受理人ID */
-  targetUserId: number;
+  targetPersonId: number;
   /** 转交原因 */
   comment?: string;
 }
@@ -215,7 +215,7 @@ export interface TransferInstanceTaskParams {
 export async function transferInstanceTaskApi(
   params: TransferInstanceTaskParams,
 ) {
-  return requestClient.post<{ assigneeName: string; task: InstanceTaskDTO; }>(
+  return requestClient.post<{ assigneePersonName: string; task: InstanceTaskDTO; }>(
     '/flow/instance-task/transfer',
     params,
   );
@@ -223,13 +223,13 @@ export async function transferInstanceTaskApi(
 
 /**
  * 委托（代办）参数
- * @description 代办人办结即可，委托人仍可按 ownerId 追溯 / 收回
+ * @description 代办人办结即可，委托人仍可按 ownerPersonId 追溯 / 收回
  */
 export interface DelegateInstanceTaskParams {
   /** 审批任务ID（flow_instance_task.id） */
   id: number;
   /** 代办人ID */
-  targetUserId: number;
+  targetPersonId: number;
   /** 委托说明 */
   comment?: string;
 }
@@ -242,8 +242,8 @@ export async function delegateInstanceTaskApi(
   params: DelegateInstanceTaskParams,
 ) {
   return requestClient.post<{
-    assigneeName: string;
-    ownerName: string;
+    assigneePersonName: string;
+    ownerPersonName: string;
     task: InstanceTaskDTO;
   }>('/flow/instance-task/delegate', params);
 }
@@ -264,8 +264,8 @@ export async function undelegateInstanceTaskApi(
   params: UndelegateInstanceTaskParams,
 ) {
   return requestClient.post<{
-    assigneeName: string;
-    ownerName: string;
+    assigneePersonName: string;
+    ownerPersonName: string;
     task: InstanceTaskDTO;
   }>('/flow/instance-task/undelegate', params);
 }
@@ -275,7 +275,7 @@ export interface AddSignInstanceTaskParams {
   /** 审批任务ID（flow_instance_task.id） */
   id: number;
   /** 加签人ID集合 */
-  userIds: number[];
+  personIds: number[];
   /** 加签类型（不传按并行加签） */
   type?: InstanceTaskSignType;
   /** 加签说明 */
@@ -298,7 +298,7 @@ export interface CancelSignInstanceTaskParams {
   /** 审批任务ID（该节点任意记录ID：原待办或加签待办） */
   id: number;
   /** 只撤回指定加签人（为空撤回全部可撤回的加签） */
-  userIds?: number[];
+  personIds?: number[];
   /** 撤回原因 */
   comment?: string;
 }

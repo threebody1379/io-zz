@@ -32,9 +32,9 @@ export interface WorkGroupMemberDTO {
   /** 所属工作组ID */
   groupId?: number;
   /** 成员账号ID（iam_account.id） */
-  userId?: number;
+  personId?: number;
   /** 成员姓名快照 */
-  userName?: string;
+  personName?: string;
 }
 
 /** 工作组实体 */

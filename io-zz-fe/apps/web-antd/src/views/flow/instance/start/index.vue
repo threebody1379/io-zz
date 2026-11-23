@@ -73,7 +73,7 @@ function toTreeOptions(nodes: CategoryTreeNode[]): CategoryTreeOption[] {
 const userStore = useUserStore();
 
 /** 当前登录用户ID（最近使用按发起人过滤） */
-const currentUserId = computed(() => Number(userStore.userInfo?.userId ?? 0));
+const currentPersonId = computed(() => Number(userStore.userInfo?.personId ?? 0));
 
 const loading = ref(false);
 
@@ -227,13 +227,13 @@ function collectExpandKeys(): (number | string)[] {
 
 /** 加载最近使用的流程（按当前用户最近发起的实例排序） */
 async function loadRecentTemplates() {
-  if (!currentUserId.value) {
+  if (!currentPersonId.value) {
     recentTemplates.value = [];
     return;
   }
   try {
     const instances = await getInstanceListApi({
-      applicantId: currentUserId.value,
+      applicantPersonId: currentPersonId.value,
       limitSize: 10,
     });
     // 实例列表无默认排序，前端按发起时间倒序去重取模板ID

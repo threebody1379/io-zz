@@ -43,7 +43,7 @@ class InstanceCcServiceImplUpsertTest {
     void shouldSkipExistingRecordWithoutEvent() {
         Fixture f = fixture();
         when(f.mapper.selectList(any())).thenReturn(List.of(
-                InstanceCc.builder().instanceId(9L).nodeId("n_cc1").ccUserId(2001L).build()));
+                InstanceCc.builder().instanceId(9L).nodeId("n_cc1").ccPersonId(2001L).build()));
 
         InstanceCcService.UpsertDTO result = f.service.upsert(req());
 
@@ -57,7 +57,7 @@ class InstanceCcServiceImplUpsertTest {
                         .instanceId(9L)
                         .nodeId("n_cc1")
                         .nodeName("抄送财务")
-                        .ccUserId(2001L)
+                        .ccPersonId(2001L)
                         .build())
                 .operator(WebOperator.SYS)
                 .build();

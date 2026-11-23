@@ -5,6 +5,7 @@ import io.zz.support.common.web.WebOperator;
 import io.zz.support.redis.lock.DistributedLock;
 import io.zz.ticket.ticket.dao.TicketMapper;
 import io.zz.ticket.ticket.processor.AbstractTicketProcessor;
+import io.zz.ticket.ticket.processor.TicketPersonResolver;
 import io.zz.ticket.ticket.service.TicketCategoryService;
 import io.zz.ticket.ticket.service.TicketService;
 import io.zz.ticket.ticket.service.TicketSlaService;
@@ -29,9 +30,10 @@ public class AutoAssignTicketProcessor extends AbstractTicketProcessor {
                                      TicketTypeService ticketTypeService,
                                      TicketCategoryService ticketCategoryService,
                                      WorkGroupApi workGroupApi,
+                                     TicketPersonResolver personResolver,
                                      DistributedLock distributedLock) {
         super(ticketService, ticketMapper, ticketSlaService, ticketTypeService,
-                ticketCategoryService, workGroupApi);
+                ticketCategoryService, workGroupApi, personResolver);
         this.distributedLock = distributedLock;
     }
 
@@ -40,7 +42,7 @@ public class AutoAssignTicketProcessor extends AbstractTicketProcessor {
         context.check();
         Param param = context.params(Param.class);
         WebOperator operator = context.getOperator();
-        requireOperatorId(operator, "请先登录后再自动分派工单");
+        requirePersonId(operator, "请先登录后再自动分派工单");
         Long ticketId = context.requireTicket().getId();
 
         return ProcessResult.success(distributedLock.execute("ticket:auto-assign", ticketId,

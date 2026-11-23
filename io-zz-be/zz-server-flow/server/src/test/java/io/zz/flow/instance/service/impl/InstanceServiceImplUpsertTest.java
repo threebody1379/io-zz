@@ -8,6 +8,7 @@ import io.zz.flow.instance.event.inner.FlowEventCode;
 import io.zz.flow.instance.event.inner.payload.InstanceUpsertedPayload;
 import io.zz.flow.instance.runtime.InstanceCcSynchronizer;
 import io.zz.flow.instance.runtime.InstanceTaskSynchronizer;
+import io.zz.flow.instance.runtime.PersonResolver;
 import io.zz.flow.instance.runtime.ProcessRuntimeGateway;
 import io.zz.flow.instance.service.InstanceBeanConverter;
 import io.zz.flow.instance.service.InstanceService;
@@ -29,6 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
@@ -36,6 +38,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * 标准 upsert：局部更新只落传入字段 + 修改人，只有 id 时不生成非法 SQL，新增补操作人四件套。
@@ -57,6 +60,8 @@ class InstanceServiceImplUpsertTest {
     void setUp() {
         eventProducer = mock(EventProducer.class);
         beanConverter = mock(InstanceBeanConverter.class);
+        PersonResolver personResolver = mock(PersonResolver.class);
+        when(personResolver.requirePersonId(any(WebOperator.class), anyString())).thenReturn(9L);
         service = spy(new InstanceServiceImpl(
                 eventProducer,
                 beanConverter,
@@ -64,6 +69,7 @@ class InstanceServiceImplUpsertTest {
                 mock(ProcessRuntimeGateway.class),
                 mock(InstanceTaskSynchronizer.class),
                 mock(InstanceCcSynchronizer.class),
+                personResolver,
                 mock(ApplicationContext.class)));
         exist = new InstanceService.InstanceDTO();
         exist.setId(42L);
@@ -168,8 +174,8 @@ class InstanceServiceImplUpsertTest {
         assertEquals(Long.valueOf(9L), saved.getModifierId());
         assertEquals(Long.valueOf(3L), saved.getOrgId());
         assertEquals("研发部", saved.getOrgName());
-        assertEquals(Long.valueOf(9L), saved.getApplicantId());
-        assertEquals("审批人", saved.getApplicantName());
+        assertEquals(Long.valueOf(9L), saved.getApplicantPersonId());
+        assertEquals("审批人", saved.getApplicantPersonName());
         assertNotNull(saved.getStartTime());
         assertSame(created, result.getInstance());
         verify(service, never()).updateById(any(Instance.class));

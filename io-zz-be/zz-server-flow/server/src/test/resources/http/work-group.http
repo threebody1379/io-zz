@@ -41,8 +41,8 @@ Content-Type: application/json
   "priority": 1,
   "status": "ENABLE",
   "members": [
-    { "userId": 1, "userName": "张三" },
-    { "userId": 2, "userName": "李四" }
+    { "personId": 1, "personName": "张三" },
+    { "personId": 2, "personName": "李四" }
   ]
 }
 
@@ -55,7 +55,7 @@ Content-Type: application/json
   "name": "财务审核组",
   "status": "ENABLE",
   "members": [
-    { "userId": 1, "userName": "张三" }
+    { "personId": 1, "personName": "张三" }
   ]
 }
 

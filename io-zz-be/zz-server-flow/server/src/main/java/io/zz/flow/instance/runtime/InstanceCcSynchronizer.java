@@ -26,7 +26,7 @@ import java.util.stream.Collectors;
  * {@code flowable:field name="ccUsers"} 扩展字段里。同步规则：
  * <ol>
  * 1. 只处理引擎历史中已执行完成的抄送节点，未到达的分支不产生抄送；</ol>
- * 2. 按 (instanceId, nodeId, ccUserId) 幂等，重复同步不会重复插入；</ol>
+ * 2. 按 (instanceId, nodeId, ccPersonId) 幂等，重复同步不会重复插入；</ol>
  * 3. 发起与每次审批推进后各同步一次，保证抄送随流程推进即时可见。</ol>
  * <p>
  * 写入统一走 {@link InstanceCcService#upsert}（补操作人、幂等、写库后发变更事件），
@@ -37,7 +37,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class InstanceCcSynchronizer {
 
-    /** 抄送人分隔符（设计器 ccUsers 为逗号分隔的用户ID） */
+    /** 抄送人分隔符（设计器 ccUsers 为逗号分隔的人员ID） */
     private static final String USER_ID_DELIMITER = ",";
 
     private final ProcessRuntimeGateway runtimeGateway;
@@ -70,16 +70,16 @@ public class InstanceCcSynchronizer {
         // 已落库的 (节点, 抄送人) 组合，避免重复插入
         Set<String> recorded = instanceCcMapper.selectList(Wrappers.<InstanceCc>lambdaQuery()
                         .eq(InstanceCc::getInstanceId, instance.getId())
-                        .select(InstanceCc::getNodeId, InstanceCc::getCcUserId))
+                        .select(InstanceCc::getNodeId, InstanceCc::getCcPersonId))
                 .stream()
-                .map(record -> key(record.getNodeId(), record.getCcUserId()))
+                .map(record -> key(record.getNodeId(), record.getCcPersonId()))
                 .collect(Collectors.toCollection(HashSet::new));
 
         WebOperator op = operator == null ? WebOperator.SYS : operator;
         int inserted = 0;
         for (ProcessRuntimeGateway.CcNode node : reached) {
-            for (Long ccUserId : parseUserIds(node.ccUsers())) {
-                if (!recorded.add(key(node.nodeId(), ccUserId))) {
+            for (Long ccPersonId : parsePersonIds(node.ccUsers())) {
+                if (!recorded.add(key(node.nodeId(), ccPersonId))) {
                     continue;
                 }
                 try {
@@ -89,7 +89,7 @@ public class InstanceCcSynchronizer {
                                             .instanceId(instance.getId())
                                             .nodeId(node.nodeId())
                                             .nodeName(StringUtils.defaultString(node.nodeName()))
-                                            .ccUserId(ccUserId)
+                                            .ccPersonId(ccPersonId)
                                             .build())
                                     .operator(op)
                                     .build());
@@ -98,8 +98,8 @@ public class InstanceCcSynchronizer {
                     }
                 } catch (Exception e) {
                     // 单条抄送失败不影响其余抄送与审批推进，下一轮同步会幂等补齐
-                    log.warn("抄送记录写入失败：instanceId={}, node={}, ccUserId={}",
-                            instance.getId(), node.nodeId(), ccUserId, e);
+                    log.warn("抄送记录写入失败：instanceId={}, node={}, ccPersonId={}",
+                            instance.getId(), node.nodeId(), ccPersonId, e);
                 }
             }
         }
@@ -109,12 +109,12 @@ public class InstanceCcSynchronizer {
     }
 
     /** 幂等键：节点 + 抄送人 */
-    private String key(String nodeId, Long ccUserId) {
-        return StringUtils.defaultString(nodeId) + ":" + ccUserId;
+    private String key(String nodeId, Long ccPersonId) {
+        return StringUtils.defaultString(nodeId) + ":" + ccPersonId;
     }
 
-    /** 抄送人串 → 用户ID列表（非数字跳过，按公共约定不做抄送） */
-    private List<Long> parseUserIds(String raw) {
+    /** 抄送人串 → 人员ID列表（非数字跳过，按公共约定不做抄送） */
+    private List<Long> parsePersonIds(String raw) {
         String[] parts = StringUtils.split(StringUtils.defaultString(raw), USER_ID_DELIMITER);
         if (parts == null) {
             return List.of();
@@ -122,17 +122,17 @@ public class InstanceCcSynchronizer {
         return Arrays.stream(parts)
                 .map(StringUtils::trimToNull)
                 .filter(Objects::nonNull)
-                .map(this::parseUserId)
+                .map(this::parsePersonId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
     }
 
-    private Long parseUserId(String value) {
+    private Long parsePersonId(String value) {
         try {
             return Long.valueOf(value);
         } catch (NumberFormatException e) {
-            log.warn("抄送人[{}]无法解析为用户ID，已忽略", value);
+            log.warn("抄送人[{}]无法解析为人员ID，已忽略", value);
             return null;
         }
     }

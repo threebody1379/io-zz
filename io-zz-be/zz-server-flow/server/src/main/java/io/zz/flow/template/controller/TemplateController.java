@@ -148,9 +148,9 @@ public class TemplateController {
         /** 自定义数据范围ID列表（startScope 为 CUSTOM_ORG/CUSTOM_USER 时必填） */
         List<Long> dataScopeIds;
         /** 流程管理员ID */
-        Long ownerId;
+        Long ownerPersonId;
         /** 流程管理员姓名 */
-        String ownerName;
+        String ownerPersonName;
         /** 本次置位的特性位 */
         Set<Template.Feature> enabledFeatures;
         /** 本次清除的特性位 */
@@ -174,8 +174,8 @@ public class TemplateController {
                             .status(status)
                             .startScope(startScope)
                             .dataScopeIds(dataScopeIds)
-                            .ownerId(ownerId)
-                            .ownerName(ownerName)
+                            .ownerPersonId(ownerPersonId)
+                            .ownerPersonName(ownerPersonName)
                             .bpmnXml(bpmnXml)
                             .build())
                     .enableFeatures(enabledFeatures)

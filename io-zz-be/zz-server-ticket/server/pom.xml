@@ -47,6 +47,13 @@
             <version>${revision}</version>
         </dependency>
 
+        <!-- 账号→人员ID映射：flow 工作组契约与工单处理人统一使用 MDM 人员ID -->
+        <dependency>
+            <groupId>io.zz</groupId>
+            <artifactId>zz-iam-api</artifactId>
+            <version>${revision}</version>
+        </dependency>
+
         <dependency>
             <groupId>com.mysql</groupId>
             <artifactId>mysql-connector-j</artifactId>

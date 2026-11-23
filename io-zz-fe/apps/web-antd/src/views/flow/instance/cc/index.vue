@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * 抄送我的页
- * @description 展示抄送给当前登录用户的流程实例（ccUserId = 当前用户），
+ * @description 展示抄送给当前登录用户的流程实例（ccPersonId = 当前用户），
  * 抄送记录由服务端在流程流经抄送节点后自动生成；支持按申请标题/状态查询并查看申请详情。
  */
 import type { TableColumnsType } from 'ant-design-vue';
@@ -43,7 +43,7 @@ import InstanceDetail from './detail.vue';
 const userStore = useUserStore();
 
 /** 当前登录用户ID（抄送列表按抄送人过滤） */
-const currentUserId = computed(() => Number(userStore.userInfo?.userId ?? 0));
+const currentPersonId = computed(() => Number(userStore.userInfo?.personId ?? 0));
 
 /** 查询表单 */
 const queryForm = reactive<{
@@ -79,7 +79,7 @@ const columns: TableColumnsType = [
     ellipsis: true,
   },
   { dataIndex: 'templateName', key: 'templateName', title: '所属流程', width: 150 },
-  { dataIndex: 'applicantName', key: 'applicantName', title: '发起人', width: 110 },
+  { dataIndex: 'applicantPersonName', key: 'applicantPersonName', title: '发起人', width: 110 },
   { dataIndex: 'nodeName', key: 'nodeName', title: '抄送节点', width: 140 },
   { dataIndex: 'status', key: 'status', title: '状态', width: 100 },
   { dataIndex: 'startTime', key: 'startTime', title: '发起时间', width: 180 },
@@ -121,7 +121,7 @@ function statusColor(status?: InstanceStatus) {
 
 /** 加载抄送我的 */
 async function loadData() {
-  if (currentUserId.value <= 0) {
+  if (currentPersonId.value <= 0) {
     records.value = [];
     total.value = 0;
     return;
@@ -131,7 +131,7 @@ async function loadData() {
     const { status, titleLike } = queryForm;
     // flow-server 空字符串会触发参数校验失败，仅传有值字段
     const params: InstanceCcPageQuery = {
-      ccUserId: currentUserId.value,
+      ccPersonId: currentPersonId.value,
       // 列表需要申请单摘要（标题 / 流程 / 发起人 / 状态）
       needInstance: true,
       page: pager.current,
@@ -242,8 +242,8 @@ onMounted(async () => {
           <template v-if="column.key === 'templateName'">
             {{ instanceOf(record as InstanceCcDTO)?.templateName || '-' }}
           </template>
-          <template v-if="column.key === 'applicantName'">
-            {{ instanceOf(record as InstanceCcDTO)?.applicantName || '-' }}
+          <template v-if="column.key === 'applicantPersonName'">
+            {{ instanceOf(record as InstanceCcDTO)?.applicantPersonName || '-' }}
           </template>
           <template v-if="column.key === 'status'">
             <Tag :color="statusColor(instanceOf(record as InstanceCcDTO)?.status)">

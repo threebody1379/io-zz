@@ -27,7 +27,7 @@ import java.util.Map;
  * 既有 HTTP 端点与请求/返回结构保持不变，这里只做适配：把请求体转成
  * {@link InstanceTaskService.ProcessReq} 交给 {@code InstanceTaskService#process} 按 Action 分发，
  * 再从统一的 ProcessResult 中取回该端点的返回模型。新增动作只需加一个端点 + Action 枚举项 + processor。
- * 查询一律 POST + JSON body；「我的」通过 mine=true + assigneeId（当前登录用户）表达，
+ * 查询一律 POST + JSON body；「我的」通过 mine=true + assigneePersonId（当前登录用户）表达，
  * 语义为 assignee = 我 或 公共待办（未指定审批人）。写操作的操作人由登录上下文注入。
  */
 @RestController
@@ -163,13 +163,13 @@ public class InstanceTaskController {
         /** 审批任务ID（flow_instance_task.id） */
         Long id;
         /** 目标受理人ID */
-        Long targetUserId;
+        Long targetPersonId;
         /** 转交原因 */
         String comment;
 
         public InstanceTaskService.ProcessReq toProcessReq(WebOperator operator) {
             Map<String, Object> params = new HashMap<>();
-            params.put("targetUserId", targetUserId);
+            params.put("targetPersonId", targetPersonId);
             params.put("comment", comment);
             return processReq(InstanceTaskProcessor.Action.TRANSFER, id, params, operator);
         }
@@ -183,13 +183,13 @@ public class InstanceTaskController {
         /** 审批任务ID（flow_instance_task.id） */
         Long id;
         /** 代办人ID */
-        Long targetUserId;
+        Long targetPersonId;
         /** 委托说明 */
         String comment;
 
         public InstanceTaskService.ProcessReq toProcessReq(WebOperator operator) {
             Map<String, Object> params = new HashMap<>();
-            params.put("targetUserId", targetUserId);
+            params.put("targetPersonId", targetPersonId);
             params.put("comment", comment);
             return processReq(InstanceTaskProcessor.Action.DELEGATE, id, params, operator);
         }
@@ -220,7 +220,7 @@ public class InstanceTaskController {
         /** 审批任务ID（flow_instance_task.id） */
         Long id;
         /** 加签人ID集合 */
-        List<Long> userIds;
+        List<Long> personIds;
         /** 加签类型：BEFORE 前加签 / AFTER 后加签 / PARALLEL 并行加签（不传按并行） */
         InstanceTask.SignType type;
         /** 加签说明 */
@@ -228,7 +228,7 @@ public class InstanceTaskController {
 
         public InstanceTaskService.ProcessReq toProcessReq(WebOperator operator) {
             Map<String, Object> params = new HashMap<>();
-            params.put("userIds", userIds);
+            params.put("personIds", personIds);
             params.put("type", type == null ? null : type.name());
             params.put("comment", comment);
             return processReq(InstanceTaskProcessor.Action.ADD_SIGN, id, params, operator);
@@ -243,13 +243,13 @@ public class InstanceTaskController {
         /** 审批任务ID（该节点任意记录ID：原待办或加签待办） */
         Long id;
         /** 只撤回指定加签人（为空撤回全部可撤回的加签） */
-        List<Long> userIds;
+        List<Long> personIds;
         /** 撤回原因 */
         String comment;
 
         public InstanceTaskService.ProcessReq toProcessReq(WebOperator operator) {
             Map<String, Object> params = new HashMap<>();
-            params.put("userIds", userIds);
+            params.put("personIds", personIds);
             params.put("comment", comment);
             return processReq(InstanceTaskProcessor.Action.CANCEL_SIGN, id, params, operator);
         }

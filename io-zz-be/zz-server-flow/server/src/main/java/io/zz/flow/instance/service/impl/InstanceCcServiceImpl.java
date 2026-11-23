@@ -76,7 +76,7 @@ public class InstanceCcServiceImpl extends ServiceImpl<InstanceCcMapper, Instanc
         InstanceCc exist = baseMapper.selectList(Wrappers.<InstanceCc>lambdaQuery()
                         .eq(InstanceCc::getInstanceId, cc.getInstanceId())
                         .eq(InstanceCc::getNodeId, cc.getNodeId())
-                        .eq(InstanceCc::getCcUserId, cc.getCcUserId())
+                        .eq(InstanceCc::getCcPersonId, cc.getCcPersonId())
                         .last("limit 1"))
                 .stream()
                 .findFirst()
@@ -93,8 +93,8 @@ public class InstanceCcServiceImpl extends ServiceImpl<InstanceCcMapper, Instanc
             save(cc);
         } catch (DuplicateKeyException e) {
             // 并行分支同时推进 / 多节点同时同步：唯一键已存在，按已存在处理且不发事件
-            log.debug("抄送记录已存在：instanceId={}, node={}, ccUserId={}",
-                    cc.getInstanceId(), cc.getNodeId(), cc.getCcUserId());
+            log.debug("抄送记录已存在：instanceId={}, node={}, ccPersonId={}",
+                    cc.getInstanceId(), cc.getNodeId(), cc.getCcPersonId());
             return UpsertDTO.builder().changed(false).build();
         }
         InstanceCcDTO upserted = beanConverter.fromInstanceCc(cc);

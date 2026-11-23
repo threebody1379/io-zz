@@ -101,8 +101,8 @@ public interface FlowInstanceApi {
         String status;
         LocalDateTime startTime;
         LocalDateTime endTime;
-        Long applicantId;
-        String applicantName;
+        Long applicantPersonId;
+        String applicantPersonName;
         Long orgId;
         String orgName;
         Map<String, Object> formData;
@@ -120,9 +120,9 @@ public interface FlowInstanceApi {
         /** 流程节点名称 */
         String nodeName;
         /** 审批人ID（公共待办为空） */
-        Long assigneeId;
+        Long assigneePersonId;
         /** 审批人姓名（办理时回填） */
-        String assigneeName;
+        String assigneePersonName;
         /** 任务状态：PENDING 待审批 / DONE 已办理 / CANCELLED 已取消 */
         String status;
         /** 办理动作：APPROVED 同意 / REJECTED 驳回 */

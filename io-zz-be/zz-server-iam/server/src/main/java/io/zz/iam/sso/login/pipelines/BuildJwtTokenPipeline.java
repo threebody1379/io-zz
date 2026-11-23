@@ -37,7 +37,8 @@ public class BuildJwtTokenPipeline implements LoginPipeline {
         ZzAccount.ZzAccountBuilder<?, ?> builder = ZzAccount.builder()
                 .sessionId(context.getAccountSession().getId())
                 .tokenType(tokenType)
-                .accountId(account.getId());
+                .accountId(account.getId())
+                .domainId(account.getDomainId());
 
         // refresh 只用于定位 session 与账号，刷新时会重新查库装配完整账户，无需重复携带领域数据
         if (tokenType == ZzAccount.TokenType.ACCESS) {

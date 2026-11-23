@@ -353,9 +353,10 @@ export async function getUserInfoApi() {
     desc: '',
     homePath: '',
     realName: user.nickName || user.accountName,
-    roles: user.roles?.map((item) => item.code) ?? [],
+    roles: user.roles?.map((item) => item.code).filter((code): code is string => !!code) ?? [],
     token: '',
     userId: String(user.id),
+    personId: user.domainId == null ? undefined : String(user.domainId),
     username: user.accountName,
   };
 

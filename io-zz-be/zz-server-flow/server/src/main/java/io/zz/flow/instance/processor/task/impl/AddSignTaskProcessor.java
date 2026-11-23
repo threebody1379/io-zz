@@ -10,7 +10,8 @@ import io.zz.flow.instance.service.InstanceTaskService;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
-import io.zz.iam.account.AccountApi;
+import io.zz.mdm.person.PersonApi;
+import io.zz.flow.instance.runtime.PersonResolver;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -40,9 +41,9 @@ public class AddSignTaskProcessor extends AbstractInstanceTaskProcessor {
                                 InstanceTaskMapper instanceTaskMapper,
                                 ProcessRuntimeGateway runtimeGateway,
                                 InstanceTaskSynchronizer taskSynchronizer,
-                                AccountApi userApi) {
+                                PersonResolver personResolver) {
         super(instanceTaskService, instanceService, instanceTaskMapper,
-                runtimeGateway, taskSynchronizer, userApi);
+                runtimeGateway, taskSynchronizer, personResolver);
     }
 
     @Override
@@ -50,13 +51,14 @@ public class AddSignTaskProcessor extends AbstractInstanceTaskProcessor {
         context.check();
         Param param = context.params(Param.class);
         WebOperator operator = context.getOperator();
-        Zssert.check(!CollectionUtils.isEmpty(param.getUserIds()),
+        Zssert.check(!CollectionUtils.isEmpty(param.getPersonIds()),
                 ResultCode.INVALID_PARAMS, "请选择加签人");
         InstanceTask.SignType signType = param.getType() == null
                 ? InstanceTask.SignType.PARALLEL : param.getType();
 
         InstanceTask task = context.requireTask();
         assertOwnedPendingTask(task, operator, "加签");
+        Long operatorPersonId = requirePersonId(operator, "请先登录后再加签");
 
         Zssert.check(runtimeGateway.isTaskActive(task.getFlowableTaskId()),
                 ResultCode.INVALID_PARAMS,
@@ -64,34 +66,34 @@ public class AddSignTaskProcessor extends AbstractInstanceTaskProcessor {
 
         // 已在当前节点中的人（本人、会签候选人、已加签的人）不重复加签
         Set<Long> existing = approvalRecords(task).stream()
-                .map(InstanceTask::getAssigneeId)
+                .map(InstanceTask::getAssigneePersonId)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
-        List<Long> userIds = param.getUserIds().stream()
+        List<Long> personIds = param.getPersonIds().stream()
                 .filter(Objects::nonNull)
                 .distinct()
-                .filter(userId -> !existing.contains(userId))
+                .filter(personId -> !existing.contains(personId))
                 .toList();
-        Zssert.check(!userIds.isEmpty(), ResultCode.INVALID_PARAMS,
+        Zssert.check(!personIds.isEmpty(), ResultCode.INVALID_PARAMS,
                 "所选人员已在当前节点中，无需加签");
-        Map<Long, String> names = userNames(userIds);
-        Zssert.check(names.size() == userIds.size(),
+        Map<Long, String> names = personNames(personIds);
+        Zssert.check(names.size() == personIds.size(),
                 ResultCode.INVALID_PARAMS, "加签人不存在");
 
         List<Long> addedIds = new ArrayList<>();
-        for (Long userId : userIds) {
+        for (Long personId : personIds) {
             // 加签不落地引擎任务：同一 flowableTaskId 下追加待办，全员同意后才办结推进
             InstanceTask record = InstanceTask.builder()
                     .instanceId(task.getInstanceId())
                     .nodeId(task.getNodeId())
                     .nodeName(task.getNodeName())
                     .flowableTaskId(task.getFlowableTaskId())
-                    .assigneeId(userId)
-                    .assigneeName(names.get(userId))
+                    .assigneePersonId(personId)
+                    .assigneePersonName(names.get(personId))
                     .status(InstanceTask.Status.PENDING)
                     .signType(signType)
-                    .signFromId(operator.getOperatorId())
-                    .signFromName(operator.getOperatorName())
+                    .signFromPersonId(operatorPersonId)
+                    .signFromPersonName(operator.getOperatorName())
                     .comment(StringUtils.defaultString(param.getComment()))
                     .creator(operator.getOperatorName())
                     .creatorId(operator.getOperatorId())
@@ -102,7 +104,7 @@ public class AddSignTaskProcessor extends AbstractInstanceTaskProcessor {
             addedIds.add(record.getId());
         }
         log.info("待办已加签：instanceId={}, node={}, type={}, users={}",
-                task.getInstanceId(), task.getNodeName(), signType, userIds);
+                task.getInstanceId(), task.getNodeName(), signType, personIds);
 
         return ProcessResult.success(InstanceTaskService.AddSignDTO.builder()
                 .tasks(taskDTOs(addedIds))
@@ -113,7 +115,7 @@ public class AddSignTaskProcessor extends AbstractInstanceTaskProcessor {
     @Data
     public static class Param {
         /** 加签人ID（可多人） */
-        private List<Long> userIds;
+        private List<Long> personIds;
         /** 加签类型：BEFORE 前加签 / AFTER 后加签 / PARALLEL 并行加签（不传按并行） */
         private InstanceTask.SignType type;
         /** 加签说明 */

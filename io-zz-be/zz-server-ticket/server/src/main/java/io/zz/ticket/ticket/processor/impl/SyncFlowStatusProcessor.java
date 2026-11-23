@@ -4,6 +4,7 @@ import io.zz.flow.api.FlowInstanceApi;
 import io.zz.flow.api.WorkGroupApi;
 import io.zz.ticket.ticket.dao.TicketMapper;
 import io.zz.ticket.ticket.processor.AbstractTicketProcessor;
+import io.zz.ticket.ticket.processor.TicketPersonResolver;
 import io.zz.ticket.ticket.service.TicketCategoryService;
 import io.zz.ticket.ticket.service.TicketService;
 import io.zz.ticket.ticket.service.TicketSlaService;
@@ -22,9 +23,10 @@ public class SyncFlowStatusProcessor extends AbstractTicketProcessor {
                                    TicketSlaService ticketSlaService,
                                    TicketTypeService ticketTypeService,
                                    TicketCategoryService ticketCategoryService,
-                                   WorkGroupApi workGroupApi) {
+                                   WorkGroupApi workGroupApi,
+                                   TicketPersonResolver personResolver) {
         super(ticketService, ticketMapper, ticketSlaService, ticketTypeService,
-                ticketCategoryService, workGroupApi);
+                ticketCategoryService, workGroupApi, personResolver);
     }
 
     @Override

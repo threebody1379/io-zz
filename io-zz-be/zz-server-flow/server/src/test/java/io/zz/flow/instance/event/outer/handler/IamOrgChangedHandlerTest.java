@@ -2,6 +2,7 @@ package io.zz.flow.instance.event.outer.handler;
 
 import io.zz.flow.instance.entity.Instance;
 import io.zz.flow.instance.event.outer.IamEventCode;
+import io.zz.flow.instance.event.outer.MdmEventCode;
 import io.zz.flow.instance.runtime.FlowRuntimeMetrics;
 import io.zz.flow.instance.service.InstanceService;
 import io.zz.support.common.isolation.DataIsolationContext;
@@ -46,9 +47,9 @@ class IamOrgChangedHandlerTest {
 
         handler(eventConsumer, mock(InstanceService.class)).register();
 
-        verify(eventConsumer, times(IamEventCode.values().length))
+        verify(eventConsumer, times(IamEventCode.values().length + MdmEventCode.values().length))
                 .registerHandler(any(IEventCode.class), any(EventHandler.class), anyString());
-        verify(eventConsumer).registerHandler(eq(IamEventCode.ORG_UPSERTED),
+        verify(eventConsumer).registerHandler(eq(MdmEventCode.ORG_UPSERTED),
                 any(EventHandler.class), eq("onEvent@IamOrgChangedHandler"));
     }
 
@@ -87,14 +88,14 @@ class IamOrgChangedHandlerTest {
 
     private static Event event() {
         return Event.builder()
-                .eventCode(IamEventCode.ORG_UPSERTED.getEventCodeName())
+                .eventCode(MdmEventCode.ORG_UPSERTED.getEventCodeName())
                 .data("{}")
                 .build();
     }
 
     private static EventConsumer.Context context(Map<String, byte[]> headers) {
         return EventConsumer.Context.builder()
-                .eventCode(IamEventCode.ORG_UPSERTED)
+                .eventCode(MdmEventCode.ORG_UPSERTED)
                 .headers(headers)
                 .build();
     }

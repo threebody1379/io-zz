@@ -58,12 +58,12 @@ public class InstanceTask extends UpsertTenantEntity {
     /**
      * 审批人ID（公共待办为空，任一用户可签收办理）
      */
-    private Long assigneeId;
+    private Long assigneePersonId;
 
     /**
      * 审批人姓名（办理时回填）
      */
-    private String assigneeName;
+    private String assigneePersonName;
 
     /**
      * 状态：PENDING 待审批 / DONE 已办理 / CANCELLED 已取消（他人已办或流程终止时置为取消）
@@ -91,12 +91,12 @@ public class InstanceTask extends UpsertTenantEntity {
      * @description 委托只改受理人不动记录数，会签阈值与顺序轮次都不受影响；
      * 链式委托保留最初的委托人，代办人办结后仍可追溯到委托人
      */
-    private Long ownerId;
+    private Long ownerPersonId;
 
     /**
      * 委托人姓名
      */
-    private String ownerName;
+    private String ownerPersonName;
 
     /**
      * 接受委托时间
@@ -111,12 +111,12 @@ public class InstanceTask extends UpsertTenantEntity {
     /**
      * 加签发起人ID
      */
-    private Long signFromId;
+    private Long signFromPersonId;
 
     /**
      * 加签发起人姓名
      */
-    private String signFromName;
+    private String signFromPersonName;
 
     @Getter
     @AllArgsConstructor

@@ -13,7 +13,8 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum MdmEventCode implements IEventCode {
 
-    ORG_UPSERTED("org-upserted", "组织变更"),
+    ORG_UPSERTED("mdm-org-upserted", "组织变更"),
+    PERSON_UPSERTED("mdm-person-upserted", "人员变更"),
     ;
 
     private static final String MDM_SERVER = "mdm-server";

@@ -86,7 +86,7 @@ zz-server-ticket/
 | `categoryId` | Long | 分类ID（`ticket_category.id`，分类为运行时动态维护的树形基础数据） | 下拉（`/ticket/category/web-options` 的 `categories`） |
 | `priority` | `Priority` | 优先级（枚举，如 `HIGH`） | 下拉（`priorities`） |
 | `status` | `Status` | 状态（枚举，如 `PENDING`） | 标签着色（`statuses`） |
-| `assigneeId` / `assigneeName` | Long / String | 处理人；未指定时默认当前登录人 | 处理人姓名 |
+| `assigneePersonId` / `assigneePersonName` | Long / String | 处理人；未指定时默认当前登录人 | 处理人姓名 |
 | `contact` / `phone` | String | 联系人 / 联系电话；`phone` 标注 `@EncryptField` 加密存储 | 电话脱敏展示 |
 | `feature` | Long | 特性位（如 `PINNED` 置顶），`BitMask` 枚举 | — |
 | `flowInstanceId` | Long | 关联流程实例ID（`flow_instance.id`）；空表示未挂接审批流 | 详情展示流程进度 |
@@ -171,7 +171,7 @@ zz-server-ticket/
 | `/ticket/ticket/flow-progress` | 查询关联流程实例进度（含审批任务流水，body `{id}`） |
 | `/ticket/ticket/sync-flow-status` | 拉取 flow 最新状态并回写工单（LOCAL 无 MQ 时的手动同步入口，body `{id}`） |
 | `/ticket/ticket/claim` | 认领：启用工作组成员认领未指派工单，回填处理人并置 `PROCESSING`（body `{id}`；成员由 flow `WorkGroupApi` 校验） |
-| `/ticket/ticket/assign` | 分派/转派：指定处理人或处理工作组（body `{id, assigneeId?, assigneeName?, handleWorkGroupId?, handleWorkGroupName?}`） |
+| `/ticket/ticket/assign` | 分派/转派：指定处理人或处理工作组（body `{id, assigneePersonId?, assigneePersonName?, handleWorkGroupId?, handleWorkGroupName?}`） |
 | `/ticket/ticket/auto-assign` | 自动分派：按策略从工作组中选择处理人（body `{id, handleWorkGroupId?, handleWorkGroupName?, strategy?}`；当前支持 `LEAST_LOAD`） |
 
 工单分类资源（前缀 `/ticket/category`）：`/web-options` `/page` `/list` `/detail` `/tree` `/upsert`，运行时维护分类树；`/web-options` 的 `categories[].code` 为分类 ID。
@@ -255,18 +255,18 @@ SLA 配置资源（前缀 `/ticket/sla-config`）：`/page` `/list` `/detail` `/
 ### 8.2 派单 / 认领
 | 场景 | 写入 | 状态 |
 | --- | --- | --- |
-| 直接指派到人 | `assigneeId` | `PROCESSING` |
-| 派到工作组待认领 | `handleWorkGroupId`，`assigneeId` 为空 | `PENDING` |
-| 派到工作组且指定人 | `handleWorkGroupId` + `assigneeId` | `PROCESSING` |
+| 直接指派到人 | `assigneePersonId` | `PROCESSING` |
+| 派到工作组待认领 | `handleWorkGroupId`，`assigneePersonId` 为空 | `PENDING` |
+| 派到工作组且指定人 | `handleWorkGroupId` + `assigneePersonId` | `PROCESSING` |
 
 - `CLAIM`（`ClaimTicketProcessor`）：调用 `WorkGroupApi.memberUserIds` 校验当前用户属于**启用状态**工作组 → 回填处理人，`PENDING → PROCESSING`；flow 不可用 / 组不存在 / 已禁用 / 非成员一律拒绝，不降级放行。
 - `ASSIGN`（`AssignTicketProcessor`）：可指定人 / 工作组 / 两者；仅派到工作组时用 `LambdaUpdateWrapper` 显式清空处理人并置 `PENDING`。
-- `AUTO_ASSIGN`（`AutoAssignTicketProcessor`）：按策略从启用工作组中选人并直接置 `PROCESSING`。当前支持 `LEAST_LOAD`（统计组内成员 `PENDING/PROCESSING/APPROVING` 工单数，最少者胜出；并列按组成员顺序）。仅处理未指派处理人的非终态工单，已有处理人请用 `ASSIGN` 转派；Redis 锁在 processor 外层，选人与 `assignee_id is null` 条件更新复用 `AbstractTicketProcessor#doAutoAssign`（建单时按类型自动分派共用）。
-- 新建工单时若传了 `handleWorkGroupId` 且未传 `assigneeId`，不再默认当前登录人为处理人，保持待认领/可自动分派。
+- `AUTO_ASSIGN`（`AutoAssignTicketProcessor`）：按策略从启用工作组中选人并直接置 `PROCESSING`。当前支持 `LEAST_LOAD`（统计组内成员 `PENDING/PROCESSING/APPROVING` 工单数，最少者胜出；并列按组成员顺序）。仅处理未指派处理人的非终态工单，已有处理人请用 `ASSIGN` 转派；Redis 锁在 processor 外层，选人与 `assignee_person_id is null` 条件更新复用 `AbstractTicketProcessor#doAutoAssign`（建单时按类型自动分派共用）。
+- 新建工单时若传了 `handleWorkGroupId` 且未传 `assigneePersonId`，不再默认当前登录人为处理人，保持待认领/可自动分派。
 - 提交审批沿用 `PROCESSING → APPROVING`，工作组不进入审批链（flow 组织/角色候选组未开放）。
 
 ### 8.3 跨服务契约
-- `io.zz.flow.api.WorkGroupApi` → `POST lb://flow-server/work-group/member-user-ids`；flow 侧 `WorkGroupController#memberUserIds` 复用 `WorkGroupService.memberUserIds`（只取 ENABLE 组并去重）。
+- `io.zz.flow.api.WorkGroupApi` → `POST lb://flow-server/work-group/member-person-ids`；flow 侧 `WorkGroupController#memberPersonIds` 复用 `WorkGroupService.memberPersonIds`（只取 ENABLE 组并去重）。
 - `WorkGroupApi#members` → `POST lb://flow-server/work-group/members`，返回启用组成员 `groupId/userId/userName`，供自动分派回填处理人姓名。
 - ticket 已通过 `FlowInstanceApi` 依赖 flow；`IoTicketApplication` 的 `@ImportHttpServices(basePackages = {"io.zz"})` 自动注册该契约，无需额外配置。
 

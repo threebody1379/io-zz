@@ -146,8 +146,8 @@ public class TicketController {
         Long categoryId;
         Ticket.Priority priority;
         Ticket.Status status;
-        Long assigneeId;
-        String assigneeName;
+        Long assigneePersonId;
+        String assigneePersonName;
         Long handleWorkGroupId;
         String handleWorkGroupName;
         String contact;
@@ -190,8 +190,8 @@ public class TicketController {
                     .categoryId(categoryId)
                     .priority(priority)
                     .status(status)
-                    .assigneeId(assigneeId)
-                    .assigneeName(assigneeName)
+                    .assigneePersonId(assigneePersonId)
+                    .assigneePersonName(assigneePersonName)
                     .handleWorkGroupId(handleWorkGroupId)
                     .handleWorkGroupName(handleWorkGroupName)
                     .contact(contact)
@@ -203,15 +203,15 @@ public class TicketController {
     @Data
     static class AssignReq {
         Long id;
-        Long assigneeId;
-        String assigneeName;
+        Long assigneePersonId;
+        String assigneePersonName;
         Long handleWorkGroupId;
         String handleWorkGroupName;
 
         public TicketService.ProcessReq toProcessReq(WebOperator operator) {
             Map<String, Object> params = new HashMap<>();
-            params.put("assigneeId", assigneeId);
-            params.put("assigneeName", assigneeName);
+            params.put("assigneePersonId", assigneePersonId);
+            params.put("assigneePersonName", assigneePersonName);
             params.put("handleWorkGroupId", handleWorkGroupId);
             params.put("handleWorkGroupName", handleWorkGroupName);
             return TicketService.ProcessReq.builder()

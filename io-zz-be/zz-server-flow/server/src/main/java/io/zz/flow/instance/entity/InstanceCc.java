@@ -16,7 +16,7 @@ import lombok.experimental.SuperBuilder;
  * 流程抄送记录（「抄送我的」）
  * <p>
  * 与 {@link Instance} 一对多：流程流经设计器中的抄送节点后，按该节点配置的抄送人生成一条记录。
- * 记录为派生数据（不参与审批推进），按 (instanceId, nodeId, ccUserId) 幂等：
+ * 记录为派生数据（不参与审批推进），按 (instanceId, nodeId, ccPersonId) 幂等：
  * 发起与每次审批推进后重新同步，已存在的记录不重复插入。
  */
 @Data
@@ -46,9 +46,9 @@ public class InstanceCc extends UpsertTenantEntity {
     private String nodeName;
 
     /**
-     * 抄送人ID（iam 用户ID）
+     * 抄送人ID（iam 人员ID）
      */
-    private Long ccUserId;
+    private Long ccPersonId;
 
     /**
      * 特性位：不要加 boolean 字段，统一用 feature + BitMask 枚举。mask 从 1L &lt;&lt; 0 起递增。

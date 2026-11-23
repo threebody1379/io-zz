@@ -21,7 +21,7 @@ import {
   getStartScopeOptions,
   getTemplateDetailApi,
   getTemplateStatusOptions,
-  getAccountPageApi,
+  getPersonPageApi,
 } from '#/api';
 
 /** 详情 ID，undefined 时清空 */
@@ -128,14 +128,14 @@ async function loadDataScopeNames(
       return;
     }
     if (startScope === 'CUSTOM_USER') {
-      const pageData = await getAccountPageApi({
+      const pageData = await getPersonPageApi({
         ids: dataScopeIds,
         page: 1,
         pageSize: 100,
       });
       const nameMap = new Map<number, string>();
       (pageData.records ?? []).forEach((user) =>
-        nameMap.set(user.id, user.nickName || user.accountName),
+        nameMap.set(user.id, user.name),
       );
       dataScopeNames.value = dataScopeIds.map(
         (id) => nameMap.get(id) ?? `#${id}`,
@@ -228,7 +228,7 @@ Promise.all([getTemplateStatusOptions(), getStartScopeOptions()])
           <div>
             <div class="text-xs text-muted-foreground">流程管理员</div>
             <div class="mt-1 break-all text-sm">
-              {{ detailData.ownerName || '-' }}
+              {{ detailData.ownerPersonName || '-' }}
             </div>
           </div>
           <div>

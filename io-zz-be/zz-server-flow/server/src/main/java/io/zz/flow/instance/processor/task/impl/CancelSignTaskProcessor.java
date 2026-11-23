@@ -10,7 +10,8 @@ import io.zz.flow.instance.service.InstanceTaskService;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
-import io.zz.iam.account.AccountApi;
+import io.zz.mdm.person.PersonApi;
+import io.zz.flow.instance.runtime.PersonResolver;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -36,9 +37,9 @@ public class CancelSignTaskProcessor extends AbstractInstanceTaskProcessor {
                                    InstanceTaskMapper instanceTaskMapper,
                                    ProcessRuntimeGateway runtimeGateway,
                                    InstanceTaskSynchronizer taskSynchronizer,
-                                   AccountApi userApi) {
+                                   PersonResolver personResolver) {
         super(instanceTaskService, instanceService, instanceTaskMapper,
-                runtimeGateway, taskSynchronizer, userApi);
+                runtimeGateway, taskSynchronizer, personResolver);
     }
 
     @Override
@@ -46,19 +47,19 @@ public class CancelSignTaskProcessor extends AbstractInstanceTaskProcessor {
         context.check();
         Param param = context.params(Param.class);
         WebOperator operator = context.getOperator();
-        requireOperatorId(operator, "请先登录后再撤回加签");
+        Long operatorPersonId = requirePersonId(operator, "请先登录后再撤回加签");
 
         InstanceTask task = context.requireTask();
         Zssert.check(task.getStatus() == InstanceTask.Status.PENDING,
                 ResultCode.INVALID_PARAMS, "该任务已办结或已取消，无法撤回加签");
 
-        List<Long> userIds = Optional.ofNullable(param.getUserIds()).orElse(List.of())
+        List<Long> personIds = Optional.ofNullable(param.getPersonIds()).orElse(List.of())
                 .stream()
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
         List<InstanceTask> signs = filterCancellableSigns(
-                approvalRecords(task), operator.getOperatorId(), userIds);
+                approvalRecords(task), operatorPersonId, personIds);
         Zssert.check(!signs.isEmpty(), ResultCode.INVALID_PARAMS,
                 "没有可撤回的加签（加签人可能已办理）");
 
@@ -69,7 +70,7 @@ public class CancelSignTaskProcessor extends AbstractInstanceTaskProcessor {
                     .eq(InstanceTask::getStatus, InstanceTask.Status.PENDING)
                     .set(InstanceTask::getStatus, InstanceTask.Status.CANCELLED)
                     .set(InstanceTask::getComment,
-                            cancelSignComment(sign.getAssigneeName(), param.getComment())));
+                            cancelSignComment(sign.getAssigneePersonName(), param.getComment())));
             if (cancelled) {
                 cancelledIds.add(sign.getId());
             }
@@ -92,18 +93,18 @@ public class CancelSignTaskProcessor extends AbstractInstanceTaskProcessor {
      *
      * @param records    同一引擎任务下的审批记录
      * @param operatorId 操作人
-     * @param userIds    只撤指定加签人（为空则不限）
+     * @param personIds    只撤指定加签人（为空则不限）
      * @description 加签人已办理的不可撤回；加签发起人与加签人本人各自可撤回自己的加签
      */
     static List<InstanceTask> filterCancellableSigns(List<InstanceTask> records, Long operatorId,
-                                                     List<Long> userIds) {
+                                                     List<Long> personIds) {
         return records.stream()
                 .filter(record -> record.getSignType() != null)
                 .filter(record -> record.getStatus() == InstanceTask.Status.PENDING)
-                .filter(record -> CollectionUtils.isEmpty(userIds)
-                        || userIds.contains(record.getAssigneeId()))
-                .filter(record -> Objects.equals(record.getSignFromId(), operatorId)
-                        || Objects.equals(record.getAssigneeId(), operatorId))
+                .filter(record -> CollectionUtils.isEmpty(personIds)
+                        || personIds.contains(record.getAssigneePersonId()))
+                .filter(record -> Objects.equals(record.getSignFromPersonId(), operatorId)
+                        || Objects.equals(record.getAssigneePersonId(), operatorId))
                 .toList();
     }
 
@@ -111,7 +112,7 @@ public class CancelSignTaskProcessor extends AbstractInstanceTaskProcessor {
     @Data
     public static class Param {
         /** 只撤回指定加签人ID（为空则撤回全部可撤回的加签） */
-        private List<Long> userIds;
+        private List<Long> personIds;
         /** 撤回原因 */
         private String comment;
     }

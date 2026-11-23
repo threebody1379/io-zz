@@ -110,7 +110,7 @@ public interface TicketService {
         TicketSla.Level slaLevel;
 
         /** 处理人ID（精确匹配） */
-        Long assigneeId;
+        Long assigneePersonId;
 
         // 非数据库字段必须 ignore，否则会被拼进 SQL
         @CriteriaField(ignore = true)

@@ -40,13 +40,13 @@ class ProcessorContractTest {
     void shouldParseAddSignParams() {
         InstanceTaskProcessor.ProcessContext context = InstanceTaskProcessor.ProcessContext.builder()
                 .action(InstanceTaskProcessor.Action.ADD_SIGN)
-                .params(Map.of("userIds", List.of(1, 2), "type", "BEFORE", "comment", "请加签"))
+                .params(Map.of("personIds", List.of(1, 2), "type", "BEFORE", "comment", "请加签"))
                 .build();
 
         AddSignTaskProcessor.Param param = context.params(AddSignTaskProcessor.Param.class);
 
         assertEquals(InstanceTask.SignType.BEFORE, param.getType());
-        assertEquals(List.of(1L, 2L), param.getUserIds());
+        assertEquals(List.of(1L, 2L), param.getPersonIds());
         assertEquals("请加签", param.getComment());
     }
 

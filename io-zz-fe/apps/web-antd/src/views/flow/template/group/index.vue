@@ -89,7 +89,7 @@ function statusColor(status?: EnableStatus) {
 /** 成员名摘要：前 3 人 + 省略数量 */
 function memberSummary(row: WorkGroupDTO) {
   const names = (row.members ?? [])
-    .map((member) => member.userName)
+    .map((member) => member.personName)
     .filter(Boolean);
   if (names.length === 0) {
     return '未配置成员';

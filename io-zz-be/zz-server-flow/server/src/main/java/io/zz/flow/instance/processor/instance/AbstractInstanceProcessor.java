@@ -1,10 +1,10 @@
 package io.zz.flow.instance.processor.instance;
 
 import io.zz.flow.instance.runtime.InstanceTaskSynchronizer;
+import io.zz.flow.instance.runtime.PersonResolver;
 import io.zz.flow.instance.runtime.ProcessRuntimeGateway;
 import io.zz.flow.instance.service.InstanceService;
 import io.zz.support.common.exception.ResultCode;
-import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
 
 /**
@@ -18,19 +18,21 @@ public abstract class AbstractInstanceProcessor implements InstanceProcessor {
     protected final InstanceService instanceService;
     protected final ProcessRuntimeGateway runtimeGateway;
     protected final InstanceTaskSynchronizer taskSynchronizer;
+    protected final PersonResolver personResolver;
 
     protected AbstractInstanceProcessor(InstanceService instanceService,
                                         ProcessRuntimeGateway runtimeGateway,
-                                        InstanceTaskSynchronizer taskSynchronizer) {
+                                        InstanceTaskSynchronizer taskSynchronizer,
+                                        PersonResolver personResolver) {
         this.instanceService = instanceService;
         this.runtimeGateway = runtimeGateway;
         this.taskSynchronizer = taskSynchronizer;
+        this.personResolver = personResolver;
     }
 
-    /** 写操作必须已登录：动作自己给出业务化的提示语。 */
-    protected Long requireOperatorId(WebOperator operator, String msg) {
-        Zssert.checkNonNull(operator.getOperatorId(), msg);
-        return operator.getOperatorId();
+    /** 写操作必须能定位到当前人员：动作自己给出业务化的提示语。 */
+    protected Long requirePersonId(WebOperator operator, String msg) {
+        return personResolver.requirePersonId(operator, msg);
     }
 
     /** 动作结束统一回查最新实例，避免手工拼接返回对象（状态 / 修改人由 DB 决定）。 */

@@ -50,8 +50,8 @@ const editForm = reactive<{
   categoryId?: number;
   priority?: string;
   status?: string;
-  assigneeId?: number;
-  assigneeName?: string;
+  assigneePersonId?: number;
+  assigneePersonName?: string;
   dispatchMode: 'AUTO' | 'MANUAL';
   handleWorkGroupId?: number;
   contact?: string;
@@ -66,8 +66,8 @@ const editForm = reactive<{
   categoryId: undefined,
   priority: 'NORMAL',
   status: 'PENDING',
-  assigneeId: undefined,
-  assigneeName: '',
+  assigneePersonId: undefined,
+  assigneePersonName: '',
   dispatchMode: 'MANUAL',
   handleWorkGroupId: undefined,
   contact: '',
@@ -108,8 +108,8 @@ function resetForm() {
   editForm.categoryId = undefined;
   editForm.priority = 'NORMAL';
   editForm.status = 'PENDING';
-  editForm.assigneeId = undefined;
-  editForm.assigneeName = '';
+  editForm.assigneePersonId = undefined;
+  editForm.assigneePersonName = '';
   editForm.dispatchMode = 'MANUAL';
   editForm.handleWorkGroupId = undefined;
   editForm.contact = '';
@@ -135,8 +135,8 @@ watch(
       editForm.categoryId = detail.categoryId;
       editForm.priority = detail.priority ?? 'NORMAL';
       editForm.status = detail.status ?? 'PENDING';
-      editForm.assigneeId = detail.assigneeId;
-      editForm.assigneeName = detail.assigneeName;
+      editForm.assigneePersonId = detail.assigneePersonId;
+      editForm.assigneePersonName = detail.assigneePersonName;
       editForm.handleWorkGroupId = detail.handleWorkGroupId;
       editForm.contact = detail.contact;
       editForm.phone = detail.phone;
@@ -212,9 +212,9 @@ async function submit(): Promise<boolean> {
     const handleWorkGroupName = groupOptions.value.find(
       (g) => g.id === editForm.handleWorkGroupId,
     )?.name;
-    const assigneeName =
-      userOptions.value.find((user) => user.value === editForm.assigneeId)?.label ??
-      editForm.assigneeName;
+    const assigneePersonName =
+      userOptions.value.find((user) => user.value === editForm.assigneePersonId)?.label ??
+      editForm.assigneePersonName;
     // 审计字段不传，由后端从登录上下文注入
     const saved = await upsertTicketApi({
       code: editForm.code,
@@ -227,8 +227,8 @@ async function submit(): Promise<boolean> {
       categoryId: editForm.categoryId,
       priority: editForm.priority as string,
       status: editForm.status as string,
-      assigneeId: editForm.assigneeId,
-      assigneeName,
+      assigneePersonId: editForm.assigneePersonId,
+      assigneePersonName,
       handleWorkGroupId: editForm.handleWorkGroupId,
       handleWorkGroupName,
       contact: editForm.contact,
@@ -367,9 +367,9 @@ defineExpose({ saving, submit });
           ]"
         />
       </Form.Item>
-      <Form.Item label="处理人" name="assigneeId">
+      <Form.Item label="处理人" name="assigneePersonId">
         <Select
-          v-model:value="editForm.assigneeId"
+          v-model:value="editForm.assigneePersonId"
           allow-clear
           placeholder="请选择处理人（可留空由工作组认领）"
           :options="userOptions"

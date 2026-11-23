@@ -17,7 +17,7 @@ import {
 
 import {
   getWorkGroupDetailApi,
-  getAccountPageApi,
+  getPersonPageApi,
   upsertWorkGroupApi,
 } from '#/api';
 
@@ -65,31 +65,24 @@ const memberLoading = ref(false);
 const memberNameMap = new Map<number, string>();
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
-function userLabel(user: {
-  id?: number;
-  nickName?: string;
-  accountName?: string;
-}) {
-  const name = user.nickName || user.accountName || `用户#${user.id}`;
-  return user.accountName && user.accountName !== name
-    ? `${name}（${user.accountName}）`
-    : name;
+function userLabel(user: { id?: number; name?: string }) {
+  return user.name || `人员#${user.id}`;
 }
 
 /** 远程搜索成员候选（保留已选项，避免搜索结果变化导致回显丢失） */
 async function loadUsers(keyword = '') {
   memberLoading.value = true;
   try {
-    const pageData = await getAccountPageApi({
+    const pageData = await getPersonPageApi({
       page: 1,
       pageSize: 20,
-      ...(keyword ? { keyNo: keyword } : {}),
+      ...(keyword ? { keyword } : {}),
     });
     const options = (pageData.records ?? [])
       .filter((user) => typeof user.id === 'number')
       .map((user) => {
         const id = user.id as number;
-        memberNameMap.set(id, user.nickName || user.accountName || `用户#${id}`);
+        memberNameMap.set(id, user.name || `用户#${id}`);
         return { label: userLabel(user), value: id };
       });
     const selected = memberOptions.value.filter((option) =>
@@ -145,16 +138,16 @@ watch(
       editForm.status = detail.status ?? 'ENABLE';
       const members = detail.members ?? [];
       memberIds.value = members
-        .map((member) => member.userId)
+        .map((member) => member.personId)
         .filter((value): value is number => typeof value === 'number');
       memberOptions.value = members
-        .filter((member) => typeof member.userId === 'number')
+        .filter((member) => typeof member.personId === 'number')
         .map((member) => {
-          const userId = member.userId as number;
-          memberNameMap.set(userId, member.userName || `用户#${userId}`);
+          const personId = member.personId as number;
+          memberNameMap.set(personId, member.personName || `用户#${personId}`);
           return {
-            label: member.userName || `用户#${userId}`,
-            value: userId,
+            label: member.personName || `用户#${personId}`,
+            value: personId,
           };
         });
     } catch {
@@ -179,11 +172,11 @@ async function submit(): Promise<boolean> {
   }
   saving.value = true;
   try {
-    const members: WorkGroupMemberDTO[] = memberIds.value.map((userId) => {
-      const member: WorkGroupMemberDTO = { userId };
-      const userName = memberNameMap.get(userId);
-      if (userName) {
-        member.userName = userName;
+    const members: WorkGroupMemberDTO[] = memberIds.value.map((personId) => {
+      const member: WorkGroupMemberDTO = { personId };
+      const personName = memberNameMap.get(personId);
+      if (personName) {
+        member.personName = personName;
       }
       return member;
     });

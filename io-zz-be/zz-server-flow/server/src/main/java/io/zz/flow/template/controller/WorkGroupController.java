@@ -32,7 +32,7 @@ import java.util.Set;
  * <p>
  * 工作组是流程设计器「审批人规则 = 工作组」的数据来源：/list?status=ENABLE 供设计器选择，
  * upsert 时成员为全量覆盖；运行期由 WflowAssigneeExpression 展开为候选审批人。
- * /member-user-ids、/members 为对外契约（见 flow api 模块 WorkGroupApi），供 ticket 等服务校验组成员、自动分派。
+ * /member-person-ids、/members 为对外契约（见 flow api 模块 WorkGroupApi），供 ticket 等服务校验组成员、自动分派。
  */
 @RestController
 @RequestMapping("/work-group")
@@ -68,14 +68,14 @@ public class WorkGroupController {
     }
 
     /** 按组ID批量取启用组成员，供 ticket 等服务通过 WorkGroupApi 校验认领权限 */
-    @PostMapping("/member-user-ids")
-    public List<Long> memberUserIds(@RequestBody MemberUserIdsReq req) {
-        return workGroupService.memberUserIds(req.getGroupIds());
+    @PostMapping("/member-person-ids")
+    public List<Long> memberPersonIds(@RequestBody MemberPersonIdsReq req) {
+        return workGroupService.memberPersonIds(req.getGroupIds());
     }
 
     /** 按组ID批量取启用组成员（含姓名），供 ticket 自动分派回填处理人 */
     @PostMapping("/members")
-    public List<MemberVO> members(@RequestBody MemberUserIdsReq req) {
+    public List<MemberVO> members(@RequestBody MemberPersonIdsReq req) {
         List<WorkGroupService.WorkGroupDTO> groups = workGroupService.list(WorkGroupService.ListReq.builder()
                 .ids(req.getGroupIds())
                 .status(EnableEnum.ENABLE)
@@ -88,13 +88,13 @@ public class WorkGroupController {
                 continue;
             }
             for (WorkGroupMember member : group.getMembers()) {
-                if (member.getUserId() == null) {
+                if (member.getPersonId() == null) {
                     continue;
                 }
-                dedup.putIfAbsent(member.getUserId(), MemberVO.builder()
+                dedup.putIfAbsent(member.getPersonId(), MemberVO.builder()
                         .groupId(group.getId())
-                        .userId(member.getUserId())
-                        .userName(member.getUserName())
+                        .personId(member.getPersonId())
+                        .personName(member.getPersonName())
                         .build());
             }
         }
@@ -120,7 +120,7 @@ public class WorkGroupController {
     }
 
     @Data
-    static class MemberUserIdsReq {
+    static class MemberPersonIdsReq {
         Set<Long> groupIds;
     }
 
@@ -130,8 +130,8 @@ public class WorkGroupController {
     @AllArgsConstructor
     static class MemberVO {
         private Long groupId;
-        private Long userId;
-        private String userName;
+        private Long personId;
+        private String personName;
     }
 
     /**

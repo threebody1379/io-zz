@@ -195,7 +195,7 @@ public class InstanceTaskServiceImpl extends ServiceImpl<InstanceTaskMapper, Ins
         if (!BooleanUtils.isTrue(req.getMine())) {
             return;
         }
-        wrapper.nested(w -> w.eq("assignee_id", req.getAssigneeId()).or().isNull("assignee_id"));
+        wrapper.nested(w -> w.eq("assignee_id", req.getAssigneePersonId()).or().isNull("assignee_id"));
     }
 
     /**

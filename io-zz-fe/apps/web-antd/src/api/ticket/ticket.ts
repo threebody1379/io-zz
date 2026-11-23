@@ -49,9 +49,9 @@ export interface TicketDTO extends BaseDTO {
   /** 状态代码（Status：PENDING/PROCESSING/APPROVING/RESOLVED/CLOSED） */
   status?: string;
   /** 处理人ID */
-  assigneeId?: number;
+  assigneePersonId?: number;
   /** 处理人姓名 */
-  assigneeName?: string;
+  assigneePersonName?: string;
   /** 联系人 */
   contact?: string;
   /** 联系电话（加密存储，前端脱敏展示） */
@@ -119,7 +119,7 @@ export interface TicketPageQuery extends PageParams {
   /** SLA 等级代码 */
   slaLevel?: string;
   /** 处理人ID */
-  assigneeId?: number;
+  assigneePersonId?: number;
 }
 
 /** 工单 新增/修改参数（仅业务字段 + 可选 id；审计字段不传） */
@@ -135,8 +135,8 @@ export interface TicketUpsertParams extends BaseUpsertParams {
   categoryId?: number;
   priority?: string;
   status?: string;
-  assigneeId?: number;
-  assigneeName?: string;
+  assigneePersonId?: number;
+  assigneePersonName?: string;
   /** 处理工作组ID（派到组后再认领） */
   handleWorkGroupId?: number;
   /** 处理工作组名称快照 */
@@ -267,8 +267,8 @@ export interface FlowTaskResult {
   instanceId?: number;
   /** 流程节点名称 */
   nodeName?: string;
-  assigneeId?: number;
-  assigneeName?: string;
+  assigneePersonId?: number;
+  assigneePersonName?: string;
   /** PENDING 待审批 / DONE 已办理 / CANCELLED 已取消 */
   status?: string;
   /** APPROVED 同意 / REJECTED 驳回 */
@@ -323,8 +323,8 @@ export async function claimTicketApi(id: number) {
 
 /** 分派/转派参数：处理人与处理工作组至少指定一个 */
 export interface TicketAssignParams {
-  assigneeId?: number;
-  assigneeName?: string;
+  assigneePersonId?: number;
+  assigneePersonName?: string;
   handleWorkGroupId?: number;
   handleWorkGroupName?: string;
 }

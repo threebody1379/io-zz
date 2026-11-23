@@ -117,8 +117,8 @@ watch(
           v-if="detailData.members?.length"
           class="flex flex-wrap items-center gap-1"
         >
-          <Tag v-for="member in detailData.members" :key="member.userId">
-            {{ member.userName || `用户#${member.userId}` }}
+          <Tag v-for="member in detailData.members" :key="member.personId">
+            {{ member.personName || `用户#${member.personId}` }}
           </Tag>
         </div>
         <div v-else class="text-sm text-muted-foreground">

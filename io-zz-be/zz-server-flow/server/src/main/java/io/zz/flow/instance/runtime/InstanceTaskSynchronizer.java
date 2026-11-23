@@ -82,14 +82,14 @@ public class InstanceTaskSynchronizer {
         List<InstanceTask> recorded = instanceTaskMapper.selectList(Wrappers.<InstanceTask>lambdaQuery()
                 .eq(InstanceTask::getInstanceId, instance.getId())
                 .in(InstanceTask::getFlowableTaskId, activeTaskIds)
-                .select(InstanceTask::getFlowableTaskId, InstanceTask::getAssigneeId));
+                .select(InstanceTask::getFlowableTaskId, InstanceTask::getAssigneePersonId));
         Set<String> recordedTaskIds = recorded.stream()
                 .map(InstanceTask::getFlowableTaskId)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
         // (引擎任务, 受理人) 精确键：并发重放时防止同一个人被重复插入
         Set<String> recordedKeys = recorded.stream()
-                .map(record -> assigneeKey(record.getFlowableTaskId(), record.getAssigneeId()))
+                .map(record -> assigneeKey(record.getFlowableTaskId(), record.getAssigneePersonId()))
                 .collect(Collectors.toCollection(HashSet::new));
 
         boolean inserted = false;
@@ -105,9 +105,9 @@ public class InstanceTaskSynchronizer {
                 }
                 continue;
             }
-            for (Long assigneeId : assignees) {
-                if (recordedKeys.add(assigneeKey(task.getId(), assigneeId))) {
-                    insert(instance, task, assigneeId, operator);
+            for (Long assigneePersonId : assignees) {
+                if (recordedKeys.add(assigneeKey(task.getId(), assigneePersonId))) {
+                    insert(instance, task, assigneePersonId, operator);
                     inserted = true;
                 }
             }
@@ -122,20 +122,20 @@ public class InstanceTaskSynchronizer {
      */
     private List<Long> resolveAssignees(Task task) {
         if (StringUtils.isNotBlank(task.getAssignee())) {
-            return List.of(parseUserId(task.getAssignee()))
+            return List.of(parsePersonId(task.getAssignee()))
                     .stream()
                     .filter(Objects::nonNull)
                     .toList();
         }
-        return runtimeGateway.candidateUserIds(task.getId()).stream()
-                .map(this::parseUserId)
+        return runtimeGateway.candidatePersonIds(task.getId()).stream()
+                .map(this::parsePersonId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
     }
 
-    /** 用户ID解析：非数字（表达式残留等）返回 null，按公共待办处理 */
-    private Long parseUserId(String raw) {
+    /** 人员ID解析：非数字（表达式残留等）返回 null，按公共待办处理 */
+    private Long parsePersonId(String raw) {
         String value = StringUtils.trimToEmpty(raw);
         if (value.isEmpty()) {
             return null;
@@ -143,19 +143,19 @@ public class InstanceTaskSynchronizer {
         try {
             return Long.valueOf(value);
         } catch (NumberFormatException e) {
-            log.warn("审批人[{}]无法解析为用户ID，按公共待办处理", value);
+            log.warn("审批人[{}]无法解析为人员ID，按公共待办处理", value);
             return null;
         }
     }
 
-    /** 生成一条待办记录（assigneeId 为空表示公共待办）；创建 / 修改人与事件由 upsert 统一负责 */
-    private void insert(Instance instance, Task task, Long assigneeId, WebOperator operator) {
+    /** 生成一条待办记录（assigneePersonId 为空表示公共待办）；创建 / 修改人与事件由 upsert 统一负责 */
+    private void insert(Instance instance, Task task, Long assigneePersonId, WebOperator operator) {
         InstanceTask record = InstanceTask.builder()
                 .instanceId(instance.getId())
                 .nodeId(StringUtils.defaultString(task.getTaskDefinitionKey()))
                 .nodeName(StringUtils.defaultString(task.getName()))
                 .flowableTaskId(task.getId())
-                .assigneeId(assigneeId)
+                .assigneePersonId(assigneePersonId)
                 .status(InstanceTask.Status.PENDING)
                 .build();
         instanceTaskService.upsert(InstanceTaskService.UpsertReq.builder()
@@ -163,7 +163,7 @@ public class InstanceTaskSynchronizer {
                 .operator(operator)
                 .build());
         log.info("待办记录已生成：instanceId={}, node={}, assignee={}",
-                instance.getId(), record.getNodeName(), assigneeId);
+                instance.getId(), record.getNodeName(), assigneePersonId);
     }
 
     /**
@@ -245,9 +245,9 @@ public class InstanceTaskSynchronizer {
         Set<String> existing = new HashSet<>();
         int changed = 0;
         for (InstanceTask record : records) {
-            Long assigneeId = record.getAssigneeId();
+            Long assigneePersonId = record.getAssigneePersonId();
             List<Long> candidates = expected.get(record.getFlowableTaskId());
-            if (assigneeId == null || candidates == null) {
+            if (assigneePersonId == null || candidates == null) {
                 // 公共待办不参与对齐；引擎任务已结束的节点由办结/取消流程处理
                 continue;
             }
@@ -255,8 +255,8 @@ public class InstanceTaskSynchronizer {
             if (record.getSignType() != null) {
                 continue;
             }
-            String key = assigneeKey(record.getFlowableTaskId(), assigneeId);
-            boolean stillCandidate = candidates.contains(assigneeId);
+            String key = assigneeKey(record.getFlowableTaskId(), assigneePersonId);
+            boolean stillCandidate = candidates.contains(assigneePersonId);
             if (record.getStatus() == InstanceTask.Status.DONE) {
                 existing.add(key);
                 continue;
@@ -274,9 +274,9 @@ public class InstanceTaskSynchronizer {
             }
         }
         for (Task task : tasks) {
-            for (Long assigneeId : expected.getOrDefault(task.getId(), List.of())) {
-                if (!existing.contains(assigneeKey(task.getId(), assigneeId))) {
-                    insert(instance, task, assigneeId, operator);
+            for (Long assigneePersonId : expected.getOrDefault(task.getId(), List.of())) {
+                if (!existing.contains(assigneeKey(task.getId(), assigneePersonId))) {
+                    insert(instance, task, assigneePersonId, operator);
                     changed++;
                 }
             }
@@ -288,8 +288,8 @@ public class InstanceTaskSynchronizer {
     }
 
     /** 待办唯一键：引擎任务 + 受理人 */
-    private String assigneeKey(String flowableTaskId, Long assigneeId) {
-        return StringUtils.defaultString(flowableTaskId) + ':' + assigneeId;
+    private String assigneeKey(String flowableTaskId, Long assigneePersonId) {
+        return StringUtils.defaultString(flowableTaskId) + ':' + assigneePersonId;
     }
 
     /** 变更待办状态（对齐 / 取消） */
@@ -321,7 +321,7 @@ public class InstanceTaskSynchronizer {
         List<InstanceTask> pendings = instanceTaskMapper.selectList(Wrappers.<InstanceTask>lambdaQuery()
                 .eq(InstanceTask::getInstanceId, instance.getId())
                 .eq(InstanceTask::getStatus, InstanceTask.Status.PENDING)
-                .isNull(InstanceTask::getAssigneeId)
+                .isNull(InstanceTask::getAssigneePersonId)
                 .orderByAsc(InstanceTask::getId));
         if (CollectionUtils.isEmpty(pendings)) {
             return NoUserOutcome.NONE;
@@ -360,27 +360,27 @@ public class InstanceTaskSynchronizer {
     /** 按策略把无人任务转交给配置的指定人员（未配置则退化为公共待办） */
     private void assignToConfiguredUser(InstanceTask pending, ProcessRuntimeGateway.TaskPolicy policy,
                                         WebOperator operator) {
-        Long userId = firstUserId(policy.noUserAssigned());
-        if (userId == null) {
+        Long personId = firstPersonId(policy.noUserAssigned());
+        if (personId == null) {
             log.warn("审批人为空策略[转交指定人员]未配置有效人员，退化为公共待办：node={}", pending.getNodeName());
             return;
         }
         // 引擎任务已被办结时不再回填受理人，避免产生指向已消失任务的待办
-        if (!runtimeGateway.assignTask(pending.getFlowableTaskId(), userId)) {
+        if (!runtimeGateway.assignTask(pending.getFlowableTaskId(), personId)) {
             return;
         }
         instanceTaskService.upsert(InstanceTaskService.UpsertReq.builder()
-                .task(InstanceTask.builder().id(pending.getId()).assigneeId(userId).build())
+                .task(InstanceTask.builder().id(pending.getId()).assigneePersonId(personId).build())
                 .operator(operator)
                 .build());
     }
 
-    /** 逗号串中的第一个合法用户ID */
-    private Long firstUserId(String ids) {
+    /** 逗号串中的第一个合法人员ID */
+    private Long firstPersonId(String ids) {
         return Arrays.stream(StringUtils.defaultString(ids).split(","))
                 .map(StringUtils::trimToEmpty)
                 .filter(StringUtils::isNotBlank)
-                .map(this::parseUserId)
+                .map(this::parsePersonId)
                 .filter(Objects::nonNull)
                 .findFirst()
                 .orElse(null);

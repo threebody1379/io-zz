@@ -85,9 +85,9 @@ public interface InstanceTaskService {
         InstanceTask.Action action;
         /** 审批人ID（精确匹配；不传则查全部，需配合 mine 使用） */
         @CriteriaField(ignore = true)
-        Long assigneeId;
+        Long assigneePersonId;
         /** 委托人ID（查「我委托出去的」待办） */
-        Long ownerId;
+        Long ownerPersonId;
         /** 创建时间早于（超时任务按最小限时窗口预筛 PENDING 待办） */
         @CriteriaField(field = "create_time", operator = Operator.LT)
         LocalDateTime createTimeLt;
@@ -201,7 +201,7 @@ public interface InstanceTaskService {
         /** 目标人收到的待办 */
         InstanceTaskDTO task;
         /** 目标受理人姓名 */
-        String assigneeName;
+        String assigneePersonName;
     }
 
     @Data
@@ -212,9 +212,9 @@ public interface InstanceTaskService {
         /** 委托 / 解除后的待办 */
         InstanceTaskDTO task;
         /** 委托人姓名（解除委托后为空：待办已回到委托人手里） */
-        String ownerName;
+        String ownerPersonName;
         /** 当前受理人姓名（代办时是代办人，解除后是委托人） */
-        String assigneeName;
+        String assigneePersonName;
     }
 
     @Data

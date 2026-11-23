@@ -1,4 +1,4 @@
-### 抄送我的（ccUserId=当前登录用户ID，needInstance=true 返回申请单摘要）
+### 抄送我的（ccPersonId=当前登录用户ID，needInstance=true 返回申请单摘要）
 POST http://127.0.0.1:8094/instance-cc/page
 Content-Type: application/json
 
@@ -6,7 +6,7 @@ Content-Type: application/json
   "page": 1,
   "pageSize": 10,
   "sort": ["id__DESC"],
-  "ccUserId": 1,
+  "ccPersonId": 1,
   "needInstance": true
 }
 
@@ -17,7 +17,7 @@ Content-Type: application/json
 {
   "page": 1,
   "pageSize": 10,
-  "ccUserId": 1,
+  "ccPersonId": 1,
   "titleLike": "报销",
   "status": "RUNNING",
   "needInstance": true

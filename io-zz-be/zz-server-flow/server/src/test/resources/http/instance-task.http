@@ -2,7 +2,7 @@
 POST http://127.0.0.1:8094/instance-task/web-options
 Content-Type: application/json
 
-### 我的待办（mine=true + assigneeId=当前登录用户ID：指定给我的 + 公共待办）
+### 我的待办（mine=true + assigneePersonId=当前登录用户ID：指定给我的 + 公共待办）
 POST http://127.0.0.1:8094/instance-task/page
 Content-Type: application/json
 
@@ -12,7 +12,7 @@ Content-Type: application/json
   "sort": ["id__DESC"],
   "status": "PENDING",
   "mine": true,
-  "assigneeId": 1,
+  "assigneePersonId": 1,
   "needInstance": true
 }
 
@@ -26,7 +26,7 @@ Content-Type: application/json
   "sort": ["id__DESC"],
   "status": "DONE",
   "mine": true,
-  "assigneeId": 1,
+  "assigneePersonId": 1,
   "needInstance": true
 }
 
@@ -74,17 +74,17 @@ Content-Type: application/json
 
 {
   "id": 1,
-  "targetUserId": 2,
+  "targetPersonId": 2,
   "comment": "出差，请代为处理"
 }
 
-### 委托（代办）：代办人办完即可，委托人仍可按 ownerId 追溯 / 收回
+### 委托（代办）：代办人办完即可，委托人仍可按 ownerPersonId 追溯 / 收回
 POST http://127.0.0.1:8094/instance-task/delegate
 Content-Type: application/json
 
 {
   "id": 1,
-  "targetUserId": 2,
+  "targetPersonId": 2,
   "comment": "出差期间请代为审批"
 }
 
@@ -103,12 +103,12 @@ Content-Type: application/json
 
 {
   "id": 1,
-  "userIds": [3, 4],
+  "personIds": [3, 4],
   "type": "PARALLEL",
   "comment": "请帮忙把关合同条款"
 }
 
-### 撤回加签：只撤未办理的加签待办（加签发起人或加签人本人可撤），userIds 可只撤指定人
+### 撤回加签：只撤未办理的加签待办（加签发起人或加签人本人可撤），personIds 可只撤指定人
 POST http://127.0.0.1:8094/instance-task/cancel-sign
 Content-Type: application/json
 
@@ -117,14 +117,14 @@ Content-Type: application/json
   "comment": "合同已线下确认，撤销加签"
 }
 
-### 我委托出去的待办（ownerId=当前登录用户ID）
+### 我委托出去的待办（ownerPersonId=当前登录用户ID）
 POST http://127.0.0.1:8094/instance-task/page
 Content-Type: application/json
 
 {
   "page": 1,
   "pageSize": 10,
-  "ownerId": 1,
+  "ownerPersonId": 1,
   "status": "PENDING",
   "needInstance": true
 }

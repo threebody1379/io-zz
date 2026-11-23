@@ -12,7 +12,8 @@ import io.zz.flow.instance.service.InstanceTaskService;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
-import io.zz.iam.account.AccountApi;
+import io.zz.mdm.person.PersonApi;
+import io.zz.flow.instance.runtime.PersonResolver;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.util.CollectionUtils;
 
@@ -45,26 +46,25 @@ public abstract class AbstractInstanceTaskProcessor implements InstanceTaskProce
     protected final InstanceTaskMapper instanceTaskMapper;
     protected final ProcessRuntimeGateway runtimeGateway;
     protected final InstanceTaskSynchronizer taskSynchronizer;
-    protected final AccountApi userApi;
+    protected final PersonResolver personResolver;
 
     protected AbstractInstanceTaskProcessor(InstanceTaskService instanceTaskService,
                                             InstanceService instanceService,
                                             InstanceTaskMapper instanceTaskMapper,
                                             ProcessRuntimeGateway runtimeGateway,
                                             InstanceTaskSynchronizer taskSynchronizer,
-                                            AccountApi userApi) {
+                                            PersonResolver personResolver) {
         this.instanceTaskService = instanceTaskService;
         this.instanceService = instanceService;
         this.instanceTaskMapper = instanceTaskMapper;
         this.runtimeGateway = runtimeGateway;
         this.taskSynchronizer = taskSynchronizer;
-        this.userApi = userApi;
+        this.personResolver = personResolver;
     }
 
-    /** 写操作必须已登录：动作自己给出业务化的提示语。 */
-    protected Long requireOperatorId(WebOperator operator, String msg) {
-        Zssert.checkNonNull(operator.getOperatorId(), msg);
-        return operator.getOperatorId();
+    /** 写操作必须能定位到当前人员：动作自己给出业务化的提示语。 */
+    protected Long requirePersonId(WebOperator operator, String msg) {
+        return personResolver.requirePersonId(operator, msg);
     }
 
     // ===== 统一写入口 =====
@@ -144,13 +144,13 @@ public abstract class AbstractInstanceTaskProcessor implements InstanceTaskProce
     }
 
     /** 同一引擎任务下是否已有该用户的有效记录（会签去重） */
-    protected boolean hasApprovalRecord(String flowableTaskId, Long assigneeId) {
-        if (StringUtils.isBlank(flowableTaskId) || assigneeId == null) {
+    protected boolean hasApprovalRecord(String flowableTaskId, Long assigneePersonId) {
+        if (StringUtils.isBlank(flowableTaskId) || assigneePersonId == null) {
             return false;
         }
         return instanceTaskMapper.selectCount(Wrappers.<InstanceTask>lambdaQuery()
                 .eq(InstanceTask::getFlowableTaskId, flowableTaskId)
-                .eq(InstanceTask::getAssigneeId, assigneeId)
+                .eq(InstanceTask::getAssigneePersonId, assigneePersonId)
                 .ne(InstanceTask::getStatus, InstanceTask.Status.CANCELLED)) > 0;
     }
 
@@ -249,12 +249,12 @@ public abstract class AbstractInstanceTaskProcessor implements InstanceTaskProce
      * @param actionName 动作中文名（用于拼装提示语，如「转交」「委托」「加签」）
      */
     protected void assertOwnedPendingTask(InstanceTask task, WebOperator operator, String actionName) {
-        requireOperatorId(operator, "请先登录后再" + actionName);
+        Long operatorPersonId = requirePersonId(operator, "请先登录后再" + actionName);
         Zssert.check(task.getStatus() == InstanceTask.Status.PENDING,
                 ResultCode.INVALID_PARAMS, "该任务已办结，无法" + actionName);
-        Zssert.check(task.getAssigneeId() != null,
+        Zssert.check(task.getAssigneePersonId() != null,
                 ResultCode.INVALID_PARAMS, "公共待办请先签收后再" + actionName);
-        Zssert.check(task.getAssigneeId().equals(operator.getOperatorId()),
+        Zssert.check(task.getAssigneePersonId().equals(operatorPersonId),
                 ResultCode.INVALID_PARAMS, "只能" + actionName + "自己的待办");
         InstanceService.InstanceDTO instance = instanceOf(task.getInstanceId());
         Zssert.check(instance != null && instance.getStatus() == Instance.Status.RUNNING,
@@ -269,16 +269,17 @@ public abstract class AbstractInstanceTaskProcessor implements InstanceTaskProce
      * 不会把它错误地改回 DONE，破坏状态机（与 cancelOne 同口径）。
      */
     protected void markDone(InstanceTask task, InstanceTask.Action action, String comment, WebOperator operator) {
+        Long operatorPersonId = requirePersonId(operator, "请先登录后再办理");
         updateTask(task.getId(), operator, w -> w
                 .eq(InstanceTask::getStatus, InstanceTask.Status.PENDING)
                 .set(InstanceTask::getStatus, InstanceTask.Status.DONE)
                 .set(InstanceTask::getAction, action)
                 .set(InstanceTask::getComment, StringUtils.defaultString(comment))
                 .set(InstanceTask::getDealTime, LocalDateTime.now())
-                .set(InstanceTask::getAssigneeId,
-                        task.getAssigneeId() != null ? task.getAssigneeId() : operator.getOperatorId())
-                .set(InstanceTask::getAssigneeName,
-                        task.getAssigneeName() != null ? task.getAssigneeName() : operator.getOperatorName()));
+                .set(InstanceTask::getAssigneePersonId,
+                        task.getAssigneePersonId() != null ? task.getAssigneePersonId() : operatorPersonId)
+                .set(InstanceTask::getAssigneePersonName,
+                        task.getAssigneePersonName() != null ? task.getAssigneePersonName() : operator.getOperatorName()));
     }
 
     /**
@@ -286,11 +287,11 @@ public abstract class AbstractInstanceTaskProcessor implements InstanceTaskProce
      * @description 不新增记录：会签按「同一任务下非取消记录」统计通过人数，新增会让分母多一条；
      * 顺序会签按记录ID 判定轮次，新增会让被转交人排到队尾。转交原因写入审批意见，修改人记录转出人
      */
-    protected void applyTransfer(InstanceTask task, Long targetUserId, String targetName,
+    protected void applyTransfer(InstanceTask task, Long targetPersonId, String targetName,
                                  String comment, WebOperator operator) {
         updateTask(task.getId(), operator, w -> w
-                .set(InstanceTask::getAssigneeId, targetUserId)
-                .set(InstanceTask::getAssigneeName, targetName)
+                .set(InstanceTask::getAssigneePersonId, targetPersonId)
+                .set(InstanceTask::getAssigneePersonName, targetName)
                 .set(InstanceTask::getComment, handoverComment("转交给", targetName, comment)));
     }
 
@@ -380,32 +381,21 @@ public abstract class AbstractInstanceTaskProcessor implements InstanceTaskProce
         return false;
     }
 
-    // ===== 用户档案 =====
+    // ===== 人员档案 =====
 
-    /** 按 ID 查单个用户（转交 / 委托的目标人校验） */
-    protected AccountApi.AccountVO fetchUser(Long userId) {
-        if (userId == null) {
-            return null;
-        }
-        return userApi.list(AccountApi.ListByIdsReq.builder().ids(Set.of(userId)).build())
-                .stream().findFirst().orElse(null);
+    /** 按人员ID查单个人（转交 / 委托的目标人校验） */
+    protected PersonApi.PersonVO fetchPerson(Long personId) {
+        return personResolver.person(personId);
     }
 
-    /** 按 ID 批量查用户显示名（昵称优先，其次登录名；查不到的人不会出现在结果中） */
-    protected Map<Long, String> userNames(List<Long> userIds) {
-        if (CollectionUtils.isEmpty(userIds)) {
-            return Map.of();
-        }
-        return userApi.list(AccountApi.ListByIdsReq.builder().ids(new HashSet<>(userIds)).build())
-                .stream()
-                .filter(user -> user.getId() != null)
-                .collect(Collectors.toMap(AccountApi.AccountVO::getId, this::displayName));
+    /** 按人员ID批量查显示名（姓名优先，其次人员编码；查不到的人不会出现在结果中） */
+    protected Map<Long, String> personNames(List<Long> personIds) {
+        return personResolver.persons(personIds).entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, entry -> displayName(entry.getValue())));
     }
 
-    /** 用户显示名：昵称 → 登录名 → ID，保证非空（姓名要落库） */
-    protected String displayName(AccountApi.AccountVO user) {
-        return StringUtils.defaultIfBlank(
-                StringUtils.defaultIfBlank(user.getNickName(), user.getAccountName()),
-                String.valueOf(user.getId()));
+    /** 人员显示名：姓名 → 人员编码 → ID，保证非空（姓名要落库） */
+    protected String displayName(PersonApi.PersonVO person) {
+        return personResolver.displayName(person);
     }
 }

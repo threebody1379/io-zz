@@ -8,6 +8,7 @@ import io.zz.ticket.ticket.dao.TicketMapper;
 import io.zz.ticket.ticket.entity.Ticket;
 import io.zz.ticket.ticket.entity.TicketType;
 import io.zz.ticket.ticket.processor.AbstractTicketProcessor;
+import io.zz.ticket.ticket.processor.TicketPersonResolver;
 import io.zz.ticket.ticket.service.TicketCategoryService;
 import io.zz.ticket.ticket.service.TicketService;
 import io.zz.ticket.ticket.service.TicketSlaService;
@@ -35,9 +36,10 @@ public class CreateTicketProcessor extends AbstractTicketProcessor {
                                  TicketSlaService ticketSlaService,
                                  TicketTypeService ticketTypeService,
                                  TicketCategoryService ticketCategoryService,
-                                 WorkGroupApi workGroupApi) {
+                                 WorkGroupApi workGroupApi,
+                                 TicketPersonResolver personResolver) {
         super(ticketService, ticketMapper, ticketSlaService, ticketTypeService,
-                ticketCategoryService, workGroupApi);
+                ticketCategoryService, workGroupApi, personResolver);
     }
 
     /** 新建工单状态只允许待处理/处理中；关键状态由审批流驱动。 */
@@ -56,7 +58,7 @@ public class CreateTicketProcessor extends AbstractTicketProcessor {
         Ticket ticket = param.getTicket();
         WebOperator operator = context.getOperator();
         Zssert.checkNonNull(ticket, "工单不能为空");
-        requireOperatorId(operator, "操作人不能为空");
+        Long operatorPersonId = requirePersonId(operator, "操作人不能为空");
 
         TicketTypeService.TicketTypeDTO ticketType = applyTypeDefaults(ticket);
         if (ticket.getCategoryId() != null) {
@@ -66,24 +68,24 @@ public class CreateTicketProcessor extends AbstractTicketProcessor {
         if (ticket.getHandleWorkGroupId() != null) {
             List<WorkGroupApi.MemberDTO> members = requireGroupMembers(ticket.getHandleWorkGroupId(),
                     "工作组不存在、已禁用或无可用成员，无法派单");
-            if (ticket.getAssigneeId() != null) {
+            if (ticket.getAssigneePersonId() != null) {
                 WorkGroupApi.MemberDTO member = members.stream()
-                        .filter(e -> e != null && ticket.getAssigneeId().equals(e.getUserId()))
+                        .filter(e -> e != null && ticket.getAssigneePersonId().equals(e.getPersonId()))
                         .findFirst().orElse(null);
                 Zssert.checkNonNull(member, ResultCode.INVALID_PARAMS,
                         "处理人不属于目标工作组或已禁用");
-                if (member.getUserName() != null) {
-                    ticket.setAssigneeName(member.getUserName());
+                if (member.getPersonName() != null) {
+                    ticket.setAssigneePersonName(member.getPersonName());
                 }
             }
         }
         requireInitialStatus(ticket.getStatus());
 
         // 未指定处理人且未派到工作组时默认当前登录人；派到工作组时保持未指派，供认领/自动分派
-        if (ticket.getAssigneeId() == null && ticket.getHandleWorkGroupId() == null) {
-            ticket.setAssigneeId(operator.getOperatorId());
-            ticket.setAssigneeName(operator.getOperatorName());
-        } else if (ticket.getAssigneeId() == null && ticket.getHandleWorkGroupId() != null) {
+        if (ticket.getAssigneePersonId() == null && ticket.getHandleWorkGroupId() == null) {
+            ticket.setAssigneePersonId(operatorPersonId);
+            ticket.setAssigneePersonName(operator.getOperatorName());
+        } else if (ticket.getAssigneePersonId() == null && ticket.getHandleWorkGroupId() != null) {
             Zssert.isTrue(ticket.getStatus() == null || ticket.getStatus() == Ticket.Status.PENDING,
                     ResultCode.INVALID_PARAMS, "派到工作组未指定处理人时状态必须为待处理");
             ticket.setStatus(Ticket.Status.PENDING);
@@ -101,7 +103,7 @@ public class CreateTicketProcessor extends AbstractTicketProcessor {
         if (ticketType != null
                 && TicketType.DISPATCH_LEAST_LOAD.equals(ticketType.getDefaultDispatchStrategy())
                 && ticket.getHandleWorkGroupId() != null
-                && ticket.getAssigneeId() == null) {
+                && ticket.getAssigneePersonId() == null) {
             try {
                 TicketService.UpsertDTO assigned = doAutoAssign(ticket.getId(), ticket.getHandleWorkGroupId(),
                         ticket.getHandleWorkGroupName(), TicketService.AutoAssignStrategy.LEAST_LOAD, operator);

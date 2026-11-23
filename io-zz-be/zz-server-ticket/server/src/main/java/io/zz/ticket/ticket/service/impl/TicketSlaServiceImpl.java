@@ -205,8 +205,8 @@ public class TicketSlaServiceImpl extends ServiceImpl<TicketSlaMapper, TicketSla
                 .oldLevel(oldLevel)
                 .newLevel(worst)
                 .deadline(worstDeadline)
-                .assigneeId(ticket.getAssigneeId())
-                .assigneeName(ticket.getAssigneeName())
+                .assigneePersonId(ticket.getAssigneePersonId())
+                .assigneePersonName(ticket.getAssigneePersonName())
                 .handleWorkGroupId(ticket.getHandleWorkGroupId());
     }
 

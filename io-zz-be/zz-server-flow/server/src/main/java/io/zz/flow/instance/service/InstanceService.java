@@ -120,7 +120,7 @@ public interface InstanceService {
         /** 实例状态 */
         Instance.Status status;
         /** 发起人ID */
-        Long applicantId;
+        Long applicantPersonId;
         /**
          * 实例ID游标：查询 id 大于该值的记录
          * @description 供运行时补偿任务分批轮转扫描使用

@@ -9,7 +9,8 @@ import io.zz.flow.instance.runtime.ProcessRuntimeGateway;
 import io.zz.flow.instance.service.InstanceService;
 import io.zz.flow.instance.service.InstanceTaskService;
 import io.zz.support.common.web.WebOperator;
-import io.zz.iam.account.AccountApi;
+import io.zz.mdm.person.PersonApi;
+import io.zz.flow.instance.runtime.PersonResolver;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.util.CollectionUtils;
@@ -33,9 +34,9 @@ public class TimeoutTaskProcessor extends AbstractInstanceTaskProcessor {
                                 InstanceTaskMapper instanceTaskMapper,
                                 ProcessRuntimeGateway runtimeGateway,
                                 InstanceTaskSynchronizer taskSynchronizer,
-                                AccountApi userApi) {
+                                PersonResolver personResolver) {
         super(instanceTaskService, instanceService, instanceTaskMapper,
-                runtimeGateway, taskSynchronizer, userApi);
+                runtimeGateway, taskSynchronizer, personResolver);
     }
 
     @Override

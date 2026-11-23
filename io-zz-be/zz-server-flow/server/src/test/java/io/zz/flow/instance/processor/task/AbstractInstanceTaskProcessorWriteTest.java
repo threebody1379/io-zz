@@ -8,7 +8,8 @@ import io.zz.flow.instance.runtime.ProcessRuntimeGateway;
 import io.zz.flow.instance.service.InstanceService;
 import io.zz.flow.instance.service.InstanceTaskService;
 import io.zz.support.common.web.WebOperator;
-import io.zz.iam.account.AccountApi;
+import io.zz.mdm.person.PersonApi;
+import io.zz.flow.instance.runtime.PersonResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -78,7 +79,7 @@ class AbstractInstanceTaskProcessorWriteTest {
 
     @Test
     void shouldRouteMarkDoneAndTransferThroughUpsert() {
-        InstanceTask task = InstanceTask.builder().id(42L).assigneeId(9L).assigneeName("审批人").build();
+        InstanceTask task = InstanceTask.builder().id(42L).assigneePersonId(9L).assigneePersonName("审批人").build();
 
         processor.done(task, InstanceTask.Action.APPROVED, "同意", operator);
         processor.transfer(task, 10L, "张三", "外出", operator);
@@ -91,7 +92,7 @@ class AbstractInstanceTaskProcessorWriteTest {
 
         TestProcessor(InstanceTaskService instanceTaskService, InstanceTaskMapper instanceTaskMapper) {
             super(instanceTaskService, mock(InstanceService.class), instanceTaskMapper,
-                    mock(ProcessRuntimeGateway.class), mock(InstanceTaskSynchronizer.class), mock(AccountApi.class));
+                    mock(ProcessRuntimeGateway.class), mock(InstanceTaskSynchronizer.class), mock(PersonResolver.class));
         }
 
         @Override
@@ -111,9 +112,9 @@ class AbstractInstanceTaskProcessorWriteTest {
             markDone(task, action, comment, operator);
         }
 
-        void transfer(InstanceTask task, Long targetUserId, String targetName,
+        void transfer(InstanceTask task, Long targetPersonId, String targetName,
                       String comment, WebOperator operator) {
-            applyTransfer(task, targetUserId, targetName, comment, operator);
+            applyTransfer(task, targetPersonId, targetName, comment, operator);
         }
     }
 }

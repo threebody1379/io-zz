@@ -47,7 +47,7 @@ class InstanceCcSynchronizerTest {
     void shouldInsertOnlyReachedNodesAndSkipRecordedUsers() {
         InstanceCcMapper mapper = mock(InstanceCcMapper.class);
         when(mapper.selectList(any())).thenReturn(List.of(
-                InstanceCc.builder().nodeId("n_cc1").ccUserId(2001L).build()));
+                InstanceCc.builder().nodeId("n_cc1").ccPersonId(2001L).build()));
 
         ProcessRuntimeGateway gateway = gateway(
                 List.of(
@@ -65,7 +65,7 @@ class InstanceCcSynchronizerTest {
         // n_cc2 未流经不抄送；2001 已存在、abc 非数字均跳过，只剩 2002
         assertEquals("n_cc1", inserted.getNodeId());
         assertEquals("抄送财务", inserted.getNodeName());
-        assertEquals(2002L, inserted.getCcUserId());
+        assertEquals(2002L, inserted.getCcPersonId());
         assertEquals(9L, inserted.getInstanceId());
         // 操作人由 service 统一补齐，同步器不再手填 creator / modifier
         assertNull(inserted.getCreatorId());

@@ -29,7 +29,7 @@ import {
   getFormDetailApi,
   getInstanceStatusOptions,
   getTemplateDetailApi,
-  getAccountPageApi,
+  getPersonPageApi,
 } from '#/api';
 import { formatDateTime } from '#/utils/time';
 import { parseSimpleModel } from '#/views/flow/template/template/design/simple/compiler';
@@ -55,7 +55,7 @@ const formItems = ref<FormItem[]>([]);
 const statusOptions = ref<WebOption[]>([]);
 
 /** 审批人ID → 姓名（批量反查） */
-const assigneeNameMap = ref<Map<number, string>>(new Map());
+const assigneePersonNameMap = ref<Map<number, string>>(new Map());
 
 /** 模板详情（流程图页签懒加载） */
 const templateDetail = ref<null | TemplateDTO>(null);
@@ -115,13 +115,13 @@ function statusText(status?: InstanceStatus) {
 
 /** 审批人展示：姓名（办理回填）→ 反查姓名 → 公共待办兜底 */
 function assigneeText(task: InstanceTaskDTO) {
-  if (task.assigneeName) {
-    return task.assigneeName;
+  if (task.assigneePersonName) {
+    return task.assigneePersonName;
   }
-  if (!task.assigneeId) {
+  if (!task.assigneePersonId) {
     return '公共待办';
   }
-  return assigneeNameMap.value.get(task.assigneeId) ?? `#${task.assigneeId}`;
+  return assigneePersonNameMap.value.get(task.assigneePersonId) ?? `#${task.assigneePersonId}`;
 }
 
 /** 办理结果 → 标签 */
@@ -138,22 +138,22 @@ function resultTag(task: InstanceTaskDTO) {
 }
 
 /** 批量反查审批人姓名（失败回退展示 ID） */
-async function loadAssigneeNames(tasks: InstanceTaskDTO[]) {
-  const assigneeIds = [
+async function loadAssigneePersonNames(tasks: InstanceTaskDTO[]) {
+  const assigneePersonIds = [
     ...new Set(
       tasks
-        .map((task) => task.assigneeId)
+        .map((task) => task.assigneePersonId)
         .filter((id): id is number => typeof id === 'number'),
     ),
   ];
-  const missing = assigneeIds.filter((id) => !assigneeNameMap.value.has(id));
+  const missing = assigneePersonIds.filter((id) => !assigneePersonNameMap.value.has(id));
   if (missing.length === 0) {
     return;
   }
   try {
-    const pageData = await getAccountPageApi({ ids: missing, page: 1, pageSize: 100 });
+    const pageData = await getPersonPageApi({ ids: missing, page: 1, pageSize: 100 });
     (pageData.records ?? []).forEach((user) =>
-      assigneeNameMap.value.set(user.id, user.nickName || user.accountName),
+      assigneePersonNameMap.value.set(user.id, user.name),
     );
   } catch {
     // 名称反查失败回退展示 ID
@@ -161,7 +161,7 @@ async function loadAssigneeNames(tasks: InstanceTaskDTO[]) {
 }
 
 /** 收集模型中的抄送人ID（含分支递归），仅保留合法数字ID */
-function collectCcUserIds(nodes: SimpleFlowNode[]): number[] {
+function collectCcPersonIds(nodes: SimpleFlowNode[]): number[] {
   const ids = new Set<number>();
   const walk = (list: SimpleFlowNode[]) => {
     list.forEach((node) => {
@@ -182,21 +182,21 @@ function collectCcUserIds(nodes: SimpleFlowNode[]): number[] {
 
 /** 批量反查抄送人姓名（失败回退展示 ID） */
 async function loadCcNames(model: SimpleFlowModel) {
-  const missing = collectCcUserIds(model.nodes ?? []).filter(
+  const missing = collectCcPersonIds(model.nodes ?? []).filter(
     (id) => !ccNameMap.value.has(String(id)),
   );
   if (missing.length === 0) {
     return;
   }
   try {
-    const pageData = await getAccountPageApi({
+    const pageData = await getPersonPageApi({
       ids: missing,
       page: 1,
       pageSize: 100,
     });
     const names = new Map(ccNameMap.value);
     (pageData.records ?? []).forEach((user) =>
-      names.set(String(user.id), user.nickName || user.accountName),
+      names.set(String(user.id), user.name),
     );
     ccNameMap.value = names;
   } catch {
@@ -250,7 +250,7 @@ watch(
     }
     await Promise.all([
       loadFormItems(instance.formId),
-      loadAssigneeNames(instance.tasks ?? []),
+      loadAssigneePersonNames(instance.tasks ?? []),
     ]);
   },
   { immediate: true },
@@ -306,7 +306,7 @@ getInstanceStatusOptions().then((options) => {
           <div>
             <div class="text-xs text-muted-foreground">发起人</div>
             <div class="mt-1 break-all text-sm">
-              {{ instance.applicantName || '-' }}
+              {{ instance.applicantPersonName || '-' }}
             </div>
           </div>
           <div>
@@ -361,7 +361,7 @@ getInstanceStatusOptions().then((options) => {
           <div>
             <div class="text-xs text-muted-foreground">发起人</div>
             <div class="mt-1 break-all text-sm">
-              {{ instance.applicantName || '-' }}
+              {{ instance.applicantPersonName || '-' }}
             </div>
           </div>
           <div>

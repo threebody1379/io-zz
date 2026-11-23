@@ -124,7 +124,7 @@ function toParentDept() {
 function doSearch() {
   if (showSearch.value) {
     loading.value = true
-    orgApi.getUserByName({userName: search.value}).then(rsp => {
+    orgApi.getUserByName({personName: search.value}).then(rsp => {
       loading.value = false
       searchData.value = rsp.data
       reloadStatus(searchData.value)

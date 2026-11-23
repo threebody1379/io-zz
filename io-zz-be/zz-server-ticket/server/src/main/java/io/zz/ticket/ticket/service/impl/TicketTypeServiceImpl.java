@@ -71,7 +71,7 @@ public class TicketTypeServiceImpl extends ServiceImpl<TicketTypeMapper, TicketT
                 ResultCode.INVALID_PARAMS, "工单分类不存在");
         if (type.getDefaultWorkGroupId() != null) {
             Zssert.isTrue(!CollectionUtils.isEmpty(workGroupApi.members(
-                            WorkGroupApi.MemberUserIdsReq.builder()
+                            WorkGroupApi.MemberPersonIdsReq.builder()
                                     .groupIds(Set.of(type.getDefaultWorkGroupId()))
                                     .build())),
                     ResultCode.INVALID_PARAMS, "默认工作组不存在、已禁用或无可用成员");

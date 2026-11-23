@@ -84,12 +84,12 @@ public class Instance extends UpsertTenantEntity {
     /**
      * 发起人ID
      */
-    private Long applicantId;
+    private Long applicantPersonId;
 
     /**
      * 发起人姓名
      */
-    private String applicantName;
+    private String applicantPersonName;
 
     /**
      * 发起人机构ID

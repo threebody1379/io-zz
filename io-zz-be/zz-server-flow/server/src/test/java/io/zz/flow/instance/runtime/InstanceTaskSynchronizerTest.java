@@ -135,7 +135,7 @@ class InstanceTaskSynchronizerTest {
         when(task.getAssignee()).thenReturn(null);
         RecordingGateway gateway = new RecordingGateway(ProcessRuntimeGateway.TaskPolicy.empty());
         gateway.tasks = List.of(task);
-        gateway.candidateUserIds = List.of("7", "9", "9");
+        gateway.candidatePersonIds = List.of("7", "9", "9");
 
         synchronizer(gateway, mapper).syncPendingTasks(instance(), WebOperator.SYS);
 
@@ -173,7 +173,7 @@ class InstanceTaskSynchronizerTest {
         RecordingGateway gateway = new RecordingGateway(ProcessRuntimeGateway.TaskPolicy.empty());
         gateway.tasks = List.of(task);
         // 8 已不在候选人中（取消），9 新增（补建），6 已办结（保持）
-        gateway.candidateUserIds = List.of("7", "9");
+        gateway.candidatePersonIds = List.of("7", "9");
 
         int changed = synchronizer(gateway, mapper).reconcilePendingAssignees(instance(), WebOperator.SYS);
 
@@ -262,14 +262,14 @@ class InstanceTaskSynchronizerTest {
                 .build();
     }
 
-    private static InstanceTask record(Long id, String flowableTaskId, Long assigneeId, InstanceTask.Status status) {
+    private static InstanceTask record(Long id, String flowableTaskId, Long assigneePersonId, InstanceTask.Status status) {
         return InstanceTask.builder()
                 .id(id)
                 .instanceId(9L)
                 .nodeId("n1")
                 .nodeName("会签审批")
                 .flowableTaskId(flowableTaskId)
-                .assigneeId(assigneeId)
+                .assigneePersonId(assigneePersonId)
                 .status(status)
                 .build();
     }
@@ -294,7 +294,7 @@ class InstanceTaskSynchronizerTest {
         private boolean assignSucceeds = true;
         /** 当前活跃任务与候选人（用于对齐用例） */
         private List<Task> tasks = List.of();
-        private List<String> candidateUserIds = List.of();
+        private List<String> candidatePersonIds = List.of();
 
         @Override
         public List<Task> activeTasks(String processInstanceId) {
@@ -302,8 +302,8 @@ class InstanceTaskSynchronizerTest {
         }
 
         @Override
-        public List<String> candidateUserIds(String flowableTaskId) {
-            return candidateUserIds;
+        public List<String> candidatePersonIds(String flowableTaskId) {
+            return candidatePersonIds;
         }
 
         RecordingGateway(TaskPolicy policy) {
@@ -327,8 +327,8 @@ class InstanceTaskSynchronizerTest {
         }
 
         @Override
-        public boolean assignTask(String flowableTaskId, Long userId) {
-            assigned.add(userId);
+        public boolean assignTask(String flowableTaskId, Long personId) {
+            assigned.add(personId);
             return assignSucceeds;
         }
     }

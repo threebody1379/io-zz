@@ -10,7 +10,8 @@ import io.zz.flow.instance.service.InstanceTaskService;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
-import io.zz.iam.account.AccountApi;
+import io.zz.mdm.person.PersonApi;
+import io.zz.flow.instance.runtime.PersonResolver;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -34,9 +35,9 @@ public class DelegateTaskProcessor extends AbstractInstanceTaskProcessor {
                                  InstanceTaskMapper instanceTaskMapper,
                                  ProcessRuntimeGateway runtimeGateway,
                                  InstanceTaskSynchronizer taskSynchronizer,
-                                 AccountApi userApi) {
+                                 PersonResolver personResolver) {
         super(instanceTaskService, instanceService, instanceTaskMapper,
-                runtimeGateway, taskSynchronizer, userApi);
+                runtimeGateway, taskSynchronizer, personResolver);
     }
 
     @Override
@@ -44,44 +45,44 @@ public class DelegateTaskProcessor extends AbstractInstanceTaskProcessor {
         context.check();
         Param param = context.params(Param.class);
         WebOperator operator = context.getOperator();
-        Zssert.checkNonNull(param.getTargetUserId(), ResultCode.INVALID_PARAMS, "请选择代办人");
+        Zssert.checkNonNull(param.getTargetPersonId(), ResultCode.INVALID_PARAMS, "请选择代办人");
 
         InstanceTask task = context.requireTask();
         assertOwnedPendingTask(task, operator, "委托");
 
-        Long targetUserId = param.getTargetUserId();
-        Zssert.check(!targetUserId.equals(task.getAssigneeId()),
+        Long targetPersonId = param.getTargetPersonId();
+        Zssert.check(!targetPersonId.equals(task.getAssigneePersonId()),
                 ResultCode.INVALID_PARAMS, "不能委托给自己");
         // 会签 / 加签：目标人已在当前节点中时无需再委托
-        Zssert.check(!hasApprovalRecord(task.getFlowableTaskId(), targetUserId),
+        Zssert.check(!hasApprovalRecord(task.getFlowableTaskId(), targetPersonId),
                 ResultCode.INVALID_PARAMS, "该人员已在当前节点中，无需委托");
 
-        AccountApi.AccountVO target = fetchUser(targetUserId);
+        PersonApi.PersonVO target = fetchPerson(targetPersonId);
         Zssert.checkNonNull(target, ResultCode.INVALID_PARAMS, "代办人不存在");
         String targetName = displayName(target);
 
         Zssert.check(runtimeGateway.delegateTask(task.getFlowableTaskId(),
-                        task.getAssigneeId(), targetUserId),
+                        task.getAssigneePersonId(), targetPersonId),
                 ResultCode.INVALID_PARAMS, "该任务已被处理，请刷新后重试");
 
         // 原地改派：owner 记录委托人（链式委托保留最初的委托人），assignee 改为代办人。
-        // 不新增记录，会签阈值与顺序轮次都不变；委托人仍可按 ownerId 查到「委托出去」的待办
-        Long ownerId = task.getOwnerId() != null ? task.getOwnerId() : task.getAssigneeId();
-        String ownerName = StringUtils.defaultIfBlank(task.getOwnerName(), operator.getOperatorName());
+        // 不新增记录，会签阈值与顺序轮次都不变；委托人仍可按 ownerPersonId 查到「委托出去」的待办
+        Long ownerPersonId = task.getOwnerPersonId() != null ? task.getOwnerPersonId() : task.getAssigneePersonId();
+        String ownerPersonName = StringUtils.defaultIfBlank(task.getOwnerPersonName(), operator.getOperatorName());
         updateTask(task.getId(), operator, w -> w
-                .set(InstanceTask::getOwnerId, ownerId)
-                .set(InstanceTask::getOwnerName, ownerName)
-                .set(InstanceTask::getAssigneeId, targetUserId)
-                .set(InstanceTask::getAssigneeName, targetName)
+                .set(InstanceTask::getOwnerPersonId, ownerPersonId)
+                .set(InstanceTask::getOwnerPersonName, ownerPersonName)
+                .set(InstanceTask::getAssigneePersonId, targetPersonId)
+                .set(InstanceTask::getAssigneePersonName, targetName)
                 .set(InstanceTask::getDelegateTime, LocalDateTime.now())
                 .set(InstanceTask::getComment, handoverComment("委托给", targetName, param.getComment())));
         log.info("待办已委托：instanceId={}, node={}, owner={}, assignee={}",
-                task.getInstanceId(), task.getNodeName(), ownerId, targetUserId);
+                task.getInstanceId(), task.getNodeName(), ownerPersonId, targetPersonId);
 
         return ProcessResult.success(InstanceTaskService.DelegateDTO.builder()
                 .task(taskDTO(task.getId(), true))
-                .ownerName(ownerName)
-                .assigneeName(targetName)
+                .ownerPersonName(ownerPersonName)
+                .assigneePersonName(targetName)
                 .build());
     }
 
@@ -89,7 +90,7 @@ public class DelegateTaskProcessor extends AbstractInstanceTaskProcessor {
     @Data
     public static class Param {
         /** 代办人ID */
-        private Long targetUserId;
+        private Long targetPersonId;
         /** 委托说明 */
         private String comment;
     }

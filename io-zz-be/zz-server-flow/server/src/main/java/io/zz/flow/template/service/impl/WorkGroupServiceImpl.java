@@ -39,7 +39,7 @@ import java.util.stream.Collectors;
  * <p>
  * 约定：
  * 1. 编码租户内唯一、创建后不可修改；
- * 2. 成员随主表 upsert 全量覆盖（删旧插新），按 userId 去重，一人可加入多个工作组；
+ * 2. 成员随主表 upsert 全量覆盖（删旧插新），按 personId 去重，一人可加入多个工作组；
  * 3. 审批人解析只取「启用」的工作组成员，禁用组按公共待办降级。
  */
 @Slf4j
@@ -106,7 +106,7 @@ public class WorkGroupServiceImpl extends ServiceImpl<WorkGroupMapper, WorkGroup
             }
         }
 
-        // 成员全量覆盖：先删旧成员，再按 userId 去重批量插入（必须在主表落库之后，需要 group.getId()）
+        // 成员全量覆盖：先删旧成员，再按 personId 去重批量插入（必须在主表落库之后，需要 group.getId()）
         if (req.getMembers() != null) {
             syncMembers(group.getId(), req.getMembers(), req.getOperator());
         }
@@ -117,15 +117,15 @@ public class WorkGroupServiceImpl extends ServiceImpl<WorkGroupMapper, WorkGroup
     }
 
     /**
-     * 成员全量覆盖：删旧插新，同一 userId 只保留一条
+     * 成员全量覆盖：删旧插新，同一 personId 只保留一条
      */
     private void syncMembers(Long groupId, List<WorkGroupMember> members, WebOperator operator) {
         workGroupMemberMapper.delete(Wrappers.<WorkGroupMember>lambdaQuery()
                 .eq(WorkGroupMember::getGroupId, groupId));
 
         Map<Long, WorkGroupMember> dedup = members.stream()
-                .filter(p -> p.getUserId() != null)
-                .collect(Collectors.toMap(WorkGroupMember::getUserId, p -> p,
+                .filter(p -> p.getPersonId() != null)
+                .collect(Collectors.toMap(WorkGroupMember::getPersonId, p -> p,
                         (a, b) -> a, LinkedHashMap::new));
         List<WorkGroupMember> inserts = dedup.values().stream()
                 .map(e -> e.toBuilder()
@@ -180,7 +180,7 @@ public class WorkGroupServiceImpl extends ServiceImpl<WorkGroupMapper, WorkGroup
     }
 
     @Override
-    public List<Long> memberUserIds(Set<Long> groupIds) {
+    public List<Long> memberPersonIds(Set<Long> groupIds) {
         if (CollectionUtils.isEmpty(groupIds)) {
             return Collections.emptyList();
         }
@@ -195,7 +195,7 @@ public class WorkGroupServiceImpl extends ServiceImpl<WorkGroupMapper, WorkGroup
                 .map(WorkGroupDTO::getMembers)
                 .filter(Objects::nonNull)
                 .flatMap(List::stream)
-                .map(WorkGroupMember::getUserId)
+                .map(WorkGroupMember::getPersonId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();

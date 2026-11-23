@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import io.zz.flow.instance.entity.Instance;
 import io.zz.flow.instance.processor.instance.AbstractInstanceProcessor;
 import io.zz.flow.instance.runtime.InstanceTaskSynchronizer;
+import io.zz.flow.instance.runtime.PersonResolver;
 import io.zz.flow.instance.runtime.ProcessRuntimeGateway;
 import io.zz.flow.instance.service.InstanceService;
 import io.zz.flow.template.entity.Template;
@@ -36,8 +37,9 @@ public class StartInstanceProcessor extends AbstractInstanceProcessor {
     public StartInstanceProcessor(InstanceService instanceService,
                                   ProcessRuntimeGateway runtimeGateway,
                                   InstanceTaskSynchronizer taskSynchronizer,
+                                  PersonResolver personResolver,
                                   TemplateService templateService) {
-        super(instanceService, runtimeGateway, taskSynchronizer);
+        super(instanceService, runtimeGateway, taskSynchronizer, personResolver);
         this.templateService = templateService;
     }
 
@@ -46,7 +48,7 @@ public class StartInstanceProcessor extends AbstractInstanceProcessor {
         context.check();
         Param param = context.params(Param.class);
         WebOperator operator = context.getOperator();
-        requireOperatorId(operator, "请先登录后再发起流程");
+        Long operatorPersonId = requirePersonId(operator, "请先登录后再发起流程");
         Zssert.checkNonNull(param.getTemplateId(), "流程ID不能为空");
         Zssert.checkStringNotEmpty(param.getTitle(), "申请标题不能为空");
 
@@ -67,7 +69,7 @@ public class StartInstanceProcessor extends AbstractInstanceProcessor {
         // 先启动引擎再一次性落库：创建事件能带完整的引擎实例ID，也避免「insert 后 update 回填」
         // 绕过 upsert 导致 START 不发数据变更事件。两步同在 process 的事务内，任一步失败整体回滚。
         ProcessInstance processInstance = runtimeGateway.start(
-                template.getFlowableDefId(), code, operator.getOperatorId(), param.getFormData());
+                template.getFlowableDefId(), code, operatorPersonId, param.getFormData());
 
         Instance instance = Instance.builder()
                 .code(code)
@@ -79,8 +81,8 @@ public class StartInstanceProcessor extends AbstractInstanceProcessor {
                 .flowableDefId(template.getFlowableDefId())
                 .flowableProcessInstanceId(processInstance.getId())
                 .formData(param.getFormData())
-                .applicantId(operator.getOperatorId())
-                .applicantName(operator.getOperatorName())
+                .applicantPersonId(operatorPersonId)
+                .applicantPersonName(operator.getOperatorName())
                 .orgId(operator.getOperatorOrgId())
                 .orgName(operator.getOperatorOrgName())
                 .status(Instance.Status.RUNNING)

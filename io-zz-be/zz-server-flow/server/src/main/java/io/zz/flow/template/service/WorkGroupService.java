@@ -44,13 +44,13 @@ public interface WorkGroupService {
     UpsertDTO upsert(UpsertReq upsertReq);
 
     /**
-     * 批量取「启用状态」工作组的成员用户ID（去重），供审批人表达式运行期解析。
+     * 批量取「启用状态」工作组的成员人员ID（去重），供审批人表达式运行期解析。
      * <p>
      * 组不存在 / 已禁用 / 无成员时返回空集合，调用方按「公共待办」降级，不阻断流程流转。
      *
      * @param groupIds 工作组ID集合
      */
-    List<Long> memberUserIds(Set<Long> groupIds);
+    List<Long> memberPersonIds(Set<Long> groupIds);
 
     @Data
     @Builder
@@ -109,7 +109,7 @@ public interface WorkGroupService {
         WorkGroup group;
 
         /**
-         * 成员全量覆盖（按 userId 去重）：
+         * 成员全量覆盖（按 personId 去重）：
          * 传 null 表示不改动成员；传空集合表示清空成员；传集合表示以该集合替换全部成员。
          */
         List<WorkGroupMember> members;

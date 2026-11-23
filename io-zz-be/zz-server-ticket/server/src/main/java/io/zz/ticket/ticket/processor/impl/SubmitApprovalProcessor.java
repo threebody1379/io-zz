@@ -10,6 +10,7 @@ import io.zz.support.common.web.WebOperator;
 import io.zz.ticket.ticket.dao.TicketMapper;
 import io.zz.ticket.ticket.entity.Ticket;
 import io.zz.ticket.ticket.processor.AbstractTicketProcessor;
+import io.zz.ticket.ticket.processor.TicketPersonResolver;
 import io.zz.ticket.ticket.service.TicketCategoryService;
 import io.zz.ticket.ticket.service.TicketService;
 import io.zz.ticket.ticket.service.TicketSlaService;
@@ -35,10 +36,11 @@ public class SubmitApprovalProcessor extends AbstractTicketProcessor {
                                    TicketTypeService ticketTypeService,
                                    TicketCategoryService ticketCategoryService,
                                    WorkGroupApi workGroupApi,
+                                   TicketPersonResolver personResolver,
                                    FlowTemplateApi flowTemplateApi,
                                    FlowInstanceApi flowInstanceApi) {
         super(ticketService, ticketMapper, ticketSlaService, ticketTypeService,
-                ticketCategoryService, workGroupApi);
+                ticketCategoryService, workGroupApi, personResolver);
         this.flowTemplateApi = flowTemplateApi;
         this.flowInstanceApi = flowInstanceApi;
     }
@@ -48,7 +50,7 @@ public class SubmitApprovalProcessor extends AbstractTicketProcessor {
         context.check();
         Param param = context.params(Param.class);
         WebOperator operator = context.getOperator();
-        requireOperatorId(operator, "请先登录后再提交审批");
+        requirePersonId(operator, "请先登录后再提交审批");
         TicketService.TicketDTO ticket = context.requireTicket();
         Zssert.isTrue(ticket.getStatus() == Ticket.Status.PROCESSING,
                 ResultCode.INVALID_PARAMS, "仅处理中的工单可提交审批");

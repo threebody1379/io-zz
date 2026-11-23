@@ -33,12 +33,12 @@ public class WorkGroupMember extends UpsertTenantEntity {
     private Long groupId;
 
     /**
-     * 成员用户ID（iam_account.id）
+     * 成员人员ID（iam_account.id）
      */
-    private Long userId;
+    private Long personId;
 
     /**
      * 成员姓名快照（列表/详情直接展示，避免跨服务取名）
      */
-    private String userName;
+    private String personName;
 }

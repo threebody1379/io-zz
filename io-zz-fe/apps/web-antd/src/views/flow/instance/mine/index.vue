@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * 我的申请页
- * @description 展示当前登录用户发起的流程实例（applicantId = 当前用户），
+ * @description 展示当前登录用户发起的流程实例（applicantPersonId = 当前用户），
  * 支持按标题/状态查询、查看详情（表单内容 + 审批流水）、撤销审批中的申请。
  */
 import type { TableColumnsType } from 'ant-design-vue';
@@ -36,7 +36,7 @@ import {
   cancelInstanceApi,
   getInstancePageApi,
   getInstanceStatusOptions,
-  getAccountPageApi,
+  getPersonPageApi,
 } from '#/api';
 import QueryCard from '#/components/list-page/QueryCard.vue';
 import TableCard from '#/components/list-page/TableCard.vue';
@@ -47,7 +47,7 @@ import InstanceDetail from './detail.vue';
 const userStore = useUserStore();
 
 /** 当前登录用户ID（申请列表按发起人过滤） */
-const currentUserId = computed(() => Number(userStore.userInfo?.userId ?? 0));
+const currentPersonId = computed(() => Number(userStore.userInfo?.personId ?? 0));
 
 /** 查询表单 */
 const queryForm = reactive<{
@@ -69,7 +69,7 @@ const total = ref(0);
 const statusOptions = ref<WebOption[]>([]);
 
 /** 审批人ID → 姓名（当前审批列按待办任务批量反查） */
-const assigneeNameMap = ref<Map<number, string>>(new Map());
+const assigneePersonNameMap = ref<Map<number, string>>(new Map());
 
 /** ---------- 详情抽屉 ---------- */
 const detailOpen = ref(false);
@@ -130,32 +130,32 @@ function pendingText(record: InstanceDTO) {
   }
   return pending
     .map((task) =>
-      task.assigneeId
-        ? (assigneeNameMap.value.get(task.assigneeId) ?? `#${task.assigneeId}`)
+      task.assigneePersonId
+        ? (assigneePersonNameMap.value.get(task.assigneePersonId) ?? `#${task.assigneePersonId}`)
         : '公共待办',
     )
     .join('、');
 }
 
 /** 批量反查当前审批人姓名（失败回退展示 ID） */
-async function loadAssigneeNames(list: InstanceDTO[]) {
-  const assigneeIds = [
+async function loadAssigneePersonNames(list: InstanceDTO[]) {
+  const assigneePersonIds = [
     ...new Set(
       list
         .flatMap((record) => record.tasks ?? [])
         .filter((task: InstanceTaskDTO) => task.status === 'PENDING')
-        .map((task) => task.assigneeId)
+        .map((task) => task.assigneePersonId)
         .filter((id): id is number => typeof id === 'number'),
     ),
   ];
-  const missing = assigneeIds.filter((id) => !assigneeNameMap.value.has(id));
+  const missing = assigneePersonIds.filter((id) => !assigneePersonNameMap.value.has(id));
   if (missing.length === 0) {
     return;
   }
   try {
-    const pageData = await getAccountPageApi({ ids: missing, page: 1, pageSize: 100 });
+    const pageData = await getPersonPageApi({ ids: missing, page: 1, pageSize: 100 });
     (pageData.records ?? []).forEach((user) =>
-      assigneeNameMap.value.set(user.id, user.nickName || user.accountName),
+      assigneePersonNameMap.value.set(user.id, user.name),
     );
   } catch {
     // 名称反查失败不阻塞列表展示
@@ -164,7 +164,7 @@ async function loadAssigneeNames(list: InstanceDTO[]) {
 
 /** 加载我的申请 */
 async function loadData() {
-  if (currentUserId.value <= 0) {
+  if (currentPersonId.value <= 0) {
     records.value = [];
     total.value = 0;
     return;
@@ -174,7 +174,7 @@ async function loadData() {
     const { status, titleLike } = queryForm;
     // flow-server 空字符串会触发参数校验失败，仅传有值字段
     const params: InstancePageQuery = {
-      applicantId: currentUserId.value,
+      applicantPersonId: currentPersonId.value,
       // 列表需要审批流水以展示「当前审批」
       needTasks: true,
       page: pager.current,
@@ -190,7 +190,7 @@ async function loadData() {
     const pageData = await getInstancePageApi(params);
     records.value = pageData.records ?? [];
     total.value = pageData.total ?? 0;
-    await loadAssigneeNames(records.value);
+    await loadAssigneePersonNames(records.value);
   } finally {
     loading.value = false;
   }

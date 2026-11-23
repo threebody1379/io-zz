@@ -22,9 +22,13 @@ interface BasicUserInfo {
    */
   roles?: string[];
   /**
-   * 用户id
+   * IAM 账号ID
    */
   userId: string;
+  /**
+   * MDM 人员ID（业务主体口径）
+   */
+  personId?: string;
   /**
    * 用户名
    */

@@ -7,6 +7,7 @@ import io.zz.support.common.web.WebOperator;
 import io.zz.ticket.ticket.dao.TicketMapper;
 import io.zz.ticket.ticket.entity.Ticket;
 import io.zz.ticket.ticket.processor.AbstractTicketProcessor;
+import io.zz.ticket.ticket.processor.TicketPersonResolver;
 import io.zz.ticket.ticket.service.TicketCategoryService;
 import io.zz.ticket.ticket.service.TicketService;
 import io.zz.ticket.ticket.service.TicketSlaService;
@@ -29,32 +30,33 @@ public class ClaimTicketProcessor extends AbstractTicketProcessor {
                                 TicketSlaService ticketSlaService,
                                 TicketTypeService ticketTypeService,
                                 TicketCategoryService ticketCategoryService,
-                                WorkGroupApi workGroupApi) {
+                                WorkGroupApi workGroupApi,
+                                TicketPersonResolver personResolver) {
         super(ticketService, ticketMapper, ticketSlaService, ticketTypeService,
-                ticketCategoryService, workGroupApi);
+                ticketCategoryService, workGroupApi, personResolver);
     }
 
     @Override
     public ProcessResult process(ProcessContext context) {
         context.check();
         WebOperator operator = context.getOperator();
-        requireOperatorId(operator, "请先登录后再认领工单");
+        Long operatorPersonId = requirePersonId(operator, "请先登录后再认领工单");
         TicketService.TicketDTO ticket = context.requireTicket();
         requireActiveStatus(ticket, "认领");
         Zssert.isTrue(ticket.getStatus() == Ticket.Status.PENDING,
                 ResultCode.INVALID_PARAMS, "仅待认领工单可认领");
         Zssert.checkNonNull(ticket.getHandleWorkGroupId(), ResultCode.INVALID_PARAMS, "该工单未分派到工作组，无法认领");
-        Zssert.isTrue(ticket.getAssigneeId() == null, ResultCode.INVALID_PARAMS, "该工单已被认领或已指派处理人");
+        Zssert.isTrue(ticket.getAssigneePersonId() == null, ResultCode.INVALID_PARAMS, "该工单已被认领或已指派处理人");
 
-        List<Long> memberUserIds = workGroupApi.memberUserIds(WorkGroupApi.MemberUserIdsReq.builder()
+        List<Long> memberPersonIds = workGroupApi.memberPersonIds(WorkGroupApi.MemberPersonIdsReq.builder()
                 .groupIds(Set.of(ticket.getHandleWorkGroupId()))
                 .build());
-        Zssert.isTrue(memberUserIds != null && memberUserIds.contains(operator.getOperatorId()),
+        Zssert.isTrue(memberPersonIds != null && memberPersonIds.contains(operatorPersonId),
                 ResultCode.INVALID_PARAMS, "您不属于该工作组或工作组已禁用，无法认领");
 
         TicketService.UpsertDTO result = upsertTicket(ticket, operator, uw -> uw
-                .set(Ticket::getAssigneeId, operator.getOperatorId())
-                .set(Ticket::getAssigneeName, operator.getOperatorName())
+                .set(Ticket::getAssigneePersonId, operatorPersonId)
+                .set(Ticket::getAssigneePersonName, operator.getOperatorName())
                 .set(Ticket::getStatus, Ticket.Status.PROCESSING),
                 TicketSlaService.Action.RESPOND);
         return ProcessResult.success(result);

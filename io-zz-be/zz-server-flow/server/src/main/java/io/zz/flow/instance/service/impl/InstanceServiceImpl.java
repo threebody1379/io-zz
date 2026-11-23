@@ -15,6 +15,7 @@ import io.zz.flow.instance.event.outer.payload.FlowInstanceFinishedPayload;
 import io.zz.flow.instance.processor.instance.InstanceProcessor;
 import io.zz.flow.instance.runtime.InstanceCcSynchronizer;
 import io.zz.flow.instance.runtime.InstanceTaskSynchronizer;
+import io.zz.flow.instance.runtime.PersonResolver;
 import io.zz.flow.instance.runtime.ProcessRuntimeGateway;
 import io.zz.flow.instance.service.InstanceBeanConverter;
 import io.zz.flow.instance.service.InstanceService;
@@ -65,6 +66,7 @@ public class InstanceServiceImpl extends ServiceImpl<InstanceMapper, Instance> i
     private final ProcessRuntimeGateway runtimeGateway;
     private final InstanceTaskSynchronizer taskSynchronizer;
     private final InstanceCcSynchronizer ccSynchronizer;
+    private final PersonResolver personResolver;
     private final ApplicationContext applicationContext;
 
     @Override
@@ -175,9 +177,9 @@ public class InstanceServiceImpl extends ServiceImpl<InstanceMapper, Instance> i
                 instance.setOrgId(operator.getOperatorOrgId());
                 instance.setOrgName(operator.getOperatorOrgName());
             }
-            if (instance.getApplicantId() == null) {
-                instance.setApplicantId(operator.getOperatorId());
-                instance.setApplicantName(operator.getOperatorName());
+            if (instance.getApplicantPersonId() == null) {
+                instance.setApplicantPersonId(personResolver.requirePersonId(operator, "操作人无人员信息"));
+                instance.setApplicantPersonName(operator.getOperatorName());
             }
             if (instance.getStartTime() == null) {
                 instance.setStartTime(LocalDateTime.now());

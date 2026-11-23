@@ -38,7 +38,7 @@ import {
   getInstanceDetailApi,
   getInstanceTaskDetailApi,
   getInstanceTaskSignTypeOptions,
-  getAccountPageApi,
+  getPersonPageApi,
   transferInstanceTaskApi,
   undelegateInstanceTaskApi,
 } from '#/api';
@@ -60,7 +60,7 @@ const emit = defineEmits<{
 const userStore = useUserStore();
 
 /** 当前登录用户ID（判断审批操作是否属于本人） */
-const currentUserId = computed(() => Number(userStore.userInfo?.userId ?? 0));
+const currentPersonId = computed(() => Number(userStore.userInfo?.personId ?? 0));
 
 const loading = ref(false);
 const saving = ref(false);
@@ -75,7 +75,7 @@ const instanceData = ref<InstanceDTO | null>(null);
 const comment = ref('');
 
 /** 审批人ID → 姓名（批量反查，审批操作区展示用） */
-const assigneeNameMap = ref<Map<number, string>>(new Map());
+const assigneePersonNameMap = ref<Map<number, string>>(new Map());
 
 /** 是否待办（展示审批操作） */
 const isPending = computed(() => detailData.value?.status === 'PENDING');
@@ -86,23 +86,23 @@ const isMyTask = computed(() => {
   if (!isPending.value || !task) {
     return false;
   }
-  return !task.assigneeId || task.assigneeId === currentUserId.value;
+  return !task.assigneePersonId || task.assigneePersonId === currentPersonId.value;
 });
 
 /** 是否本人指定了受理人（公共待办需先签收，不能转交 / 委托 / 加签） */
 const isOwnPending = computed(
-  () => isPending.value && !!detailData.value?.assigneeId,
+  () => isPending.value && !!detailData.value?.assigneePersonId,
 );
 
-/** 是否代办中（ownerId 非空：代办人/委托人均可解除） */
-const isDelegated = computed(() => isOwnPending.value && !!detailData.value?.ownerId);
+/** 是否代办中（ownerPersonId 非空：代办人/委托人均可解除） */
+const isDelegated = computed(() => isOwnPending.value && !!detailData.value?.ownerPersonId);
 
 /** 是否委托人本人查看自己委托出去的待办（只能收回，不能审批） */
 const isMyDelegated = computed(
   () =>
     isPending.value &&
-    !!detailData.value?.ownerId &&
-    detailData.value.ownerId === currentUserId.value,
+    !!detailData.value?.ownerPersonId &&
+    detailData.value.ownerPersonId === currentPersonId.value,
 );
 
 /** 可否审批（同意 / 驳回） */
@@ -174,30 +174,30 @@ async function loadFormItems(formId?: null | number) {
 }
 
 /** 当前任务审批人展示 */
-function assigneeText(assigneeId?: null | number) {
-  if (!assigneeId) {
+function assigneeText(assigneePersonId?: null | number) {
+  if (!assigneePersonId) {
     return '未指定审批人';
   }
-  return assigneeNameMap.value.get(assigneeId) ?? `#${assigneeId}`;
+  return assigneePersonNameMap.value.get(assigneePersonId) ?? `#${assigneePersonId}`;
 }
 
 /** 批量反查审批人姓名（失败回退展示 ID） */
-async function loadAssigneeNames(tasks: InstanceTaskDTO[]) {
-  const assigneeIds = [
+async function loadAssigneePersonNames(tasks: InstanceTaskDTO[]) {
+  const assigneePersonIds = [
     ...new Set(
       tasks
-        .map((task) => task.assigneeId)
+        .map((task) => task.assigneePersonId)
         .filter((id): id is number => typeof id === 'number'),
     ),
   ];
-  const missing = assigneeIds.filter((id) => !assigneeNameMap.value.has(id));
+  const missing = assigneePersonIds.filter((id) => !assigneePersonNameMap.value.has(id));
   if (missing.length === 0) {
     return;
   }
   try {
-    const pageData = await getAccountPageApi({ ids: missing, page: 1, pageSize: 100 });
+    const pageData = await getPersonPageApi({ ids: missing, page: 1, pageSize: 100 });
     (pageData.records ?? []).forEach((user) =>
-      assigneeNameMap.value.set(user.id, user.nickName || user.accountName),
+      assigneePersonNameMap.value.set(user.id, user.name),
     );
   } catch {
     // 名称反查失败回退展示 ID
@@ -227,8 +227,8 @@ watch(
         await loadFormItems(instanceDetail?.formId);
       }
       // 审批人姓名反查失败不阻塞主流程
-      await loadAssigneeNames([
-        ...(detail.assigneeId ? [detail] : []),
+      await loadAssigneePersonNames([
+        ...(detail.assigneePersonId ? [detail] : []),
         ...(instanceDetail?.tasks ?? []),
       ]);
     } catch {
@@ -290,17 +290,17 @@ const transferComment = ref('');
 const userOptions = ref<{ label: string; value: number }[]>([]);
 const userSearching = ref(false);
 
-/** 远程搜索转交候选人（keyNo 为用户名/昵称模糊匹配） */
+/** 远程搜索转交候选人（keyword 匹配姓名 / 人员编码） */
 async function searchUsers(keyword: string) {
   userSearching.value = true;
   try {
-    const pageData = await getAccountPageApi({
-      keyNo: keyword || undefined,
+    const pageData = await getPersonPageApi({
+      ...(keyword ? { keyword } : {}),
       page: 1,
       pageSize: 20,
     });
     userOptions.value = (pageData.records ?? []).map((user) => ({
-      label: user.nickName || user.accountName,
+      label: user.name,
       value: user.id,
     }));
   } finally {
@@ -331,7 +331,7 @@ async function handleTransfer() {
   try {
     await transferInstanceTaskApi({
       id: detailData.value.id,
-      targetUserId: transferTargetId.value,
+      targetPersonId: transferTargetId.value,
       comment: transferComment.value.trim() || undefined,
     });
     message.success('已转交');
@@ -375,7 +375,7 @@ async function handleDelegate() {
   try {
     await delegateInstanceTaskApi({
       id: detailData.value.id,
-      targetUserId: delegateTargetId.value,
+      targetPersonId: delegateTargetId.value,
       comment: delegateComment.value.trim() || undefined,
     });
     message.success('已委托');
@@ -481,7 +481,7 @@ async function handleAddSign() {
   try {
     await addSignInstanceTaskApi({
       id: detailData.value.id,
-      userIds: addSignUserIds.value,
+      personIds: addSignUserIds.value,
       type: addSignType.value,
       comment: addSignComment.value.trim() || undefined,
     });
@@ -508,8 +508,8 @@ const cancellableSigns = computed<InstanceTaskDTO[]>(() => {
       record.signType &&
       record.status === 'PENDING' &&
       record.flowableTaskId === task.flowableTaskId &&
-      (record.signFromId === currentUserId.value ||
-        record.assigneeId === currentUserId.value),
+      (record.signFromPersonId === currentPersonId.value ||
+        record.assigneePersonId === currentPersonId.value),
   );
 });
 
@@ -578,11 +578,11 @@ async function handleCancelSign() {
             <span class="text-sm">{{ detailData.nodeName || '-' }}</span>
           </Form.Item>
           <Form.Item label="审批人">
-            <span class="text-sm">{{ assigneeText(detailData.assigneeId) }}</span>
+            <span class="text-sm">{{ assigneeText(detailData.assigneePersonId) }}</span>
           </Form.Item>
-          <Form.Item v-if="detailData.ownerId" label="委托来源">
+          <Form.Item v-if="detailData.ownerPersonId" label="委托来源">
             <span class="text-sm">
-              {{ detailData.ownerName || assigneeText(detailData.ownerId) }} 委托代办
+              {{ detailData.ownerPersonName || assigneeText(detailData.ownerPersonId) }} 委托代办
             </span>
           </Form.Item>
           <Form.Item v-if="canApprove" label="审批意见">
@@ -745,7 +745,7 @@ async function handleCancelSign() {
         <span class="text-sm">
           {{
             cancellableSigns
-              .map((item) => item.assigneeName || assigneeText(item.assigneeId))
+              .map((item) => item.assigneePersonName || assigneeText(item.assigneePersonId))
               .join('、')
           }}
         </span>

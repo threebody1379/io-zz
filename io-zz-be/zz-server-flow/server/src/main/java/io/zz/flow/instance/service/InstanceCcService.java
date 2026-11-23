@@ -27,8 +27,8 @@ import java.util.Set;
  * 流程抄送记录服务：查询抄送给我的申请单。
  * <p>
  * 抄送记录由运行时同步生成（流程流经抄送节点后按节点配置的抄送人落库），本服务负责查询与统一写入：
- * 「抄送我的」传 {@code ccUserId} = 当前登录用户ID，列表按抄送时间倒序；
- * 写入只有 {@link #upsert}，按 (instanceId, nodeId, ccUserId) 幂等，并在真正写库后发变更事件。
+ * 「抄送我的」传 {@code ccPersonId} = 当前登录人员ID，列表按抄送时间倒序；
+ * 写入只有 {@link #upsert}，按 (instanceId, nodeId, ccPersonId) 幂等，并在真正写库后发变更事件。
  * 请求/返回模型一律定义在接口内部，Controller 只定义自己的 HTTP 请求体并 toReq() 转换。
  */
 public interface InstanceCcService {
@@ -59,8 +59,8 @@ public interface InstanceCcService {
 
         /** 流程实例ID */
         Long instanceId;
-        /** 抄送人ID（「抄送我的」传当前登录用户ID） */
-        Long ccUserId;
+        /** 抄送人ID（「抄送我的」传当前登录人员ID） */
+        Long ccPersonId;
 
         // 实例侧筛选条件：不在本表，由 ServiceImpl 先查实例ID集合再 IN 过滤
         /** 申请标题（模糊匹配，按所属申请单过滤） */

@@ -42,7 +42,7 @@ import java.util.stream.Collectors;
  * Flowable 流程运行时网关：封装流程实例启动、任务查询/办理、实例终止。
  * <p>
  * 集中收口引擎调用，Service 层不直接依赖 Flowable API，便于统一处理：
- * 1. 发起人注入：{@code flowable:initiator="initiator"} 的 BPMN 依赖已认证用户ID，
+ * 1. 发起人注入：{@code flowable:initiator="initiator"} 的 BPMN 依赖已认证人员ID，
  *    启动前设置 authenticatedUserId，并显式写入 initiator 变量兜底（${initiator} 表达式可用）；
  * 2. 任务办理：候选用户 / 公共任务在 Flowable 中未指定受理人，办理前先签收（claim）再办结，
  *    使历史任务带上实际办理人；委托（代办）中的任务先解除委托（resolveTask）再办结；
@@ -139,13 +139,13 @@ public class ProcessRuntimeGateway {
     }
 
     /**
-     * 查询任务的候选用户ID（flowable:candidateUsers 产生的身份链接）。
+     * 查询任务的候选人员ID（flowable:candidateUsers 产生的身份链接）。
      * <p>
      * Flowable 8 的 Task 接口不再直接暴露候选用户，统一经身份链接查询；
      * 审批人规则（部门主管/系统角色等）在 BPMN 中编译为 candidateUsers 表达式，
      * 由 {@link WflowAssigneeExpression} 运行期向 iam 解析，因此最终仍落到身份链接上，无需解析候选组。
      */
-    public List<String> candidateUserIds(String taskId) {
+    public List<String> candidatePersonIds(String taskId) {
         return taskService.getIdentityLinksForTask(taskId).stream()
                 .filter(link -> IdentityLinkType.CANDIDATE.equals(link.getType()))
                 .map(IdentityLink::getUserId)
@@ -192,12 +192,12 @@ public class ProcessRuntimeGateway {
      * 公共待办（无受理人）也能委托——此时显式写 owner，避免 Flowable 把 owner 置空。
      *
      * @param flowableTaskId Flowable 任务ID
-     * @param fromUserId     委托人ID
-     * @param toUserId       代办人ID
+     * @param fromPersonId     委托人ID
+     * @param toPersonId       代办人ID
      * @return 任务已不存在（并发办结 / 流程结束）时返回 false
      */
-    public boolean delegateTask(String flowableTaskId, Long fromUserId, Long toUserId) {
-        if (StringUtils.isBlank(flowableTaskId) || toUserId == null) {
+    public boolean delegateTask(String flowableTaskId, Long fromPersonId, Long toPersonId) {
+        if (StringUtils.isBlank(flowableTaskId) || toPersonId == null) {
             return false;
         }
         Task task = taskService.createTaskQuery().taskId(flowableTaskId).singleResult();
@@ -207,11 +207,11 @@ public class ProcessRuntimeGateway {
         }
         String owner = StringUtils.isNotBlank(task.getOwner())
                 ? task.getOwner()
-                : (fromUserId == null ? null : String.valueOf(fromUserId));
+                : (fromPersonId == null ? null : String.valueOf(fromPersonId));
         if (StringUtils.isNotBlank(owner)) {
             taskService.setOwner(flowableTaskId, owner);
         }
-        taskService.delegateTask(flowableTaskId, String.valueOf(toUserId));
+        taskService.delegateTask(flowableTaskId, String.valueOf(toPersonId));
         return true;
     }
 
@@ -219,10 +219,10 @@ public class ProcessRuntimeGateway {
      * 解除委托（代办人退回 / 委托人收回）：assignee 回到委托人，任务重新由委托人办理。
      *
      * @param flowableTaskId Flowable 任务ID
-     * @param ownerId        业务侧记录的委托人ID（引擎 owner 缺失时兜底回填受理人）
+     * @param ownerPersonId        业务侧记录的委托人ID（引擎 owner 缺失时兜底回填受理人）
      * @return 任务不存在或当前不在委托状态时返回 false
      */
-    public boolean resolveDelegation(String flowableTaskId, Long ownerId) {
+    public boolean resolveDelegation(String flowableTaskId, Long ownerPersonId) {
         if (StringUtils.isBlank(flowableTaskId)) {
             return false;
         }
@@ -232,8 +232,8 @@ public class ProcessRuntimeGateway {
         }
         taskService.resolveTask(flowableTaskId);
         // 引擎 owner 缺失（历史数据）时按业务侧委托人回填，避免任务变成无人负责的公共待办
-        if (StringUtils.isBlank(task.getOwner()) && ownerId != null) {
-            taskService.setAssignee(flowableTaskId, String.valueOf(ownerId));
+        if (StringUtils.isBlank(task.getOwner()) && ownerPersonId != null) {
+            taskService.setAssignee(flowableTaskId, String.valueOf(ownerPersonId));
         }
         return true;
     }
@@ -258,12 +258,12 @@ public class ProcessRuntimeGateway {
      * 保证「按候选人重新对齐待办」不会把目标人当成非候选人取消。
      *
      * @param flowableTaskId Flowable 任务ID
-     * @param fromUserId     转出人ID（候选任务用于移除原候选人）
-     * @param toUserId       目标受理人ID
+     * @param fromPersonId     转出人ID（候选任务用于移除原候选人）
+     * @param toPersonId       目标受理人ID
      * @return 任务已不存在（并发办结 / 流程结束）时返回 false
      */
-    public boolean transferTask(String flowableTaskId, Long fromUserId, Long toUserId) {
-        if (StringUtils.isBlank(flowableTaskId) || toUserId == null) {
+    public boolean transferTask(String flowableTaskId, Long fromPersonId, Long toPersonId) {
+        if (StringUtils.isBlank(flowableTaskId) || toPersonId == null) {
             return false;
         }
         Task task = taskService.createTaskQuery().taskId(flowableTaskId).singleResult();
@@ -271,13 +271,13 @@ public class ProcessRuntimeGateway {
             log.warn("转交待办失败：任务不存在或流程已结束，flowableTaskId={}", flowableTaskId);
             return false;
         }
-        String target = String.valueOf(toUserId);
+        String target = String.valueOf(toPersonId);
         if (StringUtils.isNotBlank(task.getAssignee())) {
             taskService.setAssignee(flowableTaskId, target);
             return true;
         }
-        if (fromUserId != null) {
-            taskService.deleteCandidateUser(flowableTaskId, String.valueOf(fromUserId));
+        if (fromPersonId != null) {
+            taskService.deleteCandidateUser(flowableTaskId, String.valueOf(fromPersonId));
         }
         taskService.addCandidateUser(flowableTaskId, target);
         return true;
@@ -298,11 +298,11 @@ public class ProcessRuntimeGateway {
      * 转派任务受理人（审批人为空时按策略转交指定人员）。
      *
      * @param flowableTaskId Flowable 任务ID
-     * @param userId         目标受理人ID
+     * @param personId         目标受理人ID
      * @return 任务已不存在（并发办结 / 流程已结束）时返回 false，调用方不应再回填待办受理人
      */
-    public boolean assignTask(String flowableTaskId, Long userId) {
-        if (StringUtils.isBlank(flowableTaskId) || userId == null) {
+    public boolean assignTask(String flowableTaskId, Long personId) {
+        if (StringUtils.isBlank(flowableTaskId) || personId == null) {
             return false;
         }
         Task task = taskService.createTaskQuery().taskId(flowableTaskId).singleResult();
@@ -310,7 +310,7 @@ public class ProcessRuntimeGateway {
             log.warn("转派任务失败：任务不存在或流程已结束，flowableTaskId={}", flowableTaskId);
             return false;
         }
-        taskService.setAssignee(flowableTaskId, String.valueOf(userId));
+        taskService.setAssignee(flowableTaskId, String.valueOf(personId));
         return true;
     }
 

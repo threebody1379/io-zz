@@ -37,6 +37,10 @@ public class ZzAccount {
     @JsonProperty("an")
     private String accountName;
 
+    /** 关联人员ID：domainType=EMPLOYEE 时为 md_person.id */
+    @JsonProperty("did")
+    private Long domainId;
+
     @JsonProperty("dt")
     private DomainType domainType;
 

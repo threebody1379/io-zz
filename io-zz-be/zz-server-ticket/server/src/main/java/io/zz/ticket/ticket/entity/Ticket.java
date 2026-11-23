@@ -57,11 +57,11 @@ public class Ticket extends UpsertTenantEntity {
     /** 状态，见 {@link Status} */
     private Status status;
 
-    /** 处理人ID（未指定时默认当前登录人） */
-    private Long assigneeId;
+    /** 处理人人员ID（md_person.id，未指定时默认当前登录人对应人员） */
+    private Long assigneePersonId;
 
-    /** 处理人姓名 */
-    private String assigneeName;
+    /** 处理人姓名快照（MDM 人员） */
+    private String assigneePersonName;
 
     /** 联系人 */
     private String contact;

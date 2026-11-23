@@ -2,8 +2,8 @@
 /**
  * 待办审批页
  * @description 三个页签：
- * - 待办 / 已办：mine=true + assigneeId=当前用户（指定给我的 + 公共待办）；
- * - 我委托的：ownerId=当前用户（代办中，受理人已改为代办人，可按委托人维度追溯 / 解除委托）。
+ * - 待办 / 已办：mine=true + assigneePersonId=当前用户（指定给我的 + 公共待办）；
+ * - 我委托的：ownerPersonId=当前用户（代办中，受理人已改为代办人，可按委托人维度追溯 / 解除委托）。
  * 打开详情可查看申请信息、表单内容与审批流水，并进行同意 / 驳回。
  */
 import type { TableColumnsType } from 'ant-design-vue';
@@ -30,7 +30,7 @@ import InstanceTaskDetail from './detail.vue';
 const userStore = useUserStore();
 
 /** 当前登录用户ID（待办列表按审批人过滤） */
-const currentUserId = computed(() => Number(userStore.userInfo?.userId ?? 0));
+const currentPersonId = computed(() => Number(userStore.userInfo?.personId ?? 0));
 
 /** 页签类型：待办 / 已办 / 我委托的 */
 type TaskTab = 'DELEGATED' | 'DONE' | 'PENDING';
@@ -73,11 +73,11 @@ const columns = computed<TableColumnsType>(() => [
     width: 150,
   },
   { dataIndex: 'nodeName', key: 'nodeName', title: '审批节点', width: 140 },
-  { dataIndex: 'applicantName', key: 'applicantName', title: '申请人', width: 110 },
+  { dataIndex: 'applicantPersonName', key: 'applicantPersonName', title: '申请人', width: 110 },
   { dataIndex: 'startTime', key: 'startTime', title: '提交时间', width: 180 },
   // 委托页签里的受理人已改为代办人，其余页签看办理时间 / 结果
   isDelegatedTab.value
-    ? { dataIndex: 'assigneeName', key: 'assigneeName', title: '代办人', width: 110 }
+    ? { dataIndex: 'assigneePersonName', key: 'assigneePersonName', title: '代办人', width: 110 }
     : { dataIndex: 'dealTime', key: 'dealTime', title: '办理时间', width: 180 },
   ...(isDelegatedTab.value
     ? []
@@ -109,7 +109,7 @@ function actionTag(action?: InstanceTaskDTO['action']) {
 
 /** 加载待办 / 已办 / 我委托的 */
 async function loadData() {
-  if (currentUserId.value <= 0) {
+  if (currentPersonId.value <= 0) {
     records.value = [];
     total.value = 0;
     return;
@@ -125,11 +125,11 @@ async function loadData() {
     };
     if (isDelegatedTab.value) {
       // 我委托的：受理人已是代办人，按委托人维度查询
-      params.ownerId = currentUserId.value;
+      params.ownerPersonId = currentPersonId.value;
     } else {
       // “我的”：指定给我 + 公共待办（未指定审批人）
       params.mine = true;
-      params.assigneeId = currentUserId.value;
+      params.assigneePersonId = currentPersonId.value;
     }
     const pageData = await getInstanceTaskPageApi(params);
     records.value = pageData.records ?? [];
@@ -201,8 +201,8 @@ onMounted(() => {
           <template v-if="column.key === 'templateName'">
             {{ (record as InstanceTaskDTO).instance?.templateName || '-' }}
           </template>
-          <template v-if="column.key === 'applicantName'">
-            {{ (record as InstanceTaskDTO).instance?.applicantName || '-' }}
+          <template v-if="column.key === 'applicantPersonName'">
+            {{ (record as InstanceTaskDTO).instance?.applicantPersonName || '-' }}
           </template>
           <template v-if="column.key === 'startTime'">
             {{ formatDateTime((record as InstanceTaskDTO).instance?.startTime) }}
@@ -210,8 +210,8 @@ onMounted(() => {
           <template v-if="column.key === 'dealTime'">
             {{ formatDateTime((record as InstanceTaskDTO).dealTime) }}
           </template>
-          <template v-if="column.key === 'assigneeName'">
-            {{ (record as InstanceTaskDTO).assigneeName || '-' }}
+          <template v-if="column.key === 'assigneePersonName'">
+            {{ (record as InstanceTaskDTO).assigneePersonName || '-' }}
           </template>
           <template v-if="column.key === 'action'">
             <Tag v-if="actionTag((record as InstanceTaskDTO).action)" :color="actionTag((record as InstanceTaskDTO).action)?.color">

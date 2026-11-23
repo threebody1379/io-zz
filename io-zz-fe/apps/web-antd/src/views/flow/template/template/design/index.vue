@@ -17,7 +17,7 @@ import {
   getMdmOrgTreeApi,
   getRoleListApi,
   getTemplateDetailApi,
-  getAccountListApi,
+  getPersonListApi,
   getWorkGroupListApi,
   upsertTemplateApi,
 } from '#/api';
@@ -102,10 +102,10 @@ function collectUserIds(nodes: SimpleFlowNode[]): number[] {
  * @description 只查模型中实际引用的用户，避免候选人分页导致审批人回显成 id
  */
 async function loadNameMaps(model: SimpleFlowModel): Promise<OrgNameMap> {
-  const userIds = collectUserIds(model.nodes ?? []);
+  const personIds = collectUserIds(model.nodes ?? []);
   const [users, orgTree, roles, groups] = await Promise.all([
-    userIds.length
-      ? getAccountListApi({ ids: userIds }).catch(() => [])
+    personIds.length
+      ? getPersonListApi({ ids: personIds }).catch(() => [])
       : Promise.resolve([]),
     getMdmOrgTreeApi().catch(() => []),
     getRoleListApi().catch(() => []),
@@ -113,7 +113,7 @@ async function loadNameMaps(model: SimpleFlowModel): Promise<OrgNameMap> {
   ]);
   const userMap = new Map<string, string>();
   users.forEach((user) => {
-    userMap.set(String(user.id), user.nickName || user.accountName);
+    userMap.set(String(user.id), user.name);
   });
   const deptMap = new Map<string, string>();
   const walkOrg = (nodes: MdmOrgTreeNode[]) => {
@@ -286,9 +286,9 @@ async function saveDesign(): Promise<null | TemplateDTO> {
     if (detail.dataScopeIds?.length) {
       params.dataScopeIds = detail.dataScopeIds;
     }
-    if (detail.ownerId) {
-      params.ownerId = detail.ownerId;
-      params.ownerName = detail.ownerName ?? undefined;
+    if (detail.ownerPersonId) {
+      params.ownerPersonId = detail.ownerPersonId;
+      params.ownerPersonName = detail.ownerPersonName ?? undefined;
     }
     const { template } = await upsertTemplateApi(params);
     // 保存仅落库，不会部署；发布后 flowableDefId / version 才更新

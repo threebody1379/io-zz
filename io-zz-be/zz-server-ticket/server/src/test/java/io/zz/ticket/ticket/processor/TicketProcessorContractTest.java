@@ -44,11 +44,11 @@ class TicketProcessorContractTest {
     void shouldParseAssignAndApplyFlowResultParams() {
         TicketProcessor.ProcessContext assignContext = TicketProcessor.ProcessContext.builder()
                 .action(TicketProcessor.Action.ASSIGN)
-                .params(Map.of("assigneeId", 7, "assigneeName", "张三"))
+                .params(Map.of("assigneePersonId", 7, "assigneePersonName", "张三"))
                 .build();
         AssignTicketProcessor.Param assign = assignContext.params(AssignTicketProcessor.Param.class);
-        assertEquals(7L, assign.getAssigneeId());
-        assertEquals("张三", assign.getAssigneeName());
+        assertEquals(7L, assign.getAssigneePersonId());
+        assertEquals("张三", assign.getAssigneePersonName());
 
         TicketProcessor.ProcessContext applyContext = TicketProcessor.ProcessContext.builder()
                 .action(TicketProcessor.Action.APPLY_FLOW_RESULT)

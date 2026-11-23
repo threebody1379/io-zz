@@ -8,9 +8,10 @@ import type {
   TemplateFeature,
   TemplateStatus,
   TemplateUpsertParams,
-  AccountDTO,
   WebOption,
 } from '#/api';
+
+import type { PersonDTO } from '#/api/mdm/person';
 
 import { computed, reactive, ref, watch } from 'vue';
 
@@ -34,7 +35,7 @@ import {
   getTemplateDetailApi,
   getTemplateFeatureOptions,
   getTemplateStatusOptions,
-  getAccountPageApi,
+  getPersonPageApi,
   upsertTemplateApi,
 } from '#/api';
 
@@ -65,8 +66,8 @@ const editForm = reactive<{
   icon?: string;
   id?: number;
   name: string;
-  ownerId?: number;
-  ownerName?: string;
+  ownerPersonId?: number;
+  ownerPersonName?: string;
   priority?: number;
   startScope?: StartScope;
   status?: TemplateStatus;
@@ -79,8 +80,8 @@ const editForm = reactive<{
   formId: undefined,
   icon: undefined,
   name: '',
-  ownerId: undefined,
-  ownerName: undefined,
+  ownerPersonId: undefined,
+  ownerPersonName: undefined,
   priority: 0,
   startScope: 'ALL',
   status: 'DRAFT',
@@ -178,18 +179,18 @@ function onFormFocus() {
 const userOptions = ref<{ label: string; value: number }[]>([]);
 const userSearching = ref(false);
 
-function userLabel(user: AccountDTO) {
-  return user.nickName || user.accountName;
+function userLabel(user: PersonDTO) {
+  return user.name || `人员#${user.id}`;
 }
 
 /**
  * 远程搜索用户（合并已选项，保证编辑回显标签不丢失）
- * @param params.ids 按ID批量查询（回显已选用户）；params.accountName 按用户名精确搜索
+ * @param params.ids 按ID批量查询（回显已选用户）；params.keyword 按姓名 / 人员编码搜索
  */
-async function fetchUsers(params: { ids?: number[]; accountName?: string }) {
+async function fetchUsers(params: { ids?: number[]; keyword?: string }) {
   userSearching.value = true;
   try {
-    const pageData = await getAccountPageApi({
+    const pageData = await getPersonPageApi({
       page: 1,
       pageSize: params.ids?.length ? 100 : 20,
       ...params,
@@ -206,14 +207,14 @@ async function fetchUsers(params: { ids?: number[]; accountName?: string }) {
   }
 }
 
-/** 流程管理员变更：同步姓名（后端同时持久化 ownerId/ownerName）；清空时一并清空姓名 */
+/** 流程管理员变更：同步姓名（后端同时持久化 ownerPersonId/ownerPersonName）；清空时一并清空姓名 */
 function handleOwnerChange(value: unknown) {
   if (value === null || value === undefined || value === '') {
-    editForm.ownerName = undefined;
+    editForm.ownerPersonName = undefined;
     return;
   }
   const option = userOptions.value.find((item) => item.value === value);
-  editForm.ownerName = option?.label;
+  editForm.ownerPersonName = option?.label;
 }
 
 /** ---------- 自定义组织范围（/org/tree 树形多选） ---------- */
@@ -273,8 +274,8 @@ function resetForm() {
   editForm.description = undefined;
   editForm.icon = undefined;
   editForm.formId = undefined;
-  editForm.ownerId = undefined;
-  editForm.ownerName = undefined;
+  editForm.ownerPersonId = undefined;
+  editForm.ownerPersonName = undefined;
   editForm.startScope = 'ALL';
   editForm.dataScopeIds = undefined;
   editForm.priority = 0;
@@ -309,8 +310,8 @@ watch(
       editForm.status = detail.status ?? 'DRAFT';
       editForm.startScope = detail.startScope ?? 'ALL';
       editForm.dataScopeIds = detail.dataScopeIds ?? undefined;
-      editForm.ownerId = detail.ownerId ?? undefined;
-      editForm.ownerName = detail.ownerName ?? undefined;
+      editForm.ownerPersonId = detail.ownerPersonId ?? undefined;
+      editForm.ownerPersonName = detail.ownerPersonName ?? undefined;
       editForm.features = (detail.features ?? []) as TemplateFeature[];
 
       // 回显已选标签：关联表单 + 流程管理员 + 自定义用户范围
@@ -328,16 +329,16 @@ watch(
           );
         }
       }
-      const userIds = new Set<number>();
-      if (detail.ownerId) {
-        userIds.add(detail.ownerId);
+      const personIds = new Set<number>();
+      if (detail.ownerPersonId) {
+        personIds.add(detail.ownerPersonId);
       }
       // dataScopeIds 仅在 CUSTOM_USER 时是用户ID（CUSTOM_ORG 时为组织ID）
       if (detail.startScope === 'CUSTOM_USER') {
-        (detail.dataScopeIds ?? []).forEach((userId) => userIds.add(userId));
+        (detail.dataScopeIds ?? []).forEach((personId) => personIds.add(personId));
       }
-      if (userIds.size > 0) {
-        userTasks.push(fetchUsers({ ids: [...userIds] }));
+      if (personIds.size > 0) {
+        userTasks.push(fetchUsers({ ids: [...personIds] }));
       }
       await Promise.all(userTasks.map((task) => task.catch(() => {})));
     } catch {
@@ -398,9 +399,9 @@ async function submit(): Promise<boolean> {
     if (editForm.formId) {
       params.formId = editForm.formId;
     }
-    if (editForm.ownerId) {
-      params.ownerId = editForm.ownerId;
-      params.ownerName = editForm.ownerName;
+    if (editForm.ownerPersonId) {
+      params.ownerPersonId = editForm.ownerPersonId;
+      params.ownerPersonName = editForm.ownerPersonName;
     }
     // 自定义数据范围：仅自定义范围传（其余范围不传，由后端清理）
     if (isCustomScope.value && editForm.dataScopeIds?.length) {
@@ -486,9 +487,9 @@ defineExpose({ saving, submit });
           @focus="onFormFocus"
         />
       </Form.Item>
-      <Form.Item label="流程管理员" name="ownerId">
+      <Form.Item label="流程管理员" name="ownerPersonId">
         <Select
-          v-model:value="editForm.ownerId"
+          v-model:value="editForm.ownerPersonId"
           allow-clear
           placeholder="请选择流程管理员（可选）"
           show-search
@@ -496,7 +497,7 @@ defineExpose({ saving, submit });
           :loading="userSearching"
           :options="userOptions"
           @change="handleOwnerChange"
-          @search="(keyword: string) => fetchUsers(keyword ? { accountName: keyword } : {})"
+          @search="(keyword: string) => fetchUsers(keyword ? { keyword } : {})"
         />
       </Form.Item>
       <Form.Item label="可发起范围" name="startScope">
@@ -540,7 +541,7 @@ defineExpose({ saving, submit });
           :filter-option="false"
           :loading="userSearching"
           :options="userOptions"
-          @search="(keyword: string) => fetchUsers(keyword ? { accountName: keyword } : {})"
+          @search="(keyword: string) => fetchUsers(keyword ? { keyword } : {})"
         />
       </Form.Item>
       <Form.Item label="排序" name="priority">

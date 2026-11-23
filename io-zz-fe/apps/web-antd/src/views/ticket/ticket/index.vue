@@ -94,10 +94,10 @@ const assignOpen = ref(false);
 const assignSaving = ref(false);
 const assignTicketId = ref<number>();
 const assignForm = reactive<{
-  assigneeId?: number;
+  assigneePersonId?: number;
   handleWorkGroupId?: number;
 }>({
-  assigneeId: undefined,
+  assigneePersonId: undefined,
   handleWorkGroupId: undefined,
 });
 
@@ -108,8 +108,8 @@ const assignGroupOptions = computed(() =>
 const assignMemberOptions = computed(() => {
   const group = workGroups.value.find((g) => g.id === assignForm.handleWorkGroupId);
   return (group?.members ?? [])
-    .filter((m) => m.userId !== undefined)
-    .map((m) => ({ label: m.userName || `用户${m.userId}`, value: m.userId as number }));
+    .filter((m) => m.personId !== undefined)
+    .map((m) => ({ label: m.personName || `用户${m.personId}`, value: m.personId as number }));
 });
 
 /** 列表列定义 */
@@ -125,7 +125,7 @@ const columns: TableColumnsType = [
   { dataIndex: 'slaLevel', key: 'slaLevel', title: 'SLA', width: 100, ellipsis: true },
   { dataIndex: 'resolveDeadline', key: 'resolveDeadline', title: '解决截止', width: 180, ellipsis: true },
   { dataIndex: 'handleWorkGroupName', key: 'handleWorkGroupName', title: '处理工作组', width: 130, ellipsis: true },
-  { dataIndex: 'assigneeName', key: 'assigneeName', title: '处理人', width: 110, ellipsis: true },
+  { dataIndex: 'assigneePersonName', key: 'assigneePersonName', title: '处理人', width: 110, ellipsis: true },
   { dataIndex: 'creator', key: 'creator', title: '创建人', width: 110, ellipsis: true },
   { dataIndex: 'createTime', key: 'createTime', title: '创建时间', width: 180, ellipsis: true },
   { dataIndex: 'modifyTime', key: 'modifyTime', title: '修改时间', width: 180, ellipsis: true },
@@ -176,7 +176,7 @@ async function handleAutoAssign(row: TicketDTO) {
     const result = await autoAssignTicketApi(row.id, {
       strategy: 'LEAST_LOAD',
     });
-    message.success(`已自动分配给 ${result.ticket.assigneeName ?? '处理人'}`);
+    message.success(`已自动分配给 ${result.ticket.assigneePersonName ?? '处理人'}`);
     loadData();
   } catch {
     /* 接口已提示 */
@@ -187,30 +187,30 @@ async function handleAutoAssign(row: TicketDTO) {
 function openAssign(row: TicketDTO) {
   assignTicketId.value = row.id;
   assignForm.handleWorkGroupId = row.handleWorkGroupId;
-  assignForm.assigneeId = undefined;
+  assignForm.assigneePersonId = undefined;
   assignOpen.value = true;
 }
 
 /** 切换工作组时清空已选处理人，避免跨组指派 */
 function onAssignGroupChange() {
-  assignForm.assigneeId = undefined;
+  assignForm.assigneePersonId = undefined;
 }
 
 async function handleAssign() {
   if (!assignTicketId.value) return;
-  if (!assignForm.handleWorkGroupId && !assignForm.assigneeId) {
+  if (!assignForm.handleWorkGroupId && !assignForm.assigneePersonId) {
     message.warning('请至少选择工作组或处理人');
     return;
   }
   const group = workGroups.value.find((g) => g.id === assignForm.handleWorkGroupId);
-  const member = group?.members?.find((m) => m.userId === assignForm.assigneeId);
+  const member = group?.members?.find((m) => m.personId === assignForm.assigneePersonId);
   assignSaving.value = true;
   try {
     await assignTicketApi(assignTicketId.value, {
       handleWorkGroupId: assignForm.handleWorkGroupId,
       handleWorkGroupName: group?.name,
-      assigneeId: assignForm.assigneeId,
-      assigneeName: member?.userName,
+      assigneePersonId: assignForm.assigneePersonId,
+      assigneePersonName: member?.personName,
     });
     message.success('转派成功');
     assignOpen.value = false;
@@ -468,7 +468,7 @@ onMounted(() => {
                 v-if="
                   (record as TicketDTO).status === 'PENDING' &&
                   (record as TicketDTO).handleWorkGroupId &&
-                  !(record as TicketDTO).assigneeId
+                  !(record as TicketDTO).assigneePersonId
                 "
                 size="small"
                 type="link"
@@ -480,7 +480,7 @@ onMounted(() => {
                 v-if="
                   (record as TicketDTO).status === 'PENDING' &&
                   (record as TicketDTO).handleWorkGroupId &&
-                  !(record as TicketDTO).assigneeId
+                  !(record as TicketDTO).assigneePersonId
                 "
                 size="small"
                 type="link"
@@ -537,7 +537,7 @@ onMounted(() => {
         </Form.Item>
         <Form.Item label="处理人">
           <Select
-            v-model:value="assignForm.assigneeId"
+            v-model:value="assignForm.assigneePersonId"
             allow-clear
             show-search
             option-filter-prop="label"

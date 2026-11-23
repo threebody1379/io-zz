@@ -129,8 +129,8 @@ public interface TicketSlaService {
         TicketSla.Level oldLevel;
         TicketSla.Level newLevel;
         LocalDateTime deadline;
-        Long assigneeId;
-        String assigneeName;
+        Long assigneePersonId;
+        String assigneePersonName;
         Long handleWorkGroupId;
 
         public LevelChange ticketId(Long ticketId) {
@@ -158,13 +158,13 @@ public interface TicketSlaService {
             return this;
         }
 
-        public LevelChange assigneeId(Long assigneeId) {
-            this.assigneeId = assigneeId;
+        public LevelChange assigneePersonId(Long assigneePersonId) {
+            this.assigneePersonId = assigneePersonId;
             return this;
         }
 
-        public LevelChange assigneeName(String assigneeName) {
-            this.assigneeName = assigneeName;
+        public LevelChange assigneePersonName(String assigneePersonName) {
+            this.assigneePersonName = assigneePersonName;
             return this;
         }
 

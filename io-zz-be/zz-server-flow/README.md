@@ -99,7 +99,7 @@ zz-server-flow/
 | 表 | 说明 |
 |---|---|
 | `flow_instance` | 流程实例（申请单）：标题、表单数据快照、发起人、状态（RUNNING/APPROVED/REJECTED/CANCELLED）、引擎流程实例ID |
-| `flow_instance_task` | 审批任务（办理记录）：与 Flowable 任务一一对应，驱动待办/已办列表；办理只更新状态留痕，不删除。委托记 `owner_id`（委托人）+ `assignee_id`（代办人），加签记录以 `sign_type` 标识 |
+| `flow_instance_task` | 审批任务（办理记录）：与 Flowable 任务一一对应，驱动待办/已办列表；办理只更新状态留痕，不删除。委托记 `owner_person_id`（委托人）+ `assignee_person_id`（代办人），加签记录以 `sign_type` 标识 |
 | `flow_instance_cc` | 抄送记录（「抄送我的」）：流程流经抄送节点后按该节点配置的抄送人生成，按 `(instance_id, node_id, cc_user_id)` 幂等 |
 | Flowable `ACT_*` | 引擎侧流程状态权威（运行实例 / 任务 / 历史），业务表通过 `flowable_process_instance_id` 关联 |
 
@@ -113,16 +113,16 @@ zz-server-flow/
 |---|---|
 | `POST /instance/startable` | 可发起的流程（已启用 + 已发布 + 非只能系统发起） |
 | `POST /instance/start` | 发起：`{templateId, title, formData}`，formData 同步作为流程变量 |
-| `POST /instance/page` / `list` / `detail` / `stat` | 我的申请查询（`applicantId` 传当前用户；detail 带 `needTasks=true` 返回审批流水） |
+| `POST /instance/page` / `list` / `detail` / `stat` | 我的申请查询（`applicantPersonId` 传当前用户；detail 带 `needTasks=true` 返回审批流水） |
 | `POST /instance/cancel` | 撤销（仅发起人本人、审批中） |
 | `POST /instance-task/page` / `list` / `detail` / `stat` | 待办/已办查询（`mine=true` + `assigneeId` 表示"我的"：指定给我 + 公共待办）；`ownerId` 查「我委托出去的」代办中待办 |
 | `POST /instance-task/approve` | 审批：`{id, action: APPROVED/REJECTED, comment}` |
-| `POST /instance-task/transfer` | 转交：`{id, targetUserId, comment}`，待办改归目标人（原地改派） |
-| `POST /instance-task/delegate` | 委托（代办）：`{id, targetUserId, comment}`，代办人办完即可，委托人仍可追溯 |
+| `POST /instance-task/transfer` | 转交：`{id, targetPersonId, comment}`，待办改归目标人（原地改派） |
+| `POST /instance-task/delegate` | 委托（代办）：`{id, targetPersonId, comment}`，代办人办完即可，委托人仍可追溯 |
 | `POST /instance-task/undelegate` | 解除委托：`{id, comment}`，代办人退回 / 委托人收回 |
-| `POST /instance-task/add-sign` | 加签：`{id, userIds: [], type: BEFORE/AFTER/PARALLEL, comment}`，追加必审人 |
-| `POST /instance-task/cancel-sign` | 撤回加签：`{id, userIds?: [], comment}`，只撤未办理的加签待办 |
-| `POST /instance-cc/page` / `list` / `detail` / `stat` | 抄送我的查询：`ccUserId` 传当前用户，`needInstance=true` 返回申请单摘要，可按申请标题 / 状态过滤 |
+| `POST /instance-task/add-sign` | 加签：`{id, personIds: [], type: BEFORE/AFTER/PARALLEL, comment}`，追加必审人 |
+| `POST /instance-task/cancel-sign` | 撤回加签：`{id, personIds?: [], comment}`，只撤未办理的加签待办 |
+| `POST /instance-cc/page` / `list` / `detail` / `stat` | 抄送我的查询：`ccPersonId` 传当前用户，`needInstance=true` 返回申请单摘要，可按申请标题 / 状态过滤 |
 
 ### 动作层（processor）
 
@@ -145,7 +145,7 @@ zz-server-flow/
   实例侧写入走 `InstanceService` 的内部编排方法（`finish` / `upsert` / `syncTasks` / `syncCcs`）；
   表单回写用 `upsert` 做局部更新，只传 `id + formData`（合并后的完整快照），流程变量只写本次变更字段。
   `START` 先启动引擎再经 `upsert` 一次性落库（创建事件含完整引擎实例ID），`finish` 终态回填同样发变更事件。
-- 抄送写入收敛到 `InstanceCcService#upsert`（按 `(instanceId, nodeId, ccUserId)` 幂等、统一补操作人、写库后发事件），
+- 抄送写入收敛到 `InstanceCcService#upsert`（按 `(instanceId, nodeId, ccPersonId)` 幂等、统一补操作人、写库后发事件），
   `InstanceCcSynchronizer` 与 Mapper 只做查询；并行插入的唯一键竞态由服务层吞掉且不发重复事件。
 - 既有 HTTP 端点与请求/返回结构不变，Controller 只做 `toProcessReq()` 适配；新增动作 = 加一个 `@Component`
   处理器 + 一个 Action 枚举项 + 一个端点。
@@ -156,16 +156,16 @@ zz-server-flow/
 
 - **发起**：按模板当前 `flowableDefId`（指定版本）启动，申请单号作 businessKey；表单数据既落库快照、
   又原样作为流程变量（条件分支表达式依赖）；启动后按引擎活跃任务生成待办记录（按 `flowableTaskId` 幂等）。
-- **审批人解析**：指定成员（assignee）→ 候选用户（每人一条，任一人办结后其余取消）→
-  候选组 / 未指定（公共待办，`assignee` 为空，任一登录用户可签收办理）。
+- **审批人解析**：指定成员（assignee）→ 候选人员（每人一条，任一人办结后其余取消）→
+  候选组 / 未指定（公共待办，`assignee` 为空，任一登录人员可签收办理）。
   解析为空的待办再按节点 `noUserHandler` 策略处理（见下节「节点审批策略」）。
-- **工作组（用户组）**：设计器「审批人规则 = 工作组」编译为
+- **工作组（人员组）**：设计器「审批人规则 = 工作组」编译为
   `${wflowAssignee.usersOfGroups(execution, 'groupIds')}`，由本服务按 `flow_work_group` /
   `flow_work_group_member`（只取 `ENABLE` 组）解析成员并展开为 candidateUsers；
   组维护走 `/work-group/{web-options,page,list,detail,upsert,stat}`（成员全量覆盖）。
-  组与 iam 组织/角色解耦：改组不影响已发布定义，也不产生 Flowable 组身份（不使用 `candidateGroups`）。
-  同一份工作组也供 ticket-server 派单/认领使用：对外契约 `WorkGroupApi#memberUserIds` →
-  `POST /work-group/member-user-ids`，复用 `WorkGroupService.memberUserIds`，只取 ENABLE 组。
+  组与 iam 角色 / MDM 组织解耦：改组不影响已发布定义，也不产生 Flowable 组身份（不使用 `candidateGroups`）。
+  同一份工作组也供 ticket-server 派单/认领使用：对外契约 `WorkGroupApi#memberPersonIds` →
+  `POST /work-group/member-person-ids`，复用 `WorkGroupService.memberPersonIds`，只取 ENABLE 组。
 - **同意**：未签收任务先签收给办理人再办结，推进流程；会签节点按审批策略累计通过人数，
   未达阈值只记办理记录、不推进；走完所有节点后实例置为 `APPROVED`。
 - **驳回**：终止引擎流程实例（历史保留），实例置为 `REJECTED`，其余待办取消。会签下同样适用（一票否决）。
@@ -174,7 +174,7 @@ zz-server-flow/
   不新增记录，所以顺序会签的轮次与会签通过阈值都不受影响；转交原因写入审批意见、修改人记录转出人，便于追溯。
 - **委托（代办）**：本人未办理的待办可委托给指定人员代办（`POST /instance-task/delegate`）：引擎侧走
   `delegateTask`（`owner`=委托人、`assignee`=代办人、`delegationState=PENDING`），本表原地改派受理人并把委托人记入
-  `owner_id`/`owner_name`，代办人办结时先 `resolveTask` 再办结，引擎历史仍能追溯到委托人。
+  `owner_person_id`/`owner_name`，代办人办结时先 `resolveTask` 再办结，引擎历史仍能追溯到委托人。
   与转交的差别是「代办」而非「易主」：委托人可用 `ownerId` 查出「我委托出去的」待办，也可随时收回
   （`POST /instance-task/undelegate`，代办人同样可退回）。链式委托保留最初的委托人。
 - **加签**：当前办理人可给本节点追加必审人（`POST /instance-task/add-sign`，支持多人）：不新增引擎任务，
@@ -211,13 +211,14 @@ zz-server-flow/
      服务重启、跨天的长延迟。事件链路承担实时性后不再需要 30s 全量扫。
   三条链路都复用 `RuntimeSyncExecutor`（幂等）：它按 `processInstanceId` 取分布式锁串行化，并把整轮同步放进
   一个事务，抢不到锁直接跳过（由下一轮覆盖）。`flow_instance_task` 没有能兼容「撤回加签后再次加签」的唯一键
-  （同一引擎任务 + 同一人会合法出现多条），因此用锁 + `(flowableTaskId, assigneeId)` 精确幂等键防并发重复插入，
+  （同一引擎任务 + 同一人会合法出现多条），因此用锁 + `(flowableTaskId, assigneePersonId)` 精确幂等键防并发重复插入，
   而不是加数据库唯一键；待办同步也只回查本轮活跃任务涉及的记录，不再全量拉回 JVM。
-- **组织变更事件**：`event/outer/IamEventCode` 订阅 iam-server 的 `org-upserted` / `role-upserted` / `account-upserted`
+- **组织 / 人员变更事件**：`event/outer/IamEventCode` 订阅 iam-server 的 `role-upserted` / `account-upserted`；
+  `event/outer/MdmEventCode` 订阅 mdm-server 的 `mdm-org-upserted` / `mdm-person-upserted`
   （跨服务订阅必须显式覆写 `getServerName()`，否则会注册成 flow-server 自己的事件码）。
   `IamOrgChangedHandler` 按事件头里的租户切上下文，定点重对齐该租户审批中实例的待办（单租户单次上限 1000 条）。
   注意：BPMN 审批人表达式在任务创建时求值并固化在引擎身份链接里，本链路只保证业务表与引擎当前身份链接对齐，
-  **不会重新求值 iam 组织数据**；跨服务投递依赖 MQ 消费入口（见下节）就绪后才真正生效。
+  **不会重新求值 MDM 人员 / 组织数据**；跨服务投递依赖 MQ 消费入口（见下节）就绪后才真正生效。
 - **可观测性**：`FlowRuntimeMetrics` 累计登记 / 发布 / 消费耗时与失败 / 全量兜底命中 / 锁竞争跳过 / 超时与组织对齐次数，
   每 60s 打一条汇总日志，工程未引入 Micrometer。可用 `published : consumed : jobFinished` 判断事件链路是否
   真正接管实时同步，再决定是否继续下调兜底频率。
@@ -267,7 +268,7 @@ zz-server-flow/
 `InstanceTaskSynchronizer.applyNoUserPolicy`（无人处理）、`InstanceTimeoutJob`（30s 定点）、
 `InstanceRuntimeSyncJob`（5min 兜底）。
 
-> 会签统计口径为「同一 `flowableTaskId` 且非 `CANCELLED` 的审批记录」，因此只有候选用户（多审批人）节点才会生效；
+> 会签统计口径为「同一 `flowableTaskId` 且非 `CANCELLED` 的审批记录」，因此只有候选人员（多审批人）节点才会生效；
 > 指定单人的节点只有一条记录，阈值恒为 1，等价或签（设计器已把单人节点归一化为或签）。
 > 会签不提供「自定义通过比例」，存量 `CUSTOM` 配置会在设计器侧提示改选并拦截保存。
 
@@ -278,23 +279,23 @@ zz-server-flow/
   由 `ProcessRuntimeGateway.isAutoRefused` 区分「自动驳回（REJECTED）」与「正常走完（APPROVED）」。
   旧版本编译器产出的 `${wflowAutoApprove}` / `${wflowAutoRefuse}` 定义残留在库里，必须先在设计器
   重新保存并发布，否则发起时报 `Cannot resolve identifier 'wflowAutoApprove'`。
-- 系统角色 / 部门主管的成员解析依赖 iam 组织数据，解析为空时按节点 `noUserHandler` 处理（缺省自动通过）；
-  需要「必须有人审批」的场景应显式配置为 `TO_REFUSE` 或 `TO_ADMIN`。
+- 系统角色来自 iam 账号域、部门主管来自 MDM 组织域，二者统一经 `PersonResolver` 映射为 MDM 人员ID；
+  解析为空时按节点 `noUserHandler` 处理（缺省自动通过），需要「必须有人审批」的场景应显式配置为 `TO_REFUSE` 或 `TO_ADMIN`。
 - 审批签字（`needSign`）与同人处理（`sameRoot`）尚未接入运行时，设计器侧禁止配置为非默认值。
 - `startScope`（可发起数据范围）暂未做发起权限校验。
 - 加签只能撤回「尚未办理」的记录（`/instance-task/cancel-sign`）：加签人已同意的属于既成事实，
   需要撤销只能终止实例；委托可随时由委托人或代办人解除（`/instance-task/undelegate`）。
 - 委托是「单次委托」（针对某条待办），长期委托（某人的待办自动转给代办人）尚未实现。
-- 审批人姓名未落 `assignee_name`（仅办理时回填），列表由前端按 ID 批量反查展示。
-- 组织变更事件只做「业务待办表 ↔ 引擎当前身份链接」对齐；BPMN 审批人表达式在任务创建时求值后固化，
-  已生成任务不会因 iam 组织调整自动换人，需在引擎侧重建身份链接（尚未实现）。
+- 审批人姓名落在 `assignee_person_name`，生成待办时由 MDM 人员主数据批量回写，前端不再按账号ID反查姓名。
+- 组织 / 人员变更事件只做「业务待办表 ↔ 引擎当前身份链接」对齐；BPMN 审批人表达式在任务创建时求值后固化，
+  已生成任务不会因 MDM 组织 / 人员调整自动换人，需在引擎侧重建身份链接（尚未实现）。
 - MQ 发送 / 消费链路尚未补齐（同步发送 Context、shardingKey、`@RocketMQMessageListener` 入口、消费失败重试）；
-  在此之前 `ROCKETMQ` 模式下跨服务订阅（iam 组织变更）与实时事件链路不真正生效，一致性由本地链路 +
+  在此之前 `ROCKETMQ` 模式下跨服务订阅（iam / mdm 变更）与实时事件链路不真正生效，一致性由本地链路 +
   5min 全量兜底承担。相关优化待后续补。
 
 ## 后续可扩展方向
 
 - 历史流程 / 任务查询（基于 Flowable HistoryService 的已终结实例归档）
-- 与 iam 的用户 / 组织（候选人、审批人姓名回查）打通，替换前端反查
+- 人员 / 组织主数据变更时支持审批人重新求值（当前只做身份链接对齐）
 - 抄送（cc 节点）对接通知服务；委托 / 加签的通知提醒（转交、委托、加签已支持）
 - 委托规则化：按「长期委托」（某人的待办自动转给代办人）代替当前的单次委托

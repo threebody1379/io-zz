@@ -3,6 +3,7 @@ package io.zz.flow.instance.processor.instance.impl;
 import io.zz.flow.instance.entity.Instance;
 import io.zz.flow.instance.processor.instance.AbstractInstanceProcessor;
 import io.zz.flow.instance.runtime.InstanceTaskSynchronizer;
+import io.zz.flow.instance.runtime.PersonResolver;
 import io.zz.flow.instance.runtime.ProcessRuntimeGateway;
 import io.zz.flow.instance.service.InstanceService;
 import io.zz.support.common.exception.ResultCode;
@@ -26,8 +27,9 @@ public class CancelInstanceProcessor extends AbstractInstanceProcessor {
 
     public CancelInstanceProcessor(InstanceService instanceService,
                                    ProcessRuntimeGateway runtimeGateway,
-                                   InstanceTaskSynchronizer taskSynchronizer) {
-        super(instanceService, runtimeGateway, taskSynchronizer);
+                                   InstanceTaskSynchronizer taskSynchronizer,
+                                   PersonResolver personResolver) {
+        super(instanceService, runtimeGateway, taskSynchronizer, personResolver);
     }
 
     @Override
@@ -35,10 +37,10 @@ public class CancelInstanceProcessor extends AbstractInstanceProcessor {
         context.check();
         InstanceService.InstanceDTO instance = context.requireInstance();
         WebOperator operator = context.getOperator();
-        requireOperatorId(operator, "请先登录后再操作");
+        Long operatorPersonId = requirePersonId(operator, "请先登录后再操作");
 
         // 仅发起人本人可撤销
-        Zssert.check(Objects.equals(instance.getApplicantId(), operator.getOperatorId()),
+        Zssert.check(Objects.equals(instance.getApplicantPersonId(), operatorPersonId),
                 ResultCode.INVALID_PARAMS, "只有发起人可以撤销该申请");
         Zssert.check(instance.getStatus() == Instance.Status.RUNNING,
                 ResultCode.INVALID_PARAMS, "流程已结束，不能撤销");
@@ -48,7 +50,7 @@ public class CancelInstanceProcessor extends AbstractInstanceProcessor {
         taskSynchronizer.cancelPending(instance.getId(), null, operator);
         instanceService.finish(instance.getId(), Instance.Status.CANCELLED, operator);
 
-        log.info("申请已撤销：instanceId={}, operator={}", instance.getId(), operator.getOperatorId());
+        log.info("申请已撤销：instanceId={}, personId={}", instance.getId(), operatorPersonId);
         return ProcessResult.success(InstanceService.CancelDTO.builder()
                 .instance(reload(instance.getId()))
                 .build());

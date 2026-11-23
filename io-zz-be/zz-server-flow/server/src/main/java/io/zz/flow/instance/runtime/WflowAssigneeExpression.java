@@ -5,7 +5,7 @@ import io.zz.support.common.enums.TreeDirectionEnum;
 import io.zz.support.common.utils.TreeUtils;
 import io.zz.mdm.org.MdmOrgApi;
 import io.zz.iam.permission.RoleApi;
-import io.zz.iam.account.AccountApi;
+import io.zz.mdm.person.PersonApi;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -30,8 +30,8 @@ import java.util.function.Supplier;
  *     <li>系统角色：{@code ${wflowAssignee.usersOfRoles(execution, 'roleIds')}} → candidateUsers</li>
  *     <li>工作组：{@code ${wflowAssignee.usersOfGroups(execution, 'groupIds')}} → candidateUsers</li>
  * </ul>
- * 用户 / 角色账号由 iam-server 维护，组织由 mdm-server 维护，
- * 本服务通过 {@link AccountApi} / {@link MdmOrgApi} / {@link RoleApi} 远程解析；
+ * 账号与角色成员由 iam-server 维护，人员 / 组织由 mdm-server 维护，
+ * 本服务通过 {@link PersonResolver} / {@link MdmOrgApi} / {@link RoleApi} 远程解析；
  * 工作组由本服务 {@link WorkGroupService} 自行维护。解析失败（含远程不可用）统一降级为空，
  * 任务按「公共待办」处理，不阻断流程流转。
  */
@@ -50,7 +50,7 @@ public class WflowAssigneeExpression {
      */
     private static final String INITIATOR_VARIABLE = "initiator";
 
-    private final AccountApi userApi;
+    private final PersonResolver personResolver;
     private final MdmOrgApi mdmOrgApi;
     private final RoleApi roleApi;
     private final WorkGroupService workGroupService;
@@ -61,7 +61,7 @@ public class WflowAssigneeExpression {
      * @param execution 流程执行实例（UEL 内置变量 execution）
      * @param level     目标层级：1=直属部门，2=上一级部门…
      * @param emptySkip 目标部门未设置主管时是否继续向上查找
-     * @return 主管用户ID；未找到返回 null（任务无受理人，按公共待办处理）
+     * @return 主管人员ID；未找到返回 null（任务无受理人，按公共待办处理）
      */
     public String deptLeader(DelegateExecution execution, Integer level, Boolean emptySkip) {
         Long initiator = initiatorOf(execution);
@@ -77,7 +77,10 @@ public class WflowAssigneeExpression {
         for (int i = targetIndex; i < chain.size(); i++) {
             MdmOrgApi.UserVO leader = chain.get(i).getLeader();
             if (leader != null && leader.getId() != null) {
-                return String.valueOf(leader.getId());
+                Long personId = personResolver.personIdByAccountId(leader.getId());
+                if (personId != null) {
+                    return String.valueOf(personId);
+                }
             }
             if (!Boolean.TRUE.equals(emptySkip)) {
                 return null;
@@ -92,7 +95,7 @@ public class WflowAssigneeExpression {
      * @param execution 流程执行实例
      * @param level     收集终点层级（toEnd=true 时忽略，一路到顶级）
      * @param toEnd     是否一路收集到顶级部门
-     * @return 逗号分隔的主管用户ID（candidateUsers）；未找到返回 null
+     * @return 逗号分隔的主管人员ID（candidateUsers）；未找到返回 null
      */
     public String deptLeaders(DelegateExecution execution, Integer level, Boolean toEnd) {
         Long initiator = initiatorOf(execution);
@@ -108,14 +111,14 @@ public class WflowAssigneeExpression {
         int endIndex = Boolean.TRUE.equals(toEnd)
                 ? chain.size()
                 : Math.min(resolveLevel(level), chain.size());
-        List<Long> leaders = chain.subList(0, endIndex).stream()
+        List<Long> leaderAccountIds = chain.subList(0, endIndex).stream()
                 .map(MdmOrgApi.OrgVO::getLeader)
                 .filter(Objects::nonNull)
                 .map(MdmOrgApi.UserVO::getId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
-        return join(leaders);
+        return join(personResolver.orderedPersonIds(leaderAccountIds));
     }
 
     /**
@@ -123,7 +126,7 @@ public class WflowAssigneeExpression {
      *
      * @param execution 流程执行实例
      * @param deptIds   部门ID串（逗号分隔）
-     * @return 逗号分隔的主管用户ID（candidateUsers）；未找到返回 null
+     * @return 逗号分隔的主管人员ID（candidateUsers）；未找到返回 null
      */
     public String deptLeadersOf(DelegateExecution execution, String deptIds) {
         Set<Long> orgIds = TreeUtils.pathToIds(deptIds);
@@ -134,12 +137,12 @@ public class WflowAssigneeExpression {
         // 直接复用 org/list 查询部门，取 leader_id 后自行去重
         List<MdmOrgApi.OrgVO> orgs = resolve("指定部门主管", () -> mdmOrgApi.list(
                 MdmOrgApi.ListReq.builder().ids(orgIds).limitSize(orgIds.size()).build()));
-        List<Long> leaders = orgs.stream()
+        List<Long> leaderAccountIds = orgs.stream()
                 .map(MdmOrgApi.OrgVO::getLeaderId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
-        return join(leaders);
+        return join(personResolver.orderedPersonIds(leaderAccountIds));
     }
 
     /**
@@ -147,7 +150,7 @@ public class WflowAssigneeExpression {
      *
      * @param execution 流程执行实例
      * @param roleIds   角色ID串（逗号分隔）
-     * @return 逗号分隔的用户ID（candidateUsers）；未找到返回 null
+     * @return 逗号分隔的人员ID（candidateUsers）；未找到返回 null
      */
     public String usersOfRoles(DelegateExecution execution, String roleIds) {
         Set<Long> ids = TreeUtils.pathToIds(roleIds);
@@ -155,16 +158,16 @@ public class WflowAssigneeExpression {
             log.warn("审批人规则[系统角色]解析跳过：未配置角色");
             return null;
         }
-        // 直接复用 role/list（needAccounts=true）查角色成员，取用户ID后自行去重
+        // 直接复用 role/list（needAccounts=true）查角色成员，取人员ID后自行去重
         List<RoleApi.RoleVO> roles = resolve("系统角色", () -> roleApi.list(
                 RoleApi.ListByIdsReq.builder().ids(ids).needAccounts(true).build()));
-        List<Long> users = roles.stream()
+        List<Long> accountIds = roles.stream()
                 .flatMap(role -> Optional.ofNullable(role.getAccounts()).orElse(List.of()).stream())
                 .map(RoleApi.AccountVO::getId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
-        return join(users);
+        return join(personResolver.orderedPersonIds(accountIds));
     }
 
     /**
@@ -175,7 +178,7 @@ public class WflowAssigneeExpression {
      *
      * @param execution 流程执行实例
      * @param groupIds  工作组ID串（逗号分隔）
-     * @return 逗号分隔的用户ID（candidateUsers）；未找到返回 null
+     * @return 逗号分隔的人员ID（candidateUsers）；未找到返回 null
      */
     public String usersOfGroups(DelegateExecution execution, String groupIds) {
         Set<Long> ids = TreeUtils.pathToIds(groupIds);
@@ -183,7 +186,7 @@ public class WflowAssigneeExpression {
             log.warn("审批人规则[工作组]解析跳过：未配置工作组");
             return null;
         }
-        List<Long> users = resolve("工作组", () -> workGroupService.memberUserIds(ids));
+        List<Long> users = resolve("工作组", () -> workGroupService.memberPersonIds(ids));
         return join(users);
     }
 
@@ -192,17 +195,14 @@ public class WflowAssigneeExpression {
      * <p>
      * 先按用户查 orgId，再经 /org/tree（ASCENDANT + needLeader）取祖先链与部门主管。
      */
-    private List<MdmOrgApi.OrgVO> ancestorChain(Long userId) {
-        List<AccountApi.AccountVO> users = resolve("部门主管", () -> userApi.list(
-                AccountApi.ListByIdsReq.builder().ids(Set.of(userId)).build()));
-        Long orgId = users.stream()
-                .filter(Objects::nonNull)
-                .map(AccountApi.AccountVO::getOrgId)
-                .filter(Objects::nonNull)
-                .findFirst()
-                .orElse(null);
+    private List<MdmOrgApi.OrgVO> ancestorChain(Long personId) {
+        PersonApi.PersonVO person = resolve("部门主管", () -> {
+            PersonApi.PersonVO found = personResolver.person(personId);
+            return found == null ? List.of() : List.of(found);
+        }).stream().findFirst().orElse(null);
+        Long orgId = personResolver.firstOrgId(person);
         if (orgId == null) {
-            log.warn("审批人规则[部门主管]解析跳过：用户[{}]未归属部门", userId);
+            log.warn("审批人规则[部门主管]解析跳过：人员[{}]未归属部门", personId);
             return List.of();
         }
         List<MdmOrgApi.OrgVO> tree = resolve("部门主管", () -> mdmOrgApi.tree(
@@ -225,7 +225,7 @@ public class WflowAssigneeExpression {
     }
 
     /**
-     * 解析发起人用户ID（流程变量 initiator）
+     * 解析发起人人员ID（流程变量 initiator）
      */
     private Long initiatorOf(DelegateExecution execution) {
         Object value = execution.getVariable(INITIATOR_VARIABLE);
@@ -253,7 +253,7 @@ public class WflowAssigneeExpression {
     }
 
     /**
-     * 用户ID列表 → candidateUsers 表达式结果（逗号分隔）
+     * 人员ID列表 → candidateUsers 表达式结果（逗号分隔）
      */
     private static String join(List<Long> ids) {
         // 先过滤 null，StringUtils.join 会把 null 元素拼成 "null"

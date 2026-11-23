@@ -17,7 +17,7 @@ import { cachedWebOptions } from '../common';
  * 流程实例（申请单）模块接口
  * @description 对接 flow-server /instance/**：
  * - 发起（/start）按模板启动 Flowable 流程实例，表单数据同时作为流程变量
- * - 「我的申请」按 applicantId（当前登录用户ID）查询，详情带 needTasks=true 返回审批流水
+ * - 「我的申请」按 applicantPersonId（当前登录用户ID）查询，详情带 needTasks=true 返回审批流水
  * - 撤销（/cancel）仅发起人本人、审批中的实例可操作
  * - 查询接口以 POST + JSON body 提交筛选条件，空字段不传（空字符串会触发参数校验失败）
  * - 新增/编辑不传任何审计字段（创建人/时间、修改人/时间等），由后端从登录上下文注入
@@ -46,9 +46,9 @@ export interface InstanceDTO extends BaseDTO {
   /** 发起时使用的表单ID */
   formId?: null | number;
   /** 发起人ID */
-  applicantId?: number;
+  applicantPersonId?: number;
   /** 发起人姓名 */
-  applicantName?: string;
+  applicantPersonName?: string;
   /** 发起人机构ID */
   orgId?: null | number;
   /** 发起人机构名称 */
@@ -86,7 +86,7 @@ export interface InstanceQuery {
   /** 实例状态 */
   status?: InstanceStatus;
   /** 发起人ID（「我的申请」传当前登录用户ID） */
-  applicantId?: number;
+  applicantPersonId?: number;
   /** 是否返回审批流水（详情页传 true） */
   needTasks?: boolean;
   /** 查询行数上限（后端默认 200） */
@@ -104,7 +104,7 @@ export interface InstancePageQuery extends PageParams {
   /** 实例状态 */
   status?: InstanceStatus;
   /** 发起人ID（「我的申请」传当前登录用户ID） */
-  applicantId?: number;
+  applicantPersonId?: number;
   /** 是否返回审批流水（列表展示「当前审批」时传 true） */
   needTasks?: boolean;
 }

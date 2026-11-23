@@ -7,7 +7,7 @@ import { requestClient } from '#/api/request';
  * 流程抄送（「抄送我的」）模块接口
  * @description 对接 flow-server /instance-cc/**：
  * - 抄送记录由服务端在流程流经抄送节点后自动生成，前端只读
- * - 「抄送我的」按 ccUserId（当前登录用户ID）查询，needInstance=true 返回申请单摘要
+ * - 「抄送我的」按 ccPersonId（当前登录用户ID）查询，needInstance=true 返回申请单摘要
  * - 申请标题 / 状态不属于抄送记录本身，由后端按所属申请单预过滤
  * - 查询接口以 POST + JSON body 提交筛选条件，空字段不传（空字符串会触发参数校验失败）
  */
@@ -21,7 +21,7 @@ export interface InstanceCcDTO extends BaseDTO {
   /** 抄送节点名称 */
   nodeName?: string;
   /** 抄送人ID（iam 用户ID） */
-  ccUserId?: number;
+  ccPersonId?: number;
   /** 所属申请单摘要（needInstance=true 时返回） */
   instance?: InstanceDTO;
 }
@@ -35,7 +35,7 @@ export interface InstanceCcQuery {
   /** 流程实例（申请单）ID */
   instanceId?: number;
   /** 抄送人ID（「抄送我的」传当前登录用户ID） */
-  ccUserId?: number;
+  ccPersonId?: number;
   /** 申请标题（模糊匹配） */
   titleLike?: string;
   /** 申请单状态 */
@@ -51,7 +51,7 @@ export interface InstanceCcPageQuery extends PageParams {
   /** 流程实例（申请单）ID */
   instanceId?: number;
   /** 抄送人ID（「抄送我的」传当前登录用户ID） */
-  ccUserId?: number;
+  ccPersonId?: number;
   /** 申请标题（模糊匹配） */
   titleLike?: string;
   /** 申请单状态 */

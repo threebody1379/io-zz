@@ -48,9 +48,10 @@ public class IamOrgChangedHandler {
         for (IamEventCode code : IamEventCode.values()) {
             eventConsumer.registerHandler(code, this::onEvent, "onEvent@IamOrgChangedHandler");
         }
-        // 组织变更已迁移到主数据域
-        eventConsumer.registerHandler(MdmEventCode.ORG_UPSERTED, this::onEvent,
-                "onEvent@IamOrgChangedHandler");
+        // 组织与人员变更均由主数据域发布
+        for (MdmEventCode code : MdmEventCode.values()) {
+            eventConsumer.registerHandler(code, this::onEvent, "onEvent@IamOrgChangedHandler");
+        }
 
     }
 

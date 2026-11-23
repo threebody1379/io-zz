@@ -59,9 +59,9 @@ export interface TemplateDTO extends BaseDTO {
   /** 流程名称 */
   name?: string;
   /** 流程管理员ID */
-  ownerId?: null | number;
+  ownerPersonId?: null | number;
   /** 流程管理员姓名 */
-  ownerName?: null | string;
+  ownerPersonName?: null | string;
   /** BPMN 2.0 流程定义 XML（流程设计器产物，部署时以此为源） */
   bpmnXml?: string;
   /** 显示顺序（升序） */
@@ -95,7 +95,7 @@ export interface TemplateQuery {
   /** 可发起的数据范围 */
   startScope?: StartScope;
   /** 流程管理员ID */
-  ownerId?: number;
+  ownerPersonId?: number;
   /** 查询行数上限（后端默认 200） */
   limitSize?: number;
 }
@@ -139,9 +139,9 @@ export interface TemplateUpsertParams extends BaseUpsertParams {
   /** 流程名称（必填） */
   name: string;
   /** 流程管理员ID */
-  ownerId?: number;
+  ownerPersonId?: number;
   /** 流程管理员姓名 */
-  ownerName?: string;
+  ownerPersonName?: string;
   /** BPMN 2.0 流程定义 XML（流程设计器保存时传入） */
   bpmnXml?: string;
   /** 显示顺序（升序） */

@@ -11,7 +11,8 @@ import io.zz.flow.instance.service.InstanceTaskService;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
-import io.zz.iam.account.AccountApi;
+import io.zz.mdm.person.PersonApi;
+import io.zz.flow.instance.runtime.PersonResolver;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -37,9 +38,9 @@ public class ApproveTaskProcessor extends AbstractInstanceTaskProcessor {
                                 InstanceTaskMapper instanceTaskMapper,
                                 ProcessRuntimeGateway runtimeGateway,
                                 InstanceTaskSynchronizer taskSynchronizer,
-                                AccountApi userApi) {
+                                PersonResolver personResolver) {
         super(instanceTaskService, instanceService, instanceTaskMapper,
-                runtimeGateway, taskSynchronizer, userApi);
+                runtimeGateway, taskSynchronizer, personResolver);
     }
 
     @Override
@@ -47,7 +48,7 @@ public class ApproveTaskProcessor extends AbstractInstanceTaskProcessor {
         context.check();
         Param param = context.params(Param.class);
         WebOperator operator = context.getOperator();
-        Long operatorId = requireOperatorId(operator, "请先登录后再办理");
+        Long operatorId = requirePersonId(operator, "请先登录后再办理");
         Zssert.checkNonNull(param.getAction(), "办理动作不能为空");
 
         InstanceTask task = context.requireTask();
@@ -59,7 +60,7 @@ public class ApproveTaskProcessor extends AbstractInstanceTaskProcessor {
         Zssert.check(instance.getStatus() == Instance.Status.RUNNING,
                 ResultCode.INVALID_PARAMS, "流程已结束，无需审批");
         // 指定审批人的任务仅本人可办；公共待办任一登录用户可签收办理
-        Zssert.check(task.getAssigneeId() == null || Objects.equals(task.getAssigneeId(), operatorId),
+        Zssert.check(task.getAssigneePersonId() == null || Objects.equals(task.getAssigneePersonId(), operatorId),
                 ResultCode.INVALID_PARAMS, "该任务不由您审批");
 
         if (param.getAction() == InstanceTask.Action.APPROVED) {

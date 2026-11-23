@@ -91,7 +91,7 @@ public class Template extends UpsertTenantEntity {
     private StartScopeEnum startScope;
 
     /**
-     * 自定义数据范围ID列表（CUSTOM_ORG 时为组织ID，CUSTOM_USER 时为用户ID）
+     * 自定义数据范围ID列表（CUSTOM_ORG 时为组织ID，CUSTOM_USER 时为人员ID）
      */
     @TableField(typeHandler = Jackson3TypeHandler.class)
     private List<Long> dataScopeIds;
@@ -99,12 +99,12 @@ public class Template extends UpsertTenantEntity {
     /**
      * 流程管理员ID
      */
-    private Long ownerId;
+    private Long ownerPersonId;
 
     /**
      * 流程管理员姓名
      */
-    private String ownerName;
+    private String ownerPersonName;
 
     public enum Status {
         DRAFT,

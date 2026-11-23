@@ -60,7 +60,7 @@ class CancelSignTaskProcessorTest {
     void shouldIgnoreNonSignRecord() {
         InstanceTask origin = InstanceTask.builder()
                 .id(1L)
-                .assigneeId(SIGNER)
+                .assigneePersonId(SIGNER)
                 .status(InstanceTask.Status.PENDING)
                 .build();
 
@@ -80,16 +80,16 @@ class CancelSignTaskProcessorTest {
                 .filterCancellableSigns(records, SIGN_FROM, List.of(3L));
 
         assertEquals(1, cancellable.size());
-        assertEquals(3L, cancellable.get(0).getAssigneeId());
+        assertEquals(3L, cancellable.get(0).getAssigneePersonId());
     }
 
-    private static InstanceTask sign(Long assigneeId, InstanceTask.Status status) {
+    private static InstanceTask sign(Long assigneePersonId, InstanceTask.Status status) {
         return InstanceTask.builder()
-                .id(assigneeId + 10)
-                .assigneeId(assigneeId)
+                .id(assigneePersonId + 10)
+                .assigneePersonId(assigneePersonId)
                 .status(status)
                 .signType(InstanceTask.SignType.PARALLEL)
-                .signFromId(SIGN_FROM)
+                .signFromPersonId(SIGN_FROM)
                 .build();
     }
 }

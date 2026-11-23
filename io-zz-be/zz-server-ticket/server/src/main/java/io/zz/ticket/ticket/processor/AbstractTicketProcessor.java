@@ -43,25 +43,27 @@ public abstract class AbstractTicketProcessor implements TicketProcessor {
     protected final TicketTypeService ticketTypeService;
     protected final TicketCategoryService ticketCategoryService;
     protected final WorkGroupApi workGroupApi;
+    protected final TicketPersonResolver personResolver;
 
     protected AbstractTicketProcessor(TicketService ticketService,
                                       TicketMapper ticketMapper,
                                       TicketSlaService ticketSlaService,
                                       TicketTypeService ticketTypeService,
                                       TicketCategoryService ticketCategoryService,
-                                      WorkGroupApi workGroupApi) {
+                                      WorkGroupApi workGroupApi,
+                                      TicketPersonResolver personResolver) {
         this.ticketService = ticketService;
         this.ticketMapper = ticketMapper;
         this.ticketSlaService = ticketSlaService;
         this.ticketTypeService = ticketTypeService;
         this.ticketCategoryService = ticketCategoryService;
         this.workGroupApi = workGroupApi;
+        this.personResolver = personResolver;
     }
 
-    /** 写操作必须已登录：动作自己给出业务化的提示语。 */
-    protected Long requireOperatorId(WebOperator operator, String msg) {
-        Zssert.checkNonNull(operator.getOperatorId(), msg);
-        return operator.getOperatorId();
+    /** 写操作必须能定位到当前人员：动作自己给出业务化的提示语。 */
+    protected Long requirePersonId(WebOperator operator, String msg) {
+        return personResolver.requirePersonId(operator, msg);
     }
 
     /** 按工单ID加载（含 SLA 档案），查不到由入口统一抛实体不存在。 */
@@ -114,7 +116,7 @@ public abstract class AbstractTicketProcessor implements TicketProcessor {
     protected List<WorkGroupApi.MemberDTO> requireGroupMembers(Long groupId, String errorMsg) {
         Zssert.checkNonNull(groupId, ResultCode.INVALID_PARAMS, "工作组ID不能为空");
         List<WorkGroupApi.MemberDTO> members = workGroupApi.members(
-                WorkGroupApi.MemberUserIdsReq.builder().groupIds(Set.of(groupId)).build());
+                WorkGroupApi.MemberPersonIdsReq.builder().groupIds(Set.of(groupId)).build());
         Zssert.isTrue(!CollectionUtils.isEmpty(members), ResultCode.INVALID_PARAMS, errorMsg);
         return members;
     }
@@ -172,7 +174,7 @@ public abstract class AbstractTicketProcessor implements TicketProcessor {
         TicketService.TicketDTO ticket = requireTicket(ticketId);
         Zssert.isTrue(!isTerminal(ticket.getStatus()) && ticket.getStatus() != Ticket.Status.APPROVING,
                 ResultCode.INVALID_PARAMS, "当前工单状态不允许自动分派");
-        Zssert.isTrue(ticket.getAssigneeId() == null,
+        Zssert.isTrue(ticket.getAssigneePersonId() == null,
                 ResultCode.INVALID_PARAMS, "该工单已有处理人，请使用分派接口转派");
 
         Long groupId = groupIdReq != null ? groupIdReq : ticket.getHandleWorkGroupId();
@@ -180,15 +182,15 @@ public abstract class AbstractTicketProcessor implements TicketProcessor {
         String groupName = groupNameReq != null ? groupNameReq : ticket.getHandleWorkGroupName();
 
         List<WorkGroupApi.MemberDTO> members = workGroupApi.members(
-                WorkGroupApi.MemberUserIdsReq.builder().groupIds(Set.of(groupId)).build());
+                WorkGroupApi.MemberPersonIdsReq.builder().groupIds(Set.of(groupId)).build());
         Zssert.isTrue(!CollectionUtils.isEmpty(members),
                 ResultCode.INVALID_PARAMS, "工作组无可用成员或工作组已禁用，无法自动分配");
 
         // 按 userId 去重保序：成员顺序来自 flow 的 member id 升序，作为负载并列时的稳定兜底
         Map<Long, WorkGroupApi.MemberDTO> memberMap = new LinkedHashMap<>();
         for (WorkGroupApi.MemberDTO member : members) {
-            if (member != null && member.getUserId() != null) {
-                memberMap.putIfAbsent(member.getUserId(), member);
+            if (member != null && member.getPersonId() != null) {
+                memberMap.putIfAbsent(member.getPersonId(), member);
             }
         }
         Zssert.isTrue(!memberMap.isEmpty(),
@@ -198,13 +200,13 @@ public abstract class AbstractTicketProcessor implements TicketProcessor {
             case LEAST_LOAD -> selectLeastLoaded(memberMap);
             case ROUND_ROBIN -> selectRoundRobin(memberMap);
         };
-        String assigneeName = selected.getUserName() != null
-                ? selected.getUserName() : String.valueOf(selected.getUserId());
+        String assigneePersonName = selected.getPersonName() != null
+                ? selected.getPersonName() : String.valueOf(selected.getPersonId());
 
         TicketService.UpsertDTO result = upsertTicket(ticket, operator, uw -> uw
-                .isNull(Ticket::getAssigneeId)
-                .set(Ticket::getAssigneeId, selected.getUserId())
-                .set(Ticket::getAssigneeName, assigneeName)
+                .isNull(Ticket::getAssigneePersonId)
+                .set(Ticket::getAssigneePersonId, selected.getPersonId())
+                .set(Ticket::getAssigneePersonName, assigneePersonName)
                 .set(Ticket::getHandleWorkGroupId, groupId)
                 .set(Ticket::getHandleWorkGroupName, groupName)
                 .set(Ticket::getStatus, Ticket.Status.PROCESSING)
@@ -219,7 +221,7 @@ public abstract class AbstractTicketProcessor implements TicketProcessor {
         Map<Long, Long> loads = loadByAssignee(new ArrayList<>(memberMap.keySet()));
         return memberMap.values().stream()
                 .min(Comparator.comparingLong(
-                        (WorkGroupApi.MemberDTO m) -> loads.getOrDefault(m.getUserId(), 0L)))
+                        (WorkGroupApi.MemberDTO m) -> loads.getOrDefault(m.getPersonId(), 0L)))
                 .orElseThrow(ResultCode.INVALID_PARAMS::toException);
     }
 
@@ -230,12 +232,12 @@ public abstract class AbstractTicketProcessor implements TicketProcessor {
     private WorkGroupApi.MemberDTO selectRoundRobin(Map<Long, WorkGroupApi.MemberDTO> memberMap) {
         Map<Long, Long> lastTicketIds = new LinkedHashMap<>();
         QueryWrapper<Ticket> query = new QueryWrapper<Ticket>()
-                .select("assignee_id, max(id) as last_ticket_id")
-                .in("assignee_id", memberMap.keySet())
-                .isNotNull("assignee_id")
-                .groupBy("assignee_id");
+                .select("assignee_person_id, max(id) as last_ticket_id")
+                .in("assignee_person_id", memberMap.keySet())
+                .isNotNull("assignee_person_id")
+                .groupBy("assignee_person_id");
         for (Map<String, Object> row : ticketMapper.selectMaps(query)) {
-            Object assignee = Optional.ofNullable(row.get("assignee_id")).orElseGet(() -> row.get("ASSIGNEE_ID"));
+            Object assignee = Optional.ofNullable(row.get("assignee_person_id")).orElseGet(() -> row.get("ASSIGNEE_PERSON_ID"));
             Object lastId = Optional.ofNullable(row.get("last_ticket_id")).orElseGet(() -> row.get("LAST_TICKET_ID"));
             if (assignee instanceof Number number && lastId instanceof Number id) {
                 lastTicketIds.put(number.longValue(), id.longValue());
@@ -244,21 +246,21 @@ public abstract class AbstractTicketProcessor implements TicketProcessor {
         // 从未分派者（无记录）排最前；其余按最近工单 ID 升序，并列保持组成员顺序
         return memberMap.values().stream()
                 .min(Comparator.comparingLong((WorkGroupApi.MemberDTO m) ->
-                        lastTicketIds.getOrDefault(m.getUserId(), -1L)))
+                        lastTicketIds.getOrDefault(m.getPersonId(), -1L)))
                 .orElseThrow(ResultCode.INVALID_PARAMS::toException);
     }
 
     /** 统计组内成员当前未完结工单数，按处理人分组（租户隔离由 DAO 插件自动追加） */
     private Map<Long, Long> loadByAssignee(List<Long> memberIds) {
         QueryWrapper<Ticket> query = new QueryWrapper<Ticket>()
-                .select("assignee_id, count(*) as cnt")
-                .in("assignee_id", memberIds)
+                .select("assignee_person_id, count(*) as cnt")
+                .in("assignee_person_id", memberIds)
                 .in("status", List.of(Ticket.Status.PENDING.name(), Ticket.Status.PROCESSING.name(),
                         Ticket.Status.APPROVING.name()))
-                .groupBy("assignee_id");
+                .groupBy("assignee_person_id");
         Map<Long, Long> loads = new LinkedHashMap<>();
         for (Map<String, Object> row : ticketMapper.selectMaps(query)) {
-            Object assignee = Optional.ofNullable(row.get("assignee_id")).orElseGet(() -> row.get("ASSIGNEE_ID"));
+            Object assignee = Optional.ofNullable(row.get("assignee_person_id")).orElseGet(() -> row.get("ASSIGNEE_PERSON_ID"));
             Object count = Optional.ofNullable(row.get("cnt")).orElseGet(() -> row.get("CNT"));
             if (assignee instanceof Number && count != null) {
                 loads.put(((Number) assignee).longValue(), toLong(count));
