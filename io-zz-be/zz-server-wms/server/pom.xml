@@ -48,6 +48,11 @@
             <artifactId>zz-wms-api</artifactId>
             <version>${revision}</version>
         </dependency>
+        <dependency>
+            <groupId>io.zz</groupId>
+            <artifactId>zz-infra-api</artifactId>
+            <version>${revision}</version>
+        </dependency>
 
         <dependency>
             <groupId>com.mysql</groupId>
