@@ -99,11 +99,8 @@ public class StockRecord extends InsertTenantEntity {
     /** 变动数量（正数，方向见 direction） */
     private BigDecimal changeQty;
 
-    /**
-     * 来源对象类型：INBOUND / OUTBOUND / TRANSFER / PICK_TASK / CHECK_TASK / QUALITY_TASK /
-     * STOCK_CHECK / SYSTEM（系统自动），由 web-options 下发。
-     */
-    private String sourceType;
+    /** 来源对象类型，由 web-options 下发；系统自动流水为 SYSTEM。 */
+    private SourceType sourceType;
 
     /** 来源对象 id（对应 sourceType 的单据 / 任务 id）；系统自动流水为空 */
     private Long sourceId;
@@ -198,6 +195,23 @@ public class StockRecord extends InsertTenantEntity {
         ORDER_SHIP("销售出库"),
         ADJUST("盘点调整"),
         LOCATION_MOVE("库位转移"),
+        ;
+
+        private final String desc;
+    }
+
+    /** 流水来源对象类型（存枚举名），与 bizType / direction 同口径由 web-options 下发。 */
+    @Getter
+    @AllArgsConstructor
+    public enum SourceType {
+        INBOUND("入库单"),
+        OUTBOUND("出库单"),
+        TRANSFER("调拨单"),
+        PICK_TASK("拣货任务"),
+        CHECK_TASK("复核任务"),
+        QUALITY_TASK("质检任务"),
+        STOCK_CHECK("盘点单"),
+        SYSTEM("系统自动"),
         ;
 
         private final String desc;

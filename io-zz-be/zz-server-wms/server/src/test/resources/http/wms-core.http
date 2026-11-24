@@ -1,0 +1,216 @@
+@host = http://127.0.0.1:8099
+
+### 仓库下拉选项（types / statuses）
+POST {{host}}/warehouse/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+### 仓库分页
+POST {{host}}/warehouse/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 仓库列表
+POST {{host}}/warehouse/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "status": "ENABLE"
+}
+
+### 仓库详情
+POST {{host}}/warehouse/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增仓库（code 不传由发号器生成）
+POST {{host}}/warehouse/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "华东中心仓",
+  "type": "SELF",
+  "province": "江苏",
+  "city": "苏州",
+  "contactName": "张三",
+  "contactPhone": "13800138000",
+  "status": "ENABLE"
+}
+
+### 更新仓库（必须回传 version）
+POST {{host}}/warehouse/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "version": 0,
+  "name": "华东中心仓",
+  "remark": "更新备注"
+}
+
+### 库区分页 / 列表 / 详情
+POST {{host}}/zone/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "warehouseId": 1
+}
+
+### 库位分页 / 列表 / 详情
+POST {{host}}/location/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "warehouseId": 1,
+  "type": "NORMAL"
+}
+
+### 库存策略 upsert（仓库 + SKU 唯一）
+POST {{host}}/stock-policy/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "warehouseId": 1,
+  "skuId": 1001,
+  "skuCode": "SKU-1001",
+  "skuName": "示例物料",
+  "safetyStock": 20.000
+}
+
+### LPN 列表（FEFO 用 orderByAsc 按 expiryDate）
+POST {{host}}/lpn/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "warehouseId": 1,
+  "skuId": 1001,
+  "orderByAsc": ["expiryDate"]
+}
+
+### 冻结单列表
+POST {{host}}/stock-freeze/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "lpnId": 1,
+  "status": "FREEZING"
+}
+
+### 库存流水列表
+POST {{host}}/stock-record/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "lpnId": 1,
+  "bizType": "FREEZE"
+}
+
+### 收货建 LPN（PURCHASE_IN，locationId 为空表示在途）
+POST {{host}}/stock/receive
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "warehouseId": 1,
+  "skuId": 1001,
+  "skuCode": "SKU-1001",
+  "skuName": "示例物料",
+  "batchNo": "B20261124",
+  "expiryDate": "2027-11-24",
+  "qty": 100.000,
+  "sourceType": "INBOUND",
+  "sourceId": 1,
+  "sourceItemId": 1,
+  "relatedOrderNo": "IBO00000001"
+}
+
+### 上架（targetLocationId 必填，数量不变）
+POST {{host}}/stock/putaway
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "lpnId": 1,
+  "targetLocationId": 1,
+  "sourceType": "INBOUND",
+  "sourceId": 1,
+  "sourceItemId": 1,
+  "relatedOrderNo": "IBO00000001"
+}
+
+### 订单占用（available -> locked，必须带出库单归属）
+POST {{host}}/stock/reserve
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "lpnId": 1,
+  "qty": 10.000,
+  "sourceType": "OUTBOUND",
+  "sourceId": 1,
+  "sourceItemId": 1,
+  "relatedOrderNo": "OBO00000001"
+}
+
+### 冻结（冻结单 -> CAS LPN -> FREEZE 流水，同事务）
+POST {{host}}/stock/freeze
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "lpnId": 1,
+  "freezeQty": 5.000,
+  "sourceType": "QUALITY_TASK",
+  "sourceId": 1,
+  "reason": "质检待判定",
+  "relatedOrderNo": "QCT00000001"
+}
+
+### 部分解冻（不能超过本单未释放额度）
+POST {{host}}/stock/unfreeze
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "freezeId": 1,
+  "qty": 2.000,
+  "sourceType": "QUALITY_TASK",
+  "sourceId": 1,
+  "reason": "复检合格"
+}
