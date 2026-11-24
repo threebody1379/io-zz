@@ -163,7 +163,16 @@ public class CoreEventHandler {
                         maker("status", "单据状态"), maker("warehouseName", "目标仓库"),
                         maker("sourceOrderType", "来源单据类型"), maker("sourceOrderNo", "来源单号"),
                         maker("partnerType", "往来方类型"), maker("partnerName", "往来方"),
-                        maker("planDate", "计划到货时间"), maker("remark", "备注"))
+                        maker("planDate", "计划到货时间"), maker("remark", "备注")),
+                Log.RefType.OUTBOUND_ORDER, List.of(
+                        insertMaker(Log.RefType.OUTBOUND_ORDER, "code"),
+                        maker("code", "出库单号"), maker("outboundType", "出库类型"),
+                        maker("status", "单据状态"), maker("warehouseName", "出库仓库"),
+                        maker("sourceOrderNo", "来源单号"), maker("receiverType", "收货方类型"),
+                        maker("receiverName", "收货方"), maker("waveId", "关联波次"),
+                        maker("consignee", "收货人"), maker("consigneePhone", "收货人电话"),
+                        maker("deliveryAddress", "收货地址"), maker("planDate", "计划发货时间"),
+                        maker("remark", "备注"))
         );
     }
 

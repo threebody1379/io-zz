@@ -65,6 +65,37 @@ export type WmsInboundSourceOrderType =
 /** 入库单往来方类型 */
 export type WmsInboundPartnerType = 'CUSTOMER' | 'SUPPLIER' | 'WAREHOUSE';
 
+/** 出库类型 */
+export type WmsOutboundType = 'MATERIAL' | 'SALE';
+
+/** 出库单状态（由服务层按分配 / 拣货 / 复核 / 发货进度推进） */
+export type WmsOutboundStatus =
+  | 'ALLOCATED'
+  | 'CANCELLED'
+  | 'CHECKED'
+  | 'COMPLETED'
+  | 'CREATED'
+  | 'PICKING'
+  | 'SHIPPED';
+
+/** 出库单收货方类型 */
+export type WmsOutboundReceiverType = 'CUSTOMER' | 'DEPARTMENT' | 'WAREHOUSE';
+
+/** 拣货任务状态 */
+export type WmsOutboundPickStatus =
+  | 'CANCELLED'
+  | 'PICKED'
+  | 'PICKING'
+  | 'PENDING';
+
+/** 复核任务状态 */
+export type WmsOutboundCheckStatus =
+  | 'CANCELLED'
+  | 'CHECKING'
+  | 'FAILED'
+  | 'PASSED'
+  | 'PENDING';
+
 export const WMS_CORE_LPN_TYPE_OPTIONS: WebOption[] = [
   { code: 'PALLET', name: '托盘' },
   { code: 'CARTON', name: '纸箱' },
@@ -147,4 +178,40 @@ export const WMS_INBOUND_PARTNER_TYPE_OPTIONS: WebOption[] = [
   { code: 'SUPPLIER', name: '供应商' },
   { code: 'CUSTOMER', name: '客户' },
   { code: 'WAREHOUSE', name: '仓库' },
+];
+
+export const WMS_OUTBOUND_TYPE_OPTIONS: WebOption[] = [
+  { code: 'SALE', name: '销售出库' },
+  { code: 'MATERIAL', name: '领料出库' },
+];
+
+export const WMS_OUTBOUND_STATUS_OPTIONS: WebOption[] = [
+  { code: 'CREATED', name: '已创建' },
+  { code: 'ALLOCATED', name: '已分配' },
+  { code: 'PICKING', name: '拣货中' },
+  { code: 'CHECKED', name: '已复核' },
+  { code: 'SHIPPED', name: '已发货' },
+  { code: 'COMPLETED', name: '已完成' },
+  { code: 'CANCELLED', name: '已取消' },
+];
+
+export const WMS_OUTBOUND_RECEIVER_TYPE_OPTIONS: WebOption[] = [
+  { code: 'CUSTOMER', name: '客户' },
+  { code: 'DEPARTMENT', name: '部门' },
+  { code: 'WAREHOUSE', name: '仓库' },
+];
+
+export const WMS_OUTBOUND_PICK_STATUS_OPTIONS: WebOption[] = [
+  { code: 'PENDING', name: '待拣' },
+  { code: 'PICKING', name: '拣货中' },
+  { code: 'PICKED', name: '已拣' },
+  { code: 'CANCELLED', name: '已取消' },
+];
+
+export const WMS_OUTBOUND_CHECK_STATUS_OPTIONS: WebOption[] = [
+  { code: 'PENDING', name: '待复核' },
+  { code: 'CHECKING', name: '复核中' },
+  { code: 'PASSED', name: '复核通过' },
+  { code: 'FAILED', name: '复核不通过' },
+  { code: 'CANCELLED', name: '已取消' },
 ];

@@ -1,0 +1,171 @@
+@host = http://127.0.0.1:8099
+
+### 出库单下拉选项（types / statuses / receiverTypes / pickStatuses / checkStatuses）
+POST {{host}}/outbound/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+### 出库单分页
+POST {{host}}/outbound/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 出库单列表
+POST {{host}}/outbound/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "warehouseId": 1,
+  "status": "PICKING",
+  "needItems": true
+}
+
+### 出库单详情（自动装配明细、拣货 / 复核任务与执行流水）
+POST {{host}}/outbound/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增出库单（含计划明细；code 不传由发号器生成）
+POST {{host}}/outbound/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "outboundType": "SALE",
+  "warehouseId": 1,
+  "sourceOrderNo": "SO20261124001",
+  "receiverType": "CUSTOMER",
+  "receiverId": 1001,
+  "receiverName": "示例客户",
+  "consignee": "张三",
+  "consigneePhone": "13800000000",
+  "deliveryAddress": "示例地址",
+  "planDate": "2026-11-25T18:00:00",
+  "remark": "首批发货",
+  "items": [
+    {
+      "lineNo": 1,
+      "skuId": 1001,
+      "skuCode": "SKU-1001",
+      "skuName": "示例物料",
+      "planQty": 60.000
+    },
+    {
+      "lineNo": 2,
+      "skuId": 1002,
+      "skuCode": "SKU-1002",
+      "skuName": "示例物料二",
+      "expiryDate": "2027-11-24",
+      "planQty": 40.000
+    }
+  ]
+}
+
+### 修改出库单（必须回传 version；已拣货行不可改 / 删）
+POST {{host}}/outbound/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "version": 0,
+  "consignee": "李四",
+  "remark": "更新收货人",
+  "updateNullFields": ["waveId"],
+  "items": [
+    {
+      "id": 1,
+      "lineNo": 1,
+      "skuId": 1001,
+      "skuCode": "SKU-1001",
+      "skuName": "示例物料",
+      "planQty": 80.000,
+      "version": 0
+    }
+  ]
+}
+
+### 分配：CREATED → ALLOCATED，FEFO 选型 + ORDER_RESERVE + 生成拣货任务
+POST {{host}}/outbound/allocate
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "orderId": 1,
+  "version": 0
+}
+
+### 拣货：按拣货任务推进（taskId 取分配返回的 pickTasks[].id；不传 qty 表示拣完）
+POST {{host}}/outbound/pick
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "orderId": 1,
+  "taskId": 1,
+  "qty": 40.000
+}
+
+### 复核：按复核任务推进（taskId 取拣货返回的 checkTask.id；passed=false 记录不通过）
+POST {{host}}/outbound/check
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "orderId": 1,
+  "taskId": 1,
+  "passed": true
+}
+
+### 发货：CHECKED → SHIPPED，复核通过量经 ORDER_SHIP 扣减锁定库存
+POST {{host}}/outbound/ship
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "orderId": 1,
+  "version": 3
+}
+
+### 完成：SHIPPED → COMPLETED（无剩余锁定库存）
+POST {{host}}/outbound/complete
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "orderId": 1,
+  "version": 4
+}
+
+### 取消：仅未拣货单据可取消；已分配库存走 ORDER_RELEASE 释放
+POST {{host}}/outbound/cancel
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "orderId": 2,
+  "version": 1
+}
