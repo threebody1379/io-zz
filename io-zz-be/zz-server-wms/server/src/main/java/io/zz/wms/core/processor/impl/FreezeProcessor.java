@@ -9,7 +9,6 @@ import io.zz.wms.core.domain.StockRecord.Direction;
 import io.zz.wms.core.domain.StockRecord.SourceType;
 import io.zz.wms.core.domain.StockRecord.StockBizType;
 import io.zz.wms.core.processor.StockProcessor;
-import io.zz.wms.core.processor.StockProcessorSupport;
 import lombok.Data;
 import org.springframework.stereotype.Component;
 
@@ -22,24 +21,20 @@ import java.math.BigDecimal;
 @Component
 public class FreezeProcessor extends AbstractStockProcessor {
 
-    public FreezeProcessor(StockProcessorSupport support) {
-        super(support);
-    }
-
     @Override
     public ProcessResult process(ProcessContext context) {
         context.check();
         Param param = context.params(Param.class);
         Lpn before = context.requireLpn();
-        support.checkLpnVersion(before, param.getVersion());
-        BigDecimal qty = support.positive(param.getFreezeQty(), "冻结数量");
+        checkLpnVersion(before, param.getVersion());
+        BigDecimal qty = positive(param.getFreezeQty(), "冻结数量");
         Zssert.checkNonNull(before.getLocationId(), ResultCode.INVALID_PARAMS,
                 "未上架 / 在途 LPN 不支持冻结");
-        Zssert.check(qty.compareTo(support.nvl(before.getAvailableQty())) <= 0,
+        Zssert.check(qty.compareTo(nvl(before.getAvailableQty())) <= 0,
                 ResultCode.INVALID_PARAMS, "冻结数量超过 LPN 可用数量");
 
         StockFreeze freeze = StockFreeze.builder()
-                .code(support.nextFreezeCode())
+                .code(seqnoClient.next(StockFreeze.SEQNO_SCENE))
                 .lpnId(before.getId())
                 .lpnCode(before.getCode())
                 .warehouseId(before.getWarehouseId())
@@ -63,18 +58,20 @@ public class FreezeProcessor extends AbstractStockProcessor {
                 .modifier(context.getOperator().getOperatorName())
                 .modifierId(context.getOperator().getOperatorId())
                 .build();
-        support.saveFreeze(freeze);
+        stockFreezeMapper.insert(freeze);
 
-        StockProcessor.ChangeDTO result = support.applyChange(context, before,
-                qty.negate(), BigDecimal.ZERO, qty, BigDecimal.ZERO,
-                before.getLocationId(), before.getLocationCode(),
-                StockBizType.FREEZE, Direction.NONE, qty,
-                null, null,
-                param.getSourceType(), param.getSourceId(), param.getSourceItemId(),
-                param.getRelatedOrderNo(), param.getReason(), param.getRemark(),
-                freeze.getId(), freeze.getCode());
-        support.publishFreeze(freeze, null, context.getOperator());
-        return ProcessResult.success(result.toBuilder().freeze(support.fromFreeze(freeze)).build());
+        StockProcessor.ChangeDTO result = applyChange(context, before, ChangeReq.builder()
+                .delta(QtyDelta.of(qty.negate(), ZERO, qty, ZERO))
+                .locationId(before.getLocationId()).locationCode(before.getLocationCode())
+                .record(RecordReq.builder()
+                        .bizType(StockBizType.FREEZE).direction(Direction.NONE).changeQty(qty)
+                        .sourceType(param.getSourceType()).sourceId(param.getSourceId()).sourceItemId(param.getSourceItemId())
+                        .relatedOrderNo(param.getRelatedOrderNo()).reason(param.getReason()).remark(param.getRemark())
+                        .freezeId(freeze.getId()).freezeNo(freeze.getCode())
+                        .build())
+                .build());
+        publishFreeze(freeze, null, context.getOperator());
+        return ProcessResult.success(result.toBuilder().freeze(fromFreeze(freeze)).build());
     }
 
     @Data

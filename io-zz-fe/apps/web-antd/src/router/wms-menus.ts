@@ -49,6 +49,12 @@ const wmsMenus: RouteRecordStringComponent[] = [
         name: 'WmsWarehouse',
         path: '/wms/warehouse',
       },
+      {
+        component: '/wms/inbound/index',
+        meta: { icon: 'lucide:package-plus', title: '入库单', order: 6 },
+        name: 'WmsInbound',
+        path: '/wms/inbound',
+      },
     ],
   },
 ];

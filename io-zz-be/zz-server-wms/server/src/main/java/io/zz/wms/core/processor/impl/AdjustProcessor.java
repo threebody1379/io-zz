@@ -7,7 +7,6 @@ import io.zz.wms.core.domain.StockRecord.Direction;
 import io.zz.wms.core.domain.StockRecord.SourceType;
 import io.zz.wms.core.domain.StockRecord.StockBizType;
 import io.zz.wms.core.processor.StockProcessor;
-import io.zz.wms.core.processor.StockProcessorSupport;
 import lombok.Data;
 import org.springframework.stereotype.Component;
 
@@ -17,30 +16,29 @@ import java.math.BigDecimal;
 @Component
 public class AdjustProcessor extends AbstractStockProcessor {
 
-    public AdjustProcessor(StockProcessorSupport support) {
-        super(support);
-    }
-
     @Override
     public ProcessResult process(ProcessContext context) {
         context.check();
         Param param = context.params(Param.class);
         Lpn before = context.requireLpn();
-        support.checkLpnVersion(before, param.getVersion());
+        checkLpnVersion(before, param.getVersion());
         BigDecimal delta = param.getDeltaQty();
         Zssert.checkNonNull(delta, ResultCode.INVALID_PARAMS, "调整数量不能为空");
         Zssert.check(delta.compareTo(BigDecimal.ZERO) != 0, ResultCode.INVALID_PARAMS, "调整数量不能为 0");
-        Zssert.check(support.nvl(before.getAvailableQty()).add(delta).compareTo(BigDecimal.ZERO) >= 0
-                        && support.nvl(before.getTotalQty()).add(delta).compareTo(BigDecimal.ZERO) >= 0,
+        Zssert.check(nvl(before.getAvailableQty()).add(delta).compareTo(BigDecimal.ZERO) >= 0
+                        && nvl(before.getTotalQty()).add(delta).compareTo(BigDecimal.ZERO) >= 0,
                 ResultCode.INVALID_PARAMS, "调整后数量不能为负");
 
-        StockProcessor.ChangeDTO result = support.applyChange(context, before,
-                delta, BigDecimal.ZERO, BigDecimal.ZERO, delta,
-                before.getLocationId(), before.getLocationCode(),
-                StockBizType.ADJUST, delta.signum() > 0 ? Direction.IN : Direction.OUT, delta.abs(),
-                null, null,
-                param.getSourceType(), param.getSourceId(), param.getSourceItemId(),
-                param.getRelatedOrderNo(), param.getReason(), param.getRemark(), null, null);
+        StockProcessor.ChangeDTO result = applyChange(context, before, ChangeReq.builder()
+                .delta(QtyDelta.of(delta, ZERO, ZERO, delta))
+                .locationId(before.getLocationId()).locationCode(before.getLocationCode())
+                .record(RecordReq.builder()
+                        .bizType(StockBizType.ADJUST)
+                        .direction(delta.signum() > 0 ? Direction.IN : Direction.OUT).changeQty(delta.abs())
+                        .sourceType(param.getSourceType()).sourceId(param.getSourceId()).sourceItemId(param.getSourceItemId())
+                        .relatedOrderNo(param.getRelatedOrderNo()).reason(param.getReason()).remark(param.getRemark())
+                        .build())
+                .build());
         return ProcessResult.success(result);
     }
 

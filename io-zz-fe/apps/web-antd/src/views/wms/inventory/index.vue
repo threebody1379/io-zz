@@ -291,7 +291,7 @@ onMounted(() => {
     <TableCard>
       <template #actions>
         <Button type="primary" @click="openOperation('receive')"
-          >收货入库</Button
+          >无单据收货 / 补录收货</Button
         >
       </template>
       <template #extra>
@@ -381,7 +381,7 @@ onMounted(() => {
       placement="right"
       :title="
         operationAction === 'receive'
-          ? '收货入库'
+          ? '无单据收货 / 补录收货'
           : `${operationTitle} - ${operationLpn?.code || ''}`
       "
       width="560px"

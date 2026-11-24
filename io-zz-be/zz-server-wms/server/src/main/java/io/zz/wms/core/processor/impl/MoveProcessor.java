@@ -8,40 +8,36 @@ import io.zz.wms.core.domain.StockRecord.Direction;
 import io.zz.wms.core.domain.StockRecord.SourceType;
 import io.zz.wms.core.domain.StockRecord.StockBizType;
 import io.zz.wms.core.processor.StockProcessor;
-import io.zz.wms.core.processor.StockProcessorSupport;
 import lombok.Data;
 import org.springframework.stereotype.Component;
-
-import java.math.BigDecimal;
 import java.util.Objects;
 
 /** 库位转移：只改 LPN 库位字段，四个数量与冻结单完全不动，记 NONE 流水。 */
 @Component
 public class MoveProcessor extends AbstractStockProcessor {
 
-    public MoveProcessor(StockProcessorSupport support) {
-        super(support);
-    }
-
     @Override
     public ProcessResult process(ProcessContext context) {
         context.check();
         Param param = context.params(Param.class);
         Lpn before = context.requireLpn();
-        support.checkLpnVersion(before, param.getVersion());
+        checkLpnVersion(before, param.getVersion());
         Zssert.checkNonNull(before.getLocationId(), ResultCode.INVALID_PARAMS,
                 "未上架 LPN 不能转移，请先上架");
-        Location target = support.checkTargetLocation(param.getTargetLocationId(), before.getWarehouseId(), true);
+        Location target = checkTargetLocation(param.getTargetLocationId(), before.getWarehouseId(), true);
         Zssert.check(!Objects.equals(target.getId(), before.getLocationId()), ResultCode.INVALID_PARAMS,
                 "目标库位与当前库位相同");
 
-        StockProcessor.ChangeDTO result = support.applyChange(context, before,
-                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
-                target.getId(), target.getCode(),
-                StockBizType.LOCATION_MOVE, Direction.NONE, support.nvl(before.getTotalQty()),
-                target.getId(), target.getCode(),
-                param.getSourceType(), param.getSourceId(), param.getSourceItemId(),
-                param.getRelatedOrderNo(), param.getReason(), param.getRemark(), null, null);
+        StockProcessor.ChangeDTO result = applyChange(context, before, ChangeReq.builder()
+                .delta(QtyDelta.of(ZERO, ZERO, ZERO, ZERO))
+                .locationId(target.getId()).locationCode(target.getCode())
+                .record(RecordReq.builder()
+                        .bizType(StockBizType.LOCATION_MOVE).direction(Direction.NONE).changeQty(nvl(before.getTotalQty()))
+                        .targetLocationId(target.getId()).targetLocationCode(target.getCode())
+                        .sourceType(param.getSourceType()).sourceId(param.getSourceId()).sourceItemId(param.getSourceItemId())
+                        .relatedOrderNo(param.getRelatedOrderNo()).reason(param.getReason()).remark(param.getRemark())
+                        .build())
+                .build());
         return ProcessResult.success(result);
     }
 

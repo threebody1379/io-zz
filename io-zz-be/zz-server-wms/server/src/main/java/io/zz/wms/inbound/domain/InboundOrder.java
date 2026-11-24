@@ -51,11 +51,14 @@ public class InboundOrder extends UpsertTenantEntity {
     /** 仓库名称（写入时冗余快照） */
     private String warehouseName;
 
+    /** 来源单据类型：与 sourceOrderNo 配套，说明来源单号属于哪种业务单据 */
+    private SourceOrderType sourceOrderType;
+
     /** 来源业务单号（采购单 / 退货单 / 调拨单号等） */
     private String sourceOrderNo;
 
-    /** 往来方类型：SUPPLIER 供应商 / CUSTOMER 客户 / WAREHOUSE 仓库；由 web-options 下发 */
-    private String partnerType;
+    /** 往来方类型：由 web-options 下发 */
+    private PartnerType partnerType;
 
     /** 往来方 id（不建跨服务外键） */
     private Long partnerId;
@@ -91,6 +94,31 @@ public class InboundOrder extends UpsertTenantEntity {
         RECEIVING("收货中"),
         COMPLETED("已完成"),
         CANCELLED("已取消"),
+        ;
+
+        private final String desc;
+    }
+
+    /** 来源单据类型：sourceOrderNo 的业务类型，跨仓调拨移入端由 transfer_order 驱动时不建入库单。 */
+    @Getter
+    @AllArgsConstructor
+    public enum SourceOrderType {
+        PURCHASE_ORDER("采购单"),
+        RETURN_ORDER("退货单"),
+        TRANSFER_ORDER("调拨单"),
+        OTHER("其他"),
+        ;
+
+        private final String desc;
+    }
+
+    /** 往来方类型：与 inboundType 对齐，SUPPLIER 供应商 / CUSTOMER 客户 / WAREHOUSE 仓库。 */
+    @Getter
+    @AllArgsConstructor
+    public enum PartnerType {
+        SUPPLIER("供应商"),
+        CUSTOMER("客户"),
+        WAREHOUSE("仓库"),
         ;
 
         private final String desc;

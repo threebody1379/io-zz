@@ -1,0 +1,173 @@
+@host = http://127.0.0.1:8099
+
+### 入库单下拉选项（types / statuses / sourceOrderTypes / partnerTypes）
+POST {{host}}/inbound/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+### 入库单分页
+POST {{host}}/inbound/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 入库单列表
+POST {{host}}/inbound/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "warehouseId": 1,
+  "status": "RECEIVING",
+  "sourceOrderType": "PURCHASE_ORDER",
+  "needItems": true
+}
+
+### 入库单详情（自动装配明细 items 与执行流水 stockRecords）
+POST {{host}}/inbound/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增入库单（含计划明细；code 不传由发号器生成）
+POST {{host}}/inbound/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "inboundType": "PURCHASE",
+  "warehouseId": 1,
+  "sourceOrderType": "PURCHASE_ORDER",
+  "sourceOrderNo": "PO20261124001",
+  "partnerType": "SUPPLIER",
+  "partnerId": 1001,
+  "partnerName": "示例供应商",
+  "planDate": "2026-11-25T10:00:00",
+  "remark": "首批到货",
+  "items": [
+    {
+      "lineNo": 1,
+      "skuId": 1001,
+      "skuCode": "SKU-1001",
+      "skuName": "示例物料",
+      "batchNo": "B20261124",
+      "expiryDate": "2027-11-24",
+      "planQty": 100.000
+    },
+    {
+      "lineNo": 2,
+      "skuId": 1002,
+      "skuCode": "SKU-1002",
+      "skuName": "示例物料二",
+      "planQty": 50.000
+    }
+  ]
+}
+
+### 修改入库单（必须回传 version；明细行需带 id + version，已收货行不可改）
+POST {{host}}/inbound/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "version": 0,
+  "sourceOrderNo": "PO20261124002",
+  "remark": "更新来源单号",
+  "items": [
+    {
+      "id": 1,
+      "lineNo": 1,
+      "skuId": 1001,
+      "skuCode": "SKU-1001",
+      "skuName": "示例物料",
+      "planQty": 120.000,
+      "version": 0
+    }
+  ]
+}
+
+### 到货：CREATED → ARRIVED
+POST {{host}}/inbound/arrive
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "orderId": 1,
+  "version": 0
+}
+
+### 收货：按明细行建在途 LPN + IN 流水（不传 locationId 即在途）
+POST {{host}}/inbound/receive
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "orderId": 1,
+  "itemId": 1,
+  "qty": 60.000
+}
+
+### 收货即上架：传 locationId 时 LPN 直接落到库位
+POST {{host}}/inbound/receive
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "orderId": 1,
+  "itemId": 2,
+  "qty": 50.000,
+  "locationId": 1
+}
+
+### 上架：把在途 LPN 落到目标库位（lpnId 取收货返回的 change.lpn.id）
+POST {{host}}/inbound/putaway
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "orderId": 1,
+  "lpnId": 1,
+  "lpnVersion": 0,
+  "targetLocationId": 1
+}
+
+### 完成：全部收足且无在途 LPN 后推进到 COMPLETED
+POST {{host}}/inbound/complete
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "orderId": 1,
+  "version": 3
+}
+
+### 取消：仅未收货单据可取消
+POST {{host}}/inbound/cancel
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "orderId": 2,
+  "version": 0
+}

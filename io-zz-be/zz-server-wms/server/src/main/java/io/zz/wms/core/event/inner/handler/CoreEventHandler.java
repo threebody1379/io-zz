@@ -156,7 +156,14 @@ public class CoreEventHandler {
                         maker("code", "冻结单号"), maker("lpnCode", "LPN 号"),
                         maker("status", "冻结状态"), maker("freezeQty", "冻结数量"),
                         maker("releasedQty", "已解冻数量"), maker("reason", "原因"),
-                        maker("relatedOrderNo", "关联单号"), maker("remark", "备注"))
+                        maker("relatedOrderNo", "关联单号"), maker("remark", "备注")),
+                Log.RefType.INBOUND_ORDER, List.of(
+                        insertMaker(Log.RefType.INBOUND_ORDER, "code"),
+                        maker("code", "入库单号"), maker("inboundType", "入库类型"),
+                        maker("status", "单据状态"), maker("warehouseName", "目标仓库"),
+                        maker("sourceOrderType", "来源单据类型"), maker("sourceOrderNo", "来源单号"),
+                        maker("partnerType", "往来方类型"), maker("partnerName", "往来方"),
+                        maker("planDate", "计划到货时间"), maker("remark", "备注"))
         );
     }
 

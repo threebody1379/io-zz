@@ -16,8 +16,8 @@ export type WmsCoreStockBizType =
   | 'ORDER_RELEASE'
   | 'ORDER_RESERVE'
   | 'ORDER_SHIP'
-  | 'PUTAWAY'
   | 'PURCHASE_IN'
+  | 'PUTAWAY'
   | 'RETURN_IN'
   | 'UNFREEZE';
 
@@ -43,6 +43,27 @@ export type WmsCoreWarehouseType = 'SELF' | 'STORE' | 'THIRD_PARTY';
 
 /** 库位类型 */
 export type WmsCoreLocationType = 'DEFECTIVE' | 'NORMAL' | 'RETURN' | 'STAGING';
+
+/** 入库类型 */
+export type WmsInboundType = 'PURCHASE' | 'RETURN_CUSTOMER' | 'RETURN_SUPPLIER';
+
+/** 入库单状态（由服务层按收货 / 上架进度推进） */
+export type WmsInboundStatus =
+  | 'ARRIVED'
+  | 'CANCELLED'
+  | 'COMPLETED'
+  | 'CREATED'
+  | 'RECEIVING';
+
+/** 入库单来源单据类型 */
+export type WmsInboundSourceOrderType =
+  | 'OTHER'
+  | 'PURCHASE_ORDER'
+  | 'RETURN_ORDER'
+  | 'TRANSFER_ORDER';
+
+/** 入库单往来方类型 */
+export type WmsInboundPartnerType = 'CUSTOMER' | 'SUPPLIER' | 'WAREHOUSE';
 
 export const WMS_CORE_LPN_TYPE_OPTIONS: WebOption[] = [
   { code: 'PALLET', name: '托盘' },
@@ -99,4 +120,31 @@ export const WMS_CORE_LOCATION_TYPE_OPTIONS: WebOption[] = [
   { code: 'STAGING', name: '收货暂存位' },
   { code: 'DEFECTIVE', name: '不良品库位' },
   { code: 'RETURN', name: '退货库位' },
+];
+
+export const WMS_INBOUND_TYPE_OPTIONS: WebOption[] = [
+  { code: 'PURCHASE', name: '采购入库' },
+  { code: 'RETURN_SUPPLIER', name: '退供入库' },
+  { code: 'RETURN_CUSTOMER', name: '客户退货入库' },
+];
+
+export const WMS_INBOUND_STATUS_OPTIONS: WebOption[] = [
+  { code: 'CREATED', name: '已创建' },
+  { code: 'ARRIVED', name: '已到货' },
+  { code: 'RECEIVING', name: '收货中' },
+  { code: 'COMPLETED', name: '已完成' },
+  { code: 'CANCELLED', name: '已取消' },
+];
+
+export const WMS_INBOUND_SOURCE_ORDER_TYPE_OPTIONS: WebOption[] = [
+  { code: 'PURCHASE_ORDER', name: '采购单' },
+  { code: 'RETURN_ORDER', name: '退货单' },
+  { code: 'TRANSFER_ORDER', name: '调拨单' },
+  { code: 'OTHER', name: '其他' },
+];
+
+export const WMS_INBOUND_PARTNER_TYPE_OPTIONS: WebOption[] = [
+  { code: 'SUPPLIER', name: '供应商' },
+  { code: 'CUSTOMER', name: '客户' },
+  { code: 'WAREHOUSE', name: '仓库' },
 ];

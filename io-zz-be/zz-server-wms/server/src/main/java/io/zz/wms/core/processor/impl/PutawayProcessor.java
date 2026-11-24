@@ -8,37 +8,33 @@ import io.zz.wms.core.domain.StockRecord.Direction;
 import io.zz.wms.core.domain.StockRecord.SourceType;
 import io.zz.wms.core.domain.StockRecord.StockBizType;
 import io.zz.wms.core.processor.StockProcessor;
-import io.zz.wms.core.processor.StockProcessorSupport;
 import lombok.Data;
 import org.springframework.stereotype.Component;
-
-import java.math.BigDecimal;
 
 /** 上架：在途 LPN 落到目标库位，数量与冻结单都不变，记 NONE 流水。 */
 @Component
 public class PutawayProcessor extends AbstractStockProcessor {
-
-    public PutawayProcessor(StockProcessorSupport support) {
-        super(support);
-    }
 
     @Override
     public ProcessResult process(ProcessContext context) {
         context.check();
         Param param = context.params(Param.class);
         Lpn before = context.requireLpn();
-        support.checkLpnVersion(before, param.getVersion());
+        checkLpnVersion(before, param.getVersion());
         Zssert.check(before.getLocationId() == null, ResultCode.INVALID_PARAMS,
                 "只有未上架 / 在途 LPN 可以上架，已上架 LPN 请走库位转移");
-        Location target = support.checkTargetLocation(param.getTargetLocationId(), before.getWarehouseId(), true);
+        Location target = checkTargetLocation(param.getTargetLocationId(), before.getWarehouseId(), true);
 
-        StockProcessor.ChangeDTO result = support.applyChange(context, before,
-                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
-                target.getId(), target.getCode(),
-                StockBizType.PUTAWAY, Direction.NONE, support.nvl(before.getTotalQty()),
-                target.getId(), target.getCode(),
-                param.getSourceType(), param.getSourceId(), param.getSourceItemId(),
-                param.getRelatedOrderNo(), param.getReason(), param.getRemark(), null, null);
+        StockProcessor.ChangeDTO result = applyChange(context, before, ChangeReq.builder()
+                .delta(QtyDelta.of(ZERO, ZERO, ZERO, ZERO))
+                .locationId(target.getId()).locationCode(target.getCode())
+                .record(RecordReq.builder()
+                        .bizType(StockBizType.PUTAWAY).direction(Direction.NONE).changeQty(nvl(before.getTotalQty()))
+                        .targetLocationId(target.getId()).targetLocationCode(target.getCode())
+                        .sourceType(param.getSourceType()).sourceId(param.getSourceId()).sourceItemId(param.getSourceItemId())
+                        .relatedOrderNo(param.getRelatedOrderNo()).reason(param.getReason()).remark(param.getRemark())
+                        .build())
+                .build());
         return ProcessResult.success(result);
     }
 

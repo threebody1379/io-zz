@@ -231,7 +231,8 @@ const rules = computed<Record<string, RuleObject | RuleObject[]>>(() => {
 
 /** 动作提示（后端 processor 的业务前置条件） */
 const ACTION_TIPS: Record<WmsCoreStockAction, string> = {
-  receive: '首次收货会新建 LPN；初始库位可留空，留空时在途、需后续上架。',
+  receive:
+    '仅用于无采购 / 退货单据的直收或补录；正式收货请到「仓储管理 > 入库单」发起，避免重复入库与流水来源混乱。首次收货会新建 LPN，初始库位可留空（留空为在途，需后续上架）。',
   putaway:
     '上架要求 LPN 当前未上架（库位为空），目标库位须与本 LPN 同仓且启用。',
   move: '移库要求 LPN 当前已上架，目标库位须与本 LPN 同仓且不同于当前库位。',
@@ -535,7 +536,12 @@ defineExpose({ saving, submit });
 
 <template>
   <Spin :spinning="loadingOptions">
-    <Alert v-if="actionTip" class="mb-4" show-icon type="info">
+    <Alert
+      v-if="actionTip"
+      class="mb-4"
+      show-icon
+      :type="props.action === 'receive' ? 'warning' : 'info'"
+    >
       <template #description>{{ actionTip }}</template>
     </Alert>
 
