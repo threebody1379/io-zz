@@ -12,7 +12,7 @@ import type {
 
 import { ref, watch } from 'vue';
 
-import { Spin, Table, Tag } from 'ant-design-vue';
+import { Spin, Table, Tabs, Tag } from 'ant-design-vue';
 
 import {
   getWmsCoreStockBizTypeOptions,
@@ -30,6 +30,9 @@ import { formatDateTime } from '#/utils/time';
 const props = defineProps<{
   id?: number;
 }>();
+
+/** 当前明细页签 */
+const activeTab = ref('items');
 
 const loading = ref(false);
 const detailData = ref<null | WmsOutboundOrderDTO>(null);
@@ -132,6 +135,7 @@ watch(
   () => props.id,
   async (id) => {
     detailData.value = null;
+    activeTab.value = 'items';
     if (id === undefined || !Number.isInteger(id) || id <= 0) return;
     loading.value = true;
     try {
@@ -289,167 +293,147 @@ getWmsCoreStockDirectionOptions()
 
       <div class="my-5 border-t border-dashed border-border"></div>
 
-      <section>
-        <div class="mb-3 flex items-center gap-2">
-          <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
-          <span class="text-sm font-semibold">计划明细</span>
-        </div>
-        <Table
-          :columns="itemColumns"
-          :data-source="detailData.items ?? []"
-          :pagination="false"
-          :scroll="{ x: 960 }"
-          row-key="id"
-          size="small"
-        >
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.key === 'skuName'">
-              <div class="break-all text-sm">{{ record.skuName || '-' }}</div>
-              <div class="text-xs text-muted-foreground">
-                {{ record.skuCode || '' }}
-              </div>
+      <Tabs v-model:active-key="activeTab">
+        <Tabs.TabPane key="items" tab="计划明细">
+          <Table
+            :columns="itemColumns"
+            :data-source="detailData.items ?? []"
+            :pagination="false"
+            :scroll="{ x: 960 }"
+            row-key="id"
+            size="small"
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'skuName'">
+                <div class="break-all text-sm">{{ record.skuName || '-' }}</div>
+                <div class="text-xs text-muted-foreground">
+                  {{ record.skuCode || '' }}
+                </div>
+              </template>
+              <template
+                v-else-if="
+                  ['planQty', 'pickedQty', 'checkedQty'].includes(
+                    column.key as string,
+                  )
+                "
+              >
+                {{ fmtQty(record[column.key as 'planQty']) }}
+              </template>
             </template>
-            <template
-              v-else-if="
-                ['planQty', 'pickedQty', 'checkedQty'].includes(
-                  column.key as string,
-                )
-              "
-            >
-              {{ fmtQty(record[column.key as 'planQty']) }}
-            </template>
-          </template>
-        </Table>
-      </section>
+          </Table>
+        </Tabs.TabPane>
 
-      <div class="my-5 border-t border-dashed border-border"></div>
+        <Tabs.TabPane key="pickTasks" tab="拣货任务">
+          <Table
+            :columns="pickTaskColumns"
+            :data-source="detailData.pickTasks ?? []"
+            :pagination="false"
+            :scroll="{ x: 1100 }"
+            row-key="id"
+            size="small"
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'skuName'">
+                <div class="break-all text-sm">{{ record.skuName || '-' }}</div>
+                <div class="text-xs text-muted-foreground">
+                  {{ record.skuCode || '' }}
+                </div>
+              </template>
+              <template
+                v-else-if="
+                  ['pickQty', 'pickedQty'].includes(column.key as string)
+                "
+              >
+                {{ fmtQty(record[column.key as 'pickQty']) }}
+              </template>
+              <template v-else-if="column.key === 'status'">
+                <Tag :color="taskStatusColor(record.status)">
+                  {{ optionText(pickStatusOptions, record.status) }}
+                </Tag>
+              </template>
+            </template>
+          </Table>
+        </Tabs.TabPane>
 
-      <section>
-        <div class="mb-3 flex items-center gap-2">
-          <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
-          <span class="text-sm font-semibold">拣货任务</span>
-        </div>
-        <Table
-          :columns="pickTaskColumns"
-          :data-source="detailData.pickTasks ?? []"
-          :pagination="false"
-          :scroll="{ x: 1100 }"
-          row-key="id"
-          size="small"
-        >
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.key === 'skuName'">
-              <div class="break-all text-sm">{{ record.skuName || '-' }}</div>
-              <div class="text-xs text-muted-foreground">
-                {{ record.skuCode || '' }}
-              </div>
+        <Tabs.TabPane key="checkTasks" tab="复核任务">
+          <Table
+            :columns="checkTaskColumns"
+            :data-source="detailData.checkTasks ?? []"
+            :pagination="false"
+            :scroll="{ x: 980 }"
+            row-key="id"
+            size="small"
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'skuName'">
+                <div class="break-all text-sm">{{ record.skuName || '-' }}</div>
+                <div class="text-xs text-muted-foreground">
+                  {{ record.skuCode || '' }}
+                </div>
+              </template>
+              <template
+                v-else-if="
+                  ['checkQty', 'checkedQty'].includes(column.key as string)
+                "
+              >
+                {{ fmtQty(record[column.key as 'checkQty']) }}
+              </template>
+              <template v-else-if="column.key === 'status'">
+                <Tag :color="taskStatusColor(record.status)">
+                  {{ optionText(checkStatusOptions, record.status) }}
+                </Tag>
+              </template>
             </template>
-            <template
-              v-else-if="
-                ['pickQty', 'pickedQty'].includes(column.key as string)
-              "
-            >
-              {{ fmtQty(record[column.key as 'pickQty']) }}
-            </template>
-            <template v-else-if="column.key === 'status'">
-              <Tag :color="taskStatusColor(record.status)">
-                {{ optionText(pickStatusOptions, record.status) }}
-              </Tag>
-            </template>
-          </template>
-        </Table>
-      </section>
+          </Table>
+        </Tabs.TabPane>
 
-      <div class="my-5 border-t border-dashed border-border"></div>
-
-      <section>
-        <div class="mb-3 flex items-center gap-2">
-          <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
-          <span class="text-sm font-semibold">复核任务</span>
-        </div>
-        <Table
-          :columns="checkTaskColumns"
-          :data-source="detailData.checkTasks ?? []"
-          :pagination="false"
-          :scroll="{ x: 980 }"
-          row-key="id"
-          size="small"
-        >
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.key === 'skuName'">
-              <div class="break-all text-sm">{{ record.skuName || '-' }}</div>
-              <div class="text-xs text-muted-foreground">
-                {{ record.skuCode || '' }}
-              </div>
-            </template>
-            <template
-              v-else-if="
-                ['checkQty', 'checkedQty'].includes(column.key as string)
-              "
-            >
-              {{ fmtQty(record[column.key as 'checkQty']) }}
-            </template>
-            <template v-else-if="column.key === 'status'">
-              <Tag :color="taskStatusColor(record.status)">
-                {{ optionText(checkStatusOptions, record.status) }}
-              </Tag>
-            </template>
-          </template>
-        </Table>
-      </section>
-
-      <div class="my-5 border-t border-dashed border-border"></div>
-
-      <section>
-        <div class="mb-3 flex items-center gap-2">
-          <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
-          <span class="text-sm font-semibold">执行流水</span>
-        </div>
-        <Table
-          :columns="recordColumns"
-          :data-source="detailData.stockRecords ?? []"
-          :pagination="false"
-          :scroll="{ x: 1180 }"
-          row-key="id"
-          size="small"
-        >
-          <template #bodyCell="{ column, record }">
-            <template v-if="column.key === 'bizType'">
-              {{
-                optionText(
-                  bizTypeOptions,
-                  record.bizType as WmsCoreStockBizType,
-                )
-              }}
-            </template>
-            <template v-else-if="column.key === 'direction'">
-              <Tag :color="directionColor(record.direction)">
+        <Tabs.TabPane key="stockRecords" tab="执行流水">
+          <Table
+            :columns="recordColumns"
+            :data-source="detailData.stockRecords ?? []"
+            :pagination="false"
+            :scroll="{ x: 1180 }"
+            row-key="id"
+            size="small"
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'bizType'">
                 {{
                   optionText(
-                    directionOptions,
-                    record.direction as WmsCoreStockDirection,
+                    bizTypeOptions,
+                    record.bizType as WmsCoreStockBizType,
                   )
                 }}
-              </Tag>
+              </template>
+              <template v-else-if="column.key === 'direction'">
+                <Tag :color="directionColor(record.direction)">
+                  {{
+                    optionText(
+                      directionOptions,
+                      record.direction as WmsCoreStockDirection,
+                    )
+                  }}
+                </Tag>
+              </template>
+              <template v-else-if="column.key === 'changeQty'">
+                {{ fmtQty(record.changeQty) }}
+              </template>
+              <template v-else-if="column.key === 'skuName'">
+                <div class="break-all text-sm">{{ record.skuName || '-' }}</div>
+                <div class="text-xs text-muted-foreground">
+                  {{ record.skuCode || '' }}
+                </div>
+              </template>
+              <template v-else-if="column.key === 'locationCode'">
+                {{ record.locationCode || record.targetLocationCode || '-' }}
+              </template>
+              <template v-else-if="column.key === 'createTime'">
+                {{ formatDateTime(record.createTime) }}
+              </template>
             </template>
-            <template v-else-if="column.key === 'changeQty'">
-              {{ fmtQty(record.changeQty) }}
-            </template>
-            <template v-else-if="column.key === 'skuName'">
-              <div class="break-all text-sm">{{ record.skuName || '-' }}</div>
-              <div class="text-xs text-muted-foreground">
-                {{ record.skuCode || '' }}
-              </div>
-            </template>
-            <template v-else-if="column.key === 'locationCode'">
-              {{ record.locationCode || record.targetLocationCode || '-' }}
-            </template>
-            <template v-else-if="column.key === 'createTime'">
-              {{ formatDateTime(record.createTime) }}
-            </template>
-          </template>
-        </Table>
-      </section>
+          </Table>
+        </Tabs.TabPane>
+      </Tabs>
 
       <div class="my-5 border-t border-dashed border-border"></div>
 

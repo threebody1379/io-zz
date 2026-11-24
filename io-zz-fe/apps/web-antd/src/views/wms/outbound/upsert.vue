@@ -143,7 +143,7 @@ const rules: Record<string, RuleObject | RuleObject[]> = {
 
 const itemColumns: TableColumnsType = [
   { dataIndex: 'lineNo', key: 'lineNo', title: '行号', width: 60 },
-  { dataIndex: 'skuId', key: 'skuId', title: 'SKU', minWidth: 220 },
+  { dataIndex: 'skuId', key: 'skuId', title: 'SKU', minWidth: 320 },
   { dataIndex: 'batchNo', key: 'batchNo', title: '指定批次', width: 130 },
   { dataIndex: 'expiryDate', key: 'expiryDate', title: '指定效期', width: 140 },
   { dataIndex: 'planQty', key: 'planQty', title: '计划数量', width: 130 },
@@ -539,7 +539,7 @@ defineExpose({ saving, submit });
       :columns="itemColumns"
       :data-source="rows"
       :pagination="false"
-      :scroll="{ x: 1020 }"
+      :scroll="{ x: 1190 }"
       row-key="key"
       size="small"
     >

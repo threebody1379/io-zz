@@ -39,7 +39,7 @@ public class QualityTask extends UpsertTenantEntity {
     private String code;
 
     /** 质检来源：INBOUND / IN_STOCK / RETURN，由 web-options 下发 */
-    private String sourceType;
+    private SourceType sourceType;
 
     /** 来源对象 id（入库单 id / LPN id 等） */
     private Long sourceId;
@@ -91,6 +91,18 @@ public class QualityTask extends UpsertTenantEntity {
 
     /** 乐观锁版本号 */
     private Integer version;
+
+    /** 质检来源（存枚举名）；仅影响任务展示与来源追溯，不改变冻结模型的处理口径。 */
+    @Getter
+    @AllArgsConstructor
+    public enum SourceType {
+        INBOUND("入库质检"),
+        IN_STOCK("在库抽检"),
+        RETURN("退货质检"),
+        ;
+
+        private final String desc;
+    }
 
     @Getter
     @AllArgsConstructor

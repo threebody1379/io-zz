@@ -1,0 +1,128 @@
+@host = http://127.0.0.1:8099
+
+### 质检任务下拉选项（results / sources）
+POST {{host}}/quality/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+### 质检任务分页
+POST {{host}}/quality/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 质检任务列表（needFreeze / needRecords 按需装配）
+POST {{host}}/quality/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "warehouseId": 1,
+  "result": "PENDING",
+  "needFreeze": true
+}
+
+### 质检任务详情（自动装配冻结单与执行流水）
+POST {{host}}/quality/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增在库抽检任务（code 不传由发号器生成）
+POST {{host}}/quality/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "sourceType": "IN_STOCK",
+  "sourceId": 1,
+  "sourceNo": "LPN20261124001",
+  "warehouseId": 1,
+  "lpnId": 1,
+  "checkQty": 10.000,
+  "remark": "在库抽检"
+}
+
+### 新增入库质检任务（入库时 LPN 可为空，须指定 SKU）
+POST {{host}}/quality/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "sourceType": "INBOUND",
+  "sourceId": 1,
+  "sourceNo": "IBO20261124001",
+  "warehouseId": 1,
+  "skuId": 1001,
+  "skuCode": "SKU-1001",
+  "skuName": "示例物料",
+  "checkQty": 20.000
+}
+
+### 修改待检任务（必须回传 version；已判定任务不可编辑）
+POST {{host}}/quality/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "version": 0,
+  "checkQty": 15.000,
+  "updateNullFields": ["remark"]
+}
+
+### 判定不合格（PENDING → FAIL，生成冻结单）
+POST {{host}}/quality/judge
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "taskId": 1,
+  "version": 0,
+  "passed": false,
+  "lpnVersion": 3,
+  "remark": "抽检不合格，冻结待处理"
+}
+
+### 复检合格（FAIL → PASS，按冻结单剩余量解冻）
+POST {{host}}/quality/judge
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "taskId": 1,
+  "version": 1,
+  "passed": true,
+  "freezeVersion": 0,
+  "remark": "复检合格，解冻"
+}
+
+### 判定合格（PENDING → PASS，不涉及库存）
+POST {{host}}/quality/judge
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "taskId": 2,
+  "version": 0,
+  "passed": true,
+  "remark": "质检合格"
+}

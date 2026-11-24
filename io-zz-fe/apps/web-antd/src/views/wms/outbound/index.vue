@@ -464,7 +464,7 @@ onMounted(() => {
       destroy-on-close
       placement="right"
       :title="upsertId === undefined ? '新增出库单' : '修改出库单'"
-      width="760px"
+      width="min(1080px, 92vw)"
     >
       <WmsOutboundUpsert
         v-if="upsertOpen"

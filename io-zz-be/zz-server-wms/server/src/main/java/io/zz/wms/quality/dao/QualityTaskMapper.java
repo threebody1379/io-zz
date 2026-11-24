@@ -1,0 +1,10 @@
+package io.zz.wms.quality.dao;
+
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import io.zz.wms.quality.domain.QualityTask;
+import org.apache.ibatis.annotations.Mapper;
+
+/** 单表 CRUD 直接用 BaseMapper，不写 XML。 */
+@Mapper
+public interface QualityTaskMapper extends BaseMapper<QualityTask> {
+}

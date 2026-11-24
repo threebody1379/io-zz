@@ -84,9 +84,9 @@ export type WmsOutboundReceiverType = 'CUSTOMER' | 'DEPARTMENT' | 'WAREHOUSE';
 /** 拣货任务状态 */
 export type WmsOutboundPickStatus =
   | 'CANCELLED'
+  | 'PENDING'
   | 'PICKED'
-  | 'PICKING'
-  | 'PENDING';
+  | 'PICKING';
 
 /** 复核任务状态 */
 export type WmsOutboundCheckStatus =
@@ -95,6 +95,12 @@ export type WmsOutboundCheckStatus =
   | 'FAILED'
   | 'PASSED'
   | 'PENDING';
+
+/** 质检任务来源（与 QualityTask.SourceType 一致，存枚举名） */
+export type WmsQualitySourceType = 'IN_STOCK' | 'INBOUND' | 'RETURN';
+
+/** 质检判定结果（与 QualityTask.QualityResult 一致） */
+export type WmsQualityResult = 'FAIL' | 'PASS' | 'PENDING';
 
 export const WMS_CORE_LPN_TYPE_OPTIONS: WebOption[] = [
   { code: 'PALLET', name: '托盘' },
@@ -214,4 +220,16 @@ export const WMS_OUTBOUND_CHECK_STATUS_OPTIONS: WebOption[] = [
   { code: 'PASSED', name: '复核通过' },
   { code: 'FAILED', name: '复核不通过' },
   { code: 'CANCELLED', name: '已取消' },
+];
+
+export const WMS_QUALITY_SOURCE_OPTIONS: WebOption[] = [
+  { code: 'INBOUND', name: '入库质检' },
+  { code: 'IN_STOCK', name: '在库抽检' },
+  { code: 'RETURN', name: '退货质检' },
+];
+
+export const WMS_QUALITY_RESULT_OPTIONS: WebOption[] = [
+  { code: 'PENDING', name: '待检' },
+  { code: 'PASS', name: '合格' },
+  { code: 'FAIL', name: '不合格' },
 ];

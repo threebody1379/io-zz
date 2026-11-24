@@ -4,9 +4,10 @@
 // 避免与 ecs-server 内嵌库存（WmsInventoryDTO 等）重名。
 export * from './enums';
 export * from './inbound';
-export * from './outbound';
 export * from './location';
 export * from './lpn';
+export * from './outbound';
+export * from './quality';
 export * from './stock';
 export * from './stock-freeze';
 export * from './stock-policy';

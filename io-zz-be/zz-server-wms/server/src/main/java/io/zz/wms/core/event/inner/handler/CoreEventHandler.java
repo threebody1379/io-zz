@@ -172,6 +172,15 @@ public class CoreEventHandler {
                         maker("receiverName", "收货方"), maker("waveId", "关联波次"),
                         maker("consignee", "收货人"), maker("consigneePhone", "收货人电话"),
                         maker("deliveryAddress", "收货地址"), maker("planDate", "计划发货时间"),
+                        maker("remark", "备注")),
+                Log.RefType.QUALITY_TASK, List.of(
+                        insertMaker(Log.RefType.QUALITY_TASK, "code"),
+                        maker("code", "质检任务号"), maker("sourceType", "质检来源"),
+                        maker("sourceNo", "来源单号"), maker("warehouseName", "质检仓库"),
+                        maker("lpnCode", "LPN 号"), maker("skuCode", "SKU 编码"),
+                        maker("skuName", "SKU 名称"), maker("checkQty", "待检数量"),
+                        maker("result", "判定结果"), maker("freezeId", "关联冻结单"),
+                        maker("inspector", "质检人"), maker("inspectTime", "质检时间"),
                         maker("remark", "备注"))
         );
     }
