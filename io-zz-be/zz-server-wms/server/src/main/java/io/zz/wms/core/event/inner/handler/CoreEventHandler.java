@@ -178,8 +178,10 @@ public class CoreEventHandler {
                         maker("code", "质检任务号"), maker("sourceType", "质检来源"),
                         maker("sourceNo", "来源单号"), maker("warehouseName", "质检仓库"),
                         maker("lpnCode", "LPN 号"), maker("skuCode", "SKU 编码"),
-                        maker("skuName", "SKU 名称"), maker("checkQty", "待检数量"),
-                        maker("result", "判定结果"), maker("freezeId", "关联冻结单"),
+                        maker("skuName", "SKU 名称"),                         maker("checkQty", "待检数量"),
+                        maker("status", "流程状态"), maker("result", "最新检验结论"),
+                        maker("closeType", "结案方式"), maker("round", "检验轮次"),
+                        maker("freezeId", "关联冻结单"),
                         maker("inspector", "质检人"), maker("inspectTime", "质检时间"),
                         maker("remark", "备注"))
         );

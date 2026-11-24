@@ -5,7 +5,12 @@ import io.zz.support.common.json.JsonUtil;
 import io.zz.support.common.web.WebOperator;
 import io.zz.wms.core.processor.StockProcessor;
 import io.zz.wms.core.service.StockFreezeService;
+import io.zz.wms.quality.domain.QualityDisposition;
+import io.zz.wms.quality.domain.QualityInspection;
+import io.zz.wms.quality.processor.impl.DisposeProcessor;
+import io.zz.wms.quality.processor.impl.ExecuteProcessor;
 import io.zz.wms.quality.processor.impl.JudgeProcessor;
+import io.zz.wms.quality.processor.impl.RecheckProcessor;
 import io.zz.wms.quality.service.QualityTaskService;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -59,7 +64,10 @@ public interface QualityProcessor {
     @Getter
     @AllArgsConstructor
     enum Action {
-        JUDGE("质检判定 / 复检", JudgeProcessor.class),
+        JUDGE("初检判定", JudgeProcessor.class),
+        RECHECK("再检验（复检 / 挑选 / 返工后复检）", RecheckProcessor.class),
+        DISPOSE("不合格处置申请", DisposeProcessor.class),
+        EXECUTE("处置执行", ExecuteProcessor.class),
         ;
 
         private final String desc;
@@ -88,13 +96,15 @@ public interface QualityProcessor {
         }
     }
 
-    /** 判定动作统一出参：推进后的任务、本次涉及冻结单与库存流水。 */
+    /** 质检动作统一出参：推进后的任务、本次产出记录、涉及的冻结单与库存流水。 */
     @Data
     @Builder(toBuilder = true)
     @NoArgsConstructor
     @AllArgsConstructor
     class ActionDTO {
         private QualityTaskService.QualityTaskDTO task;
+        private QualityInspection inspection;
+        private QualityDisposition disposition;
         private StockFreezeService.StockFreezeDTO freeze;
         private List<StockProcessor.ChangeDTO> changes;
     }

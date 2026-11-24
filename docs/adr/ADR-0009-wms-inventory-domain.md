@@ -32,7 +32,9 @@
 | 作业层 | `wms_wave` + `wms_wave_item` | 波次，出库拣货分组调度，不持有库存 |
 | 作业层 | `wms_pick_task` / `PickTask` | 拣货任务（库位 + LPN + SKU 作业单元） |
 | 作业层 | `wms_check_task` / `CheckTask` | 复核任务（发货前复核） |
-| 作业层 | `wms_quality_task` / `QualityTask` | 质检任务（驱动冻结单，不持有冻结真值） |
+| 作业层 | `wms_quality_task` / `QualityTask` | 质检任务（流程状态 + 最新结论快照，不持有冻结真值） |
+| 作业层 | `wms_quality_inspection` / `QualityInspection` | 检验记录（每轮一条 append-only，结论与检验数量真值） |
+| 作业层 | `wms_quality_disposition` / `QualityDisposition` | 不合格处置记录（复检 / 让步 / 挑选 / 退货 / 报废 / 返工 + 审批回写） |
 | 作业层 | `wms_stock_check` + `wms_stock_check_item` | 盘点单（账面实时查 LPN，差异走 ADJUST） |
 | 流水 | `wms_stock_record` / `StockRecord` | append-only 出入库流水，库存变动唯一审计入口，也是单据 / 任务的执行明细 |
 | 日志 | `wms_log` / `Log` | append-only 通用变更日志（`ref_type + ref_id` 定位），记录主数据 / 单据 / 任务的字段级变更；库存数量变动不记此表 |
@@ -87,10 +89,10 @@
 
 - `wms_wave` + `wms_wave_item`：波次是调度分组，不持有库存；释放后生成拣货任务。
 - `PickTask`：一条任务绑定库位 + LPN + SKU 的待拣数量。出库单进入 `ALLOCATED` 时按分配结果写 `ORDER_RESERVE`（available → locked，来源归属出库单），波次与拣货任务只在已锁定库存上执行；拣货确认只推进任务进度、不再改库存，拣货失败 / 取消写 `ORDER_RELEASE` 释放该任务对应锁定，复核通过后 `ORDER_SHIP` 才扣减 locked。
-- `QualityTask`：只承载质检流程，判定不合格生成 `StockFreeze` 冻结单、复检合格生成 `UNFREEZE` 流水；冻结数量真值始终在冻结单，任务只保留 `freezeId` 追溯。
+- `QualityTask` + `QualityInspection` + `QualityDisposition`：任务只承载流程状态（`PENDING / HOLD / DISPOSING / CLOSED`）与最新结论快照；每轮判定写一条 append-only 检验记录（结论与合格 / 不合格数量真值，`round` 递增 + `predecessorId` 成链）；不合格后必须经一条处置记录（`RECHECK / CONCESSION / SORT / RETURN / SCRAP / REWORK`）才能推进，审批由上层驱动、WMS 只回写结果。判定不合格生成 `StockFreeze` 冻结单；复检合格 / 挑选部分合格 / 让步 / 退货 / 报废按数量生成 `UNFREEZE` 流水，复检仍不合格则维持冻结并回到 HOLD 可再次处置。冻结数量真值始终在冻结单，任务只保留 `freezeId` 追溯。
 - `wms_stock_check` + item：盘点账面数量从 LPN **实时查询，不落快照**；差异确认审批后生成 `ADJUST` 流水，不在盘点表维护库存。
 
-所有头表与作业任务继承 `UpsertTenantEntity`，`code` 租户内唯一并发号；`inbound_item` / `outbound_item` / `transfer_item` / `wave_item` / `stock_check_item` 是从属于已隔离父表的子表，按 `zz-persistence` 规范**不建 `tenant_id`、继承 `UpsertEntity`**，以子表为入口的查询必须先经父表确认归属。`wms_log` 同为 append-only 且无 `tenant_id`（继承 `InsertEntity`），靠 `ref_type + ref_id` 间接隔离，查询同样必须先经主表校验归属。
+所有头表与作业任务继承 `UpsertTenantEntity`，`code` 租户内唯一并发号；`inbound_item` / `outbound_item` / `transfer_item` / `wave_item` / `stock_check_item` / `wms_quality_disposition` 是从属于已隔离父表的子表，按 `zz-persistence` 规范**不建 `tenant_id`、继承 `UpsertEntity`**；`wms_quality_inspection` 是 append-only 子表（继承 `InsertEntity`，无 modifier），更新只能新增轮次。以上均以子表为入口的查询必须先经父表确认归属。`wms_log` 同为 append-only 且无 `tenant_id`（继承 `InsertEntity`），靠 `ref_type + ref_id` 间接隔离，查询同样必须先经主表校验归属。
 
 ### 6. 索引与约束
 

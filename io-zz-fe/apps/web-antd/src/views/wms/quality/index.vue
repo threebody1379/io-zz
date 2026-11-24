@@ -7,6 +7,7 @@ import type {
   WmsQualitySourceType,
   WmsQualityTaskDTO,
   WmsQualityTaskQuery,
+  WmsQualityTaskStatus,
 } from '#/api';
 
 import { onMounted, reactive, ref } from 'vue';
@@ -29,6 +30,7 @@ import {
   getWmsQualityPageApi,
   getWmsQualityResultOptions,
   getWmsQualitySourceOptions,
+  getWmsQualityStatusOptions,
 } from '#/api';
 import QueryCard from '#/components/list-page/QueryCard.vue';
 import TableCard from '#/components/list-page/TableCard.vue';
@@ -44,12 +46,14 @@ const queryForm = reactive<{
   result?: WmsQualityResult;
   sourceNo?: string;
   sourceType?: WmsQualitySourceType;
+  status?: WmsQualityTaskStatus;
   warehouseId?: number;
 }>({
   code: undefined,
   result: undefined,
   sourceNo: undefined,
   sourceType: undefined,
+  status: undefined,
   warehouseId: undefined,
 });
 
@@ -60,6 +64,7 @@ const total = ref(0);
 
 const sourceOptions = ref<{ code: string; name: string }[]>([]);
 const resultOptions = ref<{ code: string; name: string }[]>([]);
+const statusOptions = ref<{ code: string; name: string }[]>([]);
 const warehouseOptions = ref<{ label: string; value: number }[]>([]);
 
 const detailOpen = ref(false);
@@ -88,11 +93,14 @@ const columns: TableColumnsType = [
   { dataIndex: 'lpnCode', key: 'lpnCode', title: 'LPN', width: 140 },
   { dataIndex: 'skuName', key: 'skuName', title: 'SKU', minWidth: 160 },
   { dataIndex: 'checkQty', key: 'checkQty', title: '待检数量', width: 110 },
-  { dataIndex: 'result', key: 'result', title: '判定结果', width: 110 },
+  { dataIndex: 'status', key: 'status', title: '流程状态', width: 130 },
+  { dataIndex: 'round', key: 'round', title: '检验轮次', width: 90 },
+  { dataIndex: 'result', key: 'result', title: '最新结论', width: 110 },
+  { dataIndex: 'closeType', key: 'closeType', title: '结案方式', width: 120 },
   { dataIndex: 'inspector', key: 'inspector', title: '质检人', width: 110 },
   { dataIndex: 'inspectTime', key: 'inspectTime', title: '质检时间', width: 170 },
   { dataIndex: 'createTime', key: 'createTime', title: '创建时间', width: 170 },
-  { key: 'operation', title: '操作', fixed: 'right', width: 240 },
+  { key: 'operation', title: '操作', fixed: 'right', width: 260 },
 ];
 
 function optionText(options: { code: string; name: string }[], code?: string) {
@@ -102,6 +110,15 @@ function optionText(options: { code: string; name: string }[], code?: string) {
 function resultColor(result?: WmsQualityResult) {
   if (result === 'PASS') return 'success';
   if (result === 'FAIL') return 'error';
+  if (result === 'PARTIAL') return 'orange';
+  return 'default';
+}
+
+function statusColor(status?: WmsQualityTaskStatus) {
+  if (status === 'PENDING') return 'blue';
+  if (status === 'HOLD') return 'orange';
+  if (status === 'DISPOSING') return 'processing';
+  if (status === 'CLOSED') return 'success';
   return 'default';
 }
 
@@ -109,12 +126,19 @@ function fmtQty(value?: null | number) {
   return value === undefined || value === null ? '-' : Number(value).toFixed(3);
 }
 
-function editable(result?: WmsQualityResult) {
-  return result === undefined || result === 'PENDING';
+function editable(status?: WmsQualityTaskStatus) {
+  return status === undefined || status === 'PENDING';
 }
 
-function canJudge(result?: WmsQualityResult) {
-  return result === 'PENDING' || result === 'FAIL';
+/** 未结案任务均可进入操作抽屉，由抽屉按状态分发具体动作 */
+function canHandle(status?: WmsQualityTaskStatus) {
+  return status !== 'CLOSED';
+}
+
+function actionLabel(status?: WmsQualityTaskStatus) {
+  if (status === 'PENDING') return '初检';
+  if (status === 'DISPOSING') return '处置执行';
+  return '处置/复检';
 }
 
 /** 加载列表（只传有值字段） */
@@ -129,6 +153,7 @@ async function loadData() {
     if (queryForm.sourceNo) params.sourceNo = queryForm.sourceNo.trim();
     if (queryForm.sourceType) params.sourceType = queryForm.sourceType;
     if (queryForm.result) params.result = queryForm.result;
+    if (queryForm.status) params.status = queryForm.status;
     if (queryForm.warehouseId) params.warehouseId = queryForm.warehouseId;
     const pageData = await getWmsQualityPageApi(params);
     records.value = pageData.records ?? [];
@@ -148,6 +173,7 @@ function handleReset() {
   queryForm.sourceNo = undefined;
   queryForm.sourceType = undefined;
   queryForm.result = undefined;
+  queryForm.status = undefined;
   queryForm.warehouseId = undefined;
   handleSearch();
 }
@@ -217,6 +243,13 @@ onMounted(() => {
     .catch(() => {
       resultOptions.value = [];
     });
+  getWmsQualityStatusOptions()
+    .then((list) => {
+      statusOptions.value = list;
+    })
+    .catch(() => {
+      statusOptions.value = [];
+    });
   getWmsCoreWarehouseListApi({ limitSize: 500 })
     .then((list: WmsCoreWarehouseDTO[]) => {
       warehouseOptions.value = list.map((item) => ({
@@ -235,7 +268,7 @@ onMounted(() => {
     <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
       <template #tip>
         <span class="text-xs text-text-tertiary">
-          质检任务只承载流程；判定不合格生成冻结单，复检合格由冻结单驱动解冻，冻结数量请以冻结单为准。
+          任务只承载流程状态；每轮判定写入检验记录，不合格经处置后推进；复检可仍不合格，冻结数量以冻结单为准。
         </span>
       </template>
       <Form.Item label="任务号" name="code">
@@ -270,7 +303,21 @@ onMounted(() => {
           placeholder="请选择质检来源"
         />
       </Form.Item>
-      <Form.Item label="判定结果" name="result">
+      <Form.Item label="流程状态" name="status">
+        <Select
+          v-model:value="queryForm.status"
+          :options="
+            statusOptions.map((item) => ({
+              label: item.name,
+              value: item.code,
+            }))
+          "
+          allow-clear
+          class="w-36"
+          placeholder="请选择流程状态"
+        />
+      </Form.Item>
+      <Form.Item label="最新结论" name="result">
         <Select
           v-model:value="queryForm.result"
           :options="
@@ -281,7 +328,7 @@ onMounted(() => {
           "
           allow-clear
           class="w-32"
-          placeholder="请选择判定结果"
+          placeholder="请选择最新结论"
         />
       </Form.Item>
       <Form.Item label="质检仓库" name="warehouseId">
@@ -312,7 +359,7 @@ onMounted(() => {
           showTotal: (t: number) => `共 ${t} 条`,
           total,
         }"
-        :scroll="{ x: 1780 }"
+        :scroll="{ x: 2080 }"
         row-key="id"
         @change="handleTableChange"
       >
@@ -320,10 +367,21 @@ onMounted(() => {
           <template v-if="column.key === 'sourceType'">
             {{ optionText(sourceOptions, record.sourceType) }}
           </template>
+          <template v-else-if="column.key === 'status'">
+            <Tag :color="statusColor(record.status)">
+              {{ optionText(statusOptions, record.status) }}
+            </Tag>
+          </template>
+          <template v-else-if="column.key === 'round'">
+            第 {{ record.round ?? 0 }} 轮
+          </template>
           <template v-else-if="column.key === 'result'">
             <Tag :color="resultColor(record.result)">
               {{ optionText(resultOptions, record.result) }}
             </Tag>
+          </template>
+          <template v-else-if="column.key === 'closeType'">
+            {{ record.closeType || '-' }}
           </template>
           <template v-else-if="column.key === 'checkQty'">
             {{ fmtQty(record.checkQty) }}
@@ -350,7 +408,7 @@ onMounted(() => {
                 详情
               </Button>
               <Button
-                v-if="editable(record.result)"
+                v-if="editable(record.status)"
                 size="small"
                 type="link"
                 @click="openEdit(record as WmsQualityTaskDTO)"
@@ -358,12 +416,12 @@ onMounted(() => {
                 修改
               </Button>
               <Button
-                v-if="canJudge(record.result)"
+                v-if="canHandle(record.status)"
                 size="small"
                 type="link"
                 @click="openJudge(record as WmsQualityTaskDTO)"
               >
-                {{ record.result === 'FAIL' ? '复检' : '判定' }}
+                {{ actionLabel(record.status) }}
               </Button>
             </Space>
           </template>
@@ -382,7 +440,7 @@ onMounted(() => {
         <Space>
           <Button @click="detailOpen = false">关闭</Button>
           <Button
-            v-if="editable(detailTask?.result)"
+            v-if="editable(detailTask?.status)"
             type="primary"
             @click="
               () => {
@@ -432,8 +490,8 @@ onMounted(() => {
       v-model:open="judgeOpen"
       destroy-on-close
       placement="right"
-      :title="judgeTask?.result === 'FAIL' ? '质检复检' : '质检判定'"
-      width="560px"
+      :title="`质检处理${judgeTask?.code ? ` · ${judgeTask.code}` : ''}`"
+      width="620px"
     >
       <WmsQualityJudgeDrawer
         v-if="judgeOpen && judgeTask"
@@ -451,7 +509,7 @@ onMounted(() => {
             type="primary"
             @click="handleJudgeSave"
           >
-            确认判定
+            确认提交
           </Button>
         </Space>
       </template>

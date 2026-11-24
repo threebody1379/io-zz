@@ -99,8 +99,51 @@ export type WmsOutboundCheckStatus =
 /** 质检任务来源（与 QualityTask.SourceType 一致，存枚举名） */
 export type WmsQualitySourceType = 'IN_STOCK' | 'INBOUND' | 'RETURN';
 
-/** 质检判定结果（与 QualityTask.QualityResult 一致） */
-export type WmsQualityResult = 'FAIL' | 'PASS' | 'PENDING';
+/** 质检任务最新结论快照（与 QualityTask.QualityResult 一致） */
+export type WmsQualityResult = 'FAIL' | 'PARTIAL' | 'PASS' | 'PENDING';
+
+/** 质检任务流程状态（与 QualityTask.TaskStatus 一致） */
+export type WmsQualityTaskStatus = 'CLOSED' | 'DISPOSING' | 'HOLD' | 'PENDING';
+
+/** 质检结案方式（与 QualityTask.CloseType 一致） */
+export type WmsQualityCloseType =
+  | 'CONCESSION'
+  | 'PASS'
+  | 'RETURN'
+  | 'REWORK_DONE'
+  | 'SCRAP'
+  | 'SORT';
+
+/** 检验记录结论（与 QualityInspection.Result 一致） */
+export type WmsQualityInspectionResult = 'FAIL' | 'PARTIAL' | 'PASS';
+
+/** 检验类型（与 QualityInspection.InspectionType 一致） */
+export type WmsQualityInspectionType =
+  | 'ARBITRATION'
+  | 'INITIAL'
+  | 'RECHECK'
+  | 'REWORK'
+  | 'SORT';
+
+/** 处置类型（与 QualityDisposition.DispositionType 一致） */
+export type WmsQualityDispositionType =
+  | 'CONCESSION'
+  | 'RECHECK'
+  | 'RETURN'
+  | 'REWORK'
+  | 'SCRAP'
+  | 'SORT';
+
+/** 处置状态（与 QualityDisposition.DispositionStatus 一致） */
+export type WmsQualityDispositionStatus =
+  | 'APPROVED'
+  | 'CANCELLED'
+  | 'EXECUTED'
+  | 'PENDING'
+  | 'REJECTED';
+
+/** 审批结果（与 QualityDisposition.ApprovalResult 一致） */
+export type WmsQualityApprovalResult = 'APPROVE' | 'REJECT';
 
 export const WMS_CORE_LPN_TYPE_OPTIONS: WebOption[] = [
   { code: 'PALLET', name: '托盘' },
@@ -232,4 +275,52 @@ export const WMS_QUALITY_RESULT_OPTIONS: WebOption[] = [
   { code: 'PENDING', name: '待检' },
   { code: 'PASS', name: '合格' },
   { code: 'FAIL', name: '不合格' },
+  { code: 'PARTIAL', name: '部分合格' },
+];
+
+export const WMS_QUALITY_STATUS_OPTIONS: WebOption[] = [
+  { code: 'PENDING', name: '待初检' },
+  { code: 'HOLD', name: '不合格待处置' },
+  { code: 'DISPOSING', name: '处置中' },
+  { code: 'CLOSED', name: '已结案' },
+];
+
+export const WMS_QUALITY_CLOSE_TYPE_OPTIONS: WebOption[] = [
+  { code: 'PASS', name: '合格放行' },
+  { code: 'CONCESSION', name: '让步接收' },
+  { code: 'SORT', name: '挑选后放行' },
+  { code: 'RETURN', name: '退货' },
+  { code: 'SCRAP', name: '报废' },
+  { code: 'REWORK_DONE', name: '返工后合格' },
+];
+
+export const WMS_QUALITY_INSPECTION_RESULT_OPTIONS: WebOption[] = [
+  { code: 'PASS', name: '合格' },
+  { code: 'FAIL', name: '不合格' },
+  { code: 'PARTIAL', name: '部分合格' },
+];
+
+export const WMS_QUALITY_INSPECTION_TYPE_OPTIONS: WebOption[] = [
+  { code: 'INITIAL', name: '初检' },
+  { code: 'RECHECK', name: '复检' },
+  { code: 'ARBITRATION', name: '仲裁检验' },
+  { code: 'SORT', name: '挑选检验' },
+  { code: 'REWORK', name: '返工后复检' },
+];
+
+export const WMS_QUALITY_DISPOSITION_TYPE_OPTIONS: WebOption[] = [
+  { code: 'RECHECK', name: '复检' },
+  { code: 'CONCESSION', name: '让步接收' },
+  { code: 'SORT', name: '挑选' },
+  { code: 'RETURN', name: '退货' },
+  { code: 'SCRAP', name: '报废' },
+  { code: 'REWORK', name: '返工' },
+];
+
+export const WMS_QUALITY_DISPOSITION_STATUS_OPTIONS: WebOption[] = [
+  { code: 'PENDING', name: '待审批' },
+  { code: 'APPROVED', name: '审批通过待执行' },
+  { code: 'REJECTED', name: '审批驳回' },
+  { code: 'EXECUTED', name: '已执行' },
+  { code: 'CANCELLED', name: '已取消' },
 ];

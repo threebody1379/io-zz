@@ -6,8 +6,8 @@ import type {
   SkuDTO,
   WmsCoreLpnDTO,
   WmsCoreWarehouseDTO,
-  WmsQualityResult,
   WmsQualitySourceType,
+  WmsQualityTaskStatus,
   WmsQualityUpsertParams,
 } from '#/api';
 
@@ -45,13 +45,13 @@ const form = reactive<{
   id?: number;
   lpnId?: number;
   remark?: string;
-  result?: WmsQualityResult;
   skuCode?: string;
   skuId?: number;
   skuName?: string;
   sourceId?: number;
   sourceNo?: string;
   sourceType?: WmsQualitySourceType;
+  status?: WmsQualityTaskStatus;
   version?: number;
   warehouseId?: number;
 }>({
@@ -60,7 +60,7 @@ const form = reactive<{
   id: undefined,
   lpnId: undefined,
   remark: undefined,
-  result: undefined,
+  status: undefined,
   skuCode: undefined,
   skuId: undefined,
   skuName: undefined,
@@ -108,7 +108,7 @@ function resetForm() {
   form.id = undefined;
   form.lpnId = undefined;
   form.remark = undefined;
-  form.result = undefined;
+  form.status = undefined;
   form.skuCode = undefined;
   form.skuId = undefined;
   form.skuName = undefined;
@@ -213,7 +213,7 @@ watch(
       form.skuName = detail.skuName;
       form.checkQty = detail.checkQty;
       form.remark = detail.remark;
-      form.result = detail.result;
+      form.status = detail.status;
       form.version = detail.version;
       originalHadLpn = detail.lpnId !== undefined && detail.lpnId !== null;
       originalHadRemark = !!detail.remark;
@@ -276,10 +276,10 @@ defineExpose({ saving, submit });
 <template>
   <Spin :spinning="loading">
     <Alert
-      v-if="isEdit && form.result && form.result !== 'PENDING'"
+      v-if="isEdit && form.status && form.status !== 'PENDING'"
       class="mb-4"
-      message="已判定的质检任务不可修改"
-      :description="`当前判定结果为「${form.result}」，如需复检请使用判定动作。`"
+      message="非待初检任务不可修改"
+      :description="`当前流程状态为「${form.status}」，请使用质检处理动作推进流程。`"
       show-icon
       type="warning"
     />

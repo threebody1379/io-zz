@@ -1,8 +1,9 @@
 /**
  * 质检任务（wms_quality_task）模块接口，对接 wms-server /wms/quality/**。
- * 约定：POST + JSON body；任务只承载质检流程，冻结真值在 wms_stock_freeze。
- * 判定：PENDING → PASS / FAIL；FAIL 生成冻结单，FAIL → PASS 复检按冻结单剩余量解冻。
- * upsert 更新必须回传 version；审计字段由后端从登录上下文注入。
+ * 约定：POST + JSON body。
+ * 模型：任务只承载流程状态；每轮检验写 append-only 检验记录；不合格经处置记录推进。
+ * 动作：judge 初检 / recheck 再检验 / dispose 处置申请 / execute 审批回写与执行。
+ * 冻结数量真值在 wms_stock_freeze，任何动作均需回传任务 version 做 CAS。
  */
 import type {
   BaseDTO,
@@ -13,8 +14,15 @@ import type {
   WebOptionGroup,
 } from '../common';
 import type {
+  WmsQualityApprovalResult,
+  WmsQualityCloseType,
+  WmsQualityDispositionStatus,
+  WmsQualityDispositionType,
+  WmsQualityInspectionResult,
+  WmsQualityInspectionType,
   WmsQualityResult,
   WmsQualitySourceType,
+  WmsQualityTaskStatus,
 } from './enums';
 import type { WmsCoreStockChangeResult } from './stock';
 import type { WmsCoreStockFreezeDTO } from './stock-freeze';
@@ -24,138 +32,159 @@ import { requestClient } from '#/api/request';
 
 import { cachedWebOptions } from '../common';
 import {
+  WMS_QUALITY_CLOSE_TYPE_OPTIONS,
+  WMS_QUALITY_DISPOSITION_STATUS_OPTIONS,
+  WMS_QUALITY_DISPOSITION_TYPE_OPTIONS,
+  WMS_QUALITY_INSPECTION_RESULT_OPTIONS,
+  WMS_QUALITY_INSPECTION_TYPE_OPTIONS,
   WMS_QUALITY_RESULT_OPTIONS,
   WMS_QUALITY_SOURCE_OPTIONS,
+  WMS_QUALITY_STATUS_OPTIONS,
 } from './enums';
 
 /** web-options 缓存路径 */
 const OPTIONS_PATH = '/wms/quality/web-options';
 
-/** 质检任务；detail 接口自动装配冻结单与执行流水 */
-export interface WmsQualityTaskDTO extends BaseDTO {
-  /** 待检数量 */
+/** 一轮检验记录（append-only，结论与检验数量真值） */
+export interface WmsQualityInspectionDTO extends BaseDTO {
+  basis?: string;
   checkQty?: number;
-  /** 任务号（租户内唯一，创建后不可修改） */
-  code?: string;
-  /** 关联冻结单 ID（不合格时生成，解冻后保留追溯） */
+  defectDesc?: string;
+  dispositionId?: number;
+  failQty?: number;
   freezeId?: number;
-  /** 当前生效冻结单（needFreeze=true 时装配） */
-  freeze?: WmsCoreStockFreezeDTO;
-  /** 质检人（写入时冗余快照） */
   inspector?: string;
-  /** 质检人 ID */
-  inspectorId?: number;
-  /** 质检时间 */
   inspectTime?: string;
-  /** LPN 号（冗余快照） */
-  lpnCode?: string;
-  /** LPN ID（在库抽检必填） */
-  lpnId?: number;
-  /** 备注 */
+  predecessorId?: number;
   remark?: string;
-  /** 判定结果 */
+  result?: WmsQualityInspectionResult;
+  round?: number;
+  sampleQty?: number;
+  taskId?: number;
+  type?: WmsQualityInspectionType;
+}
+
+/** 不合格处置记录（申请 / 审批回写 / 执行） */
+export interface WmsQualityDispositionDTO extends BaseDTO {
+  applicant?: string;
+  applyTime?: string;
+  approveRemark?: string;
+  approveTime?: string;
+  approvalResult?: WmsQualityApprovalResult;
+  approver?: string;
+  executor?: string;
+  executeTime?: string;
+  inspectionId?: number;
+  qty?: number;
+  reason?: string;
+  relatedOrderNo?: string;
+  resultInspectionId?: number;
+  status?: WmsQualityDispositionStatus;
+  taskId?: number;
+  type?: WmsQualityDispositionType;
+  version?: number;
+}
+
+/** 质检任务；detail 接口自动装配冻结单、流水、检验与处置记录 */
+export interface WmsQualityTaskDTO extends BaseDTO {
+  checkQty?: number;
+  /** 结案方式（status=CLOSED 时有值） */
+  closeType?: WmsQualityCloseType;
+  code?: string;
+  /** 当前生效冻结单 ID */
+  freezeId?: number;
+  freeze?: WmsCoreStockFreezeDTO;
+  inspector?: string;
+  inspectorId?: number;
+  inspectTime?: string;
+  lpnCode?: string;
+  lpnId?: number;
+  remark?: string;
+  /** 最新一轮检验结论快照 */
   result?: WmsQualityResult;
-  /** SKU 编码（冗余快照） */
+  /** 当前检验轮次：0 未检 */
+  round?: number;
   skuCode?: string;
-  /** SKU ID */
   skuId?: number;
-  /** SKU 名称（冗余快照） */
   skuName?: string;
-  /** 来源对象 ID（入库单 / LPN 等） */
   sourceId?: number;
-  /** 来源单号（冗余快照） */
   sourceNo?: string;
-  /** 质检来源 */
   sourceType?: WmsQualitySourceType;
-  /** 执行流水（sourceType=QUALITY_TASK，append-only） */
+  /** 流程状态 */
+  status?: WmsQualityTaskStatus;
   stockRecords?: WmsCoreStockRecordDTO[];
-  /** 仓库名称（冗余快照） */
+  inspections?: WmsQualityInspectionDTO[];
+  dispositions?: WmsQualityDispositionDTO[];
   warehouseName?: string;
-  /** 仓库 ID */
   warehouseId?: number;
-  /** 乐观锁版本号（编辑与判定均需回传） */
   version?: number;
 }
 
 /** 质检任务分页查询参数 */
 export interface WmsQualityTaskQuery extends PageParams {
-  /** 任务号（精确匹配） */
+  closeType?: WmsQualityCloseType;
   code?: string;
-  /** 关联冻结单 ID */
   freezeId?: number;
-  /** LPN ID */
   lpnId?: number;
-  /** list 接口返回条数上限（默认 200） */
   limitSize?: number;
-  /** 判定结果 */
   result?: WmsQualityResult;
-  /** SKU ID */
   skuId?: number;
-  /** 来源对象 ID */
   sourceId?: number;
-  /** 来源单号（精确匹配） */
   sourceNo?: string;
-  /** 质检来源 */
   sourceType?: WmsQualitySourceType;
-  /** 排序字段，格式如 id__DESC */
   sort?: string[];
-  /** 仓库 ID */
+  status?: WmsQualityTaskStatus;
   warehouseId?: number;
 }
 
 /** 质检任务新增 / 修改参数（仅业务字段 + 可选 id） */
 export interface WmsQualityUpsertParams extends BaseUpsertParams {
-  /** 待检数量（必须大于 0） */
   checkQty?: number;
-  /** 任务号，留空由发号器生成 */
   code?: string;
-  /** LPN ID，在库抽检必填 */
   lpnId?: number;
-  /** 备注 */
   remark?: string;
-  /** SKU 编码（冗余快照） */
   skuCode?: string;
-  /** SKU ID（未绑定 LPN 时必填） */
   skuId?: number;
-  /** SKU 名称（冗余快照） */
   skuName?: string;
-  /** 来源对象 ID */
   sourceId?: number;
-  /** 来源单号 */
   sourceNo?: string;
-  /** 质检来源（新增必填） */
   sourceType?: WmsQualitySourceType;
-  /** 显式置空字段，后端仅允许 lpnId / lpnCode / remark */
   updateNullFields?: string[];
-  /** 仓库 ID（新增必填） */
   warehouseId?: number;
-  /** 更新必传（列表 / 详情返回的版本号） */
   version?: number;
 }
 
-/** 质检判定参数：passed=true 合格，false 不合格（FAIL → PASS 表示复检） */
-export interface WmsQualityJudgeParams {
-  /** 冻结单期望版本，复检合格解冻时回传 */
+/** 质检动作通用入参：各动作只消费自己需要的字段 */
+export interface WmsQualityActionParams {
+  approveRemark?: string;
+  approvalResult?: WmsQualityApprovalResult;
+  basis?: string;
+  defectDesc?: string;
+  dispositionId?: number;
+  dispositionVersion?: number;
+  failQty?: number;
   freezeVersion?: number;
-  /** LPN 期望版本，首次判定不合格冻结时回传 */
   lpnVersion?: number;
-  /** 备注 */
+  passQty?: number;
+  qty?: number;
+  reason?: string;
+  relatedOrderNo?: string;
   remark?: string;
-  /** true=合格；false=不合格 */
-  passed: boolean;
-  /** 质检任务 ID */
+  /** 检验结论：PASS / FAIL / PARTIAL */
+  result?: WmsQualityInspectionResult;
+  sampleQty?: number;
   taskId: number;
-  /** 任务版本号（列表 / 详情返回） */
+  /** 处置类型（dispose 动作） */
+  type?: WmsQualityDispositionType;
   version: number;
 }
 
-/** 判定动作统一出参：推进后的任务、本次冻结单与库存动作返回 */
-export interface WmsQualityJudgeResult {
-  /** 库存动作返回（冻结 / 解冻） */
+/** 质检动作统一出参 */
+export interface WmsQualityActionResult {
   changes?: WmsCoreStockChangeResult[];
-  /** 本次涉及的冻结单当前态 */
+  disposition?: WmsQualityDispositionDTO;
   freeze?: WmsCoreStockFreezeDTO;
-  /** 推进后的质检任务 */
+  inspection?: WmsQualityInspectionDTO;
   task?: WmsQualityTaskDTO;
 }
 
@@ -175,7 +204,7 @@ export async function getWmsQualityListApi(params?: WmsQualityTaskQuery) {
   );
 }
 
-/** 质检任务详情（自动装配冻结单与执行流水） */
+/** 质检任务详情（装配冻结单、流水、检验与处置记录） */
 export async function getWmsQualityDetailApi(id: number) {
   return requestClient.post<WmsQualityTaskDTO>('/wms/quality/detail', { id });
 }
@@ -188,10 +217,34 @@ export async function upsertWmsQualityApi(params: WmsQualityUpsertParams) {
   );
 }
 
-/** 判定 / 复检：PENDING → PASS / FAIL，FAIL → PASS 自动解冻 */
-export async function judgeWmsQualityApi(params: WmsQualityJudgeParams) {
-  return requestClient.post<WmsQualityJudgeResult>(
+/** 初检判定：PENDING → CLOSED(PASS) 或 HOLD(FAIL / PARTIAL) */
+export async function judgeWmsQualityApi(params: WmsQualityActionParams) {
+  return requestClient.post<WmsQualityActionResult>(
     '/wms/quality/judge',
+    params,
+  );
+}
+
+/** 再检验：复检 / 挑选 / 返工后复检，结论可为 PASS / PARTIAL / FAIL */
+export async function recheckWmsQualityApi(params: WmsQualityActionParams) {
+  return requestClient.post<WmsQualityActionResult>(
+    '/wms/quality/recheck',
+    params,
+  );
+}
+
+/** 处置申请：HOLD → DISPOSING */
+export async function disposeWmsQualityApi(params: WmsQualityActionParams) {
+  return requestClient.post<WmsQualityActionResult>(
+    '/wms/quality/dispose',
+    params,
+  );
+}
+
+/** 处置执行（含审批回写）：DISPOSING → HOLD 或 CLOSED */
+export async function executeWmsQualityApi(params: WmsQualityActionParams) {
+  return requestClient.post<WmsQualityActionResult>(
+    '/wms/quality/execute',
     params,
   );
 }
@@ -200,20 +253,54 @@ async function qualityWebOptionsApi() {
   return requestClient.post<WebOptionGroup>(OPTIONS_PATH);
 }
 
-/** 质检来源下拉选项 */
-export function getWmsQualitySourceOptions(): Promise<WebOption[]> {
+function optionGetter(
+  key: keyof WebOptionGroup,
+  fallback: WebOption[],
+): Promise<WebOption[]> {
   return cachedWebOptions(OPTIONS_PATH, qualityWebOptionsApi)
-    .then((groups) =>
-      groups.sources?.length ? groups.sources : WMS_QUALITY_SOURCE_OPTIONS,
-    )
-    .catch(() => WMS_QUALITY_SOURCE_OPTIONS);
+    .then((groups) => (groups[key]?.length ? groups[key] : fallback))
+    .catch(() => fallback);
 }
 
-/** 质检判定结果下拉选项 */
+/** 质检来源下拉选项 */
+export function getWmsQualitySourceOptions(): Promise<WebOption[]> {
+  return optionGetter('sources', WMS_QUALITY_SOURCE_OPTIONS);
+}
+
+/** 质检最新结论下拉选项 */
 export function getWmsQualityResultOptions(): Promise<WebOption[]> {
-  return cachedWebOptions(OPTIONS_PATH, qualityWebOptionsApi)
-    .then((groups) =>
-      groups.results?.length ? groups.results : WMS_QUALITY_RESULT_OPTIONS,
-    )
-    .catch(() => WMS_QUALITY_RESULT_OPTIONS);
+  return optionGetter('results', WMS_QUALITY_RESULT_OPTIONS);
+}
+
+/** 质检流程状态下拉选项 */
+export function getWmsQualityStatusOptions(): Promise<WebOption[]> {
+  return optionGetter('statuses', WMS_QUALITY_STATUS_OPTIONS);
+}
+
+/** 结案方式下拉选项 */
+export function getWmsQualityCloseTypeOptions(): Promise<WebOption[]> {
+  return optionGetter('closeTypes', WMS_QUALITY_CLOSE_TYPE_OPTIONS);
+}
+
+/** 检验结论下拉选项 */
+export function getWmsQualityInspectionResultOptions(): Promise<WebOption[]> {
+  return optionGetter('inspectionResults', WMS_QUALITY_INSPECTION_RESULT_OPTIONS);
+}
+
+/** 检验类型下拉选项 */
+export function getWmsQualityInspectionTypeOptions(): Promise<WebOption[]> {
+  return optionGetter('inspectionTypes', WMS_QUALITY_INSPECTION_TYPE_OPTIONS);
+}
+
+/** 处置类型下拉选项 */
+export function getWmsQualityDispositionTypeOptions(): Promise<WebOption[]> {
+  return optionGetter('dispositionTypes', WMS_QUALITY_DISPOSITION_TYPE_OPTIONS);
+}
+
+/** 处置状态下拉选项 */
+export function getWmsQualityDispositionStatusOptions(): Promise<WebOption[]> {
+  return optionGetter(
+    'dispositionStatuses',
+    WMS_QUALITY_DISPOSITION_STATUS_OPTIONS,
+  );
 }

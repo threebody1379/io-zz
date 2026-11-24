@@ -10,6 +10,8 @@ import io.zz.support.dao.support.wrapper.CriteriaField;
 import io.zz.support.dao.support.wrapper.Operator;
 import io.zz.wms.core.domain.StockRecord;
 import io.zz.wms.core.service.StockFreezeService;
+import io.zz.wms.quality.domain.QualityDisposition;
+import io.zz.wms.quality.domain.QualityInspection;
 import io.zz.wms.quality.domain.QualityTask;
 import io.zz.wms.quality.domain.QualityTask.QualityResult;
 import io.zz.wms.quality.processor.QualityProcessor;
@@ -58,6 +60,8 @@ public interface QualityTaskService {
         Long lpnId;
         Long skuId;
         QualityResult result;
+        QualityTask.TaskStatus status;
+        QualityTask.CloseType closeType;
         Long freezeId;
 
         @CriteriaField(ignore = true)
@@ -65,6 +69,12 @@ public interface QualityTaskService {
         /** 是否装配执行流水（source_type = QUALITY_TASK + source_id = 任务 id） */
         @CriteriaField(ignore = true)
         Boolean needRecords;
+        /** 是否装配检验记录（每轮一条，按 round 升序） */
+        @CriteriaField(ignore = true)
+        Boolean needInspections;
+        /** 是否装配不合格处置记录（按 id 升序） */
+        @CriteriaField(ignore = true)
+        Boolean needDispositions;
         @CriteriaField(ignore = true)
         Integer limitSize;
         @CriteriaField(ignore = true)
@@ -125,5 +135,9 @@ public interface QualityTaskService {
         /** 关联冻结单当前态；冻结数量真值以冻结单为准 */
         StockFreezeService.StockFreezeDTO freeze;
         List<StockRecord> stockRecords;
+        /** 各轮检验记录（按 round 升序）；结论真值来源 */
+        List<QualityInspection> inspections;
+        /** 不合格处置记录（按 id 升序） */
+        List<QualityDisposition> dispositions;
     }
 }

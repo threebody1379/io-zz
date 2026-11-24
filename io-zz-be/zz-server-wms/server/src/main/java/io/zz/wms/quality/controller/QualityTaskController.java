@@ -6,8 +6,12 @@ import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.WebOption;
 import io.zz.support.common.json.JsonUtil;
+import io.zz.wms.quality.domain.QualityDisposition;
+import io.zz.wms.quality.domain.QualityInspection;
 import io.zz.wms.quality.domain.QualityTask;
+import io.zz.wms.quality.domain.QualityTask.CloseType;
 import io.zz.wms.quality.domain.QualityTask.QualityResult;
+import io.zz.wms.quality.domain.QualityTask.TaskStatus;
 import io.zz.wms.quality.processor.QualityProcessor;
 import io.zz.wms.quality.service.QualityTaskService;
 import lombok.Data;
@@ -33,10 +37,35 @@ public class QualityTaskController {
     @PostMapping("/web-options")
     public Map<String, Object> webOptions() {
         return Map.of(
-                "results", Arrays.stream(QualityResult.values())
-                        .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build()).toList(),
-                "sources", Arrays.stream(QualityTask.SourceType.values())
-                        .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build()).toList());
+                "results", options(Arrays.stream(QualityResult.values()).map(QualityResult::name).toList(),
+                        Arrays.stream(QualityResult.values()).map(QualityResult::getDesc).toList()),
+                "sources", options(Arrays.stream(QualityTask.SourceType.values()).map(QualityTask.SourceType::name).toList(),
+                        Arrays.stream(QualityTask.SourceType.values()).map(QualityTask.SourceType::getDesc).toList()),
+                "statuses", options(Arrays.stream(TaskStatus.values()).map(TaskStatus::name).toList(),
+                        Arrays.stream(TaskStatus.values()).map(TaskStatus::getDesc).toList()),
+                "closeTypes", options(Arrays.stream(CloseType.values()).map(CloseType::name).toList(),
+                        Arrays.stream(CloseType.values()).map(CloseType::getDesc).toList()),
+                "inspectionResults", options(Arrays.stream(QualityInspection.Result.values())
+                        .map(QualityInspection.Result::name).toList(),
+                        Arrays.stream(QualityInspection.Result.values()).map(QualityInspection.Result::getDesc).toList()),
+                "inspectionTypes", options(Arrays.stream(QualityInspection.InspectionType.values())
+                        .map(QualityInspection.InspectionType::name).toList(),
+                        Arrays.stream(QualityInspection.InspectionType.values())
+                                .map(QualityInspection.InspectionType::getDesc).toList()),
+                "dispositionTypes", options(Arrays.stream(QualityDisposition.DispositionType.values())
+                        .map(QualityDisposition.DispositionType::name).toList(),
+                        Arrays.stream(QualityDisposition.DispositionType.values())
+                                .map(QualityDisposition.DispositionType::getDesc).toList()),
+                "dispositionStatuses", options(Arrays.stream(QualityDisposition.DispositionStatus.values())
+                        .map(QualityDisposition.DispositionStatus::name).toList(),
+                        Arrays.stream(QualityDisposition.DispositionStatus.values())
+                                .map(QualityDisposition.DispositionStatus::getDesc).toList()));
+    }
+
+    private List<WebOption> options(List<String> codes, List<String> names) {
+        return java.util.stream.IntStream.range(0, codes.size())
+                .mapToObj(i -> WebOption.builder().code(codes.get(i)).name(names.get(i)).build())
+                .toList();
     }
 
     @PostMapping("/page")
@@ -54,6 +83,8 @@ public class QualityTaskController {
         Zssert.checkNonNull(req.getId(), "ID不能为空");
         req.setNeedFreeze(true);
         req.setNeedRecords(true);
+        req.setNeedInspections(true);
+        req.setNeedDispositions(true);
         return qualityTaskService.list(req).stream().findFirst()
                 .orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);
     }
@@ -64,9 +95,28 @@ public class QualityTaskController {
     }
 
     @PostMapping("/judge")
-    public QualityProcessor.ActionDTO judge(@RequestBody @Validated JudgeReq req, WebOperator operator) {
+    public QualityProcessor.ActionDTO judge(@RequestBody @Validated ActionReq req, WebOperator operator) {
+        return process(QualityProcessor.Action.JUDGE, req, operator);
+    }
+
+    @PostMapping("/recheck")
+    public QualityProcessor.ActionDTO recheck(@RequestBody @Validated ActionReq req, WebOperator operator) {
+        return process(QualityProcessor.Action.RECHECK, req, operator);
+    }
+
+    @PostMapping("/dispose")
+    public QualityProcessor.ActionDTO dispose(@RequestBody @Validated ActionReq req, WebOperator operator) {
+        return process(QualityProcessor.Action.DISPOSE, req, operator);
+    }
+
+    @PostMapping("/execute")
+    public QualityProcessor.ActionDTO execute(@RequestBody @Validated ActionReq req, WebOperator operator) {
+        return process(QualityProcessor.Action.EXECUTE, req, operator);
+    }
+
+    private QualityProcessor.ActionDTO process(QualityProcessor.Action action, ActionReq req, WebOperator operator) {
         return qualityTaskService.process(QualityTaskService.ProcessReq.builder()
-                        .action(QualityProcessor.Action.JUDGE)
+                        .action(action)
                         .taskId(req.getTaskId())
                         .params(JsonUtil.convert(req, Map.class))
                         .operator(operator)
@@ -106,14 +156,27 @@ public class QualityTaskController {
         }
     }
 
+    /** 质检动作通用请求：具体字段由各处理器 Param 声明，未声明字段自动忽略。 */
     @Data
-    static class JudgeReq {
+    static class ActionReq {
         Long taskId;
         Integer version;
-        /** true = 合格；false = 不合格（已有不合格记录时表示复检合格） */
-        Boolean passed;
+        String result;
+        BigDecimal passQty;
+        BigDecimal failQty;
+        BigDecimal sampleQty;
         Integer lpnVersion;
         Integer freezeVersion;
+        Long dispositionId;
+        Integer dispositionVersion;
+        String type;
+        BigDecimal qty;
+        String approvalResult;
+        String approveRemark;
+        String relatedOrderNo;
+        String reason;
+        String basis;
+        String defectDesc;
         String remark;
     }
 }

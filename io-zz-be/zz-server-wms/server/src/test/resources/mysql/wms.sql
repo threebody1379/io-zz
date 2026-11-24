@@ -16,6 +16,8 @@
 --   wms_pick_task             拣货任务（库位 + LPN + SKU 的作业单元）
 --   wms_check_task            复核任务（发货前复核）
 --   wms_quality_task          质检任务（驱动冻结单，不持有冻结真值）
+--   wms_quality_inspection    检验记录（每轮一条 append-only，结论/数量真值所在，无 tenant_id，经父任务隔离）
+--   wms_quality_disposition   不合格处置记录（复检/让步/挑选/退货/报废/返工 + 审批回写，无 tenant_id，经父任务隔离）
 --   wms_stock_check / wms_stock_check_item 盘点单（账面实时查 LPN，差异走 ADJUST）
 --   wms_stock_record  出入库流水（append-only，库存变动唯一审计入口，也是单据 / 任务的执行明细）
 --   wms_log           通用变更日志（append-only，记录主数据 / 单据 / 任务的字段级变更，不含库存数量变动）
@@ -529,8 +531,11 @@ CREATE TABLE `wms_quality_task`
     `lpn_code` varchar(64) not null default '',
     `sku_id` bigint unsigned not null, `sku_code` varchar(64) not null default '', `sku_name` varchar(255) not null default '',
     `check_qty` decimal(18, 3) not null default 0.000,
-    `result` varchar(16) not null default 'PENDING' comment 'PENDING / PASS / FAIL',
-    `freeze_id` bigint unsigned null default null comment '关联冻结单 wms_stock_freeze.id（FAIL 时生成，解冻后保留追溯）',
+    `status` varchar(16) not null default 'PENDING' comment '流程状态：PENDING 待初检 / HOLD 不合格待处置 / DISPOSING 处置中 / CLOSED 已结案',
+    `result` varchar(16) not null default 'PENDING' comment '最新一轮检验结论快照：PENDING / PASS / FAIL / PARTIAL；真值在 wms_quality_inspection.result',
+    `close_type` varchar(16) null default null comment '结案方式：PASS / CONCESSION / SORT / RETURN / SCRAP / REWORK_DONE，status=CLOSED 时必填',
+    `round` int unsigned not null default 0 comment '当前检验轮次：0 未检，1 初检，2+ 复检 / 挑选 / 返工后复检',
+    `freeze_id` bigint unsigned null default null comment '当前生效冻结单 wms_stock_freeze.id（不合格时生成；是否仍有冻结量以冻结单为准）',
     `inspector_id` bigint unsigned null default null, `inspector` varchar(64) not null default '',
     `inspect_time` datetime(3) null default null,
     `remark` varchar(512) not null default '', `version` int unsigned not null default 0,
@@ -543,8 +548,73 @@ CREATE TABLE `wms_quality_task`
     UNIQUE KEY `uk_wms_quality_task_tenant_code` (`tenant_id`, `code`),
     KEY `idx_wms_quality_task_tenant_source` (`tenant_id`, `source_type`, `source_id`),
     KEY `idx_wms_quality_task_tenant_lpn` (`tenant_id`, `lpn_id`),
-    KEY `idx_wms_quality_task_tenant_freeze` (`tenant_id`, `freeze_id`)
-) COMMENT ='质检任务（只承载流程，冻结真值在 wms_stock_freeze）';
+    KEY `idx_wms_quality_task_tenant_freeze` (`tenant_id`, `freeze_id`),
+    KEY `idx_wms_quality_task_tenant_status` (`tenant_id`, `status`)
+) COMMENT ='质检任务（流程状态与最新结论快照；结论真值在检验记录，冻结真值在 wms_stock_freeze）';
+
+-- 检验记录（append-only）：每轮检验一条，结论错了只新增轮次不回改；轮次 + predecessor_id 构成检验链。
+-- 数量字段是抽检作业记录（送检/抽检/合格/不合格量），不是库存余额；库存变动看 stock_record。
+-- 无 tenant_id（从属于已隔离父任务），以本表为入口的查询必须先经父任务确认归属。
+CREATE TABLE `wms_quality_inspection`
+(
+    `id` bigint unsigned primary key auto_increment,
+    `task_id` bigint unsigned not null comment '所属质检任务 wms_quality_task.id',
+    `round` int unsigned not null comment '检验轮次：1 初检，2+ 复检 / 挑选 / 返工后复检（任务内递增）',
+    `type` varchar(16) not null comment '检验类型：INITIAL / RECHECK / ARBITRATION / SORT / REWORK',
+    `disposition_id` bigint unsigned null default null comment '触发本轮检验的处置记录 wms_quality_disposition.id（初检为 null）',
+    `predecessor_id` bigint unsigned null default null comment '上一轮检验记录 id，构成检验链（初检为 null）',
+    `result` varchar(16) not null comment '检验结论：PASS / FAIL / PARTIAL',
+    `check_qty` decimal(18, 3) not null default 0.000 comment '送检数量（作业记录，非库存余额）',
+    `sample_qty` decimal(18, 3) not null default 0.000 comment '抽检数量（全检时等于 check_qty）',
+    `pass_qty` decimal(18, 3) not null default 0.000 comment '合格数量',
+    `fail_qty` decimal(18, 3) not null default 0.000 comment '不合格数量',
+    `freeze_id` bigint unsigned null default null comment '本轮结束后关联/生效的冻结单，仅追溯，真值在 wms_stock_freeze',
+    `basis` varchar(255) not null default '' comment '检验依据 / 标准（写入时快照）',
+    `defect_desc` varchar(512) not null default '' comment '不良描述',
+    `inspector_id` bigint unsigned null default null, `inspector` varchar(64) not null default '',
+    `inspect_time` datetime(3) null default null,
+    `remark` varchar(512) not null default '',
+    -- append-only：无 tenant_id、无 modifier* 列，靠父任务间接隔离，查询接口必须经主表校验归属
+    `feature` bigint unsigned not null default 0, `ext` json null,
+    `creator_id` bigint not null, `creator` varchar(64) not null,
+    `create_time` datetime(3) not null default current_timestamp(3),
+    UNIQUE KEY `uk_wms_quality_inspection_task_round` (`task_id`, `round`),
+    KEY `idx_wms_quality_inspection_task_type` (`task_id`, `type`),
+    KEY `idx_wms_quality_inspection_predecessor` (`predecessor_id`),
+    KEY `idx_wms_quality_inspection_disposition` (`disposition_id`)
+) COMMENT ='质检检验记录（append-only；每轮一条，任务 result 真值所在）';
+
+-- 不合格处置记录：每个处置动作一条，承载申请 / 审批回写 / 执行结果；审批引擎在外部，WMS 只落结果。
+-- 无 tenant_id（从属于已隔离父任务），以本表为入口的查询必须先经父任务确认归属。
+CREATE TABLE `wms_quality_disposition`
+(
+    `id` bigint unsigned primary key auto_increment,
+    `task_id` bigint unsigned not null comment '所属质检任务 wms_quality_task.id',
+    `inspection_id` bigint unsigned not null comment '触发本次处置的检验记录 wms_quality_inspection.id',
+    `type` varchar(16) not null comment '处置类型：RECHECK / CONCESSION / SORT / RETURN / SCRAP / REWORK',
+    `status` varchar(16) not null default 'PENDING' comment '处置状态：PENDING / APPROVED / REJECTED / EXECUTED / CANCELLED',
+    `qty` decimal(18, 3) not null default 0.000 comment '处置数量（支持部分处置；作业记录，非库存余额）',
+    `reason` varchar(512) not null default '' comment '处置原因 / 申请说明',
+    `related_order_no` varchar(64) not null default '' comment '关联退货 / 报废等上层单据号（写入时快照）',
+    `result_inspection_id` bigint unsigned null default null comment '处置执行后产生的新检验记录 id（复检 / 挑选 / 返工后复检）',
+    `applicant_id` bigint unsigned null default null, `applicant` varchar(64) not null default '',
+    `apply_time` datetime(3) null default null,
+    `approval_result` varchar(16) null default null comment '审批结果：APPROVE 通过 / REJECT 驳回（上层审批回写）',
+    `approver_id` bigint unsigned null default null, `approver` varchar(64) not null default '',
+    `approve_time` datetime(3) null default null, `approve_remark` varchar(512) not null default '',
+    `executor_id` bigint unsigned null default null, `executor` varchar(64) not null default '',
+    `execute_time` datetime(3) null default null,
+    `remark` varchar(512) not null default '', `version` int unsigned not null default 0,
+    -- 无 tenant_id（从属于已隔离父任务），靠父任务间接隔离，查询接口必须经主表校验归属
+    `feature` bigint unsigned not null default 0, `ext` json null,
+    `creator_id` bigint not null, `creator` varchar(64) not null,
+    `create_time` datetime(3) not null default current_timestamp(3),
+    `modifier_id` bigint null, `modifier` varchar(64) null,
+    `modify_time` datetime(3) not null default current_timestamp(3) on update current_timestamp(3),
+    KEY `idx_wms_quality_disposition_task` (`task_id`, `status`),
+    KEY `idx_wms_quality_disposition_inspection` (`inspection_id`),
+    KEY `idx_wms_quality_disposition_result_inspection` (`result_inspection_id`)
+) COMMENT ='质检不合格处置记录（复检/让步/挑选/退货/报废/返工；审批由上层驱动）';
 
 -- ===== 作业层：盘点单 =====
 CREATE TABLE `wms_stock_check`

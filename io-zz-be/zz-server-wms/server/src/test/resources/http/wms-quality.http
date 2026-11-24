@@ -1,12 +1,12 @@
 @host = http://127.0.0.1:8099
 
-### 质检任务下拉选项（results / sources）
+### 质检下拉选项（results / sources / statuses / closeTypes / inspectionResults / dispositionTypes 等）
 POST {{host}}/quality/web-options
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
 
-### 质检任务分页
+### 质检任务分页（按 status 过滤）
 POST {{host}}/quality/page
 Accept: application/json
 Content-Type: application/json
@@ -15,22 +15,11 @@ Authorization: Raw {}
 {
   "page": 1,
   "pageSize": 10,
+  "status": "HOLD",
   "sort": ["id__DESC"]
 }
 
-### 质检任务列表（needFreeze / needRecords 按需装配）
-POST {{host}}/quality/list
-Accept: application/json
-Content-Type: application/json
-Authorization: Raw {}
-
-{
-  "warehouseId": 1,
-  "result": "PENDING",
-  "needFreeze": true
-}
-
-### 质检任务详情（自动装配冻结单与执行流水）
+### 质检任务详情（自动装配冻结单 / 流水 / 各轮检验 / 处置记录）
 POST {{host}}/quality/detail
 Accept: application/json
 Content-Type: application/json
@@ -40,7 +29,7 @@ Authorization: Raw {}
   "id": 1
 }
 
-### 新增在库抽检任务（code 不传由发号器生成）
+### 新增在库抽检任务
 POST {{host}}/quality/upsert
 Accept: application/json
 Content-Type: application/json
@@ -56,65 +45,7 @@ Authorization: Raw {}
   "remark": "在库抽检"
 }
 
-### 新增入库质检任务（入库时 LPN 可为空，须指定 SKU）
-POST {{host}}/quality/upsert
-Accept: application/json
-Content-Type: application/json
-Authorization: Raw {}
-
-{
-  "sourceType": "INBOUND",
-  "sourceId": 1,
-  "sourceNo": "IBO20261124001",
-  "warehouseId": 1,
-  "skuId": 1001,
-  "skuCode": "SKU-1001",
-  "skuName": "示例物料",
-  "checkQty": 20.000
-}
-
-### 修改待检任务（必须回传 version；已判定任务不可编辑）
-POST {{host}}/quality/upsert
-Accept: application/json
-Content-Type: application/json
-Authorization: Raw {}
-
-{
-  "id": 1,
-  "version": 0,
-  "checkQty": 15.000,
-  "updateNullFields": ["remark"]
-}
-
-### 判定不合格（PENDING → FAIL，生成冻结单）
-POST {{host}}/quality/judge
-Accept: application/json
-Content-Type: application/json
-Authorization: Raw {}
-
-{
-  "taskId": 1,
-  "version": 0,
-  "passed": false,
-  "lpnVersion": 3,
-  "remark": "抽检不合格，冻结待处理"
-}
-
-### 复检合格（FAIL → PASS，按冻结单剩余量解冻）
-POST {{host}}/quality/judge
-Accept: application/json
-Content-Type: application/json
-Authorization: Raw {}
-
-{
-  "taskId": 1,
-  "version": 1,
-  "passed": true,
-  "freezeVersion": 0,
-  "remark": "复检合格，解冻"
-}
-
-### 判定合格（PENDING → PASS，不涉及库存）
+### 初检合格（PENDING → CLOSED / PASS，不涉及库存）
 POST {{host}}/quality/judge
 Accept: application/json
 Content-Type: application/json
@@ -123,6 +54,149 @@ Authorization: Raw {}
 {
   "taskId": 2,
   "version": 0,
-  "passed": true,
-  "remark": "质检合格"
+  "result": "PASS",
+  "sampleQty": 3.000,
+  "basis": "抽检 AQL 2.5",
+  "remark": "初检合格"
+}
+
+### 初检部分合格（PENDING → HOLD / PARTIAL，仅冻结不合格量）
+POST {{host}}/quality/judge
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "taskId": 3,
+  "version": 0,
+  "result": "PARTIAL",
+  "passQty": 7.000,
+  "failQty": 3.000,
+  "sampleQty": 10.000,
+  "lpnVersion": 3,
+  "defectDesc": "外观划伤 3 件",
+  "remark": "挑选后部分合格"
+}
+
+### 初检全批不合格（PENDING → HOLD / FAIL，冻结全部待检量）
+POST {{host}}/quality/judge
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "taskId": 1,
+  "version": 0,
+  "result": "FAIL",
+  "failQty": 10.000,
+  "sampleQty": 5.000,
+  "lpnVersion": 3,
+  "defectDesc": "尺寸超差",
+  "remark": "不合格冻结待处置"
+}
+
+### 申请复检处置（HOLD → DISPOSING）
+POST {{host}}/quality/dispose
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "taskId": 1,
+  "version": 1,
+  "type": "RECHECK",
+  "qty": 10.000,
+  "reason": "供应商申请复检，换检验员加严抽样"
+}
+
+### 执行处置：复检审批通过（DISPOSING → HOLD，等待再检验）
+POST {{host}}/quality/execute
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "taskId": 1,
+  "version": 2,
+  "dispositionId": 1,
+  "dispositionVersion": 0,
+  "approvalResult": "APPROVE",
+  "approveRemark": "质量主管批准复检"
+}
+
+### 再检验：复检仍不合格（HOLD → HOLD，不解冻，可再次处置）
+POST {{host}}/quality/recheck
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "taskId": 1,
+  "version": 3,
+  "dispositionId": 1,
+  "result": "FAIL",
+  "failQty": 10.000,
+  "sampleQty": 10.000,
+  "defectDesc": "加严抽样仍超差",
+  "remark": "复检仍不合格，转退货处置"
+}
+
+### 再检验：返工后复检合格（HOLD → CLOSED / REWORK_DONE，解冻）
+POST {{host}}/quality/recheck
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "taskId": 1,
+  "version": 5,
+  "dispositionId": 3,
+  "result": "PASS",
+  "freezeVersion": 1,
+  "remark": "返工后复检合格"
+}
+
+### 申请退货处置
+POST {{host}}/quality/dispose
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "taskId": 1,
+  "version": 4,
+  "type": "RETURN",
+  "reason": "复检仍不合格，退供应商"
+}
+
+### 执行处置：退货审批通过（解冻并结案 RETURN）
+POST {{host}}/quality/execute
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "taskId": 1,
+  "version": 5,
+  "dispositionId": 2,
+  "dispositionVersion": 0,
+  "approvalResult": "APPROVE",
+  "relatedOrderNo": "RTN20261124001",
+  "freezeVersion": 1,
+  "remark": "解除质检冻结，退货出库由上层单据驱动"
+}
+
+### 执行处置：审批驳回（DISPOSING → HOLD）
+POST {{host}}/quality/execute
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "taskId": 1,
+  "version": 2,
+  "dispositionId": 1,
+  "dispositionVersion": 0,
+  "approvalResult": "REJECT",
+  "approveRemark": "材料不充分，补充检验依据后重提"
 }

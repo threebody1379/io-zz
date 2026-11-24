@@ -23,9 +23,14 @@ import io.zz.wms.core.domain.StockRecord.SourceType;
 import io.zz.wms.core.domain.Warehouse;
 import io.zz.wms.core.event.inner.payload.CoreUpsertedPayload;
 import io.zz.wms.core.service.StockFreezeService;
+import io.zz.wms.quality.dao.QualityDispositionMapper;
+import io.zz.wms.quality.dao.QualityInspectionMapper;
 import io.zz.wms.quality.dao.QualityTaskMapper;
+import io.zz.wms.quality.domain.QualityDisposition;
+import io.zz.wms.quality.domain.QualityInspection;
 import io.zz.wms.quality.domain.QualityTask;
 import io.zz.wms.quality.domain.QualityTask.QualityResult;
+import io.zz.wms.quality.domain.QualityTask.TaskStatus;
 import io.zz.wms.quality.event.inner.QualityEventCode;
 import io.zz.wms.quality.processor.QualityProcessor;
 import io.zz.wms.quality.service.BeanConverter;
@@ -64,6 +69,8 @@ public class QualityTaskServiceImpl extends ServiceImpl<QualityTaskMapper, Quali
     private final BeanConverter beanConverter;
     private final WarehouseMapper warehouseMapper;
     private final LpnMapper lpnMapper;
+    private final QualityInspectionMapper qualityInspectionMapper;
+    private final QualityDispositionMapper qualityDispositionMapper;
     private final StockFreezeService stockFreezeService;
     private final StockRecordMapper stockRecordMapper;
     private final SeqnoClient seqnoClient;
@@ -97,6 +104,9 @@ public class QualityTaskServiceImpl extends ServiceImpl<QualityTaskMapper, Quali
                             .eq(QualityTask::getCode, task.getCode())) == 0,
                     ResultCode.INVALID_PARAMS, "质检任务号[{}]已存在", task.getCode());
             task.setResult(QualityResult.PENDING);
+            task.setStatus(TaskStatus.PENDING);
+            task.setCloseType(null);
+            task.setRound(0);
             task.setFreezeId(null);
             task.setInspectorId(null);
             task.setInspector("");
@@ -113,8 +123,8 @@ public class QualityTaskServiceImpl extends ServiceImpl<QualityTaskMapper, Quali
             }
             isChanged = true;
         } else {
-            Zssert.check(exist.getResult() == QualityResult.PENDING, ResultCode.INVALID_PARAMS,
-                    "当前判定结果[{}]不允许编辑质检任务", exist.getResult());
+            Zssert.check(exist.getStatus() == TaskStatus.PENDING, ResultCode.INVALID_PARAMS,
+                    "当前状态[{}]不允许编辑质检任务", exist.getStatus());
             Zssert.check(exist.getFreezeId() == null, ResultCode.INVALID_PARAMS,
                     "已关联冻结单的质检任务不允许编辑");
             checkVersion(exist, task.getVersion());
@@ -133,6 +143,9 @@ public class QualityTaskServiceImpl extends ServiceImpl<QualityTaskMapper, Quali
 
             task.setCode(exist.getCode());
             task.setResult(QualityResult.PENDING);
+            task.setStatus(TaskStatus.PENDING);
+            task.setCloseType(null);
+            task.setRound(0);
             task.setFreezeId(null);
             task.setInspectorId(exist.getInspectorId());
             task.setInspector(exist.getInspector());
@@ -288,6 +301,28 @@ public class QualityTaskServiceImpl extends ServiceImpl<QualityTaskMapper, Quali
                     .stream().collect(Collectors.groupingBy(StockRecord::getSourceId));
             records.forEach(e -> e.setStockRecords(recordsByTask.get(e.getId()) == null
                     ? new ArrayList<>() : recordsByTask.get(e.getId())));
+        }
+        if (BooleanUtils.isTrue(req.getNeedInspections())) {
+            Set<Long> taskIds = records.stream().map(QualityTask::getId).collect(Collectors.toSet());
+            Map<Long, List<QualityInspection>> byTask = qualityInspectionMapper.selectList(
+                            Wrappers.<QualityInspection>lambdaQuery()
+                                    .in(QualityInspection::getTaskId, taskIds)
+                                    .orderByAsc(QualityInspection::getRound)
+                                    .last("limit 10000"))
+                    .stream().collect(Collectors.groupingBy(QualityInspection::getTaskId));
+            records.forEach(e -> e.setInspections(byTask.get(e.getId()) == null
+                    ? new ArrayList<>() : byTask.get(e.getId())));
+        }
+        if (BooleanUtils.isTrue(req.getNeedDispositions())) {
+            Set<Long> taskIds = records.stream().map(QualityTask::getId).collect(Collectors.toSet());
+            Map<Long, List<QualityDisposition>> byTask = qualityDispositionMapper.selectList(
+                            Wrappers.<QualityDisposition>lambdaQuery()
+                                    .in(QualityDisposition::getTaskId, taskIds)
+                                    .orderByAsc(QualityDisposition::getId)
+                                    .last("limit 10000"))
+                    .stream().collect(Collectors.groupingBy(QualityDisposition::getTaskId));
+            records.forEach(e -> e.setDispositions(byTask.get(e.getId()) == null
+                    ? new ArrayList<>() : byTask.get(e.getId())));
         }
     }
 }
