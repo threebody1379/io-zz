@@ -4,7 +4,7 @@ spring:
     ## 应用编码, 自定义属性, 注入到appRuntime
     code: "008"
     version: 1.0.0
-    description: '仓储管理服务（wms）：仓库、库存与出入库业务（模型待补充）'
+    description: '仓储管理服务（wms）：仓库、库位、库存台账与出入库流水'
   profiles:
     active: local
   datasource:

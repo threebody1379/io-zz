@@ -30,3 +30,5 @@
 | [ADR-0005](./master-data/ADR-0005-region-master-data.md) | 行政区划主数据（从 infra 迁入 mdm、按租户隔离、镇级租户可扩展、取消变更事件） | 已接受 | 2026-11-18 |
 | [ADR-0006](./master-data/ADR-0006-supplier-master-data.md) | 供应商主数据（六表聚合、树形分类与变更日志、不复用物流承运商档案） | 提议 | 2026-11-18 |
 | [ADR-0007](./master-data/ADR-0007-customer-master-data.md) | 客户主数据（独立主表 + 复用通用从表，不复用 ECS 会员/商户档案） | 提议 | 2026-11-19 |
+| [ADR-0008](./master-data/ADR-0008-sku-and-brand-master-data.md) | 品牌与 SKU 主数据（共用品牌、SKU 独立主档，不复用 ECS goods_sku） | 已接受 | 2026-11-23 |
+| [ADR-0009](./ADR-0009-wms-inventory-domain.md) | WMS 库存领域建模（LPN 唯一真源、冻结单驱动、无汇总台账） | 已接受 | 2026-11-24 |
