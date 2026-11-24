@@ -12,6 +12,7 @@ import { message } from 'ant-design-vue';
 import { getAllMenusApi } from '#/api';
 import { BasicLayout, IFrameView } from '#/layouts';
 import { $t } from '#/locales';
+import { mergeWmsMenus } from '#/router/wms-menus';
 
 const forbiddenComponent = () => import('#/views/_core/fallback/forbidden.vue');
 
@@ -30,7 +31,7 @@ async function generateAccess(options: GenerateMenuAndRoutesOptions) {
         content: `${$t('common.loadingMenu')}...`,
         duration: 1.5,
       });
-      return await getAllMenusApi();
+      return mergeWmsMenus(await getAllMenusApi());
     },
     // 可以指定没有权限跳转403页面
     forbiddenComponent,

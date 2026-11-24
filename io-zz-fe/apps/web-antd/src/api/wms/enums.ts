@@ -1,0 +1,102 @@
+/**
+ * wms-server 库存域枚举与兜底字典
+ * @description 页面优先使用后端 /web-options 下发的字典；请求失败时用本文件的内置字典兜底，
+ * 常量与后端 io.zz.wms.core.domain 下各枚举保持一致。
+ */
+import type { WebOption } from '../common';
+
+/** LPN 容器类型 */
+export type WmsCoreLpnType = 'BAG' | 'CARTON' | 'EACH' | 'PALLET' | 'TOTE';
+
+/** 库存流水业务类型 */
+export type WmsCoreStockBizType =
+  | 'ADJUST'
+  | 'FREEZE'
+  | 'LOCATION_MOVE'
+  | 'ORDER_RELEASE'
+  | 'ORDER_RESERVE'
+  | 'ORDER_SHIP'
+  | 'PUTAWAY'
+  | 'PURCHASE_IN'
+  | 'RETURN_IN'
+  | 'UNFREEZE';
+
+/** 库存变动方向：IN 实物入 / OUT 实物出 / NONE 状态或位置变更 */
+export type WmsCoreStockDirection = 'IN' | 'NONE' | 'OUT';
+
+/** 来源单据类型 */
+export type WmsCoreSourceType =
+  | 'CHECK_TASK'
+  | 'INBOUND'
+  | 'OUTBOUND'
+  | 'PICK_TASK'
+  | 'QUALITY_TASK'
+  | 'STOCK_CHECK'
+  | 'SYSTEM'
+  | 'TRANSFER';
+
+/** 冻结单状态 */
+export type WmsCoreFreezeStatus = 'FREEZING' | 'PARTIAL_RELEASED' | 'RELEASED';
+
+/** 仓库类型 */
+export type WmsCoreWarehouseType = 'SELF' | 'STORE' | 'THIRD_PARTY';
+
+/** 库位类型 */
+export type WmsCoreLocationType = 'DEFECTIVE' | 'NORMAL' | 'RETURN' | 'STAGING';
+
+export const WMS_CORE_LPN_TYPE_OPTIONS: WebOption[] = [
+  { code: 'PALLET', name: '托盘' },
+  { code: 'CARTON', name: '纸箱' },
+  { code: 'TOTE', name: '周转箱' },
+  { code: 'BAG', name: '袋' },
+  { code: 'EACH', name: '单品' },
+];
+
+export const WMS_CORE_STOCK_BIZ_TYPE_OPTIONS: WebOption[] = [
+  { code: 'PURCHASE_IN', name: '采购入库' },
+  { code: 'RETURN_IN', name: '退货入库' },
+  { code: 'PUTAWAY', name: '上架' },
+  { code: 'ORDER_RESERVE', name: '订单占用' },
+  { code: 'ORDER_RELEASE', name: '订单释放' },
+  { code: 'FREEZE', name: '库存冻结' },
+  { code: 'UNFREEZE', name: '库存解冻' },
+  { code: 'ORDER_SHIP', name: '销售出库' },
+  { code: 'ADJUST', name: '盘点调整' },
+  { code: 'LOCATION_MOVE', name: '库位转移' },
+];
+
+export const WMS_CORE_STOCK_DIRECTION_OPTIONS: WebOption[] = [
+  { code: 'IN', name: '实物入库' },
+  { code: 'OUT', name: '实物出库' },
+  { code: 'NONE', name: '状态或位置变更' },
+];
+
+export const WMS_CORE_SOURCE_TYPE_OPTIONS: WebOption[] = [
+  { code: 'INBOUND', name: '入库单' },
+  { code: 'OUTBOUND', name: '出库单' },
+  { code: 'TRANSFER', name: '调拨单' },
+  { code: 'PICK_TASK', name: '拣货任务' },
+  { code: 'CHECK_TASK', name: '复核任务' },
+  { code: 'QUALITY_TASK', name: '质检任务' },
+  { code: 'STOCK_CHECK', name: '盘点单' },
+  { code: 'SYSTEM', name: '系统自动' },
+];
+
+export const WMS_CORE_FREEZE_STATUS_OPTIONS: WebOption[] = [
+  { code: 'FREEZING', name: '冻结中' },
+  { code: 'PARTIAL_RELEASED', name: '部分解冻' },
+  { code: 'RELEASED', name: '已解冻' },
+];
+
+export const WMS_CORE_WAREHOUSE_TYPE_OPTIONS: WebOption[] = [
+  { code: 'SELF', name: '自有仓' },
+  { code: 'THIRD_PARTY', name: '第三方仓' },
+  { code: 'STORE', name: '门店仓' },
+];
+
+export const WMS_CORE_LOCATION_TYPE_OPTIONS: WebOption[] = [
+  { code: 'NORMAL', name: '普通库位' },
+  { code: 'STAGING', name: '收货暂存位' },
+  { code: 'DEFECTIVE', name: '不良品库位' },
+  { code: 'RETURN', name: '退货库位' },
+];

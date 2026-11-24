@@ -1,4 +1,12 @@
 // 仓储（WMS）业务域（与 /wms/** 页面一一对应，对接 wms-server /api/wms）
 // 页面从 `#/api` 顶层统一取类型与函数。
-// 当前仅建立业务域出口，接口与页面待模型落地后补充。
-export {};
+// 类型与函数统一使用 WmsCore 前缀，避免与 ecs-server 内嵌库存（WmsInventoryDTO 等）重名。
+export * from './enums';
+export * from './lpn';
+export * from './stock';
+export * from './stock-record';
+export * from './stock-freeze';
+export * from './stock-policy';
+export * from './warehouse';
+export * from './zone';
+export * from './location';
