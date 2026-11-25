@@ -30,5 +30,8 @@ export * from './mdm';
 // 仓储业务域模块（与 /wms/** 页面一一对应，对接 wms-server /api/wms）
 export * from './wms';
 
+// 会员中心域（对接 member-server /api/member）：导出名与 ecs/member 相同，
+// 为避免顶层 barrel 重复导出，页面从 `#/api/member` 引入，不在本文件再导出。
+
 // 报表对外分享（对接 report-server /share/**，含免登录公开端点）
 export * from './report/share';

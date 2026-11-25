@@ -350,3 +350,12 @@ agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新
 
 
 ---
+
+## 12. 会员中心业务域（member）后端 API
+
+会员中心从 ecs/member 拆分为独立服务 member-server（端口 8100、库 `zz_member`、应用码 009）；代理前缀 `/api/member` → `http://localhost:8100`。接口保持 POST + JSON、upsert 幂等、审计字段由后端注入。
+
+- 前端封装：`apps/web-antd/src/api/member/`（member / member-account* / member-address / member-invoice-title / member-point-rule / member-benefit）；页面：`apps/web-antd/src/views/member/`（core / point-rule / benefit-rule 及账户、地址、发票、权益抽屉）。
+- 导出名与 ecs/member 完全相同，为避免顶层 barrel 重复导出，**本域页面统一 `from '#/api/member'`**，顶层 `#/api` 不 re-export `./member`；域 barrel 额外导出 common、iam account/app 与 ecs store，满足页面里的用户 / 应用 / 门店下拉依赖。
+- 服务内路径：会员主档 `/member/core/**`，账户 `/member/account/**`，冻结 `/member/account/freeze/**`，交易 `/member/account/trans/**`，积分规则 `/member/account/point/rule/**`，地址 `/member/address/**`，发票 `/member/invoice/title/**`，权益 `/member/benefit/**`，权益规则 `/member/benefit/rule/**`，日志 `/member/log/**`（网关 `/member/**` 剥前缀后落到服务）。
+- 菜单：`iam_resource` id 167–170（会员中心 + 会员列表 / 积分规则 / 权益规则，已授权 ADMIN；150–166 被本地库 WMS 菜单占用）；静态兜底 `src/router/member-menus.ts` 经 `access.ts` 的 `mergeMemberMenus` 合并，后端下发 `/member` 后以后端为准。

@@ -120,6 +120,9 @@ export default defineConfig(async () => {
 
           // 对接本地 wms-server 后端（仓储业务域，前缀 /api/wms）
           '/api/wms': createServerProxy('/api/wms', 'http://localhost:8099'),
+
+          // 对接本地 member-server 后端（会员中心，前缀 /api/member）
+          '/api/member': createServerProxy('/api/member', 'http://localhost:8100'),
         },
       },
     },

@@ -60,6 +60,12 @@ spring:
                 - Path=/wms/**
               filters:
                 - StripPrefix=1
+            - id: member-server
+              uri: http://127.0.0.1:8100
+              predicates:
+                - Path=/member/**
+              filters:
+                - StripPrefix=1
 logging:
   level:
     org.springframework.cloud.gateway: debug

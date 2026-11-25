@@ -1,0 +1,93 @@
+### 分页
+POST {{host}}/core/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 列表
+POST {{host}}/core/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 详情
+POST {{host}}/core/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增（创建后自动初始化积分账户与余额账户，见 member-account.http）
+POST {{host}}/core/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "nickname": "张三",
+  "phone": "13800000000",
+  "userId": 1001,
+  "birthday": "1995-06-15",
+  "tags": ["VIP", "活跃"],
+  "source": "WECHAT",
+  "status": "ENABLE"
+}
+
+### 更新
+POST {{host}}/core/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "nickname": "张三丰"
+}
+
+### 更新-全量替换会员标签（空数组清空，不传则不修改）
+POST {{host}}/core/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "tags": ["VIP"]
+}
+
+### 统计（按 status 分组统计 id 数量）
+POST {{host}}/core/stat
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "id", "distinct": true}
+    ],
+    "groupByFields": ["status"],
+    "limit": 200
+  }
+}
+
+### 下拉选项
+POST {{host}}/core/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}

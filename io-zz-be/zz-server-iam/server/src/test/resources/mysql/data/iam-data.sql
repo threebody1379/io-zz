@@ -125,7 +125,12 @@ values
     -- SKU 主数据：挂在「主数据 > 物料」分组下，path 与前端 views/mdm/material/sku 目录一致
     (1, '2026-11-23 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:barcode', 127, ';111;116;127;', 'admin', 1, '2026-11-23 00:00:00.000', 'SKU主档', NULL, 116, '/mdm/material/sku', 'mdm:material:sku', 2, 'C', 'ENABLE', 1),
     -- 品牌主档：物料与 SKU 共用，挂在「主数据 > 物料」分组下
-    (1, '2026-11-23 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:award', 128, ';111;116;128;', 'admin', 1, '2026-11-23 00:00:00.000', '品牌主档', NULL, 116, '/mdm/material/brand', 'mdm:material:brand', 3, 'C', 'ENABLE', 1);
+    (1, '2026-11-23 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:award', 128, ';111;116;128;', 'admin', 1, '2026-11-23 00:00:00.000', '品牌主档', NULL, 116, '/mdm/material/brand', 'mdm:material:brand', 3, 'C', 'ENABLE', 1),
+    -- 会员中心（member-server）：path 与前端 views/member/** 目录一致；id 167-170 避开本地库 WMS 占用的 150-166
+    (1, '2026-11-25 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:users-round', 167, ';167;', 'admin', 1, '2026-11-25 00:00:00.000', '会员中心', NULL, NULL, '/member', 'member', 10, 'M', 'ENABLE', 1),
+    (1, '2026-11-25 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:contact', 168, ';167;168;', 'admin', 1, '2026-11-25 00:00:00.000', '会员列表', NULL, 167, '/member/core', 'member:core', 1, 'C', 'ENABLE', 1),
+    (1, '2026-11-25 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:coins', 169, ';167;169;', 'admin', 1, '2026-11-25 00:00:00.000', '积分规则', NULL, 167, '/member/point-rule', 'member:point-rule', 2, 'C', 'ENABLE', 1),
+    (1, '2026-11-25 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:gift', 170, ';167;170;', 'admin', 1, '2026-11-25 00:00:00.000', '权益规则', NULL, 167, '/member/benefit-rule', 'member:benefit-rule', 3, 'C', 'ENABLE', 1);
 
 -- 角色-资源授权
 -- BASIC（基础角色）：仅 Dashboard 工作台相关 3 个菜单
@@ -253,3 +258,12 @@ insert into `iam_role_resource`
     (`create_time`, `creator`, `creator_id`, `ext`, `feature`, `id`, `resource_id`, `role_id`, `tenant_id`)
 values
     ('2026-11-23 00:00:00.000', 'admin', 1, NULL, 0, 887, 128, 2, 1);
+
+-- 会员中心菜单授权（ADMIN 角色）
+insert into `iam_role_resource`
+    (`create_time`, `creator`, `creator_id`, `ext`, `feature`, `id`, `resource_id`, `role_id`, `tenant_id`)
+values
+    ('2026-11-25 00:00:00.000', 'admin', 1, NULL, 0, 888, 167, 2, 1),
+    ('2026-11-25 00:00:00.000', 'admin', 1, NULL, 0, 889, 168, 2, 1),
+    ('2026-11-25 00:00:00.000', 'admin', 1, NULL, 0, 890, 169, 2, 1),
+    ('2026-11-25 00:00:00.000', 'admin', 1, NULL, 0, 891, 170, 2, 1);

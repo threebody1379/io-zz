@@ -20,6 +20,7 @@
         <module>zz-server-report</module>
         <module>zz-server-mdm</module>
         <module>zz-server-wms</module>
+        <module>zz-server-member</module>
     </modules>
 
     <properties>

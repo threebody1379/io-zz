@@ -1,0 +1,13 @@
+spring:
+  # 共享本地配置见后端根目录 application-local.yml（构建时打入 classpath:io/zz/config/）
+  config:
+    import: "optional:classpath:io/zz/config/application-local.yml"
+  datasource:
+    url: jdbc:mysql://localhost:3306/zz_member?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+
+  data:
+    redis:
+      password: zz@2026
+
+server:
+  port: 8100

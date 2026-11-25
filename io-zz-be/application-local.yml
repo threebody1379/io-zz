@@ -56,3 +56,6 @@ io:
           - servername: wms-server
             instances:
               - url: http://127.0.0.1:8099
+          - servername: member-server
+            instances:
+              - url: http://127.0.0.1:8100
