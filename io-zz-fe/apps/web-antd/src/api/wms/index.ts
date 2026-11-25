@@ -9,6 +9,7 @@ export * from './lpn';
 export * from './outbound';
 export * from './quality';
 export * from './stock';
+export * from './stock-check';
 export * from './stock-freeze';
 export * from './stock-policy';
 export * from './stock-record';

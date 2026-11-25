@@ -145,6 +145,21 @@ export type WmsQualityDispositionStatus =
 /** 审批结果（与 QualityDisposition.ApprovalResult 一致） */
 export type WmsQualityApprovalResult = 'APPROVE' | 'REJECT';
 
+/** 盘点类型（与 StockCheck.CheckType 一致） */
+export type WmsStockCheckType = 'DYNAMIC' | 'STATIC';
+
+/** 盘点范围类型（与 StockCheck.ScopeType 一致） */
+export type WmsStockCheckScopeType = 'LOCATION' | 'WAREHOUSE' | 'ZONE';
+
+/** 盘点单状态（与 StockCheck.StockCheckStatus 一致，由服务层推进） */
+export type WmsStockCheckStatus =
+  | 'CANCELLED'
+  | 'COMPLETED'
+  | 'CONFIRMED'
+  | 'COUNTING'
+  | 'CREATED'
+  | 'RECOUNTING';
+
 export const WMS_CORE_LPN_TYPE_OPTIONS: WebOption[] = [
   { code: 'PALLET', name: '托盘' },
   { code: 'CARTON', name: '纸箱' },
@@ -322,5 +337,25 @@ export const WMS_QUALITY_DISPOSITION_STATUS_OPTIONS: WebOption[] = [
   { code: 'APPROVED', name: '审批通过待执行' },
   { code: 'REJECTED', name: '审批驳回' },
   { code: 'EXECUTED', name: '已执行' },
+  { code: 'CANCELLED', name: '已取消' },
+];
+
+export const WMS_STOCK_CHECK_TYPE_OPTIONS: WebOption[] = [
+  { code: 'DYNAMIC', name: '动态盘点' },
+  { code: 'STATIC', name: '静态盘点' },
+];
+
+export const WMS_STOCK_CHECK_SCOPE_TYPE_OPTIONS: WebOption[] = [
+  { code: 'WAREHOUSE', name: '全仓' },
+  { code: 'ZONE', name: '按库区' },
+  { code: 'LOCATION', name: '按库位' },
+];
+
+export const WMS_STOCK_CHECK_STATUS_OPTIONS: WebOption[] = [
+  { code: 'CREATED', name: '已创建' },
+  { code: 'COUNTING', name: '盘点中' },
+  { code: 'RECOUNTING', name: '复盘中' },
+  { code: 'CONFIRMED', name: '差异已确认' },
+  { code: 'COMPLETED', name: '已完成' },
   { code: 'CANCELLED', name: '已取消' },
 ];

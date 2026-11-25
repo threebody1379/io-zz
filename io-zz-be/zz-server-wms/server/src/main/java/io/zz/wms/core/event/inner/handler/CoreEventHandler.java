@@ -183,7 +183,13 @@ public class CoreEventHandler {
                         maker("closeType", "结案方式"), maker("round", "检验轮次"),
                         maker("freezeId", "关联冻结单"),
                         maker("inspector", "质检人"), maker("inspectTime", "质检时间"),
-                        maker("remark", "备注"))
+                        maker("remark", "备注")),
+                Log.RefType.STOCK_CHECK, List.of(
+                        insertMaker(Log.RefType.STOCK_CHECK, "code"),
+                        maker("code", "盘点单号"), maker("checkType", "盘点类型"),
+                        maker("scopeType", "盘点范围类型"), maker("scopeId", "盘点范围"),
+                        maker("warehouseName", "盘点仓库"), maker("status", "单据状态"),
+                        maker("recheckFlag", "是否复盘"), maker("remark", "备注"))
         );
     }
 

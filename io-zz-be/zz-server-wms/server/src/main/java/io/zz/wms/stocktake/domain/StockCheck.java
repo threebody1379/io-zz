@@ -37,10 +37,10 @@ public class StockCheck extends UpsertTenantEntity {
     private String code;
 
     /** 盘点类型：DYNAMIC 动态 / STATIC 静态，由 web-options 下发 */
-    private String checkType;
+    private CheckType checkType;
 
     /** 盘点范围类型：WAREHOUSE / ZONE / LOCATION，由 web-options 下发 */
-    private String scopeType;
+    private ScopeType scopeType;
 
     /** 盘点范围 id（指向对应主档），可空表示全仓 */
     private Long scopeId;
@@ -62,6 +62,29 @@ public class StockCheck extends UpsertTenantEntity {
 
     /** 乐观锁版本号 */
     private Integer version;
+
+    /** 盘点类型：动态盘点按当前账面比对，静态盘点开账前须暂停范围内库存变动 */
+    @Getter
+    @AllArgsConstructor
+    public enum CheckType {
+        DYNAMIC("动态盘点"),
+        STATIC("静态盘点"),
+        ;
+
+        private final String desc;
+    }
+
+    /** 盘点范围：scopeId 指向仓库 / 库区 / 库位主档，全仓时为空 */
+    @Getter
+    @AllArgsConstructor
+    public enum ScopeType {
+        WAREHOUSE("全仓"),
+        ZONE("按库区"),
+        LOCATION("按库位"),
+        ;
+
+        private final String desc;
+    }
 
     @Getter
     @AllArgsConstructor

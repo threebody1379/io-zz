@@ -67,6 +67,12 @@ const wmsMenus: RouteRecordStringComponent[] = [
         name: 'WmsQuality',
         path: '/wms/quality',
       },
+      {
+        component: '/wms/stock-check/index',
+        meta: { icon: 'lucide:clipboard-list', title: '盘点单', order: 9 },
+        name: 'WmsStockCheck',
+        path: '/wms/stock-check',
+      },
     ],
   },
 ];
