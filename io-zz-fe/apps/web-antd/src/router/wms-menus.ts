@@ -84,14 +84,31 @@ const wmsMenus: RouteRecordStringComponent[] = [
 ];
 
 /**
+ * 清理历史库中仍挂在 ECS 下的仓储菜单（后端菜单数据可能尚未迁移）。
+ */
+function removeLegacyWmsMenus(
+  menus: RouteRecordStringComponent[],
+): RouteRecordStringComponent[] {
+  return menus
+    .filter((menu) => !menu.path?.startsWith('/ecs/wms'))
+    .map((menu) =>
+      menu.children
+        ? { ...menu, children: removeLegacyWmsMenus(menu.children) }
+        : menu,
+    )
+    .filter((menu) => !menu.children || menu.children.length > 0);
+}
+
+/**
  * 合并后端菜单与 WMS 静态菜单
- * @description 后端下发 /wms 后以服务端菜单为准，保证菜单权限仍由后端控制。
+ * @description 先剔除旧 ECS 仓储菜单，后端下发 /wms 后以服务端菜单为准，保证菜单权限仍由后端控制。
  */
 export function mergeWmsMenus(
   menus: RouteRecordStringComponent[],
 ): RouteRecordStringComponent[] {
-  if (menus.some((item) => item.path === '/wms')) {
-    return menus;
+  const cleaned = removeLegacyWmsMenus(menus);
+  if (cleaned.some((item) => item.path === '/wms')) {
+    return cleaned;
   }
-  return [...menus, ...wmsMenus];
+  return [...cleaned, ...wmsMenus];
 }

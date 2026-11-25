@@ -40,10 +40,10 @@
             <version>${revision}</version>
         </dependency>
 
-        <!-- 跨服务契约：新增会员时按需在 iam-server 开通系统登录用户 -->
+        <!-- 跨服务契约：收货地址 / 权益规则查询与权益发放走 member-server -->
         <dependency>
             <groupId>io.zz</groupId>
-            <artifactId>zz-iam-api</artifactId>
+            <artifactId>zz-member-api</artifactId>
             <version>${revision}</version>
         </dependency>
 

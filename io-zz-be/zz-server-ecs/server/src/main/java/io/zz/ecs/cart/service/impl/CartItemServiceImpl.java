@@ -12,8 +12,7 @@ import io.zz.ecs.cart.service.BeanConverter;
 import io.zz.ecs.cart.service.CartItemService;
 import io.zz.ecs.goods.entity.Sku;
 import io.zz.ecs.goods.service.SkuService;
-import io.zz.ecs.member.core.entity.MemberAddress;
-import io.zz.ecs.member.core.service.MemberAddressService;
+import io.zz.member.MemberApi;
 import io.zz.ecs.tms.service.LogisticsSupplierService;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
@@ -56,7 +55,7 @@ public class CartItemServiceImpl extends ServiceImpl<CartItemMapper, CartItem> i
     private final EventProducer eventProducer;
     private final BeanConverter beanConverter;
     private final SkuService skuService;
-    private final MemberAddressService memberAddressService;
+    private final MemberApi memberApi;
     /** 预结算快递行按启用且适配器已装配的供应商档案解析默认承运商 */
     private final LogisticsSupplierService logisticsSupplierService;
 
@@ -324,10 +323,11 @@ public class CartItemServiceImpl extends ServiceImpl<CartItemMapper, CartItem> i
         if (addressId == null) {
             return null;
         }
-        MemberAddress addr = memberAddressService.list(MemberAddressService.ListReq.builder()
+        MemberApi.AddressVO addr = memberApi.listAddresses(MemberApi.AddressListReq.builder()
                         .id(addressId)
                         .memberId(memberId)
                         .status(EnableEnum.ENABLE)
+                        .limitSize(1)
                         .build())
                 .stream().findFirst()
                 .orElseThrow(() -> ResultCode.ENTITY_NOT_FOUND.toException("收货地址不存在或已停用"));

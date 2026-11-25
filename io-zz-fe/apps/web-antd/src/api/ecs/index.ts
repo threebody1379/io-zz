@@ -1,5 +1,5 @@
 // 电商（ECS）业务域（与 /ecs/** 页面一一对应，对接 ecs-server /api/ecs）
-// 页面从 `#/api` 顶层统一取类型与函数。
+// 页面从 `#/api` 顶层统一取类型与函数；会员 / 仓储已分别迁移到 `#/api/member`、`#/api/wms`。
 export * from './after-sale';
 export * from './cart';
 export * from './goods-attachment';
@@ -8,14 +8,6 @@ export * from './goods-brand';
 export * from './goods-category';
 export * from './goods-sku';
 export * from './goods-spu';
-export * from './member';
-export * from './member-account';
-export * from './member-account-freeze';
-export * from './member-account-trans';
-export * from './member-address';
-export * from './member-benefit';
-export * from './member-invoice-title';
-export * from './member-point-rule';
 export * from './merchant';
 export * from './order';
 export * from './pay-channel';
@@ -24,6 +16,3 @@ export * from './pay-refund';
 export * from './store';
 export * from './tms-express-order';
 export * from './tms-supplier';
-export * from './wms-inventory';
-export * from './wms-stock-record';
-export * from './wms-warehouse';

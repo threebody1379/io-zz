@@ -85,16 +85,17 @@ Agent 以 DSL 定义（`agent` 表，JSON config），按类型绑定工厂与�
 
 ## 业务模块（电商 / 工单 / 报表）
 
-除 AI 平台与后台底座外，仓库已内置三条完整业务线，均为独立后端服务 + 前端页面：
+除 AI 平台与后台底座外，仓库已内置多条完整业务线，均为独立后端服务 + 前端页面：
 
 | 业务域 | 服务 / 端口 | 数据库 | 核心能力 |
 | --- | --- | --- | --- |
-| 电商（ECS） | `zz-server-ecs` / `8095` | `zz_ecs` | 商品中心（分类 / 品牌 / SPU / SKU / 属性）、会员（账户 / 积分 / 权益 / 优惠券）、购物车（下单唯一来源）、订单与售后、商户与门店、支付渠道 / 支付单 / 退款、TMS 物流、WMS 仓库库存与出入库流水；本地开发默认开启支付与物流 MOCK。 |
+| 电商（ECS） | `zz-server-ecs` / `8095` | `zz_ecs` | 商品中心（分类 / 品牌 / SPU / SKU / 属性）、购物车（下单唯一来源）、订单与售后、商户与门店、支付渠道 / 支付单 / 退款、TMS 物流；收货地址与权益发放通过 `zz-member-api` 远程调用会员服务，不再维护会员 / WMS 实现。本地开发默认开启支付与物流 MOCK。 |
 | 工单（Ticket） | `zz-server-ticket` / `8097` | `zz_ticket` | 报障 / 需求 / 投诉 / 咨询建单，工单分类与类型、SLA 配置与超时预警、工作组自动分派、认领 / 转派、沟通记录、解决 / 关闭与统计；审批环节复用 `zz-server-flow`（`8094`，Flowable 8）的流程定义、待办与审批动作。 |
 | 报表（Report） | `zz-server-report` / `8096` | `zz_report` | 数据源维护（MySQL / PostgreSQL）、数据集 DSL → 润乾 SPL 翻译与复用、报表分类树、列表报表与大屏报表定义、可视化设计器（拖拽画布 + ECharts 指标卡 / 柱线饼 / 仪表盘等）、执行预览、Excel 异步导出与免登录分享。 |
-| 会员中心（Member） | `zz-server-member` / `8100` | `zz_member` | 从 ECS 会员子域拆分的独立服务：会员主档（core）、积分/余额账户与流水（account）、权益规则与发放（benefit）；前端菜单 `/member`。 |
+| 会员中心（Member） | `zz-server-member` / `8100` | `zz_member` | 从 ECS 会员子域拆分的独立服务：会员主档（core）、积分/余额账户与流水（account）、权益规则与发放（benefit）、优惠券与会员分类；通过 `zz-member-api` 向 ECS 提供地址 / 权益查询与权益发放能力；前端菜单 `/member`。 |
+| 仓储（WMS） | `zz-server-wms` / `8099` | `zz_wms` | 从 ECS 库存子域重新建模的独立服务：仓库 / 库区 / 库位主数据、LPN 库存真源、冻结单、出入库 / 调拨单据与作业任务；以 LPN + 流水替代 ECS 旧 `wms_inventory` 台账。 |
 
-> 以上服务经网关 `/ecs`、`/ticket`、`/report`、`/flow`、`/member` 路由；开发模式下 Vite 直连对应端口（8094–8100）。
+> 以上服务经网关 `/ecs`、`/ticket`、`/report`、`/flow`、`/member`、`/wms` 路由；开发模式下 Vite 直连对应端口（8094–8100）。
 
 ## AI 编程上下文资产（vibe）
 
@@ -106,7 +107,9 @@ Agent 以 DSL 定义（`agent` 表，JSON config），按类型绑定工厂与�
 zz/
 ├── io-zz-be/              # 后端：Spring Boot 多模块
 │   ├── zz-server-agent/   # AI 智能体：Agent / Tool / MCP / Skill / RAG / Model
-│   ├── zz-server-ecs/     # 电商：商品 / 会员 / 订单 / 支付 / TMS / WMS
+│   ├── zz-server-ecs/     # 电商：商品 / 购物车 / 订单 / 支付 / TMS
+│   ├── zz-server-member/  # 会员中心：会员 / 账户 / 权益 / 优惠券
+│   ├── zz-server-wms/     # 仓储：LPN 库存 / 出入库 / 调拨 / 作业任务
 │   ├── zz-server-flow/    # 工作流：Flowable 流程定义与审批
 │   ├── zz-server-ticket/  # 工单：建单 / SLA / 分派 / 统计
 │   └── zz-server-report/  # 报表：数据集 / 设计器 / 大屏（润乾 SPL）

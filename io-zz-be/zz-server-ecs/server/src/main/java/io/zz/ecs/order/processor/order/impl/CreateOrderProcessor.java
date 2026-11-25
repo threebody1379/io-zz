@@ -2,8 +2,7 @@ package io.zz.ecs.order.processor.order.impl;
 
 import io.zz.ecs.goods.entity.Sku;
 import io.zz.ecs.goods.service.SkuService;
-import io.zz.ecs.member.core.entity.MemberAddress;
-import io.zz.ecs.member.core.service.MemberAddressService;
+import io.zz.member.MemberApi;
 import io.zz.ecs.merchant.entity.Merchant;
 import io.zz.ecs.merchant.entity.MerchantStore;
 import io.zz.ecs.merchant.service.MerchantService;
@@ -91,18 +90,18 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
     private final SkuService skuService;
     private final MerchantService merchantService;
     private final MerchantStoreService merchantStoreService;
-    private final MemberAddressService memberAddressService;
+    private final MemberApi memberApi;
     private final CartItemService cartItemService;
 
     public CreateOrderProcessor(OrderService orderService, OrderLogService orderLogService,
                                 SkuService skuService, MerchantService merchantService,
-                                MerchantStoreService merchantStoreService, MemberAddressService memberAddressService,
+                                MerchantStoreService merchantStoreService, MemberApi memberApi,
                                 CartItemService cartItemService) {
         super(orderService, orderLogService);
         this.skuService = skuService;
         this.merchantService = merchantService;
         this.merchantStoreService = merchantStoreService;
-        this.memberAddressService = memberAddressService;
+        this.memberApi = memberApi;
         this.cartItemService = cartItemService;
     }
 
@@ -210,11 +209,12 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
                 .collect(Collectors.toList());
 
         // 收货地址：只认本人名下可用地址，订单只落快照（不存来源ID）
-        MemberAddress address = Optional.ofNullable(param.getReceiverAddressId())
-                .map(id -> memberAddressService.list(MemberAddressService.ListReq.builder()
+        MemberApi.AddressVO address = Optional.ofNullable(param.getReceiverAddressId())
+                .map(id -> memberApi.listAddresses(MemberApi.AddressListReq.builder()
                                 .id(id)
                                 .memberId(param.getMemberId())
                                 .status(EnableEnum.ENABLE)
+                                .limitSize(1)
                                 .build())
                         .stream().findFirst()
                         .orElseThrow(() -> ResultCode.ENTITY_NOT_FOUND.toException("收货地址不存在或已停用")))

@@ -66,14 +66,31 @@ const memberMenus: RouteRecordStringComponent[] = [
 ];
 
 /**
+ * 清理历史库中仍挂在 ECS 下的会员菜单（后端菜单数据可能尚未迁移）。
+ */
+function removeLegacyMemberMenus(
+  menus: RouteRecordStringComponent[],
+): RouteRecordStringComponent[] {
+  return menus
+    .filter((menu) => !menu.path?.startsWith('/ecs/member'))
+    .map((menu) =>
+      menu.children
+        ? { ...menu, children: removeLegacyMemberMenus(menu.children) }
+        : menu,
+    )
+    .filter((menu) => !menu.children || menu.children.length > 0);
+}
+
+/**
  * 合并后端菜单与会员中心静态菜单
- * @description 后端下发 /member 后以服务端菜单为准，保证菜单权限仍由后端控制。
+ * @description 先剔除旧 ECS 会员菜单，后端下发 /member 后以服务端菜单为准，保证菜单权限仍由后端控制。
  */
 export function mergeMemberMenus(
   menus: RouteRecordStringComponent[],
 ): RouteRecordStringComponent[] {
-  if (menus.some((item) => item.path === '/member')) {
-    return menus;
+  const cleaned = removeLegacyMemberMenus(menus);
+  if (cleaned.some((item) => item.path === '/member')) {
+    return cleaned;
   }
-  return [...menus, ...memberMenus];
+  return [...cleaned, ...memberMenus];
 }

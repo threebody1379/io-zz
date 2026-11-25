@@ -16,8 +16,7 @@ import io.zz.ecs.goods.service.AttachmentService;
 import io.zz.ecs.goods.service.AttrRefService;
 import io.zz.ecs.goods.service.BeanConverter;
 import io.zz.ecs.goods.service.SkuService;
-import io.zz.ecs.member.benefit.dao.MemberBenefitRuleMapper;
-import io.zz.ecs.member.benefit.entity.MemberBenefitRule;
+import io.zz.member.MemberApi;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
@@ -52,7 +51,7 @@ public class SkuServiceImpl extends ServiceImpl<SkuMapper, Sku> implements SkuSe
     private final AttrRefService attrRefService;
     private final AttachmentService attachmentService;
     /** 权益商品绑定的规则要做引用完整性校验（只校验存在，不做禁用状态保护，留到履约发放时告警） */
-    private final MemberBenefitRuleMapper memberBenefitRuleMapper;
+    private final MemberApi memberApi;
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
@@ -98,9 +97,10 @@ public class SkuServiceImpl extends ServiceImpl<SkuMapper, Sku> implements SkuSe
             Zssert.checkStringNotEmpty(deliverCode, "权益商品必须指定交付编码");
             // 当前虚拟交付类型只有 BENEFIT，编码域为 member_benefit_rule.code；后续券 / 会员卡按 type 分流校验。
             // 只校验编码存在，不校验 ENABLE：交付物被禁用后的引用保护本期不做，履约发放时告警即可
-            Zssert.checkNonNull(memberBenefitRuleMapper.selectOne(Wrappers.<MemberBenefitRule>lambdaQuery()
-                            .eq(MemberBenefitRule::getCode, deliverCode)
-                            .last("limit 1")),
+            Zssert.check(!memberApi.listBenefitRules(MemberApi.BenefitRuleListReq.builder()
+                            .code(deliverCode)
+                            .limitSize(1)
+                            .build()).isEmpty(),
                     ResultCode.INVALID_PARAMS, "交付编码[{}]对应的权益规则不存在", deliverCode);
         } else {
             deliverCode = "";

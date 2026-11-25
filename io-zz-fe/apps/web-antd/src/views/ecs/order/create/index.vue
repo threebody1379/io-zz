@@ -7,7 +7,6 @@ import type {
   CartSettleDTO,
   GoodsSkuDTO,
   GoodsSpuDTO,
-  MemberAddressDTO,
   MerchantDTO,
   MerchantStoreDTO,
   OrderCreateParams,
@@ -15,6 +14,7 @@ import type {
   TmsSupplierType,
   WebOption,
 } from '#/api';
+import type { MemberAddressDTO } from '#/api/member';
 import type { RegionValue } from '#/components/region-picker/RegionPicker.vue';
 
 import { computed, reactive, ref, watch } from 'vue';
@@ -50,7 +50,6 @@ import {
   getGoodsSkuListApi,
   getGoodsSpuListApi,
   getLogisticsSupplierListApi,
-  getMemberAddressListApi,
   getMerchantListApi,
   getMerchantStoreListApi,
   getOrderDeliveryTypeOptions,
@@ -61,12 +60,11 @@ import {
   settleCartApi,
   TMS_SUPPLIER_TYPE_OPTIONS,
   upsertCartItemApi,
-  upsertMemberAddressApi,
 } from '#/api';
+import { getMemberAddressListApi, upsertMemberAddressApi } from '#/api/member';
 import RegionPicker from '#/components/region-picker/RegionPicker.vue';
 import { createMobileRule } from '#/utils/validate';
-
-import MemberSelect from '../../member/components/member-select.vue';
+import MemberSelect from '#/views/member/components/member-select.vue';
 
 const router = useRouter();
 
