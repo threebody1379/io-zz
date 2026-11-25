@@ -307,18 +307,95 @@ CREATE TABLE `member_benefit`
     KEY `idx_member_benefit_source` (`source`, `source_no`)
 ) COMMENT ='会员权益（按规则发放给会员的权益实例，规则快照固化）';
 
--- 会员领域通用操作日志：append-only，ref_type + ref_id 归属到领域内任意业务对象，目前接入会员权益（member_benefit）。
+-- 优惠券模板：定义「发什么券 / 怎么发 / 门槛 / 有效期」；类型专属参数放 config JSON
+CREATE TABLE `member_coupon_template`
+(
+    `id`              bigint unsigned primary key auto_increment,
+    `code`            VARCHAR(64)  NOT NULL DEFAULT '' COMMENT '模板编码（唯一，后端生成，创建后不可变）',
+    `name`            VARCHAR(128) NOT NULL DEFAULT '' COMMENT '模板名称',
+    `type`            VARCHAR(32)  NOT NULL DEFAULT '' COMMENT '券类型：FIXED_AMOUNT-固定金额券 / DISCOUNT-折扣券；其它类型后续按需扩展',
+    `grant_type`      VARCHAR(16)  NOT NULL DEFAULT 'MANUAL' COMMENT '发放方式：MANUAL-后台发放 / AUTO-系统自动发放 / CLAIM-会员主动领取',
+    `description`     VARCHAR(512) NOT NULL DEFAULT '' COMMENT '模板说明',
+    `config`          json          null comment '类型专属配置（按 type 不同结构，如 {"amount":20,"minOrderAmount":100}）',
+    `total_count`     int           NOT NULL DEFAULT 0 COMMENT '发行总量（0 表示不限）',
+    `issued_count`    int           NOT NULL DEFAULT 0 COMMENT '已发放数量（发放时累加，不允许直接修改）',
+    `per_member_limit` int          NOT NULL DEFAULT 0 COMMENT '单个会员限领数量（0 表示不限）',
+    `valid_days`      int           NOT NULL DEFAULT 0 COMMENT '发放后有效天数（0 表示长期有效）',
+    `grant_start_time` datetime(3)  null comment '可发放开始时间（null 表示不限）',
+    `grant_end_time`   datetime(3)  null comment '可发放结束时间（null 表示不限）',
+    `status`          VARCHAR(16)  NOT NULL DEFAULT 'ENABLE' COMMENT '状态：ENABLE / DISABLE',
+    `org_id`          bigint        null comment '所属组织ID',
+    `org_name`        varchar(64)   null comment '所属组织名称',
+
+    `tenant_id`   bigint        not null default 0 comment '租户',
+    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
+    `ext`         json          null comment '额外信息, 使用json便于查询',
+    `creator_id`  bigint        not null comment '创建者id',
+    `creator`     varchar(64)   not null comment '创建者',
+    `create_time` datetime(3)   not null default current_timestamp(3),
+    `modifier_id` bigint        null comment '更新者id',
+    `modifier`    varchar(64)   null comment '更新者',
+    `modify_time` datetime(3)   not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `uk_member_coupon_template_code` (`code`),
+    KEY `idx_member_coupon_template_type` (`type`),
+    KEY `idx_member_coupon_template_grant_type` (`grant_type`),
+    KEY `idx_member_coupon_template_status` (`status`),
+    KEY `idx_member_coupon_template_grant_time` (`grant_start_time`, `grant_end_time`)
+) COMMENT ='会员优惠券模板（定义发什么券 / 怎么发 / 门槛 / 有效期）';
+
+-- 会员优惠券：按模板发放给会员的券实例；发放时固化模板快照，模板后续变更不追溯影响已发放券
+CREATE TABLE `member_coupon`
+(
+    `id`             bigint unsigned primary key auto_increment,
+    `member_id`      bigint unsigned NOT NULL DEFAULT 0 COMMENT '会员ID（member.id）',
+    `template_id`    bigint unsigned NOT NULL DEFAULT 0 COMMENT '券模板ID（member_coupon_template.id）',
+    `code`           VARCHAR(64)  NOT NULL DEFAULT '' COMMENT '券码（唯一，后端生成，创建后不可变；可作为核销码）',
+    `name`           VARCHAR(128) NOT NULL DEFAULT '' COMMENT '券名称快照（发放时取自模板）',
+    `type`           VARCHAR(32)  NOT NULL DEFAULT '' COMMENT '券类型快照（member_coupon_template.type，按枚举名入库）',
+    `config`         json          null comment '券配置快照（发放时取自模板，模板后续变更不追溯）',
+    `source`         VARCHAR(16)  NOT NULL DEFAULT '' COMMENT '发放来源：MANUAL-后台发放 / AUTO-系统自动 / ACTIVITY-活动赠送 / CLAIM-会员领取 / COMPENSATE-补偿发放',
+    `source_no`      VARCHAR(128) NOT NULL DEFAULT '' COMMENT '来源单号（活动号/领取单号/订单号，便于发放幂等与追溯）',
+    `status`         VARCHAR(16)  NOT NULL DEFAULT 'AVAILABLE' COMMENT '券状态：AVAILABLE-可用 / FROZEN-已冻结 / USED-已使用 / EXPIRED-已过期 / CANCELED-已作废',
+    `effective_time` datetime(3)   null comment '生效时间',
+    `expire_time`    datetime(3)   null comment '失效时间（null 表示长期有效）',
+    `grant_time`     datetime(3)   not null comment '发放时间',
+    `use_time`       datetime(3)   null comment '核销时间（未使用为 null）',
+    `order_no`       VARCHAR(128) NOT NULL DEFAULT '' COMMENT '核销关联订单号（未使用为空）',
+    `summary`        VARCHAR(256) NOT NULL DEFAULT '' COMMENT '摘要',
+    `remark`         VARCHAR(512) NOT NULL DEFAULT '' COMMENT '备注',
+    `org_id`         bigint        null comment '所属组织ID',
+    `org_name`       varchar(64)   null comment '所属组织名称',
+
+    `tenant_id`   bigint        not null default 0 comment '租户',
+    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
+    `ext`         json          null comment '额外信息, 使用json便于查询',
+    `creator_id`  bigint        not null comment '创建者id',
+    `creator`     varchar(64)   not null comment '创建者',
+    `create_time` datetime(3)   not null default current_timestamp(3),
+    `modifier_id` bigint        null comment '更新者id',
+    `modifier`    varchar(64)   null comment '更新者',
+    `modify_time` datetime(3)   not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `uk_member_coupon_code` (`code`),
+    KEY `idx_member_coupon_member` (`member_id`, `id`),
+    KEY `idx_member_coupon_template` (`template_id`),
+    KEY `idx_member_coupon_status` (`status`),
+    KEY `idx_member_coupon_expire` (`expire_time`),
+    KEY `idx_member_coupon_source` (`source`, `source_no`),
+    KEY `idx_member_coupon_order` (`order_no`)
+) COMMENT ='会员优惠券（按模板发放给会员的券实例，模板快照固化）';
+
+-- 会员领域通用操作日志：append-only，ref_type + ref_id 归属到领域内任意业务对象，目前接入会员权益与优惠券（member_benefit / member_coupon[_template]）。
 -- 按 zz-persistence.mdc 的 append-only 规范：继承 InsertEntity，无 tenant_id（可见性由已隔离的父表间接决定），
 -- 不建 modifier* 列、代码也不写 setModifier；与 member.sql 中历史流水表保留 modifier 列的写法不同，属已登记的规范例外。
 CREATE TABLE `member_log`
 (
     `id`          bigint unsigned primary key auto_increment,
-    `ref_type`    varchar(24)   not null default '' comment '归属对象类型：BENEFIT-会员权益（后续 MEMBER/ACCOUNT/BENEFIT_RULE/COUPON 等在此扩展）',
-    `ref_id`      bigint unsigned not null default 0 comment '归属对象ID（如 member_benefit.id）',
-    `ref_no`      varchar(64)   not null default '' comment '归属对象业务编码（冗余，如 member_benefit.code，便于按编码追溯）',
+    `ref_type`    varchar(24)   not null default '' comment '归属对象类型：BENEFIT-会员权益 / COUPON_TEMPLATE-优惠券模板 / COUPON-会员优惠券（后续 MEMBER/ACCOUNT/BENEFIT_RULE 等在此扩展）',
+    `ref_id`      bigint unsigned not null default 0 comment '归属对象ID（如 member_benefit.id / member_coupon.id）',
+    `ref_no`      varchar(64)   not null default '' comment '归属对象业务编码（冗余，如 member_benefit.code / member_coupon.code，便于按编码追溯）',
     `event_id`    varchar(64)   null comment '幂等键：事件驱动写 MQ eventId / 业务动作用前缀业务单号（核销为 USE:<bizNo>）；非幂等来源为 null，NULL 不参与唯一约束',
     `member_id`   bigint unsigned not null default 0 comment '关联会员ID（冗余，便于按会员检索其全部领域日志；非会员维度日志填 0）',
-    `action`      varchar(24)   not null default '' comment '操作类型：CREATE-创建/发放 / UPDATE-变更 / STATUS_CHANGE-状态变更 / DELETE-删除',
+    `action`      varchar(24)   not null default '' comment '操作类型：CREATE-创建/发放 / UPDATE-变更 / STATUS_CHANGE-状态变更 / USE-核销/使用 / DELETE-删除',
     `from_status` varchar(24)   null comment '变更前状态（各归属对象自身状态枚举名；非状态类操作为空）',
     `to_status`   varchar(24)   null comment '变更后状态（各归属对象自身状态枚举名；非状态类操作为空）',
     `content`     varchar(512)  not null default '' comment '日志摘要',
@@ -347,7 +424,7 @@ SELECT 'BRSERVICE0', '到店服务次数', 'OFFLINE_SERVICE', 'AUTO',
 WHERE NOT EXISTS (SELECT 1 FROM `member_benefit_rule` WHERE `code` = 'BRSERVICE0');
 
 -- 存量库升级（全新环境无需执行）：
--- 1) member_benefit_rule / member_benefit / member_log 三张表都是新增，
+-- 1) member_benefit_rule / member_benefit / member_coupon_template / member_coupon / member_log 均为新增表，
 --    把上面的 CREATE TABLE 改成 CREATE TABLE IF NOT EXISTS 后执行即可，无需回填数据。
 -- 2) 存量库必须执行上面那条 INSERT ... WHERE NOT EXISTS 初始化默认规则（BRSERVICE0），
 --    否则自提 / 核销订单履约会因找不到 OFFLINE_SERVICE 规则而失败。
@@ -369,3 +446,6 @@ WHERE NOT EXISTS (SELECT 1 FROM `member_benefit_rule` WHERE `code` = 'BRSERVICE0
 -- alter table `member`
 --     add column `category_id` bigint null comment '会员分类ID（member_category.id）' after `org_name`,
 --     add key `idx_member_category_id` (`category_id`);
+-- 7) 优惠券：member_coupon_template / member_coupon 为新增表，无存量列变更；
+--    存量库执行上方两张表的 CREATE TABLE IF NOT EXISTS 即可，无数据回填。
+--    券核销留痕复用 member_log 的 event_id 唯一键（USE:<bizNo>），不另建核销流水表。

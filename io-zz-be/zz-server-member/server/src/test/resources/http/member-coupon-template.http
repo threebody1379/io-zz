@@ -1,0 +1,136 @@
+### 下拉选项（types[].ext 带 configClass 与 fields，前端按类型动态渲染配置表单）
+POST {{host}}/coupon/template/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{}
+
+### 分页
+POST {{host}}/coupon/template/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 列表（按类型 + 状态过滤）
+POST {{host}}/coupon/template/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "type": "FIXED_AMOUNT",
+  "status": "ENABLE"
+}
+
+### 详情
+POST {{host}}/coupon/template/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增-固定金额券（满 100 减 20，发行 1000 张，每人限领 2 张，发放后 30 天有效）
+### config 字段由 /web-options 的 types[].ext.fields 反射生成
+POST {{host}}/coupon/template/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "满100减20",
+  "type": "FIXED_AMOUNT",
+  "grantType": "CLAIM",
+  "description": "会员活动券",
+  "totalCount": 1000,
+  "perMemberLimit": 2,
+  "validDays": 30,
+  "grantStartTime": "2026-01-01 00:00:00",
+  "grantEndTime": "2026-12-31 23:59:59",
+  "status": "ENABLE",
+  "config": {
+    "amount": 20,
+    "minOrderAmount": 100
+  }
+}
+
+### 新增-折扣券（8.5 折，最高优惠 50 元）
+POST {{host}}/coupon/template/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "全场8.5折",
+  "type": "DISCOUNT",
+  "grantType": "AUTO",
+  "description": "系统自动发放的折扣券",
+  "validDays": 0,
+  "status": "ENABLE",
+  "config": {
+    "rate": 0.85,
+    "minOrderAmount": 0,
+    "maxDiscountAmount": 50
+  }
+}
+
+### 更新（只改 config，按库中 type 校验）
+POST {{host}}/coupon/template/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "config": {
+    "amount": 30,
+    "minOrderAmount": 150
+  }
+}
+
+### 更新（禁用）
+POST {{host}}/coupon/template/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "status": "DISABLE"
+}
+
+### 更新（显式清空可发放结束时间，改为长期可发放）
+POST {{host}}/coupon/template/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "updateNullFields": ["grantEndTime"]
+}
+
+### 统计（按 type + status 分组统计模板数量）
+POST {{host}}/coupon/template/stat
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "id", "distinct": true}
+    ],
+    "groupByFields": ["type", "status"],
+    "limit": 200
+  }
+}

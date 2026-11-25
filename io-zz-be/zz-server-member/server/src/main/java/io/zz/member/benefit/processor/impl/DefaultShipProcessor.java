@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
  * {@link MemberBenefitService#upsert(MemberBenefitService.UpsertReq)} 处理。
  * 后续某类权益需要差异化发放时，新增支持该类型且优先级更高的处理器即可。
  */
-@Component
+@Component("benefitDefaultShipProcessor")
 @RequiredArgsConstructor
 public class DefaultShipProcessor implements ShipProcessor {
 

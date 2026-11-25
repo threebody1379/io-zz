@@ -13,7 +13,7 @@ import java.util.Optional;
  * 状态、有效期与剩余次数的通用校验由核销入口完成；更新与变更事件统一走
  * {@link MemberBenefitService#upsert(MemberBenefitService.UpsertReq)}。
  */
-@Component
+@Component("benefitDefaultUseProcessor")
 @RequiredArgsConstructor
 public class DefaultUseProcessor implements UseProcessor {
 

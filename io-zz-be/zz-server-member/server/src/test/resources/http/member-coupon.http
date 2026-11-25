@@ -1,0 +1,121 @@
+### 下拉选项（sources / statuses / types）
+POST {{host}}/coupon/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{}
+
+### 分页（装配模板与变更日志）
+POST {{host}}/coupon/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "needTemplate": true,
+  "needLogs": true
+}
+
+### 列表（按会员查其全部优惠券）
+POST {{host}}/coupon/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "memberId": 1,
+  "needTemplate": true
+}
+
+### 详情（含变更时间线）
+POST {{host}}/coupon/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needTemplate": true,
+  "needLogs": true
+}
+
+### 发放（按模板发券；same sourceNo 重复请求幂等返回已有券，并校验发行量/每人限领）
+POST {{host}}/coupon/ship
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "memberId": 1,
+  "templateId": 1,
+  "source": "CLAIM",
+  "sourceNo": "CLAIM-2026-0001",
+  "summary": "会员领券"
+}
+
+### 核销（code 为券码；bizNo 幂等，orderNo 为关联订单号）
+POST {{host}}/coupon/use
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "MC0000000001",
+  "bizNo": "USE-2026-0001",
+  "orderNo": "SO20260001",
+  "remark": "下单使用优惠券"
+}
+
+### 重复提交同一 bizNo：幂等返回首次核销结果，不重复核销
+POST {{host}}/coupon/use
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "MC0000000001",
+  "bizNo": "USE-2026-0001",
+  "orderNo": "SO20260001"
+}
+
+### 更新（冻结券）
+POST {{host}}/coupon/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "status": "FROZEN"
+}
+
+### 更新（显式清空失效时间，改为长期有效）
+POST {{host}}/coupon/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "updateNullFields": ["expireTime"]
+}
+
+### 统计（按会员 + 状态分组统计券数量）
+POST {{host}}/coupon/stat
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "id", "distinct": true}
+    ],
+    "groupByFields": ["memberId", "status"],
+    "limit": 200
+  }
+}

@@ -66,12 +66,14 @@ public class MemberLog extends InsertEntity {
 
     /**
      * 归属对象类型：新增领域对象时在此扩展，无需改表结构。
-     * 当前只有会员权益实例；权益规则、优惠券、会员卡、账户等后续按需加入。
+     * 当前接入会员权益实例与优惠券（模板 / 券实例）；会员卡、账户等后续按需加入。
      */
     @Getter
     @AllArgsConstructor
     public enum RefType {
         BENEFIT("会员权益"),
+        COUPON_TEMPLATE("优惠券模板"),
+        COUPON("会员优惠券"),
         ;
         private final String desc;
     }
