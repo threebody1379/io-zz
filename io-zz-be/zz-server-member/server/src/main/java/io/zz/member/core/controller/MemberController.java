@@ -95,6 +95,10 @@ public class MemberController {
         List<String> tags;
         Member.Source source;
         String status;
+        /** 会员分类ID（member_category.id，可空） */
+        Long categoryId;
+        /** 需要显式置空的实体属性名（如清空会员分类传 categoryId） */
+        List<String> updateNullFields;
         /**
          * 是否创建系统登录用户（仅新增生效）：勾选后按手机号在 iam 侧开通账号并回写 userId
          */
@@ -116,7 +120,9 @@ public class MemberController {
                             .tags(tags == null ? null : tags.stream().distinct().toList())
                             .source(source)
                             .status(status)
+                            .categoryId(categoryId)
                             .build())
+                    .updateNullFields(updateNullFields)
                     .createUser(createUser)
                     .appId(appId)
                     .scene("更新会员")

@@ -3,6 +3,7 @@ import type { TableColumnsType } from 'ant-design-vue';
 
 import type {
   EnableStatus,
+  MemberCategoryTreeNode,
   MemberDTO,
   MemberPageQuery,
   MemberSource,
@@ -24,9 +25,11 @@ import {
   Space,
   Table,
   Tag,
+  TreeSelect,
 } from 'ant-design-vue';
 
 import {
+  getMemberCategoryTreeApi,
   getMemberPageApi,
   getMemberSourceOptions,
   getMemberStatApi,
@@ -41,11 +44,13 @@ import MemberUpsert from './upsert.vue';
 
 /** 查询表单 */
 const queryForm = reactive<{
+  categoryId?: number;
   nicknameLike?: string;
   phone?: string;
   source?: MemberSource;
   status?: EnableStatus;
 }>({
+  categoryId: undefined,
   nicknameLike: undefined,
   phone: undefined,
   source: undefined,
@@ -62,6 +67,51 @@ const total = ref(0);
 /** 字典选项 */
 const statusOptions = ref<WebOption[]>([]);
 const sourceOptions = ref<WebOption[]>([]);
+
+/** 会员分类：筛选下拉 + ID→名称映射（只读，不修改分类数据） */
+interface CategoryTreeSelectData {
+  children?: CategoryTreeSelectData[];
+  disabled?: boolean;
+  title: string;
+  value: number;
+}
+
+const categoryTreeData = ref<CategoryTreeSelectData[]>([]);
+const categoryNameMap = ref<Map<number, string>>(new Map());
+
+function categoryText(id?: number) {
+  if (id === undefined || id === null) return '-';
+  return categoryNameMap.value.get(id) ?? '-';
+}
+
+async function loadCategoryTree() {
+  try {
+    const tree = await getMemberCategoryTreeApi({ limitSize: 2000 });
+    const nameMap = new Map<number, string>();
+    const walk = (nodes: MemberCategoryTreeNode[]) => {
+      nodes.forEach((node) => {
+        nameMap.set(node.id, node.name);
+        walk(node.children ?? []);
+      });
+    };
+    walk(tree);
+    categoryNameMap.value = nameMap;
+    const convert = (nodes: MemberCategoryTreeNode[]): CategoryTreeSelectData[] =>
+      nodes.map((node) => {
+        const children = convert(node.children ?? []);
+        return {
+          children: children.length > 0 ? children : undefined,
+          disabled: node.status === 'DISABLE',
+          title: node.name,
+          value: node.id,
+        };
+      });
+    categoryTreeData.value = convert(tree);
+  } catch {
+    categoryTreeData.value = [];
+    categoryNameMap.value = new Map();
+  }
+}
 
 /** 详情抽屉 */
 const detailOpen = ref(false);
@@ -96,6 +146,7 @@ const statText = computed(() => {
 const columns: TableColumnsType = [
   { dataIndex: 'nickname', key: 'nickname', title: '昵称', width: 140 },
   { dataIndex: 'phone', key: 'phone', title: '手机号', width: 140 },
+  { dataIndex: 'categoryId', key: 'categoryId', title: '会员分类', width: 140 },
   { dataIndex: 'birthday', key: 'birthday', title: '生日', width: 130 },
   { dataIndex: 'source', key: 'source', title: '来源', width: 100 },
   { dataIndex: 'tags', key: 'tags', title: '标签', width: 160 },
@@ -155,8 +206,9 @@ async function loadStat() {
 async function loadData() {
   loading.value = true;
   try {
-    const { nicknameLike, phone, source, status } = queryForm;
+    const { categoryId, nicknameLike, phone, source, status } = queryForm;
     const params: MemberPageQuery = { page: pager.current, pageSize: pager.pageSize };
+    if (categoryId) params.categoryId = categoryId;
     if (nicknameLike) params.nicknameLike = nicknameLike;
     if (phone) params.phone = phone;
     if (source) params.source = source;
@@ -175,6 +227,7 @@ function handleSearch() {
 }
 
 function handleReset() {
+  queryForm.categoryId = undefined;
   queryForm.nicknameLike = undefined;
   queryForm.phone = undefined;
   queryForm.source = undefined;
@@ -221,6 +274,7 @@ function handleUpsertSuccess() {
 onMounted(() => {
   loadData();
   loadStat();
+  loadCategoryTree();
   getMemberStatusOptions().then((options) => {
     statusOptions.value = options;
   });
@@ -233,6 +287,18 @@ onMounted(() => {
 <template>
   <Page>
     <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <Form.Item label="会员分类" name="categoryId">
+        <TreeSelect
+          v-model:value="queryForm.categoryId"
+          allow-clear
+          class="w-48"
+          placeholder="请选择分类（精确匹配）"
+          :tree-data="categoryTreeData"
+          show-search
+          tree-default-expand-all
+          tree-node-filter-prop="title"
+        />
+      </Form.Item>
       <Form.Item label="昵称" name="nicknameLike">
         <Input
           v-model:value="queryForm.nicknameLike"
@@ -294,6 +360,9 @@ onMounted(() => {
         @change="handleTableChange"
       >
         <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'categoryId'">
+            {{ categoryText(record.categoryId) }}
+          </template>
           <template v-if="column.key === 'source'">
             {{ sourceText(record.source) }}
           </template>

@@ -11,8 +11,8 @@ import java.time.LocalDateTime;
 
 /**
  * 会员领域通用操作日志（append-only）：用 {@code refType + refId} 把日志挂到领域内任意业务对象上。
- * 目前接入「会员权益」（member_benefit），后续券 / 会员卡 / 账户等只需扩展 {@link RefType} 即可复用同一张表，
- * 不需要新建日志表。
+ * 目前接入「会员权益」（member_benefit），后续券 / 会员卡 / 账户等只需扩展 {@link RefType}
+ * 即可复用同一张表，不需要新建日志表。
  * <p>
  * 只追加不修改：写入口只有 {@link io.zz.member.core.service.MemberLogService#record}，
  * 不提供 upsert / 删除。按 zz-persistence.mdc「append-only 日志表」规范继承 {@link InsertEntity}

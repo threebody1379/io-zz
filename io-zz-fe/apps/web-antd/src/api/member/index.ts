@@ -14,5 +14,6 @@ export * from './member-account-freeze';
 export * from './member-account-trans';
 export * from './member-address';
 export * from './member-benefit';
+export * from './member-category';
 export * from './member-invoice-title';
 export * from './member-point-rule';

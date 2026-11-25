@@ -1,8 +1,12 @@
 package io.zz.member.core.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import io.zz.member.category.dao.MemberCategoryMapper;
+import io.zz.member.category.entity.MemberCategory;
 import io.zz.member.core.dao.MemberMapper;
 import io.zz.member.core.entity.Member;
 import io.zz.member.core.event.inner.MemberEventCode;
@@ -15,6 +19,7 @@ import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.dao.support.converter.PageConverter;
+import io.zz.support.dao.support.mysql.EntityColumnUtils;
 import io.zz.support.dao.support.mysql.MybatisPlusHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import io.zz.support.event.producer.EventProducer;
@@ -28,6 +33,7 @@ import org.springframework.util.CollectionUtils;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -42,6 +48,7 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
     private final BeanConverter beanConverter;
     private final MemberAccountService memberAccountService;
     private final AccountApi userApi;
+    private final MemberCategoryMapper memberCategoryMapper;
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
@@ -50,10 +57,19 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
         Zssert.checkNonNull(member, "会员不能为空");
         Zssert.checkNonNull(req.getOperator(), "操作人不能为空");
 
-        // 旧值：用于事件 oldValue
+        // 旧值：用于事件 oldValue 与分类变更判断
         MemberDTO exist = Optional.ofNullable(member.getId())
                 .map(e -> list(ListReq.builder().id(e).build()).stream()
                         .findFirst().orElse(null)).orElse(null);
+        boolean categoryChanged = exist == null
+                ? member.getCategoryId() != null
+                : !Objects.equals(member.getCategoryId(), exist.getCategoryId());
+        if (categoryChanged && member.getCategoryId() != null) {
+            MemberCategory category = memberCategoryMapper.selectById(member.getCategoryId());
+            Zssert.checkNonNull(category, ResultCode.INVALID_PARAMS, "会员分类不存在");
+            Zssert.check(category.getStatus() == EnableEnum.ENABLE,
+                    ResultCode.INVALID_PARAMS, "会员分类已禁用");
+        }
 
         boolean isChanged;
         String rawPassword = null;
@@ -83,6 +99,13 @@ public class MemberServiceImpl extends ServiceImpl<MemberMapper, Member> impleme
             member.setModifier(req.getOperator().getOperatorName());
             member.setModifierId(req.getOperator().getOperatorId());
             isChanged = nonNullContent && updateById(member);
+            // 显式置空：updateById 忽略 null 字段，按前端指定的属性名转列名后单独 update
+            if (!CollectionUtils.isEmpty(req.getUpdateNullFields())) {
+                UpdateWrapper<Member> nullUpdater = Wrappers.<Member>update().eq("id", member.getId());
+                req.getUpdateNullFields().forEach(field ->
+                        nullUpdater.set(EntityColumnUtils.columnOf(Member.class, field), null));
+                isChanged = update(nullUpdater) || isChanged;
+            }
         }
 
         MemberDTO upserted = list(ListReq.builder().id(member.getId()).build())

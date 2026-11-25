@@ -10,6 +10,7 @@ CREATE TABLE `member`
     `status`      VARCHAR(16)  NOT NULL DEFAULT 'ENABLE' COMMENT '状态：ENABLE / DISABLE',
     `org_id`      bigint        null comment '所属组织ID',
     `org_name`    varchar(64)   null comment '所属组织名称',
+    `category_id` bigint        null comment '会员分类ID（member_category.id）',
 
     `tenant_id`   bigint        not null default 0 comment '租户',
     `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
@@ -23,9 +24,36 @@ CREATE TABLE `member`
     KEY `idx_member_nickname` (`nickname`),
     KEY `idx_member_phone` (`phone`),
     KEY `idx_member_user_id` (`user_id`),
+    KEY `idx_member_category_id` (`category_id`),
     KEY `idx_member_source` (`source`),
     KEY `idx_member_status` (`status`)
 ) COMMENT ='会员（客户）。积分与余额已下沉到 member_account，本表不持有金额字段';
+
+-- 会员分类（树形基础数据）：parent_id 指向上级、id_path 为含自身的祖先链（分号包裹），上级创建后不可修改
+CREATE TABLE `member_category`
+(
+    `id`          bigint unsigned primary key auto_increment,
+    `code`        VARCHAR(64)  NOT NULL DEFAULT '' COMMENT '分类编码（租户内唯一，后端生成，创建后不可变）',
+    `name`        VARCHAR(128) NOT NULL DEFAULT '' COMMENT '分类名称',
+    `parent_id`   bigint        null comment '上级分类ID，根节点为 NULL，创建后不可修改',
+    `id_path`     varchar(512)  null comment '祖先 id 链（分号包裹、含自身），如 ;1;5;，由服务层维护',
+    `priority`    int           NOT NULL DEFAULT 0 COMMENT '显示顺序（升序）',
+    `status`      VARCHAR(16)  NOT NULL DEFAULT 'ENABLE' COMMENT '状态：ENABLE / DISABLE',
+
+    `tenant_id`   bigint        not null default 0 comment '租户',
+    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
+    `ext`         json          null comment '额外信息, 使用json便于查询',
+    `creator_id`  bigint        not null comment '创建者id',
+    `creator`     varchar(64)   not null comment '创建者',
+    `create_time` datetime(3)   not null default current_timestamp(3),
+    `modifier_id` bigint        null comment '更新者id',
+    `modifier`    varchar(64)   null comment '更新者',
+    `modify_time` datetime(3)   not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `uk_member_category_code` (`tenant_id`, `code`),
+    KEY `idx_member_category_parent` (`parent_id`),
+    KEY `idx_member_category_path` (`id_path`),
+    KEY `idx_member_category_status` (`status`)
+) COMMENT ='会员分类（树形基础数据，供会员主档按 category_id 归属）';
 
 -- 会员积分获取规则（挂在积分账户下）：规则参数随 type 而异，全部放在 config JSON 中，新增配置项不需要改表结构
 CREATE TABLE `member_account_point_rule`
@@ -336,3 +364,8 @@ WHERE NOT EXISTS (SELECT 1 FROM `member_benefit_rule` WHERE `code` = 'BRSERVICE0
 -- alter table `member_log`
 --     add column `event_id` varchar(64) null comment '来源事件ID / 业务幂等键（事件驱动写入时填，核销写 USE:<bizNo>；NULL 不参与唯一约束）' after `ref_no`,
 --     add unique key `uk_member_log_event_id` (`event_id`);
+-- 6) 会员分类：存量库执行上方 member_category 的 CREATE TABLE，并给会员主档补分类列与索引
+--    历史会员 category_id 为 NULL（表示未分类），无需回填：
+-- alter table `member`
+--     add column `category_id` bigint null comment '会员分类ID（member_category.id）' after `org_name`,
+--     add key `idx_member_category_id` (`category_id`);

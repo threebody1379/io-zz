@@ -56,6 +56,8 @@ export interface MemberDTO extends BaseDTO {
   status?: EnableStatus;
   /** 所属组织名称（创建时按操作人组织冗余） */
   orgName?: string;
+  /** 会员分类ID（member_category.id，未分类为空） */
+  categoryId?: number;
 }
 
 /** 会员分页查询参数（nickname 为模糊匹配） */
@@ -68,6 +70,8 @@ export interface MemberPageQuery extends PageParams {
   source?: MemberSource;
   /** 状态 */
   status?: EnableStatus;
+  /** 会员分类ID（精确匹配，不含下级分类） */
+  categoryId?: number;
 }
 
 /** 会员列表查询参数（不分页，后端默认 limit 200） */
@@ -84,6 +88,8 @@ export interface MemberListQuery {
   source?: MemberSource;
   /** 状态 */
   status?: EnableStatus;
+  /** 会员分类ID（精确匹配，不含下级分类） */
+  categoryId?: number;
   /** 返回条数上限 */
   limitSize?: number;
   /** 是否回填关联用户信息（iam 侧用户，走 api 批量查询） */
@@ -104,6 +110,10 @@ export interface MemberUpsertParams extends BaseUpsertParams {
   source?: MemberSource;
   /** 状态 */
   status?: EnableStatus;
+  /** 会员分类ID（不传表示不修改；清空传 updateNullFields: ['categoryId']） */
+  categoryId?: number;
+  /** 需要显式置空的实体属性名（Java 属性名，如 categoryId） */
+  updateNullFields?: string[];
   /**
    * 是否同时创建系统登录用户（仅新增生效）
    * @description 勾选后后端按手机号在 iam 侧开通账号，用户名即手机号，初始密码一次性返回

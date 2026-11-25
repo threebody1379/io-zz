@@ -57,6 +57,9 @@ public class Member extends UpsertTenantEntity {
     /** 所属组织名称 */
     private String orgName;
 
+    /** 会员分类ID（member_category.id，可空） */
+    private Long categoryId;
+
     /** 会员注册来源。 */
     @Getter
     @AllArgsConstructor

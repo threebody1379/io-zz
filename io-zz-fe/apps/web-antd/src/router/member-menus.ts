@@ -26,14 +26,20 @@ const memberMenus: RouteRecordStringComponent[] = [
         path: '/member/core',
       },
       {
+        component: '/member/core/category/index',
+        meta: { icon: 'lucide:folder-tree', title: '会员分类', order: 2 },
+        name: 'MemberCenterCategory',
+        path: '/member/core/category',
+      },
+      {
         component: '/member/point-rule/index',
-        meta: { icon: 'lucide:coins', title: '积分规则', order: 2 },
+        meta: { icon: 'lucide:coins', title: '积分规则', order: 3 },
         name: 'MemberCenterPointRule',
         path: '/member/point-rule',
       },
       {
         component: '/member/benefit-rule/index',
-        meta: { icon: 'lucide:gift', title: '权益规则', order: 3 },
+        meta: { icon: 'lucide:gift', title: '权益规则', order: 4 },
         name: 'MemberCenterBenefitRule',
         path: '/member/benefit-rule',
       },

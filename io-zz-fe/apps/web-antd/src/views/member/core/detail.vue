@@ -1,11 +1,18 @@
 <script setup lang="ts">
-import type { EnableStatus, MemberDTO, MemberSource, WebOption } from '#/api/member';
+import type {
+  EnableStatus,
+  MemberCategoryTreeNode,
+  MemberDTO,
+  MemberSource,
+  WebOption,
+} from '#/api/member';
 
-import { ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 
 import { message, Spin, TabPane, Tabs, Tag } from 'ant-design-vue';
 
 import {
+  getMemberCategoryTreeApi,
   getMemberDetailApi,
   getMemberSourceOptions,
   getMemberStatusOptions,
@@ -30,6 +37,12 @@ const detailData = ref<MemberDTO | null>(null);
 const loading = ref(false);
 const statusOptions = ref<WebOption[]>([]);
 const sourceOptions = ref<WebOption[]>([]);
+const categoryNameMap = ref<Map<number, string>>(new Map());
+
+const categoryName = computed(() => {
+  const id = detailData.value?.categoryId;
+  return id === undefined || id === null ? '-' : (categoryNameMap.value.get(id) ?? '-');
+});
 
 const activeTab = ref<MemberDataTab>(props.tab ?? 'base');
 
@@ -78,6 +91,23 @@ getMemberStatusOptions().then((options) => {
 getMemberSourceOptions().then((options) => {
   sourceOptions.value = options;
 });
+
+onMounted(async () => {
+  try {
+    const tree = await getMemberCategoryTreeApi({ limitSize: 2000 });
+    const nameMap = new Map<number, string>();
+    const walk = (nodes: MemberCategoryTreeNode[]) => {
+      nodes.forEach((node) => {
+        nameMap.set(node.id, node.name);
+        walk(node.children ?? []);
+      });
+    };
+    walk(tree);
+    categoryNameMap.value = nameMap;
+  } catch {
+    categoryNameMap.value = new Map();
+  }
+});
 </script>
 
 <template>
@@ -102,6 +132,10 @@ getMemberSourceOptions().then((options) => {
             <div>
               <div class="text-xs text-muted-foreground">生日</div>
               <div class="mt-1 break-all text-sm">{{ detailData.birthday || '-' }}</div>
+            </div>
+            <div>
+              <div class="text-xs text-muted-foreground">会员分类</div>
+              <div class="mt-1 break-all text-sm">{{ categoryName }}</div>
             </div>
             <div>
               <div class="text-xs text-muted-foreground">注册来源</div>

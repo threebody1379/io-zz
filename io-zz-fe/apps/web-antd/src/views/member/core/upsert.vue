@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import type { RuleObject } from 'ant-design-vue/es/form';
 
-import type { EnableStatus, MemberDTO, MemberSource, WebOption } from '#/api/member';
+import type {
+  EnableStatus,
+  MemberCategoryTreeNode,
+  MemberDTO,
+  MemberSource,
+  WebOption,
+} from '#/api/member';
 
 import { computed, reactive, ref, watch } from 'vue';
 
@@ -14,10 +20,12 @@ import {
   Select,
   Spin,
   Switch,
+  TreeSelect,
 } from 'ant-design-vue';
 
 import {
   getAppListApi,
+  getMemberCategoryTreeApi,
   getMemberDetailApi,
   getMemberSourceOptions,
   getMemberStatusOptions,
@@ -45,6 +53,8 @@ const editForm = reactive<{
   /** 创建系统登录用户时账号所属的应用（iam 应用ID，手动选择） */
   appId?: number;
   birthday?: string;
+  /** 会员分类ID（undefined 表示未选择，编辑提交时显式置空） */
+  categoryId?: number;
   /** 是否同时创建系统登录用户（仅新增生效） */
   createUser: boolean;
   id?: number;
@@ -59,6 +69,7 @@ const editForm = reactive<{
   nickname: '',
   phone: '',
   birthday: undefined,
+  categoryId: undefined,
   tags: [],
   source: undefined,
   createUser: false,
@@ -91,11 +102,50 @@ const appRules = computed<RuleObject[]>(() =>
     : [],
 );
 
+const categoryTree = ref<MemberCategoryTreeNode[]>([]);
+const categoryTreeLoading = ref(false);
+
+interface CategoryTreeSelectData {
+  children?: CategoryTreeSelectData[];
+  disabled?: boolean;
+  title: string;
+  value: number;
+}
+
+/** 只展示启用的分类，禁用分类不可选（后端也会拒绝引用） */
+const categoryTreeData = computed<CategoryTreeSelectData[]>(() => {
+  const convert = (nodes: MemberCategoryTreeNode[]): CategoryTreeSelectData[] =>
+    nodes
+      .filter((node) => node.status !== 'DISABLE' || node.id === editForm.categoryId)
+      .map((node) => {
+        const children = convert(node.children ?? []);
+        return {
+          children: children.length > 0 ? children : undefined,
+          disabled: node.status === 'DISABLE',
+          title: node.name,
+          value: node.id,
+        };
+      });
+  return convert(categoryTree.value);
+});
+
+async function loadCategoryTree() {
+  categoryTreeLoading.value = true;
+  try {
+    categoryTree.value = await getMemberCategoryTreeApi({ limitSize: 2000 });
+  } catch {
+    categoryTree.value = [];
+  } finally {
+    categoryTreeLoading.value = false;
+  }
+}
+
 function resetForm() {
   editForm.id = undefined;
   editForm.nickname = '';
   editForm.phone = '';
   editForm.birthday = undefined;
+  editForm.categoryId = undefined;
   editForm.tags = [];
   editForm.source = undefined;
   editForm.createUser = false;
@@ -109,6 +159,7 @@ watch(
   async (id) => {
     isEdit.value = id !== undefined && Number.isInteger(id) && id > 0;
     resetForm();
+    await loadCategoryTree();
     if (!isEdit.value) return;
     loading.value = true;
     try {
@@ -117,6 +168,7 @@ watch(
       editForm.nickname = detail.nickname ?? '';
       editForm.phone = detail.phone ?? '';
       editForm.birthday = detail.birthday;
+      editForm.categoryId = detail.categoryId ?? undefined;
       editForm.tags = detail.tags ?? [];
       editForm.source = detail.source;
       editForm.status = detail.status ?? 'ENABLE';
@@ -181,6 +233,10 @@ async function submit(): Promise<boolean> {
       tags: editForm.tags,
       source: editForm.source,
       status: editForm.status,
+      // 分类清空按属性名显式置空；新增未选则不传
+      ...(editForm.categoryId !== undefined
+        ? { categoryId: editForm.categoryId }
+        : (isEdit.value ? { updateNullFields: ['categoryId'] } : {})),
       // 创建系统登录用户仅新增时生效，编辑不回传，避免误触发
       ...(!isEdit.value && editForm.createUser && editForm.appId
         ? { createUser: true, appId: editForm.appId }
@@ -231,6 +287,19 @@ defineExpose({ saving, submit });
           class="w-full"
           placeholder="请选择生日"
           value-format="YYYY-MM-DD"
+        />
+      </Form.Item>
+      <Form.Item label="会员分类" name="categoryId">
+        <TreeSelect
+          v-model:value="editForm.categoryId"
+          allow-clear
+          class="w-full"
+          :loading="categoryTreeLoading"
+          :tree-data="categoryTreeData"
+          placeholder="不选择则未分类"
+          show-search
+          tree-default-expand-all
+          tree-node-filter-prop="title"
         />
       </Form.Item>
       <Form.Item label="注册来源" name="source">

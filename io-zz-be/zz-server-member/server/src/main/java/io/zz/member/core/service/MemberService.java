@@ -56,6 +56,8 @@ public interface MemberService {
         Member.Source source;
         // 状态等值
         String status;
+        // 会员分类ID等值（精确匹配，不含下级分类）
+        Long categoryId;
 
         @CriteriaField(ignore = true)
         Integer limitSize;
@@ -108,6 +110,8 @@ public interface MemberService {
          */
         Long appId;
         String scene;
+        /** 需要显式置空的实体属性名（如清空会员分类传 categoryId） */
+        List<String> updateNullFields;
         WebOperator operator;
     }
 
