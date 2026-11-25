@@ -73,6 +73,12 @@ const wmsMenus: RouteRecordStringComponent[] = [
         name: 'WmsStockCheck',
         path: '/wms/stock-check',
       },
+      {
+        component: '/wms/transfer/index',
+        meta: { icon: 'lucide:arrow-left-right', title: '调拨单', order: 10 },
+        name: 'WmsTransfer',
+        path: '/wms/transfer',
+      },
     ],
   },
 ];

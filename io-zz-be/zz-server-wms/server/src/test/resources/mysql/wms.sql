@@ -660,7 +660,7 @@ CREATE TABLE `wms_stock_check_item`
 
 -- 出入库流水（append-only）：每次库存变动一条，变动前后数量写入 quantity_snapshot JSON（不查询）；
 -- biz_type 存枚举名（PURCHASE_IN / RETURN_IN / PUTAWAY / ORDER_RESERVE / ORDER_RELEASE /
--- FREEZE / UNFREEZE / ORDER_SHIP / ADJUST / LOCATION_MOVE）；
+-- FREEZE / UNFREEZE / ORDER_SHIP / TRANSFER_OUT / TRANSFER_IN / ADJUST / LOCATION_MOVE）；
 -- direction 存 IN 实物入 / OUT 实物出 / NONE 状态或位置变更（不影响仓库级总量）。
 -- FREEZE / UNFREEZE 为 available ↔ frozen 转换，freeze_id / freeze_no 关联冻结单，reason 记录业务原因。
 -- ORDER_RESERVE / ORDER_RELEASE 为 available ↔ locked 转换：出库单 ALLOCATED 时预占，拣货失败 / 取消时释放；

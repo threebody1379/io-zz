@@ -13,5 +13,6 @@ export * from './stock-check';
 export * from './stock-freeze';
 export * from './stock-policy';
 export * from './stock-record';
+export * from './transfer';
 export * from './warehouse';
 export * from './zone';

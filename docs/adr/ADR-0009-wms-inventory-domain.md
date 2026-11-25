@@ -68,7 +68,7 @@
 - 变动前后数量**不逐列存储**，统一写入 `quantity_snapshot`（json，`@TableField(typeHandler = Jackson3TypeHandler.class)` + 强类型 `QuantitySnapshot`）。这些字段只做审计记录、不参与任何查询 / 筛选，也不建 json 索引；按项目约定 `ext` 同样只放非检索字段。
 - JSON 内部分两层：`wh.*` 是仓库级聚合快照（available / locked / frozen，由 LPN 聚合计算），仅用于审计复盘与报表；**禁止用于库存分配、扣减、冻结判断**。`lpn.*` 是 LPN 自身三态与总量（available / locked / frozen / total），是追溯与对账依据。
 - 做出这个取舍是因为 14 个 before/after 列在审计场景下几乎不参与筛选，逐列存储徒增表宽；收敛为 JSON 后结构可扩展（新增状态桶无需加列），代价是无法按快照值做 SQL 筛选，且需通过强类型 DTO 保证类型安全。
-- 业务类型枚举：`PURCHASE_IN` / `RETURN_IN` / `PUTAWAY` / `ORDER_RESERVE` / `ORDER_RELEASE` / `FREEZE` / `UNFREEZE` / `ORDER_SHIP` / `ADJUST` / `LOCATION_MOVE`。
+- 业务类型枚举：`PURCHASE_IN` / `RETURN_IN` / `PUTAWAY` / `ORDER_RESERVE` / `ORDER_RELEASE` / `FREEZE` / `UNFREEZE` / `ORDER_SHIP` / `TRANSFER_OUT` / `TRANSFER_IN` / `ADJUST` / `LOCATION_MOVE`。
 - `PUTAWAY` 承接在途 / 未上架 LPN 上架：源 `location_id` 可空、目标库位必填、`direction = NONE`、总量不变。`LOCATION_MOVE` 用于已上架库位间转移。
 - 冻结单 `location_id` 必填：只允许冻结已上架 LPN；该字段是冻结发生地快照，LPN 后续转移时不刷新，按库位统计当前冻结量以 LPN 当前库位为准。
 
@@ -78,7 +78,7 @@
 
 - `wms_inbound_order`：采购入库 / 退供入库 / 客户退货入库；不设调拨移入类型。
 - `wms_outbound_order`：销售出库 / 领料出库；收货人电话加密存储；不设调拨移出类型。
-- `wms_transfer_order`：**仅跨仓货权转移**，含在途与双方确认。一张调拨单驱动两端流水，不再额外生成 inbound / outbound 单，避免货权双真源；同仓移位不建调拨单，直接 `LOCATION_MOVE` 流水。
+- `wms_transfer_order`：**仅跨仓货权转移**，含在途与双方确认。一张调拨单驱动两端流水，不再额外生成 inbound / outbound 单，避免货权双真源；同仓移位不建调拨单，直接 `LOCATION_MOVE` 流水。调出在同一事务内扣减源 LPN 可用量并写 `TRANSFER_OUT`，同时按调拨明细在调入仓生成 `location_id = null` 的在途 LPN 并写 `TRANSFER_IN`；调入确认时对该在途 LPN 执行 `PUTAWAY`。
 - 盘盈 / 盘亏不建入 / 出库单，走盘点单 + `ADJUST` 流水。
 
 **薄的含义**：头表只记单据级信息（单号、类型、状态、仓库、上游单号、往来方、计划时间），不存库存数量快照；明细表只记**计划 + 作业进度**（SKU、批次、效期、计划量、实收/拣出/发运量）。这些进度字段是作业记录，**不是库存余额**，禁止用于分配、扣减、冻结判断。一行可能绑定多个 LPN，LPN 关系由流水反查，不在明细行挂单个 `lpn_id`。

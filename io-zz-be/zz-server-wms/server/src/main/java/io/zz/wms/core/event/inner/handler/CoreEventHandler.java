@@ -173,6 +173,13 @@ public class CoreEventHandler {
                         maker("consignee", "收货人"), maker("consigneePhone", "收货人电话"),
                         maker("deliveryAddress", "收货地址"), maker("planDate", "计划发货时间"),
                         maker("remark", "备注")),
+                Log.RefType.TRANSFER_ORDER, List.of(
+                        insertMaker(Log.RefType.TRANSFER_ORDER, "code"),
+                        maker("code", "调拨单号"), maker("transferType", "调拨类型"),
+                        maker("status", "单据状态"), maker("fromWarehouseName", "调出仓"),
+                        maker("toWarehouseName", "调入仓"), maker("sourceOrderNo", "来源单号"),
+                        maker("planDate", "计划发运时间"), maker("shipTime", "调出确认时间"),
+                        maker("receiveTime", "调入确认时间"), maker("remark", "备注")),
                 Log.RefType.QUALITY_TASK, List.of(
                         insertMaker(Log.RefType.QUALITY_TASK, "code"),
                         maker("code", "质检任务号"), maker("sourceType", "质检来源"),

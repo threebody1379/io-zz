@@ -19,6 +19,8 @@ export type WmsCoreStockBizType =
   | 'PURCHASE_IN'
   | 'PUTAWAY'
   | 'RETURN_IN'
+  | 'TRANSFER_IN'
+  | 'TRANSFER_OUT'
   | 'UNFREEZE';
 
 /** 库存变动方向：IN 实物入 / OUT 实物出 / NONE 状态或位置变更 */
@@ -160,6 +162,18 @@ export type WmsStockCheckStatus =
   | 'CREATED'
   | 'RECOUNTING';
 
+/** 调拨类型（与 TransferOrder.TransferType 一致） */
+export type WmsTransferType = 'INTER_COMPANY' | 'INTER_WAREHOUSE';
+
+/** 调拨单状态（与 TransferOrder.TransferStatus 一致，由服务层推进） */
+export type WmsTransferStatus =
+  | 'CANCELLED'
+  | 'COMPLETED'
+  | 'CREATED'
+  | 'IN_TRANSIT'
+  | 'RECEIVED'
+  | 'SHIPPED';
+
 export const WMS_CORE_LPN_TYPE_OPTIONS: WebOption[] = [
   { code: 'PALLET', name: '托盘' },
   { code: 'CARTON', name: '纸箱' },
@@ -179,6 +193,8 @@ export const WMS_CORE_STOCK_BIZ_TYPE_OPTIONS: WebOption[] = [
   { code: 'ORDER_SHIP', name: '销售出库' },
   { code: 'ADJUST', name: '盘点调整' },
   { code: 'LOCATION_MOVE', name: '库位转移' },
+  { code: 'TRANSFER_OUT', name: '调拨出库' },
+  { code: 'TRANSFER_IN', name: '调拨入库' },
 ];
 
 export const WMS_CORE_STOCK_DIRECTION_OPTIONS: WebOption[] = [
@@ -356,6 +372,20 @@ export const WMS_STOCK_CHECK_STATUS_OPTIONS: WebOption[] = [
   { code: 'COUNTING', name: '盘点中' },
   { code: 'RECOUNTING', name: '复盘中' },
   { code: 'CONFIRMED', name: '差异已确认' },
+  { code: 'COMPLETED', name: '已完成' },
+  { code: 'CANCELLED', name: '已取消' },
+];
+
+export const WMS_TRANSFER_TYPE_OPTIONS: WebOption[] = [
+  { code: 'INTER_WAREHOUSE', name: '跨仓调拨' },
+  { code: 'INTER_COMPANY', name: '跨法人调拨' },
+];
+
+export const WMS_TRANSFER_STATUS_OPTIONS: WebOption[] = [
+  { code: 'CREATED', name: '已创建' },
+  { code: 'SHIPPED', name: '已发运' },
+  { code: 'IN_TRANSIT', name: '在途中' },
+  { code: 'RECEIVED', name: '已收货' },
   { code: 'COMPLETED', name: '已完成' },
   { code: 'CANCELLED', name: '已取消' },
 ];

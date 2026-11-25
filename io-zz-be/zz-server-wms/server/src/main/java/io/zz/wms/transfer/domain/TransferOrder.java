@@ -38,8 +38,8 @@ public class TransferOrder extends UpsertTenantEntity {
     /** 调拨单号：租户内唯一，创建后不可变 */
     private String code;
 
-    /** 调拨类型：INTER_WAREHOUSE 跨仓 / INTER_COMPANY 跨法人，由 web-options 下发 */
-    private String transferType;
+    /** 调拨类型：{@link TransferType}，由 web-options 下发 */
+    private TransferType transferType;
 
     /** 单据状态：由服务层按发运 / 在途 / 收货进度推进 */
     private TransferStatus status;
@@ -73,6 +73,17 @@ public class TransferOrder extends UpsertTenantEntity {
 
     /** 乐观锁版本号 */
     private Integer version;
+
+    /** 调拨类型：跨仓 / 跨法人，由 web-options 下发，Java 侧唯一常量定义。 */
+    @Getter
+    @AllArgsConstructor
+    public enum TransferType {
+        INTER_WAREHOUSE("跨仓调拨"),
+        INTER_COMPANY("跨法人调拨"),
+        ;
+
+        private final String desc;
+    }
 
     @Getter
     @AllArgsConstructor

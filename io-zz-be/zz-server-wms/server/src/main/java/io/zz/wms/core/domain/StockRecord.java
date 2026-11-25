@@ -175,7 +175,7 @@ public class StockRecord extends InsertTenantEntity {
     /**
      * 库存变动业务类型（存枚举名）。
      * <p>
-     * 实物出入库（改变 total）：PURCHASE_IN / RETURN_IN / ORDER_SHIP；
+     * 实物出入库（改变 total）：PURCHASE_IN / RETURN_IN / ORDER_SHIP / TRANSFER_OUT / TRANSFER_IN；
      * 状态变更（available ↔ locked，total 不变）：ORDER_RESERVE / ORDER_RELEASE；
      * 冻结变更（available ↔ frozen，total 不变，冻结库存不可占用/出库）：FREEZE / UNFREEZE；
      * 数量校正（按差异改变 total）：ADJUST；
@@ -193,6 +193,8 @@ public class StockRecord extends InsertTenantEntity {
         FREEZE("库存冻结"),
         UNFREEZE("库存解冻"),
         ORDER_SHIP("销售出库"),
+        TRANSFER_OUT("调拨出库"),
+        TRANSFER_IN("调拨入库"),
         ADJUST("盘点调整"),
         LOCATION_MOVE("库位转移"),
         ;

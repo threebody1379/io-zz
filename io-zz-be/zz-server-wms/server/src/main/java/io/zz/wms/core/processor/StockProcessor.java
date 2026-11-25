@@ -12,6 +12,7 @@ import io.zz.wms.core.processor.impl.OrderReserveProcessor;
 import io.zz.wms.core.processor.impl.OrderShipProcessor;
 import io.zz.wms.core.processor.impl.PutawayProcessor;
 import io.zz.wms.core.processor.impl.ReceiveProcessor;
+import io.zz.wms.core.processor.impl.TransferShipProcessor;
 import io.zz.wms.core.processor.impl.UnfreezeProcessor;
 import io.zz.wms.core.service.LpnService;
 import io.zz.wms.core.service.StockFreezeService;
@@ -80,6 +81,7 @@ public interface StockProcessor {
         ORDER_RESERVE("订单占用", OrderReserveProcessor.class, true),
         ORDER_RELEASE("订单释放", OrderReleaseProcessor.class, true),
         ORDER_SHIP("销售出库", OrderShipProcessor.class, true),
+        TRANSFER_SHIP("调拨发运", TransferShipProcessor.class, true),
         ADJUST("盘点调整", AdjustProcessor.class, true),
         FREEZE("冻结", FreezeProcessor.class, true),
         UNFREEZE("解冻", UnfreezeProcessor.class, false),
@@ -123,5 +125,17 @@ public interface StockProcessor {
         private LpnService.LpnDTO lpn;
         private StockFreezeService.StockFreezeDTO freeze;
         private StockRecordService.StockRecordDTO stockRecord;
+    }
+
+    /** 调拨发运出参：同一动作同时返回调出仓扣减与调入仓在途 LPN 两端结果。 */
+    @Data
+    @Builder(toBuilder = true)
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class TransferDTO {
+        private LpnService.LpnDTO sourceLpn;
+        private LpnService.LpnDTO targetLpn;
+        private StockRecordService.StockRecordDTO sourceRecord;
+        private StockRecordService.StockRecordDTO targetRecord;
     }
 }
