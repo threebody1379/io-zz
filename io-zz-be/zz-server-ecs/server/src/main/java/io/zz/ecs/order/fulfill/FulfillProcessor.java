@@ -1,6 +1,6 @@
 package io.zz.ecs.order.fulfill;
 
-import io.zz.ecs.goods.entity.Sku;
+import io.zz.ecs.goods.entity.SpuSku;
 import io.zz.ecs.order.entity.OrderItem;
 import io.zz.ecs.order.service.OrderItemService;
 import io.zz.ecs.order.service.OrderService;
@@ -95,11 +95,11 @@ public interface FulfillProcessor {
             Zssert.check(items != null && !items.isEmpty(), ResultCode.INVALID_PARAMS, "履约明细不能为空");
             for (OrderItem item : items) {
                 Zssert.checkNonNull(item, "履约明细不能为空");
-                Sku.ProductType itemType = Optional.ofNullable(item.getItemType()).orElse(Sku.ProductType.PHYSICAL);
-                Sku.DeliveryType deliveryType = item.getDeliveryType();
+                SpuSku.ProductType itemType = Optional.ofNullable(item.getItemType()).orElse(SpuSku.ProductType.PHYSICAL);
+                SpuSku.DeliveryType deliveryType = item.getDeliveryType();
                 Zssert.checkNonNull(deliveryType, ResultCode.INVALID_PARAMS,
                         "订单明细[{}]未维护履约方式", item.getId());
-                Zssert.check(itemType.isVirtual() == (deliveryType == Sku.DeliveryType.VIRTUAL),
+                Zssert.check(itemType.isVirtual() == (deliveryType == SpuSku.DeliveryType.VIRTUAL),
                         ResultCode.INVALID_PARAMS, "订单明细[{}]商品类型[{}]与履约方式[{}]不匹配",
                         item.getId(), itemType, deliveryType);
                 Zssert.checkStringNotEmpty(item.getOrderItemNo(), ResultCode.INVALID_PARAMS,
@@ -157,7 +157,7 @@ public interface FulfillProcessor {
     }
 
     /**
-     * 履约路径：订单行 {@link Sku.DeliveryType} 到「怎么把货交出去」的唯一映射。
+     * 履约路径：订单行 {@link SpuSku.DeliveryType} 到「怎么把货交出去」的唯一映射。
      * <p>
      * 履约方式是对买家展示的交付选项（4 个），路径是实际执行的实现（2 条）：
      * 虚拟权益、门店自提与到店核销都通过发放「线下服务次数权益」交付，合并为 {@link #BENEFIT}；
@@ -168,26 +168,26 @@ public interface FulfillProcessor {
     @Getter
     enum FulfillPath {
         /** 实物快递：建 tms_express_order，回填单元素数组 [express_order_no] */
-        EXPRESS("快递履约", Sku.DeliveryType.EXPRESS),
+        EXPRESS("快递履约", SpuSku.DeliveryType.EXPRESS),
         /**
          * 线下服务次数权益：虚拟商品按 SKU 规则、自提 / 核销行按线下服务次数规则发放 N 份权益，
          * 回填 N 个 member_benefit.code；发放完成即把行置为已完成。
          */
-        BENEFIT("权益履约", Sku.DeliveryType.VIRTUAL,
-                Sku.DeliveryType.PICKUP, Sku.DeliveryType.VERIFY),
+        BENEFIT("权益履约", SpuSku.DeliveryType.VIRTUAL,
+                SpuSku.DeliveryType.PICKUP, SpuSku.DeliveryType.VERIFY),
         ;
 
         private final String desc;
         /** 该路径覆盖的行级履约方式 */
-        private final Set<Sku.DeliveryType> deliveryTypes;
+        private final Set<SpuSku.DeliveryType> deliveryTypes;
 
-        FulfillPath(String desc, Sku.DeliveryType first, Sku.DeliveryType... rest) {
+        FulfillPath(String desc, SpuSku.DeliveryType first, SpuSku.DeliveryType... rest) {
             this.desc = desc;
             this.deliveryTypes = Collections.unmodifiableSet(EnumSet.of(first, rest));
         }
 
         /** 按行履约方式取路径；未挂载路径的履约方式直接报错，避免静默漏履约 */
-        public static FulfillPath of(Sku.DeliveryType deliveryType) {
+        public static FulfillPath of(SpuSku.DeliveryType deliveryType) {
             return Arrays.stream(values())
                     .filter(e -> e.deliveryTypes.contains(deliveryType))
                     .findFirst()

@@ -3,7 +3,7 @@ package io.zz.ecs.order.service;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
-import io.zz.ecs.goods.entity.Sku;
+import io.zz.ecs.goods.entity.SpuSku;
 import io.zz.ecs.merchant.service.MerchantService.MerchantDTO;
 import io.zz.ecs.merchant.service.MerchantStoreService.MerchantStoreDTO;
 import io.zz.ecs.order.entity.Order;
@@ -93,7 +93,7 @@ public interface OrderService {
         String orderNoLike;
         /** 按明细商品类型筛选：命中「至少含一行该类型商品」的订单（非订单表字段，走 IN 子查询） */
         @CriteriaField(ignore = true)
-        Sku.ProductType itemType;
+        SpuSku.ProductType itemType;
         Order.Platform sourcePlatform;
         Long merchantId;
         Long storeId;

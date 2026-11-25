@@ -1,7 +1,7 @@
 package io.zz.ecs.order.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
-import io.zz.ecs.goods.entity.Sku;
+import io.zz.ecs.goods.entity.SpuSku;
 import io.zz.ecs.order.entity.Order;
 import io.zz.ecs.order.entity.OrderDiscount;
 import io.zz.ecs.order.entity.OrderItem;
@@ -109,7 +109,7 @@ public class OrderController {
 
     @PostMapping("/web-options")
     public Map<String, Object> webOptions() {
-        List<WebOption> itemTypes = Arrays.stream(Sku.ProductType.values())
+        List<WebOption> itemTypes = Arrays.stream(SpuSku.ProductType.values())
                 .map(e -> WebOption.builder()
                         .code(e.name())
                         .name(e.getDesc())
@@ -130,7 +130,7 @@ public class OrderController {
                         .name(e.getDesc())
                         .build())
                 .toList();
-        List<WebOption> deliveryTypes = Arrays.stream(Sku.DeliveryType.values())
+        List<WebOption> deliveryTypes = Arrays.stream(SpuSku.DeliveryType.values())
                 .map(e -> WebOption.builder()
                         .code(e.name())
                         .name(e.getDesc())

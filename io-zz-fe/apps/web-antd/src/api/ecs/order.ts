@@ -19,8 +19,8 @@ import { cachedWebOptions } from '../common';
 /** web-options 缓存路径 */
 const OPTIONS_PATH = '/ecs/order/web-options';
 
-/** 明细商品类型（对应后端 Sku.ProductType） */
-export type OrderItemType = 'PHYSICAL' | 'VIRTUAL';
+/** 明细商品类型（对应后端 SpuSku.ProductType；VIRTUAL 为历史兼容值） */
+export type OrderItemType = 'BENEFIT' | 'PHYSICAL' | 'VIRTUAL';
 
 /**
  * 行履约状态（对应后端 OrderItem.FulfillStatus）
@@ -414,7 +414,8 @@ export const ORDER_PAY_STATUS_OPTIONS: WebOption[] = [
 /** 明细商品类型兜底字典（对应后端 Sku.ProductType） */
 export const ORDER_ITEM_TYPE_OPTIONS: WebOption[] = [
   { code: 'PHYSICAL', name: '实物商品' },
-  { code: 'VIRTUAL', name: '虚拟商品' },
+  { code: 'BENEFIT', name: '权益商品' },
+  { code: 'VIRTUAL', name: '虚拟商品（历史）' },
 ];
 
 /** 行履约状态兜底字典（对应后端 OrderItem.FulfillStatus） */

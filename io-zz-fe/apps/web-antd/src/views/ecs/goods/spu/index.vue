@@ -2,8 +2,8 @@
 import type { TableColumnsType } from 'ant-design-vue';
 
 import type {
+  BrandDTO,
   EnableStatus,
-  GoodsBrandDTO,
   GoodsCategoryTreeNode,
   GoodsSpuDTO,
   GoodsSpuPageQuery,
@@ -11,7 +11,6 @@ import type {
 } from '#/api';
 
 import { computed, onMounted, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
 
 import { Page } from '@vben/common-ui';
 
@@ -28,7 +27,7 @@ import {
 } from 'ant-design-vue';
 
 import {
-  getGoodsBrandListApi,
+  getBrandListApi,
   getGoodsCategoryTreeApi,
   getGoodsSpuPageApi,
   getGoodsSpuStatusOptions,
@@ -39,10 +38,8 @@ import { formatDateTime } from '#/utils/time';
 
 import GoodsSpuDetail from './detail.vue';
 import GoodsSpuUpsert from './upsert.vue';
-import GoodsSkuManager from './sku-manager.vue';
 
 /** 列表查询 */
-const router = useRouter();
 
 const queryForm = reactive<{
   brandId?: number;
@@ -93,11 +90,6 @@ const detailKey = ref(0);
 const upsertOpen = ref(false);
 const upsertId = ref<number>();
 const upsertRef = ref<InstanceType<typeof GoodsSpuUpsert>>();
-
-/** SKU 管理抽屉（未配置「商品SKU」菜单时兜底，避免跳转 404） */
-const skuManagerOpen = ref(false);
-const skuManagerSpuId = ref<number>();
-const skuManagerSpuName = ref<string>();
 
 const columns: TableColumnsType = [
   { dataIndex: 'code', key: 'code', title: 'SPU编码', width: 160 },
@@ -169,27 +161,6 @@ function openEdit(row: GoodsSpuDTO) {
   upsertOpen.value = true;
 }
 
-/** 打开某 SPU 的 SKU 管理页（带 spuId 查询参数跳转） */
-/**
- * SKU 管理：优先跳转独立的「商品SKU」页面（带 spuId 预设筛选）；
- * 后端菜单未配置该页面时路由不存在（跳转会 404），此时回落为当前页抽屉管理。
- */
-function openSkuManage(row: GoodsSpuDTO) {
-  const hasSkuRoute = router
-    .getRoutes()
-    .some((route) => route.path === '/ecs/goods/sku');
-  if (hasSkuRoute) {
-    router.push({
-      path: '/ecs/goods/sku',
-      query: { spuId: String(row.id), spuName: row.name },
-    });
-    return;
-  }
-  skuManagerSpuId.value = row.id;
-  skuManagerSpuName.value = row.name;
-  skuManagerOpen.value = true;
-}
-
 function goEditFromDetail() {
   const id = detailId.value;
   if (id === undefined) return;
@@ -217,11 +188,11 @@ onMounted(async () => {
       categoryTree.value = tree;
     })
     .catch(() => {});
-  getGoodsBrandListApi({ status: 'ENABLE' })
+  getBrandListApi({ status: 'ENABLE', limitSize: 1000 })
     .then((list) => {
-      brandOptions.value = list.map((b: GoodsBrandDTO) => ({
+      brandOptions.value = list.map((b: BrandDTO) => ({
         label: b.name,
-        value: b.id,
+        value: b.id as number,
       }));
     })
     .catch(() => {});
@@ -321,7 +292,7 @@ onMounted(async () => {
             <Space>
               <Button size="small" type="link" @click="openDetail(record as GoodsSpuDTO)">详情</Button>
               <Button size="small" type="link" @click="openEdit(record as GoodsSpuDTO)">修改</Button>
-              <Button size="small" type="link" @click="openSkuManage(record as GoodsSpuDTO)">SKU</Button>
+              <Button size="small" type="link" @click="openEdit(record as GoodsSpuDTO)">SKU绑定</Button>
             </Space>
           </template>
         </template>
@@ -343,7 +314,7 @@ onMounted(async () => {
       destroy-on-close
       placement="right"
       :title="upsertId === undefined ? '新增SPU' : '修改SPU'"
-      width="760px"
+      width="1000px"
     >
       <GoodsSpuUpsert v-if="upsertOpen" ref="upsertRef" :id="upsertId" @success="handleUpsertSuccess" />
       <template #footer>
@@ -352,17 +323,6 @@ onMounted(async () => {
           <Button :loading="!!upsertRef?.saving" type="primary" @click="handleUpsertSave">保存</Button>
         </Space>
       </template>
-    </Drawer>
-
-    <!-- SKU 管理抽屉：未配置「商品SKU」菜单时的兜底入口（避免跳转 404） -->
-    <Drawer
-      v-model:open="skuManagerOpen"
-      destroy-on-close
-      placement="right"
-      :title="skuManagerSpuName ? `SKU管理 - ${skuManagerSpuName}` : 'SKU管理'"
-      width="760px"
-    >
-      <GoodsSkuManager :spu-id="skuManagerSpuId" :spu-name="skuManagerSpuName" />
     </Drawer>
   </Page>
 </template>

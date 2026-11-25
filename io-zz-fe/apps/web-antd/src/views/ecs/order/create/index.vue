@@ -285,7 +285,8 @@ function defaultDeliveryType(sku?: GoodsSkuDTO): OrderDeliveryType | undefined {
 
 /** 虚拟商品行恒虚拟发货，下拉锁定 */
 function isVirtualCartRow(row: CartItemDTO) {
-  return row.skuSummary?.itemType === 'VIRTUAL';
+  const itemType = row.skuSummary?.itemType;
+  return itemType === 'BENEFIT' || itemType === 'VIRTUAL';
 }
 
 /**
@@ -372,7 +373,7 @@ async function loadSkuOptions(spuId?: number) {
       limitSize: 200,
     });
     skuOptions.value = list.map((e: GoodsSkuDTO) => ({
-      label: `${e.name}（¥${e.price ?? 0}）`,
+      label: `${e.mdSkuName}（¥${e.price ?? 0}）`,
       value: e.id as number,
     }));
     list.forEach((e) => skuMap.set(e.id as number, e));
@@ -1196,7 +1197,7 @@ loadOptions();
           </Button>
         </div>
         <div v-if="pickSku" class="mt-2 text-xs text-muted-foreground">
-          已选：{{ pickSku.name }}（{{ pickSku.code || '-' }}） · 售价 ¥{{
+          已选：{{ pickSku.mdSkuName }}（{{ pickSku.mdSkuCode || '-' }}） · 售价 ¥{{
             formatMoney(pickSku.price)
           }}
         </div>

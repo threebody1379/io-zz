@@ -1,6 +1,6 @@
 package io.zz.ecs.order.fulfill;
 
-import io.zz.ecs.goods.entity.Sku;
+import io.zz.ecs.goods.entity.SpuSku;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import jakarta.annotation.PostConstruct;
@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
  * 「路径 → 处理器」的路由，供 {@link FulfillExecutor#execute} 按批次调用。
  * <p>
  * 启动时一次性构建并校验：一条路径只能有一个实现、每条路径都要有实现、
- * 每个 {@link Sku.DeliveryType} 都要能落到实现。新增履约方式却漏了处理器时在启动期报错，
+ * 每个 {@link SpuSku.DeliveryType} 都要能落到实现。新增履约方式却漏了处理器时在启动期报错，
  * 而不是等订单进来后静默跳过履约。
  * <p>
  * 每次分发前校验整个批次只落在一条路径上，避免把不同路径的明细混进同一个包裹。
@@ -52,7 +52,7 @@ public class FulfillProcessorRegistry {
             Zssert.checkNonNull(byPath.get(path), ResultCode.INVALID_PARAMS,
                     "履约路径[{}]未配置处理器", path);
         }
-        for (Sku.DeliveryType type : Sku.DeliveryType.values()) {
+        for (SpuSku.DeliveryType type : SpuSku.DeliveryType.values()) {
             FulfillProcessor.FulfillPath path = FulfillProcessor.FulfillPath.of(type);
             Zssert.checkNonNull(byPath.get(path), ResultCode.INVALID_PARAMS,
                     "履约方式[{}]对应路径[{}]未配置处理器", type, path);

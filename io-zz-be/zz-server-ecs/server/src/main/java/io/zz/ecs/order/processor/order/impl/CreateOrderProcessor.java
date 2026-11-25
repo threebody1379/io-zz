@@ -1,7 +1,7 @@
 package io.zz.ecs.order.processor.order.impl;
 
-import io.zz.ecs.goods.entity.Sku;
-import io.zz.ecs.goods.service.SkuService;
+import io.zz.ecs.goods.entity.SpuSku;
+import io.zz.ecs.goods.service.SpuSkuService;
 import io.zz.member.MemberApi;
 import io.zz.ecs.merchant.entity.Merchant;
 import io.zz.ecs.merchant.entity.MerchantStore;
@@ -48,7 +48,7 @@ import java.util.stream.Collectors;
  * 的库中数据复制，商品改价、地址修改都不影响历史订单；订单表不存商品信息与收货地址来源ID。
  * 金额原则：运费、优惠、应付金额只由后端计算，请求里不接受金额字段。
  * 履约原则：行级 {@code deliveryType} 是权威口径，虚拟商品恒 VIRTUAL，实物行按 SKU 可用履约方式
- * （{@code Sku.deliveryMethods} 显式声明，未声明则取 {@code Sku.ProductType} 的可用集合）校验与选取（可按行覆盖）；
+ * （{@code SpuSku.deliveryMethods} 显式声明，未声明则取 {@code SpuSku.ProductType} 的可用集合）校验与选取（可按行覆盖）；
  * 订单不再提供整单履约方式，实物行未指定时按「有收货地址→EXPRESS，否则 PICKUP」再按 SKU 优先级推导。
  * 同一订单允许混合履约但不拆单，仍是一笔应付。
  * 交付编码口径：{@code deliver_code} 的编码域由行履约方式决定 —— VIRTUAL 为权益规则编码（SKU 快照），
@@ -65,19 +65,19 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
     /**
      * 解析实物行的履约方式：虚拟商品恒 VIRTUAL（调用方已短路处理）；实物行按 SKU 可用履约方式校验 / 选取。
      *
-     * @param sku            SKU（含 deliveryMethods 声明；空则按 Sku.ProductType 的可用集合缺省）
+     * @param sku            SKU（含 deliveryMethods 声明；空则按 SpuSku.ProductType 的可用集合缺省）
      * @param rowOverride    行级覆盖的履约方式（可空）
      * @param addressDefault 有收货地址缺省 EXPRESS，否则 PICKUP
      */
-    private Sku.DeliveryType resolveDeliveryType(Sku sku, Sku.DeliveryType rowOverride,
-                                                   Sku.DeliveryType addressDefault) {
+    private SpuSku.DeliveryType resolveDeliveryType(SpuSku sku, SpuSku.DeliveryType rowOverride,
+                                                   SpuSku.DeliveryType addressDefault) {
         // EnumSet 按 DeliveryType 声明顺序迭代，即缺省优先级 EXPRESS > PICKUP > VERIFY > VIRTUAL
-        Set<Sku.DeliveryType> available = sku.resolveAvailableDeliveryTypes();
+        Set<SpuSku.DeliveryType> available = sku.resolveAvailableDeliveryTypes();
 
-        if (rowOverride != null && rowOverride != Sku.DeliveryType.VIRTUAL) {
+        if (rowOverride != null && rowOverride != SpuSku.DeliveryType.VIRTUAL) {
             Zssert.check(available.contains(rowOverride),
                     ResultCode.INVALID_PARAMS,
-                    "商品[{}]不支持履约方式[{}]，可选：{}", sku.getName(), rowOverride, available);
+                    "商品[{}]不支持履约方式[{}]，可选：{}", sku.getMdSkuName(), rowOverride, available);
             return rowOverride;
         }
         // 未指定行级覆盖：优先地址缺省，否则取可用集合内最优先项
@@ -87,14 +87,14 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
         return available.iterator().next();
     }
 
-    private final SkuService skuService;
+    private final SpuSkuService skuService;
     private final MerchantService merchantService;
     private final MerchantStoreService merchantStoreService;
     private final MemberApi memberApi;
     private final CartItemService cartItemService;
 
     public CreateOrderProcessor(OrderService orderService, OrderLogService orderLogService,
-                                SkuService skuService, MerchantService merchantService,
+                                SpuSkuService skuService, MerchantService merchantService,
                                 MerchantStoreService merchantStoreService, MemberApi memberApi,
                                 CartItemService cartItemService) {
         super(orderService, orderLogService);
@@ -162,7 +162,7 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
         // 同一 SKU 多行合并数量：明细不允许出现重复行，备注 / 履约方式 / 承运商类型取首行
         Map<Long, Integer> quantities = new LinkedHashMap<>();
         Map<Long, String> remarks = new LinkedHashMap<>();
-        Map<Long, Sku.DeliveryType> deliveryTypes = new LinkedHashMap<>();
+        Map<Long, SpuSku.DeliveryType> deliveryTypes = new LinkedHashMap<>();
         Map<Long, LogisticsSupplier.Type> supplierTypes = new LinkedHashMap<>();
         param.getItems().forEach(e -> {
             Zssert.checkNonNull(e, "下单商品不能为空");
@@ -178,30 +178,30 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
         });
 
         // 商品快照：一次 IN 批量回查，名称 / 编码 / 图片 / 单价以库中数据为准
-        Map<Long, Sku> skus = skuService.list(SkuService.ListReq.builder()
+        Map<Long, SpuSku> skus = skuService.list(SpuSkuService.ListReq.builder()
                         .ids(quantities.keySet())
                         .status(EnableEnum.ENABLE)
                         .limitSize(quantities.size())
                         .build())
-                .stream().collect(Collectors.toMap(Sku::getId, e -> e, (a, b) -> a));
+                .stream().collect(Collectors.toMap(SpuSku::getId, e -> e, (a, b) -> a));
 
         List<OrderItem> items = quantities.entrySet().stream()
                 .map(e -> {
-                    Sku sku = Optional.ofNullable(skus.get(e.getKey()))
+                    SpuSku sku = Optional.ofNullable(skus.get(e.getKey()))
                             .orElseThrow(() -> ResultCode.INVALID_PARAMS.toException(
                                     "商品[{}]不存在或已下架", e.getKey()));
                     Zssert.checkNonNull(sku.getPrice(), ResultCode.INVALID_PARAMS,
-                            "商品[{}]未设置售价", sku.getName());
+                            "商品[{}]未设置售价", sku.getMdSkuName());
                     return OrderItem.builder()
                             .skuId(sku.getId())
                             .spuId(sku.getSpuId())
-                            .productName(sku.getName())
-                            .skuCode(sku.getCode())
-                            .image(sku.getImage())
+                            .productName(sku.getMdSkuName())
+                            .skuCode(sku.getMdSkuCode())
+                            .image(sku.getMdSkuImage())
                             .price(sku.getPrice())
                             .quantity(e.getValue())
                             .remark(remarks.get(e.getKey()))
-                            .itemType(sku.getType() != null ? sku.getType() : Sku.ProductType.PHYSICAL)
+                            .itemType(sku.getType() != null ? sku.getType() : SpuSku.ProductType.PHYSICAL)
                             // 虚拟交付物编码随商品快照，履约发放以此为准；EXPRESS 行在下方按承运商类型覆盖
                             .deliverCode(Optional.ofNullable(sku.getDeliverCode()).orElse(""))
                             .build();
@@ -222,20 +222,20 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
 
         // 实物行履约方式：由 SKU 声明的可用履约方式（deliveryMethods）校验 / 选取，取代原「按商品类型硬推导」；
         // 权益商品恒 VIRTUAL；实物行未指定时按「有地址→EXPRESS，否则 PICKUP」再按 SKU 优先级推导
-        Sku.DeliveryType addressDefault = address != null
-                ? Sku.DeliveryType.EXPRESS : Sku.DeliveryType.PICKUP;
+        SpuSku.DeliveryType addressDefault = address != null
+                ? SpuSku.DeliveryType.EXPRESS : SpuSku.DeliveryType.PICKUP;
         items.forEach(item -> {
             if (item.getItemType() != null && item.getItemType().isVirtual()) {
                 item.setDeliveryType(item.getItemType().defaultDeliveryType());
                 return;
             }
-            Sku sku = skus.get(item.getSkuId());
-            Sku.DeliveryType rowType = resolveDeliveryType(sku,
+            SpuSku sku = skus.get(item.getSkuId());
+            SpuSku.DeliveryType rowType = resolveDeliveryType(sku,
                     deliveryTypes.get(item.getSkuId()), addressDefault);
             item.setDeliveryType(rowType);
             // 快递行的 deliver_code 记录承运商类型 name，履约建单时据此查 tms_supplier.type；
             // 自提 / 核销行无交付编码；虚拟行在上面的分支保留 SKU 的权益规则编码快照
-            if (rowType == Sku.DeliveryType.EXPRESS) {
+            if (rowType == SpuSku.DeliveryType.EXPRESS) {
                 // 未指定承运商时留空，由 OrderService.upsert 统一解析默认档案，避免硬编码 SF 指向停用档案
                 item.setDeliverCode(Optional.ofNullable(supplierTypes.get(item.getSkuId()))
                         .map(LogisticsSupplier.Type::name).orElse(null));
@@ -244,7 +244,7 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
             }
         });
         // 地址校验按行：只要有一行快递发货，整单就必须有收货地址快照
-        Zssert.check(items.stream().noneMatch(e -> e.getDeliveryType() == Sku.DeliveryType.EXPRESS)
+        Zssert.check(items.stream().noneMatch(e -> e.getDeliveryType() == SpuSku.DeliveryType.EXPRESS)
                         || address != null,
                 ResultCode.INVALID_PARAMS, "快递发货必须选择收货地址");
 
@@ -346,7 +346,7 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
             /** 购买数量 */
             private Integer quantity;
             /** 本行履约方式（可选；虚拟商品恒 VIRTUAL，实物行不允许 VIRTUAL） */
-            private Sku.DeliveryType deliveryType;
+            private SpuSku.DeliveryType deliveryType;
             /** 快递行指定的物流供应商类型（可选；未指定时按启用且已装配的供应商档案解析；仅 deliveryType=EXPRESS 时生效） */
             private LogisticsSupplier.Type supplierType;
             /** 行备注 */

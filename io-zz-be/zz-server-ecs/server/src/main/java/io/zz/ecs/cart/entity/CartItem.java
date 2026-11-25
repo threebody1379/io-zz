@@ -3,7 +3,7 @@ package io.zz.ecs.cart.entity;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import io.zz.ecs.goods.entity.Sku;
+import io.zz.ecs.goods.entity.SpuSku;
 import io.zz.ecs.tms.entity.LogisticsSupplier;
 import io.zz.support.dao.entity.UpsertTenantEntity;
 import io.zz.support.dao.support.utils.BitMask;
@@ -45,7 +45,7 @@ public class CartItem extends UpsertTenantEntity {
      * 本行履约方式覆盖（可选）：空表示按下单 / 预结算时按 SKU 可用方式与收货地址推导。
      * 与 order_item.delivery_type 同一枚举 name 持久化（EXPRESS/PICKUP/VERIFY/VIRTUAL）。
      */
-    private Sku.DeliveryType deliveryType;
+    private SpuSku.DeliveryType deliveryType;
 
     /**
      * 本行承运商覆盖（可选）：空表示按下单 / 预结算时按启用且已装配的供应商档案解析。

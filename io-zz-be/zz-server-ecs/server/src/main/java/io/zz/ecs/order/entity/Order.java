@@ -6,7 +6,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import io.zz.support.common.enums.Currency;
 import io.zz.support.dao.entity.UpsertTenantEntity;
 import io.zz.support.dao.mybatisplus.plugins.encrypt.EncryptField;
-import io.zz.ecs.goods.entity.Sku;
+import io.zz.ecs.goods.entity.SpuSku;
 import io.zz.support.dao.support.utils.BitMask;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;

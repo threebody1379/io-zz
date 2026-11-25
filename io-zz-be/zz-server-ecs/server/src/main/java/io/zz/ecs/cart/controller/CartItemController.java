@@ -3,7 +3,7 @@ package io.zz.ecs.cart.controller;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import io.zz.ecs.cart.entity.CartItem;
 import io.zz.ecs.cart.service.CartItemService;
-import io.zz.ecs.goods.entity.Sku;
+import io.zz.ecs.goods.entity.SpuSku;
 import io.zz.ecs.tms.entity.LogisticsSupplier;
 import io.zz.ecs.tms.service.LogisticsSupplierService;
 import io.zz.support.common.exception.ResultCode;
@@ -41,7 +41,7 @@ public class CartItemController {
         List<WebOption> features = Arrays.stream(CartItem.Feature.values())
                 .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build())
                 .toList();
-        List<WebOption> deliveryTypes = Arrays.stream(Sku.DeliveryType.values())
+        List<WebOption> deliveryTypes = Arrays.stream(SpuSku.DeliveryType.values())
                 .map(e -> WebOption.builder().code(e.name()).name(e.getDesc()).build())
                 .toList();
         // 只下发当前租户下启用且适配器已装配的承运商，避免页面选出必然无法履约的类型
@@ -107,7 +107,7 @@ public class CartItemController {
         Long storeId;
         Long skuId;
         Integer quantity;
-        Sku.DeliveryType deliveryType;
+        SpuSku.DeliveryType deliveryType;
         /** 行级承运商覆盖（可选，仅快递行生效；不传时由下单侧按启用档案解析） */
         LogisticsSupplier.Type supplierType;
         String remark;

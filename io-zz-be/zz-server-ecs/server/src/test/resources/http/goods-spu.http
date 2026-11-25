@@ -34,7 +34,7 @@ Authorization: Raw {}
   "needAttachments": true
 }
 
-### 新增（分类/品牌名称由后端按 ID 冗余回填；attrs 存于 goods_attr_ref，ref_type=SPU）
+### 新增（categoryId 为 ECS 分类，brandId 为 MDM 品牌 md_brand.id；skus 绑定 MDM SKU 并单独维护销售价）
 POST {{host}}/goods/spu/upsert
 Accept: application/json
 Content-Type: application/json
@@ -50,6 +50,19 @@ Authorization: Raw {}
   "priority": 1,
   "attrs": [
     {"attrId": 5, "attrCode": "BRAND_SERIES", "attrName": "系列", "attrValue": "iPhone"}
+  ],
+  "skus": [
+    {
+      "mdSkuId": 1001,
+      "price": 5999.00,
+      "marketPrice": 6999.00,
+      "priority": 1,
+      "status": "ENABLE",
+      "deliveryMethods": ["EXPRESS", "PICKUP"],
+      "attrs": [
+        {"attrId": 1, "attrCode": "COLOR", "attrName": "颜色", "attrValue": "BLACK"}
+      ]
+    }
   ]
 }
 

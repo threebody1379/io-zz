@@ -5,7 +5,7 @@ import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
-import io.zz.ecs.goods.entity.Sku;
+import io.zz.ecs.goods.entity.SpuSku;
 import io.zz.ecs.merchant.dao.MerchantMapper;
 import io.zz.ecs.merchant.dao.MerchantStoreMapper;
 import io.zz.ecs.merchant.entity.Merchant;
@@ -134,13 +134,13 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
                 Zssert.check(itemDiscount.compareTo(amount) <= 0, ResultCode.INVALID_PARAMS,
                         "商品[{}]的行优惠不能大于小计金额", e.getProductName());
                 // 新建行按履约方式归一交付编码；更新行保持库中快照，避免误清已有快递行的承运商
-                Sku.DeliveryType rowType = Objects.requireNonNullElseGet(e.getDeliveryType(),
+                SpuSku.DeliveryType rowType = Objects.requireNonNullElseGet(e.getDeliveryType(),
                         () -> deriveDeliveryType(e));
                 String deliverCode = e.getDeliverCode();
                 if (e.getId() == null) {
-                    if (rowType == Sku.DeliveryType.EXPRESS) {
+                    if (rowType == SpuSku.DeliveryType.EXPRESS) {
                         deliverCode = normalizeExpressDeliverCode(deliverCode);
-                    } else if (rowType == Sku.DeliveryType.PICKUP || rowType == Sku.DeliveryType.VERIFY) {
+                    } else if (rowType == SpuSku.DeliveryType.PICKUP || rowType == SpuSku.DeliveryType.VERIFY) {
                         deliverCode = "";
                     }
                 }
@@ -430,11 +430,11 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
      * 主表 {@code deliveryType} 已移除（行级 {@link OrderItem#deliveryType} 为唯一权威），
      * 新增 / 追加明细时行履约方式应在下单流程按 SKU 可用方式确定，此处仅兜底避免空值。
      */
-    private Sku.DeliveryType deriveDeliveryType(OrderItem item) {
+    private SpuSku.DeliveryType deriveDeliveryType(OrderItem item) {
         if (item.getItemType() != null && item.getItemType().isVirtual()) {
-            return Sku.DeliveryType.VIRTUAL;
+            return SpuSku.DeliveryType.VIRTUAL;
         }
-        return Sku.DeliveryType.PICKUP;
+        return SpuSku.DeliveryType.PICKUP;
     }
 
     /**

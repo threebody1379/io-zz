@@ -3,7 +3,7 @@ package io.zz.ecs.order.service;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
-import io.zz.ecs.goods.entity.Sku;
+import io.zz.ecs.goods.entity.SpuSku;
 import io.zz.ecs.order.entity.OrderItem;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.req.IPageReq;
@@ -60,8 +60,8 @@ public interface OrderItemService {
         String orderItemNo;
         Long skuId;
         String skuCode;
-        Sku.ProductType itemType;
-        Sku.DeliveryType deliveryType;
+        SpuSku.ProductType itemType;
+        SpuSku.DeliveryType deliveryType;
         OrderItem.FulfillStatus fulfillStatus;
         @CriteriaField(field = "fulfill_status", operator = Operator.IN)
         Set<OrderItem.FulfillStatus> fulfillStatuses;

@@ -41,14 +41,22 @@ export interface GoodsSpuAttrValueDTO {
  * @description 用于 SPU 详情一次拿到全部 SKU，避免再分页查询
  */
 export interface GoodsSpuSkuDTO {
-  /** SKU ID */
+  /** 销售 SKU 绑定 ID（goods_spu_sku.id，购物车/订单引用的 skuId） */
   id?: number;
-  /** SKU编码 */
-  code?: string;
-  /** SKU名称 */
-  name?: string;
-  /** SKU图片 */
-  image?: string;
+  /** MDM SKU 身份（md_sku.id） */
+  mdSkuId?: number;
+  /** MDM SKU 编码快照 */
+  mdSkuCode?: string;
+  /** MDM SKU 名称快照 */
+  mdSkuName?: string;
+  /** MDM SKU 规格快照 */
+  mdSkuSpec?: null | string;
+  /** MDM SKU 主图快照 */
+  mdSkuImage?: null | string;
+  /** 商品类型 */
+  type?: 'BENEFIT' | 'PHYSICAL';
+  /** 履约方式 */
+  deliveryMethods?: string[];
   /** 销售价（元） */
   price?: number;
   /** 市场价（元） */
@@ -115,7 +123,7 @@ export interface GoodsSpuQuery {
   needAttrs?: boolean;
   /** 是否返回附件（goods_attachment） */
   needAttachments?: boolean;
-  /** 是否返回该 SPU 下的 SKU（goods_sku） */
+  /** 是否返回该 SPU 下的 SKU（goods_spu_sku） */
   needSku?: boolean;
   /** 查询行数上限 */
   limitSize?: number;
@@ -137,7 +145,7 @@ export interface GoodsSpuPageQuery extends PageParams {
   needAttrs?: boolean;
   /** 是否返回附件（goods_attachment） */
   needAttachments?: boolean;
-  /** 是否返回该 SPU 下的 SKU（goods_sku） */
+  /** 是否返回该 SPU 下的 SKU（goods_spu_sku） */
   needSku?: boolean;
 }
 
@@ -178,6 +186,30 @@ export interface GoodsSpuUpsertParams extends BaseUpsertParams {
   }[];
   /** 附件（直接归属该 SPU，存于 goods_attachment；后端按所属对象设置 refType/refId） */
   attachments?: GoodsAttachmentInput[];
+  /**
+   * 销售 SKU 绑定：不传表示不修改，传空数组表示清空该 SPU 的全部绑定。
+   * mdSkuId 来自 MDM；销售价 / 履约策略在 ECS 独立维护。
+   */
+  skus?: {
+    /** 已有绑定 ID（新增不传） */
+    id?: number;
+    /** MDM SKU ID（md_sku.id） */
+    mdSkuId: number;
+    price?: number;
+    marketPrice?: number;
+    priority?: number;
+    status?: EnableStatus;
+    type?: 'BENEFIT' | 'PHYSICAL';
+    deliveryMethods?: string[];
+    deliverCode?: string;
+    attrs?: {
+      attrId: number;
+      attrCode?: string;
+      attrName?: string;
+      attrValue?: string;
+    }[];
+    attachments?: GoodsAttachmentInput[];
+  }[];
 }
 
 /** SPU 字典（web-options） */
@@ -201,7 +233,7 @@ export interface GoodsSpuDetailOptions {
   needAttrs?: boolean;
   /** 是否返回附件（goods_attachment） */
   needAttachments?: boolean;
-  /** 是否返回该 SPU 下的 SKU（goods_sku） */
+  /** 是否返回该 SPU 下的 SKU（goods_spu_sku） */
   needSku?: boolean;
 }
 

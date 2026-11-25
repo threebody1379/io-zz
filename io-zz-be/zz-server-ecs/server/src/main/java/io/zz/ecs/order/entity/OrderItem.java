@@ -5,7 +5,7 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.Jackson3TypeHandler;
-import io.zz.ecs.goods.entity.Sku;
+import io.zz.ecs.goods.entity.SpuSku;
 import io.zz.support.dao.entity.UpsertEntity;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -107,7 +107,7 @@ public class OrderItem extends UpsertEntity {
     private String remark;
 
     /** 明细商品类型（下单时快照 SKU 类型）：PHYSICAL 实物 / BENEFIT 权益商品 */
-    private Sku.ProductType itemType;
+    private SpuSku.ProductType itemType;
 
     /**
      * 交付编码：编码域由本行 {@link #deliveryType} 决定，建单时写入，履约阶段不回查 SKU 改绑。
@@ -123,13 +123,13 @@ public class OrderItem extends UpsertEntity {
     private String deliverCode;
 
     /**
-     * 本行履约方式，见 {@link Sku.DeliveryType}（行级权威口径，创建后不可变）。
+     * 本行履约方式，见 {@link SpuSku.DeliveryType}（行级权威口径，创建后不可变）。
      * <p>
      * 建单时由商品类型与买家选择推导：权益商品恒 {@code VIRTUAL}，实物行可取 EXPRESS / PICKUP / VERIFY；
      * 同一订单允许各行不同。收货地址、运费、履约动作与 {@link #deliverCode} 的编码域都按本字段判断，
      * 主表同名字段只作展示。
      */
-    private Sku.DeliveryType deliveryType;
+    private SpuSku.DeliveryType deliveryType;
 
     /**
      * 本行履约状态：同一订单的各行独立流转，允许「虚拟商品先履约、实物后履约」等部分履约场景。

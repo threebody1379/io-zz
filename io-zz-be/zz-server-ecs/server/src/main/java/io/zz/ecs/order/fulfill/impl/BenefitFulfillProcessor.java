@@ -1,6 +1,6 @@
 package io.zz.ecs.order.fulfill.impl;
 
-import io.zz.ecs.goods.entity.Sku;
+import io.zz.ecs.goods.entity.SpuSku;
 import io.zz.ecs.order.entity.OrderItem;
 import io.zz.ecs.order.fulfill.FulfillProcessor;
 import io.zz.ecs.order.service.OrderItemService;
@@ -118,8 +118,8 @@ public class BenefitFulfillProcessor implements FulfillProcessor {
                             "权益规则[{}]不存在或已禁用", ruleCode));
         }
         boolean voucherBatch = context.getItems().stream().allMatch(e ->
-                e.getDeliveryType() == Sku.DeliveryType.PICKUP
-                        || e.getDeliveryType() == Sku.DeliveryType.VERIFY);
+                e.getDeliveryType() == SpuSku.DeliveryType.PICKUP
+                        || e.getDeliveryType() == SpuSku.DeliveryType.VERIFY);
         Zssert.check(voucherBatch, ResultCode.INVALID_PARAMS,
                 "权益履约批次[{}]未维护权益规则编码", context.getBizNo());
         return memberApi.listBenefitRules(MemberApi.BenefitRuleListReq.builder()

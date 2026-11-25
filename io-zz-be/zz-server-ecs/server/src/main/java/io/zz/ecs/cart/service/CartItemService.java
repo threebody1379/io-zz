@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import io.zz.ecs.cart.entity.CartItem;
-import io.zz.ecs.goods.entity.Sku;
+import io.zz.ecs.goods.entity.SpuSku;
 import io.zz.ecs.tms.entity.LogisticsSupplier;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.req.IPageReq;
@@ -184,7 +184,7 @@ public interface CartItemService {
     @EqualsAndHashCode(callSuper = true)
     class CartItemDTO extends CartItem {
         /** SKU 概要（needSku 时回填） */
-        SkuSummaryDTO skuSummary;
+        SpuSkuSummaryDTO skuSummary;
 
         public boolean isSelected() {
             return CartItem.Feature.SELECTED.isEnabled(getFeature());
@@ -200,14 +200,14 @@ public interface CartItemService {
     @Builder
     @NoArgsConstructor
     @AllArgsConstructor
-    class SkuSummaryDTO {
+    class SpuSkuSummaryDTO {
         Long skuId;
         String name;
         String code;
         String image;
         BigDecimal price;
-        Sku.ProductType itemType;
-        List<Sku.DeliveryType> deliveryMethods;
+        SpuSku.ProductType itemType;
+        List<SpuSku.DeliveryType> deliveryMethods;
     }
 
     /** 预结算明细行：与下单快照同源（SKU 快照 + 行履约方式解析） */
@@ -223,10 +223,10 @@ public interface CartItemService {
         String code;
         String image;
         BigDecimal price;
-        Sku.ProductType itemType;
+        SpuSku.ProductType itemType;
         Integer quantity;
         BigDecimal amount;
-        Sku.DeliveryType deliveryType;
+        SpuSku.DeliveryType deliveryType;
         /** 行级承运商覆盖（空表示按启用档案解析） */
         LogisticsSupplier.Type supplierType;
         String deliverCode;

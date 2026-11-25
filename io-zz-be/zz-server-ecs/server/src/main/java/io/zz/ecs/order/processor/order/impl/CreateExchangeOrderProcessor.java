@@ -1,7 +1,7 @@
 package io.zz.ecs.order.processor.order.impl;
 
-import io.zz.ecs.goods.entity.Sku;
-import io.zz.ecs.goods.service.SkuService;
+import io.zz.ecs.goods.entity.SpuSku;
+import io.zz.ecs.goods.service.SpuSkuService;
 import io.zz.ecs.order.entity.Order;
 import io.zz.ecs.order.entity.OrderItem;
 import io.zz.ecs.order.entity.OrderLog;
@@ -39,10 +39,10 @@ public class CreateExchangeOrderProcessor extends AbstractOrderProcessor {
     /** 待支付超时时间（分钟）：普通换货建单沿用原订单规则；免支付换货单不设超时 */
     private static final long PAY_EXPIRE_MINUTES = 30;
 
-    private final SkuService skuService;
+    private final SpuSkuService skuService;
 
     public CreateExchangeOrderProcessor(OrderService orderService, OrderLogService orderLogService,
-                                        SkuService skuService) {
+                                        SpuSkuService skuService) {
         super(orderService, orderLogService);
         this.skuService = skuService;
     }
@@ -53,12 +53,12 @@ public class CreateExchangeOrderProcessor extends AbstractOrderProcessor {
         OrderService.OrderDTO origin = context.requireOrder();
         Param param = context.params(Param.class);
 
-        Sku.DeliveryType physicalDefault = Optional.ofNullable(origin.getItems()).orElse(List.of()).stream()
+        SpuSku.DeliveryType physicalDefault = Optional.ofNullable(origin.getItems()).orElse(List.of()).stream()
                 .filter(i -> i.getItemType() == null || !i.getItemType().isVirtual())
                 .map(OrderItem::getDeliveryType)
                 .filter(e -> e != null)
                 .findFirst()
-                .orElse(Sku.DeliveryType.PICKUP);
+                .orElse(SpuSku.DeliveryType.PICKUP);
         List<OrderItem> items = Optional.ofNullable(param.getItems()).filter(e -> !e.isEmpty())
                 .map(reqItems -> snapshotBySku(reqItems, physicalDefault))
                 .orElseGet(() -> copyFromOrigin(origin));
@@ -131,7 +131,7 @@ public class CreateExchangeOrderProcessor extends AbstractOrderProcessor {
     }
 
     /** 异款换货：按 skuId 合并数量，一次 IN 回查可用 SKU 取当前快照。 */
-    private List<OrderItem> snapshotBySku(List<Param.Item> reqItems, Sku.DeliveryType physicalDefault) {
+    private List<OrderItem> snapshotBySku(List<Param.Item> reqItems, SpuSku.DeliveryType physicalDefault) {
         Map<Long, Integer> quantities = new LinkedHashMap<>();
         Map<Long, String> remarks = new LinkedHashMap<>();
         reqItems.forEach(e -> {
@@ -142,34 +142,34 @@ public class CreateExchangeOrderProcessor extends AbstractOrderProcessor {
             quantities.merge(e.getSkuId(), e.getQuantity(), Integer::sum);
             Optional.ofNullable(e.getRemark()).ifPresent(r -> remarks.putIfAbsent(e.getSkuId(), r));
         });
-        Map<Long, Sku> skus = skuService.list(SkuService.ListReq.builder()
+        Map<Long, SpuSku> skus = skuService.list(SpuSkuService.ListReq.builder()
                         .ids(quantities.keySet())
                         .status(EnableEnum.ENABLE)
                         .limitSize(quantities.size())
                         .build())
-                .stream().collect(Collectors.toMap(Sku::getId, e -> e, (a, b) -> a));
+                .stream().collect(Collectors.toMap(SpuSku::getId, e -> e, (a, b) -> a));
         return quantities.entrySet().stream()
                 .map(e -> {
-                    Sku sku = Optional.ofNullable(skus.get(e.getKey()))
+                    SpuSku sku = Optional.ofNullable(skus.get(e.getKey()))
                             .orElseThrow(() -> ResultCode.INVALID_PARAMS.toException(
                                     "商品[{}]不存在或已下架", e.getKey()));
                     Zssert.checkNonNull(sku.getPrice(), ResultCode.INVALID_PARAMS,
-                            "商品[{}]未设置售价", sku.getName());
-                    Sku.ProductType itemType = sku.getType() != null
-                            ? sku.getType() : Sku.ProductType.PHYSICAL;
+                            "商品[{}]未设置售价", sku.getMdSkuName());
+                    SpuSku.ProductType itemType = sku.getType() != null
+                            ? sku.getType() : SpuSku.ProductType.PHYSICAL;
                     return OrderItem.builder()
                             .skuId(sku.getId())
                             .spuId(sku.getSpuId())
-                            .productName(sku.getName())
-                            .skuCode(sku.getCode())
-                            .image(sku.getImage())
+                            .productName(sku.getMdSkuName())
+                            .skuCode(sku.getMdSkuCode())
+                            .image(sku.getMdSkuImage())
                             .price(sku.getPrice())
                             .quantity(e.getValue())
                             .remark(remarks.get(e.getKey()))
                             .itemType(itemType)
                             .deliverCode(Optional.ofNullable(sku.getDeliverCode()).orElse(""))
                             .deliveryType(itemType.isVirtual()
-                                    ? Sku.DeliveryType.VIRTUAL : physicalDefault)
+                                    ? SpuSku.DeliveryType.VIRTUAL : physicalDefault)
                             .build();
                 })
                 .collect(Collectors.toList());

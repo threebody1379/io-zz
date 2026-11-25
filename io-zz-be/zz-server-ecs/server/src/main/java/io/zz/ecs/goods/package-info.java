@@ -1,7 +1,8 @@
 /**
- * 电商-商品中心（gc）模块。
+ * 电商-商品销售层模块。
  * <p>
- * 承载商品域基础数据：分类（Category，树形）与品牌（Brand，平级），
- * 后续按需扩展商品（SPU）与 SKU 等实体，统一放在本包下，不单独拆子包。
+ * SPU / 分类 / 属性定义与销售属性属于本域；品牌与 SKU 身份来自 MDM 主数据，
+ * 本包通过 {@code goods_spu_sku} 把 MDM SKU 绑定到 SPU 并单独维护销售价与履约策略，
+ * 不再维护 {@code goods_brand} / {@code goods_sku}。
  */
 package io.zz.ecs.goods;

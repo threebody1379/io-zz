@@ -10,8 +10,8 @@ import io.zz.ecs.cart.event.inner.CartItemEventCode;
 import io.zz.ecs.cart.event.inner.payload.CartItemUpsertedPayload;
 import io.zz.ecs.cart.service.BeanConverter;
 import io.zz.ecs.cart.service.CartItemService;
-import io.zz.ecs.goods.entity.Sku;
-import io.zz.ecs.goods.service.SkuService;
+import io.zz.ecs.goods.entity.SpuSku;
+import io.zz.ecs.goods.service.SpuSkuService;
 import io.zz.member.MemberApi;
 import io.zz.ecs.tms.service.LogisticsSupplierService;
 import io.zz.support.common.enums.EnableEnum;
@@ -54,7 +54,7 @@ public class CartItemServiceImpl extends ServiceImpl<CartItemMapper, CartItem> i
 
     private final EventProducer eventProducer;
     private final BeanConverter beanConverter;
-    private final SkuService skuService;
+    private final SpuSkuService skuService;
     private final MemberApi memberApi;
     /** 预结算快递行按启用且适配器已装配的供应商档案解析默认承运商 */
     private final LogisticsSupplierService logisticsSupplierService;
@@ -79,7 +79,7 @@ public class CartItemServiceImpl extends ServiceImpl<CartItemMapper, CartItem> i
 
         // 加购前校验商品存在且在售，避免购物车沉淀无效商品
         if (item.getId() == null) {
-            List<SkuService.SkuDTO> skus = skuService.list(SkuService.ListReq.builder()
+            List<SpuSkuService.SpuSkuDTO> skus = skuService.list(SpuSkuService.ListReq.builder()
                     .ids(Set.of(item.getSkuId()))
                     .status(EnableEnum.ENABLE)
                     .limitSize(1)
@@ -232,29 +232,29 @@ public class CartItemServiceImpl extends ServiceImpl<CartItemMapper, CartItem> i
         ReceiverAddressDTO addr = resolveAddress(req.getMemberId(), req.getReceiverAddressId());
 
         Set<Long> skuIds = selected.stream().map(CartItem::getSkuId).collect(Collectors.toSet());
-        Map<Long, Sku> skus = skuService.list(SkuService.ListReq.builder()
+        Map<Long, SpuSku> skus = skuService.list(SpuSkuService.ListReq.builder()
                         .ids(skuIds)
                         .status(EnableEnum.ENABLE)
                         .limitSize(skuIds.size())
                         .build())
-                .stream().collect(Collectors.toMap(Sku::getId, e -> e, (a, b) -> a));
+                .stream().collect(Collectors.toMap(SpuSku::getId, e -> e, (a, b) -> a));
 
-        Sku.DeliveryType addressDefault = addr != null
-                ? Sku.DeliveryType.EXPRESS : Sku.DeliveryType.PICKUP;
+        SpuSku.DeliveryType addressDefault = addr != null
+                ? SpuSku.DeliveryType.EXPRESS : SpuSku.DeliveryType.PICKUP;
         List<SettleItemDTO> items = selected.stream().map(ci -> {
-            Sku sku = skus.get(ci.getSkuId());
+            SpuSku sku = skus.get(ci.getSkuId());
             Zssert.checkNonNull(sku, ResultCode.INVALID_PARAMS, "商品[{}]不存在或已下架", ci.getSkuId());
-            Zssert.checkNonNull(sku.getPrice(), ResultCode.INVALID_PARAMS, "商品[{}]未设置售价", sku.getName());
-            Sku.DeliveryType rowType = resolveDeliveryType(sku, ci.getDeliveryType(), addressDefault);
+            Zssert.checkNonNull(sku.getPrice(), ResultCode.INVALID_PARAMS, "商品[{}]未设置售价", sku.getMdSkuName());
+            SpuSku.DeliveryType rowType = resolveDeliveryType(sku, ci.getDeliveryType(), addressDefault);
             // 预结算与下单同口径：优先购物车行指定的承运商，未指定时按启用档案解析
-            var rowSupplier = rowType == Sku.DeliveryType.EXPRESS
+            var rowSupplier = rowType == SpuSku.DeliveryType.EXPRESS
                     ? (ci.getSupplierType() != null ? ci.getSupplierType()
                     : logisticsSupplierService.defaultType())
                     : null;
             String deliverCode;
             if (rowSupplier != null) {
                 deliverCode = rowSupplier.name();
-            } else if (rowType == Sku.DeliveryType.VIRTUAL) {
+            } else if (rowType == SpuSku.DeliveryType.VIRTUAL) {
                 deliverCode = Optional.ofNullable(sku.getDeliverCode()).orElse("");
             } else {
                 deliverCode = "";
@@ -264,11 +264,11 @@ public class CartItemServiceImpl extends ServiceImpl<CartItemMapper, CartItem> i
                     .cartItemId(ci.getId())
                     .skuId(sku.getId())
                     .spuId(sku.getSpuId())
-                    .name(sku.getName())
-                    .code(sku.getCode())
-                    .image(sku.getImage())
+                    .name(sku.getMdSkuName())
+                    .code(sku.getMdSkuCode())
+                    .image(sku.getMdSkuImage())
                     .price(sku.getPrice())
-                    .itemType(sku.getType() != null ? sku.getType() : Sku.ProductType.PHYSICAL)
+                    .itemType(sku.getType() != null ? sku.getType() : SpuSku.ProductType.PHYSICAL)
                     .quantity(ci.getQuantity())
                     .amount(amount)
                     .deliveryType(rowType)
@@ -305,12 +305,12 @@ public class CartItemServiceImpl extends ServiceImpl<CartItemMapper, CartItem> i
     /**
      * 解析实物行的履约方式：与 order 下单同一套逻辑（虚拟商品恒 VIRTUAL，实物行按 SKU 可用方式校验 / 选取）。
      */
-    private Sku.DeliveryType resolveDeliveryType(Sku sku, Sku.DeliveryType rowOverride,
-                                                  Sku.DeliveryType addressDefault) {
-        Set<Sku.DeliveryType> available = sku.resolveAvailableDeliveryTypes();
-        if (rowOverride != null && rowOverride != Sku.DeliveryType.VIRTUAL) {
+    private SpuSku.DeliveryType resolveDeliveryType(SpuSku sku, SpuSku.DeliveryType rowOverride,
+                                                  SpuSku.DeliveryType addressDefault) {
+        Set<SpuSku.DeliveryType> available = sku.resolveAvailableDeliveryTypes();
+        if (rowOverride != null && rowOverride != SpuSku.DeliveryType.VIRTUAL) {
             Zssert.check(available.contains(rowOverride), ResultCode.INVALID_PARAMS,
-                    "商品[{}]不支持履约方式[{}]，可选：{}", sku.getName(), rowOverride, available);
+                    "商品[{}]不支持履约方式[{}]，可选：{}", sku.getMdSkuName(), rowOverride, available);
             return rowOverride;
         }
         if (available.contains(addressDefault)) {
@@ -406,23 +406,23 @@ public class CartItemServiceImpl extends ServiceImpl<CartItemMapper, CartItem> i
         if (skuIds.isEmpty()) {
             return;
         }
-        Map<Long, Sku> skuMap = skuService.list(SkuService.ListReq.builder()
+        Map<Long, SpuSku> skuMap = skuService.list(SpuSkuService.ListReq.builder()
                         .ids(skuIds)
                         .limitSize(skuIds.size())
                         .build())
-                .stream().collect(Collectors.toMap(Sku::getId, e -> e, (a, b) -> a));
+                .stream().collect(Collectors.toMap(SpuSku::getId, e -> e, (a, b) -> a));
         records.forEach(e -> Optional.ofNullable(skuMap.get(e.getSkuId()))
                 .ifPresent(s -> e.setSkuSummary(toSummary(s))));
     }
 
-    private SkuSummaryDTO toSummary(Sku s) {
-        return SkuSummaryDTO.builder()
+    private SpuSkuSummaryDTO toSummary(SpuSku s) {
+        return SpuSkuSummaryDTO.builder()
                 .skuId(s.getId())
-                .name(s.getName())
-                .code(s.getCode())
-                .image(s.getImage())
+                .name(s.getMdSkuName())
+                .code(s.getMdSkuCode())
+                .image(s.getMdSkuImage())
                 .price(s.getPrice())
-                .itemType(s.getType() != null ? s.getType() : Sku.ProductType.PHYSICAL)
+                .itemType(s.getType() != null ? s.getType() : SpuSku.ProductType.PHYSICAL)
                 .deliveryMethods(new ArrayList<>(s.resolveAvailableDeliveryTypes()))
                 .build();
     }

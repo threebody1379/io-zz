@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import io.zz.ecs.goods.entity.Attachment;
 import io.zz.ecs.goods.entity.AttrRef;
 import io.zz.ecs.goods.entity.Spu;
+import io.zz.ecs.goods.entity.SpuSku;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.req.IPageReq;
@@ -13,7 +14,11 @@ import io.zz.support.dao.support.mysql.QueryWrapperHelper;
 import io.zz.support.dao.support.mysql.SimpleStatHelper;
 import io.zz.support.dao.support.wrapper.CriteriaField;
 import io.zz.support.dao.support.wrapper.Operator;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
 import java.math.BigDecimal;
@@ -22,10 +27,11 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * 商品 SPU（标准产品单元）查询与维护。
- * <p>
- * SPU 承载分类 / 品牌 / 基础信息，编码唯一且创建后不可变；分类 / 品牌名称冗余存储。
- * 请求/返回模型一律定义在 Service 接口内部，Controller 只定义自己的 HTTP 请求体并 toReq() 转换。
+ * 商品 SPU（销售层）查询与维护。
+ *
+ * <p>SPU 持有分类 / 销售基础信息，品牌引用 MDM 品牌 ID；SKU 身份来自 MDM，销售价 / 履约策略 /
+ * 销售属性通过 {@code goods_spu_sku} 绑定在 SPU 上统一维护。
+ * 请求/返回模型一律定义在 Service 接口内部。
  */
 public interface SpuService {
 
@@ -33,9 +39,7 @@ public interface SpuService {
 
     List<SpuDTO> list(ListReq listReq);
 
-    /**
-     * 聚合统计：条件与列表一致，另带 SimpleStatHelper.StatReq 描述统计项/分组
-     */
+    /** 聚合统计：条件与列表一致，另带 SimpleStatHelper.StatReq 描述统计项/分组 */
     List<Map<String, Object>> stat(StatReq statReq);
 
     UpsertDTO upsert(UpsertReq upsertReq);
@@ -46,28 +50,35 @@ public interface SpuService {
     @AllArgsConstructor
     class ListReq {
         Long id;
+
         @CriteriaField(field = "id", operator = Operator.IN)
         Set<Long> ids;
 
         String code;
+
         @CriteriaField(field = "name", operator = Operator.LIKE)
         String nameLike;
+
         Long categoryId;
+        /** MDM 品牌 ID */
         Long brandId;
         EnableEnum status;
 
-        /** 是否返回属性取值（goods_attr_ref）；详情/编辑表单按需打开，列表默认不返回 */
+        /** 是否返回属性取值（goods_attr_ref） */
         @CriteriaField(ignore = true)
         Boolean needAttrs;
-        /** 是否返回附件（goods_attachment）；仅在需要时按对象批量回填，避免列表多余查询 */
+
+        /** 是否返回附件（goods_attachment） */
         @CriteriaField(ignore = true)
         Boolean needAttachments;
-        /** 是否返回该 SPU 下的 SKU（goods_sku）；详情页按需打开，列表默认不返回 */
+
+        /** 是否返回该 SPU 下绑定的销售 SKU（goods_spu_sku） */
         @CriteriaField(ignore = true)
         Boolean needSku;
 
         @CriteriaField(ignore = true)
         Integer limitSize;
+
         @CriteriaField(ignore = true)
         List<SFunction<Spu, Long>> orderByAsc;
 
@@ -98,12 +109,51 @@ public interface SpuService {
     @AllArgsConstructor
     class UpsertReq {
         Spu spu;
-        /** 属性取值（SPU 维度，存于 goods_attr_ref；refType/refId 由后端按所属对象设置） */
+        /** 属性取值（SPU 维度，存于 goods_attr_ref） */
         List<AttrRef> attrs;
-        /** 附件（直接归属该 SPU，存于 goods_attachment；仅传 name/fileType/url/priority） */
+        /** 附件（直接归属该 SPU，存于 goods_attachment） */
         List<Attachment> attachments;
+        /** 销售 SKU 绑定：null 表示不修改，空数组表示清空该 SPU 的全部绑定 */
+        List<SpuSkuUpsert> skus;
         String scene;
         WebOperator operator;
+    }
+
+    /** SPU 上维护的一条销售 SKU 绑定（主数据身份 + 电商侧销售口径） */
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class SpuSkuUpsert {
+        /** 已有绑定 ID；新增不传 */
+        Long id;
+        /** MDM SKU 身份（md_sku.id），必填且创建后不可改 */
+        Long mdSkuId;
+        BigDecimal price;
+        BigDecimal marketPrice;
+        Integer priority;
+        EnableEnum status;
+        /** 不传沿用旧值 / 新增按 MDM 物料类型推导 */
+        SpuSku.ProductType type;
+        /** 不传沿用旧值；空数组表示不声明、按类型缺省 */
+        List<SpuSku.DeliveryType> deliveryMethods;
+        /** 不传沿用旧值；权益商品必填 */
+        String deliverCode;
+        /** 销售属性取值（SPU_SKU 维度，存于 goods_attr_ref） */
+        List<SpuSkuAttrValueReq> attrs;
+        /** 附件（直接归属该销售 SKU，存于 goods_attachment） */
+        List<Attachment> attachments;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class SpuSkuAttrValueReq {
+        Long attrId;
+        String attrCode;
+        String attrName;
+        String attrValue;
     }
 
     @Data
@@ -126,22 +176,6 @@ public interface SpuService {
         String attrValue;
     }
 
-    /** SPU 下的 SKU 摘要（needSku=true 时返回，按优先级升序） */
-    @Data
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
-    class SpuSkuDTO {
-        Long id;
-        String code;
-        String name;
-        String image;
-        BigDecimal price;
-        BigDecimal marketPrice;
-        Integer priority;
-        EnableEnum status;
-    }
-
     @Data
     @SuperBuilder
     @NoArgsConstructor
@@ -151,7 +185,7 @@ public interface SpuService {
         List<SpuAttrValueDTO> attrs;
         /** 附件（来自 goods_attachment，仅展示用） */
         List<Attachment> attachments;
-        /** 该 SPU 下的 SKU（needSku=true 时返回） */
-        List<SpuSkuDTO> skus;
+        /** 该 SPU 下绑定的销售 SKU（needSku=true 时返回） */
+        List<SpuSkuService.SpuSkuDTO> skus;
     }
 }

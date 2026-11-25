@@ -47,6 +47,13 @@
             <version>${revision}</version>
         </dependency>
 
+        <!-- 跨服务契约：品牌 / SKU 主数据走 mdm-server -->
+        <dependency>
+            <groupId>io.zz</groupId>
+            <artifactId>zz-mdm-api</artifactId>
+            <version>${revision}</version>
+        </dependency>
+
         <dependency>
             <groupId>com.mysql</groupId>
             <artifactId>mysql-connector-j</artifactId>
