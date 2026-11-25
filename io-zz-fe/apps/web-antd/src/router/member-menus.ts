@@ -44,14 +44,20 @@ const memberMenus: RouteRecordStringComponent[] = [
         path: '/member/benefit-rule',
       },
       {
+        component: '/member/benefit/index',
+        meta: { icon: 'lucide:badge-check', title: '权益', order: 5 },
+        name: 'MemberCenterBenefit',
+        path: '/member/benefit',
+      },
+      {
         component: '/member/coupon-template/index',
-        meta: { icon: 'lucide:ticket-percent', title: '优惠券模板', order: 5 },
+        meta: { icon: 'lucide:ticket-percent', title: '优惠券模板', order: 6 },
         name: 'MemberCenterCouponTemplate',
         path: '/member/coupon-template',
       },
       {
         component: '/member/coupon/index',
-        meta: { icon: 'lucide:ticket', title: '会员优惠券', order: 6 },
+        meta: { icon: 'lucide:ticket', title: '会员优惠券', order: 7 },
         name: 'MemberCenterCoupon',
         path: '/member/coupon',
       },

@@ -94,6 +94,28 @@ export interface MemberBenefitRuleDTO extends BaseDTO {
   status?: EnableStatus;
 }
 
+/** 权益变更日志（member_log，append-only；仅 needLogs=true 时装配） */
+export interface MemberBenefitLog {
+  /** 操作类型：CREATE / UPDATE / STATUS_CHANGE / USE 等 */
+  action?: string;
+  /** 日志摘要 */
+  content?: string;
+  /** 创建人 */
+  creator?: string;
+  /** 创建时间 */
+  createTime?: string;
+  /** 变更前状态 */
+  fromStatus?: string;
+  /** 主键ID（时间线排序用） */
+  id: number;
+  /** 日志时间 */
+  logTime?: string;
+  /** 业务编码（权益编码） */
+  refNo?: string;
+  /** 变更后状态 */
+  toStatus?: string;
+}
+
 /** 会员权益实例（member_benefit） */
 export interface MemberBenefitDTO extends BaseDTO {
   /** 会员ID */
@@ -130,6 +152,8 @@ export interface MemberBenefitDTO extends BaseDTO {
   remark?: string;
   /** 关联权益规则（needRule=true 时返回） */
   rule?: MemberBenefitRuleDTO;
+  /** 变更日志（needLogs=true 时返回，按日志 ID 升序） */
+  logs?: MemberBenefitLog[];
 }
 
 /** 权益实例分页查询参数 */
@@ -310,9 +334,17 @@ export async function getMemberBenefitListApi(params: MemberBenefitListQuery) {
   return requestClient.post<MemberBenefitDTO[]>('/member/benefit/list', params);
 }
 
-/** 权益实例详情 */
-export async function getMemberBenefitDetailApi(id: number) {
-  return requestClient.post<MemberBenefitDTO>('/member/benefit/detail', { id });
+/** 权益实例详情（默认装配关联规则与变更日志） */
+export async function getMemberBenefitDetailApi(
+  id: number,
+  needRule = true,
+  needLogs = true,
+) {
+  return requestClient.post<MemberBenefitDTO>('/member/benefit/detail', {
+    id,
+    needRule,
+    needLogs,
+  });
 }
 
 /** 权益发放/修改（幂等 upsert：带 id 更新、不带新增即发放） */
