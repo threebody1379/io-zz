@@ -1096,3 +1096,126 @@ Authorization: Raw {}
   "type": "STORE",
   "limitSize": 2000
 }
+
+# ============================ 合同主数据（ADR-0011） ============================
+### 说明：
+### 1) 甲方 partyAOrgId 必须为启用且 org_type = COMPANY 的组织；乙方按 partyBType 引用启用的供应商 / 客户
+### 2) 甲乙双方创建后不可修改；编码不传时由 infra 发号器生成（MD_CONTRACT），需先在 seqno_scene 配置
+### 3) 更新必须回传 version；附件 null 不改、空列表清空、有值全量覆盖（refType = CONTRACT）
+### 4) contractType 缺省 OTHER，contractNature 缺省 MASTER；originPdfUrl 必须指向 .pdf 资源，与附件分开维护
+### 5) 可置空属性仅 signDate / startDate / endDate / amount / remark / originPdfUrl（updateNullFields）
+
+### 合同下拉选项（partyBTypes / contractTypes / natures / fileTypes / statuses）
+POST {{host}}/contract/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{}
+
+### 合同分页（keyword 匹配 code / name；needAttachments / needLogs 按需装配）
+POST {{host}}/contract/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "status": "ENABLE"
+}
+
+### 合同列表（按合同类型 / 性质 / 甲方组织 / 乙方类型 / 乙方 ID 过滤）
+POST {{host}}/contract/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "contractType": "PURCHASE",
+  "contractNature": "MASTER",
+  "partyAOrgId": 1,
+  "partyBType": "SUPPLIER",
+  "status": "ENABLE"
+}
+
+### 合同详情（默认装配附件；needLogs=true 装配变更日志）
+POST {{host}}/contract/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needLogs": true
+}
+
+### 新建合同（甲方为公司组织，乙方为供应商；编码省略走发号器）
+POST {{host}}/contract/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "2026 年度原材料采购框架合同",
+  "contractType": "PURCHASE",
+  "contractNature": "FRAMEWORK",
+  "originPdfUrl": "https://oss.example.com/contracts/2026-01.pdf",
+  "partyAOrgId": 1,
+  "partyBType": "SUPPLIER",
+  "partyBId": 1,
+  "signDate": "2026-01-10",
+  "startDate": "2026-01-01",
+  "endDate": "2026-12-31",
+  "amount": 500000.00,
+  "remark": "年度框架协议",
+  "attachments": [
+    { "name": "合同扫描件", "fileType": "DOC", "url": "https://oss.example.com/contracts/2026-01.pdf", "priority": 0 }
+  ]
+}
+
+### 新建合同（乙方为客户）
+POST {{host}}/contract/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "客户销售合同",
+  "contractType": "SALE",
+  "contractNature": "MASTER",
+  "partyAOrgId": 1,
+  "partyBType": "CUSTOMER",
+  "partyBId": 1,
+  "status": "ENABLE"
+}
+
+### 更新合同（必须回传 version；传 attachments 即全量覆盖）
+POST {{host}}/contract/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "version": 0,
+  "name": "2026 年度原材料采购框架合同（补充）",
+  "contractNature": "SUPPLEMENT",
+  "originPdfUrl": "https://oss.example.com/contracts/2026-01-supplement.pdf",
+  "amount": 520000.00,
+  "attachments": []
+}
+
+### 显式置空签订日期 / 金额 / 原始 PDF
+POST {{host}}/contract/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "version": 1,
+  "name": "2026 年度原材料采购框架合同（补充）",
+  "updateNullFields": ["signDate", "amount", "originPdfUrl"]
+}

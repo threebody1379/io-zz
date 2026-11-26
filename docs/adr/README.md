@@ -33,3 +33,4 @@
 | [ADR-0008](./master-data/ADR-0008-sku-and-brand-master-data.md) | 品牌与 SKU 主数据（共用品牌、SKU 独立主档，不复用 ECS goods_sku） | 已被 ADR-0010 取代 | 2026-11-23 |
 | [ADR-0009](./ADR-0009-wms-inventory-domain.md) | WMS 库存领域建模（LPN 唯一真源、冻结单驱动、无汇总台账） | 已接受 | 2026-11-24 |
 | [ADR-0010](./master-data/ADR-0010-ecs-sales-layer-sku-binding.md) | ECS 商品改为销售层（SPU 绑定 MDM SKU，独立维护销售价与履约策略） | 已接受 | 2026-11-25 |
+| [ADR-0011](./master-data/ADR-0011-contract-master-data.md) | 合同主数据（甲方为公司组织，乙方为供应商或客户） | 提议 | 2026-11-26 |

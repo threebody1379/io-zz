@@ -20,6 +20,7 @@
 | [ADR-0007](./ADR-0007-customer-master-data.md) | 客户主数据（独立主表 + 复用通用从表，不复用 ECS 会员/商户档案） | 提议 | 2026-11-19 |
 | [ADR-0008](./ADR-0008-sku-and-brand-master-data.md) | 品牌与 SKU 主数据（共用品牌、SKU 独立主档） | 已被 ADR-0010 取代 | 2026-11-23 |
 | [ADR-0010](./ADR-0010-ecs-sales-layer-sku-binding.md) | ECS 销售层绑定 MDM SKU（goods_spu_sku，销售价 / 履约策略独立维护） | 已接受 | 2026-11-25 |
+| [ADR-0011](./ADR-0011-contract-master-data.md) | 合同主数据（甲方为公司组织，乙方为供应商或客户） | 提议 | 2026-11-26 |
 
 ## 贯穿约定
 

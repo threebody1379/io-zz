@@ -1,6 +1,6 @@
 -- 主数据建表脚本（ADR-0002 + ADR-0003 + ADR-0004 + ADR-0005 + ADR-0006 + ADR-0007 + 组织域基线，全新环境初始化用）
 -- 该服务尚未发布，脚本即当前全量基线，不含存量库迁移语句
--- 主档：md_brand / md_material / md_sku / md_category / md_attr / md_unit / md_region / md_supplier / md_customer / md_store / md_person / md_org / md_post（tenant_id + status 启停）
+-- 主档：md_brand / md_material / md_sku / md_category / md_attr / md_unit / md_region / md_supplier / md_customer / md_store / md_person / md_org / md_post / md_contract（tenant_id + status 启停）
 -- 组织域：md_org_post 为组织-岗位纯关联表（无 tenant_id，靠 org_id / post_id 隔离，物理删除）
 --        岗位分类复用通用 md_category（type = POST），岗位实体保持扁平，不建岗位树
 -- 人员域：md_person_org / md_person_post 为人员-组织 / 人员-岗位纯关联表（无 tenant_id，靠 person_id 隔离，物理删除），
@@ -15,14 +15,14 @@
 --      属性值存 md_sku_attr_value（无 tenant_id，靠 sku_id 隔离，随 SKU upsert 全量覆盖）
 --      SKU 附件复用 md_attachment（ref_type = SKU、ref_id = sku_id，随 SKU upsert 全量覆盖）
 -- 通用子表：md_attachment / md_contact / md_bank / md_address（靠 ref_type + ref_id 隔离，可物理删除）
---      ref_type 当前取值：MATERIAL / SKU / SUPPLIER / CUSTOMER / STORE
+--      ref_type 当前取值：MATERIAL / SKU / SUPPLIER / CUSTOMER / STORE / CONTRACT
 -- 通用分类：md_category（物料 / SKU / 供应商 / 客户 / 店铺 / 岗位分类合一，type = MATERIAL / SKU / SUPPLIER / CUSTOMER / STORE / POST，树形按 type 隔离）
 -- 通用属性：md_attr（物料 / SKU 属性，type = MATERIAL / SKU，全局可用不绑定分类）
 -- 子表：md_material_attr_value / md_sku_attr_value / md_material_unit_conversion
 --      不建 tenant_id，靠父表 ID 隔离，可物理删除
 -- 联系人 / 银行账户从表随主表 upsert 全量维护，不建 tenant_id，靠 ref_type + ref_id 间接隔离
 -- 历史：md_log（append-only，无 tenant_id，靠 ref_type + ref_id 间接隔离）
---      物料/供应商/客户变更日志合一，summary 为人类可读摘要
+--      物料/供应商/客户/合同变更日志合一，summary 为人类可读摘要
 --
 -- 0/1 语义统一用基类 feature 位维护，不单独建列（对应实体内的 Feature 枚举）：
 --   md_material.feature            BATCH_MANAGED = 1<<0 / EXPIRY_MANAGED = 1<<1
@@ -31,7 +31,7 @@
 --   md_contact.feature             PRIMARY       = 1<<0（主联系人，每主档最多一条，服务层保证）
 --   md_bank.feature                DEFAULT       = 1<<0（默认账户，每主档最多一条，服务层保证）
 --
--- 编码：品牌 / 物料 / SKU / 分类 / 单位 / 属性 / 供应商 / 供应商分类 / 客户 / 客户分类 / 店铺 / 店铺分类 / 岗位分类编码在未传时由 infra 发号器生成（SeqnoClient），
+-- 编码：品牌 / 物料 / SKU / 分类 / 单位 / 属性 / 供应商 / 供应商分类 / 客户 / 客户分类 / 店铺 / 店铺分类 / 岗位分类 / 合同编码在未传时由 infra 发号器生成（SeqnoClient），
 --      需先在 infra 库的 seqno_scene 配置以下场景（owner 建议 mdm-server）：
 --        MD_BRAND             pattern=MDBRD${seq:6}       reset_type=NONE
 --        MD_MATERIAL          pattern=MD${date}${seq:6}   reset_type=DAILY
@@ -49,6 +49,7 @@
 --        MD_STORE_CATEGORY     pattern=MDSTC${seq:6}       reset_type=NONE
 --        MD_POST_CATEGORY     pattern=MDP${seq:6}         reset_type=NONE
 --        MD_PERSON            pattern=MDPR${seq:6}        reset_type=NONE
+--        MD_CONTRACT          pattern=MDCT${seq:6}        reset_type=NONE
 --
 -- 敏感字段加密（@EncryptField，确定性密文，列宽按约 2 倍预留，只支持 = / IN 等值检索，不纳入 keyword）：
 --   md_supplier.tax_no / md_customer.tax_no / md_store.phone / md_contact.phone,email / md_bank.account_no
@@ -723,4 +724,43 @@ CREATE TABLE `md_person_post`
     UNIQUE KEY `uk_md_person_post_person_post` (`person_id`, `post_id`),
     KEY `idx_md_person_post_post` (`post_id`)
 ) COMMENT ='人员-岗位关联（纯关联表，不建 tenant_id，靠 person_id 隔离）';
+
+-- 合同主数据（ADR-0011）：甲方为 md_org 中 org_type = COMPANY 的启用组织；乙方由 party_b_type 区分，引用启用的供应商或客户主档。
+-- 主表按 tenant_id 隔离、status 启停、不物理删除；甲乙双方创建后不可修改，code 租户内唯一且创建后不可变。
+-- 附件 / 变更日志复用 foundation 通用表（ref_type = CONTRACT）：附件随 upsert 全量覆盖（null 不改、空列表清空）；version 为聚合乐观锁。
+CREATE TABLE `md_contract`
+(
+    `id`             bigint unsigned primary key auto_increment,
+    `code`           varchar(64)    not null default '' comment '合同编码（租户内唯一，创建后不可变，缺省由发号器生成）',
+    `name`           varchar(255)   not null default '' comment '合同名称',
+    `contract_type`   varchar(16)    not null default 'OTHER' comment '合同类型：PURCHASE 采购 / SALE 销售 / SERVICE 服务 / OTHER 其他',
+    `contract_nature` varchar(16)    not null default 'MASTER' comment '合同性质：MASTER 主合同 / SUPPLEMENT 补充协议 / FRAMEWORK 框架协议 / OTHER 其他',
+    `origin_pdf_url`  varchar(512)   null default null comment '原始PDF访问地址（签署原件扫描件）',
+    `party_a_org_id` bigint unsigned not null comment '甲方组织ID（md_org.id，org_type = COMPANY）',
+    `party_b_type`   varchar(16)    not null comment '乙方类型：SUPPLIER 供应商 / CUSTOMER 客户',
+    `party_b_id`     bigint unsigned not null comment '乙方ID（SUPPLIER 时 md_supplier.id，CUSTOMER 时 md_customer.id）',
+    `sign_date`      date           null default null comment '签订日期',
+    `start_date`     date           null default null comment '生效日期',
+    `end_date`       date           null default null comment '到期日期（不早于生效日期）',
+    `amount`         decimal(18,2)  null default null comment '合同金额',
+    `remark`         varchar(512)   null default null comment '备注',
+    `status`         varchar(16)    not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
+    `version`        int unsigned   not null default 0 comment '聚合乐观锁版本号（主表与附件变更都会推进）',
+
+    `tenant_id`   bigint          not null default 0 comment '租户',
+    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性（首期无已登记位）',
+    `ext`         json           null comment '额外信息，使用 json 便于查询',
+    `creator_id`  bigint         not null comment '创建者id',
+    `creator`     varchar(64)    not null comment '创建者',
+    `create_time` datetime(3)    not null default current_timestamp(3),
+    `modifier_id` bigint         null comment '更新者id',
+    `modifier`    varchar(64)    null comment '更新者',
+    `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `uk_md_contract_tenant_code` (`tenant_id`, `code`),
+    KEY `idx_md_contract_tenant_party_a` (`tenant_id`, `party_a_org_id`),
+    KEY `idx_md_contract_tenant_party_b` (`tenant_id`, `party_b_type`, `party_b_id`),
+    KEY `idx_md_contract_tenant_type_nature` (`tenant_id`, `contract_type`, `contract_nature`),
+    KEY `idx_md_contract_tenant_name` (`tenant_id`, `name`),
+    KEY `idx_md_contract_tenant_status` (`tenant_id`, `status`)
+) COMMENT ='合同主数据（甲方为公司组织，乙方为供应商或客户）';
 
