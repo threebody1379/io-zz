@@ -938,3 +938,161 @@ Authorization: Raw {}
   "name": "示例品牌",
   "remark": "物料与 SKU 共用"
 }
+
+# ============================ 店铺主数据 ============================
+### 说明：
+### 1) 编码不传时由 infra 发号器生成（MD_STORE / MD_STORE_CATEGORY），需先在 infra 的 seqno_scene 配置
+### 2) 更新店铺必须回传列表/详情的 version；仅改联系人 / 地址 / 附件也要回传（聚合乐观锁）
+### 3) 联系人 / 地址 / 附件：null 不改、空列表清空、有值全量覆盖；主联系人 / 默认地址各最多一条
+### 4) phone 加密存储只支持等值过滤；变更日志快照自动掩码，不存明文
+### 5) config 为类型化参数：OFFLINE = 收银终端号 + 省市区；ONLINE = 平台类型；VIRTUAL 可为空；storeType 创建后不可修改
+
+### 店铺下拉选项（storeTypes[].ext.fields 带 config 字段元数据 / fileTypes / statuses）
+POST {{host}}/store/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{}
+
+### 店铺分页（needContacts / needAddresses / needAttachments 按需装配；keyword 匹配 code/name/short_name）
+POST {{host}}/store/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "status": "ENABLE"
+}
+
+### 店铺列表（storeType / categoryId / status 等值过滤；phone 为加密列等值检索）
+POST {{host}}/store/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "storeType": "OFFLINE",
+  "status": "ENABLE"
+}
+
+### 店铺详情（默认装配联系人 / 地址 / 附件；needLogs 按需）
+POST {{host}}/store/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needLogs": true
+}
+
+### 新建店铺（编码省略走发号器；子表随主表一次提交；version 不传）
+POST {{host}}/store/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "南京路旗舰店",
+  "shortName": "南京路店",
+  "storeType": "OFFLINE",
+  "categoryId": 1,
+  "phone": "13700000000",
+  "address": "上海市黄浦区南京东路 100 号",
+  "remark": "线下旗舰店",
+  "config": {
+    "terminalNo": "POS-SH-001",
+    "province": "上海市",
+    "provinceCode": "31",
+    "city": "上海市",
+    "cityCode": "3101",
+    "district": "黄浦区",
+    "districtCode": "310101"
+  },
+  "status": "ENABLE",
+  "contacts": [
+    { "name": "店长", "phone": "13700000000", "isPrimary": true, "priority": 0 }
+  ],
+  "addresses": [
+    { "contactName": "店长", "contactPhone": "13700000000", "province": "上海市", "provinceCode": "31", "city": "上海市", "cityCode": "3101", "district": "黄浦区", "districtCode": "310101", "detail": "南京东路 100 号", "isDefault": true, "priority": 0 }
+  ],
+  "attachments": [
+    { "name": "门店照片", "fileType": "IMAGE", "url": "https://oss.example.com/store.png", "priority": 0 }
+  ]
+}
+
+### 新建线上店铺（config 必填 platformType，枚举值由 web-options 下发）
+POST {{host}}/store/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "官方旗舰店",
+  "shortName": "官方店",
+  "storeType": "ONLINE",
+  "status": "ENABLE",
+  "config": {
+    "platformType": "TAOBAO"
+  }
+}
+
+### 新建虚拟店铺（VIRTUAL 暂无专属参数，config 可省略）
+POST {{host}}/store/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "虚拟店铺",
+  "storeType": "VIRTUAL",
+  "status": "ENABLE"
+}
+
+### 更新店铺（必须回传 version；传子表即全量覆盖，id 为详情返回的子表 ID）
+POST {{host}}/store/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "version": 0,
+  "name": "南京路旗舰店",
+  "shortName": "南京路店",
+  "storeType": "OFFLINE",
+  "categoryId": 1,
+  "phone": "13800000000",
+  "status": "ENABLE",
+  "contacts": [
+    { "id": 1, "name": "店长", "phone": "13800000000", "isPrimary": true, "priority": 0 }
+  ]
+}
+
+### 显式置空 phone / categoryId（updateNullFields 只允许 categoryId / phone / shortName / address / remark）
+POST {{host}}/store/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "version": 1,
+  "name": "南京路旗舰店",
+  "updateNullFields": ["categoryId", "phone"]
+}
+
+### 店铺分类树（type = STORE；被启用店铺引用的分类禁止禁用）
+POST {{host}}/category/tree
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "type": "STORE",
+  "limitSize": 2000
+}

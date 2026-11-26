@@ -1,6 +1,6 @@
 -- 主数据建表脚本（ADR-0002 + ADR-0003 + ADR-0004 + ADR-0005 + ADR-0006 + ADR-0007 + 组织域基线，全新环境初始化用）
 -- 该服务尚未发布，脚本即当前全量基线，不含存量库迁移语句
--- 主档：md_brand / md_material / md_sku / md_category / md_attr / md_unit / md_region / md_supplier / md_customer / md_person / md_org / md_post（tenant_id + status 启停）
+-- 主档：md_brand / md_material / md_sku / md_category / md_attr / md_unit / md_region / md_supplier / md_customer / md_store / md_person / md_org / md_post（tenant_id + status 启停）
 -- 组织域：md_org_post 为组织-岗位纯关联表（无 tenant_id，靠 org_id / post_id 隔离，物理删除）
 --        岗位分类复用通用 md_category（type = POST），岗位实体保持扁平，不建岗位树
 -- 人员域：md_person_org / md_person_post 为人员-组织 / 人员-岗位纯关联表（无 tenant_id，靠 person_id 隔离，物理删除），
@@ -15,8 +15,8 @@
 --      属性值存 md_sku_attr_value（无 tenant_id，靠 sku_id 隔离，随 SKU upsert 全量覆盖）
 --      SKU 附件复用 md_attachment（ref_type = SKU、ref_id = sku_id，随 SKU upsert 全量覆盖）
 -- 通用子表：md_attachment / md_contact / md_bank / md_address（靠 ref_type + ref_id 隔离，可物理删除）
---      ref_type 当前取值：MATERIAL / SKU / SUPPLIER / CUSTOMER
--- 通用分类：md_category（物料 / SKU / 供应商 / 客户 / 岗位分类合一，type = MATERIAL / SKU / SUPPLIER / CUSTOMER / POST，树形按 type 隔离）
+--      ref_type 当前取值：MATERIAL / SKU / SUPPLIER / CUSTOMER / STORE
+-- 通用分类：md_category（物料 / SKU / 供应商 / 客户 / 店铺 / 岗位分类合一，type = MATERIAL / SKU / SUPPLIER / CUSTOMER / STORE / POST，树形按 type 隔离）
 -- 通用属性：md_attr（物料 / SKU 属性，type = MATERIAL / SKU，全局可用不绑定分类）
 -- 子表：md_material_attr_value / md_sku_attr_value / md_material_unit_conversion
 --      不建 tenant_id，靠父表 ID 隔离，可物理删除
@@ -31,7 +31,7 @@
 --   md_contact.feature             PRIMARY       = 1<<0（主联系人，每主档最多一条，服务层保证）
 --   md_bank.feature                DEFAULT       = 1<<0（默认账户，每主档最多一条，服务层保证）
 --
--- 编码：品牌 / 物料 / SKU / 分类 / 单位 / 属性 / 供应商 / 供应商分类 / 客户 / 客户分类 / 岗位分类编码在未传时由 infra 发号器生成（SeqnoClient），
+-- 编码：品牌 / 物料 / SKU / 分类 / 单位 / 属性 / 供应商 / 供应商分类 / 客户 / 客户分类 / 店铺 / 店铺分类 / 岗位分类编码在未传时由 infra 发号器生成（SeqnoClient），
 --      需先在 infra 库的 seqno_scene 配置以下场景（owner 建议 mdm-server）：
 --        MD_BRAND             pattern=MDBRD${seq:6}       reset_type=NONE
 --        MD_MATERIAL          pattern=MD${date}${seq:6}   reset_type=DAILY
@@ -45,11 +45,13 @@
 --        MD_SUPPLIER_CATEGORY pattern=MDSC${seq:6}        reset_type=NONE
 --        MD_CUSTOMER          pattern=MDCU${seq:6}        reset_type=NONE
 --        MD_CUSTOMER_CATEGORY pattern=MDCUC${seq:6}       reset_type=NONE
+--        MD_STORE              pattern=MDST${seq:6}        reset_type=NONE
+--        MD_STORE_CATEGORY     pattern=MDSTC${seq:6}       reset_type=NONE
 --        MD_POST_CATEGORY     pattern=MDP${seq:6}         reset_type=NONE
 --        MD_PERSON            pattern=MDPR${seq:6}        reset_type=NONE
 --
 -- 敏感字段加密（@EncryptField，确定性密文，列宽按约 2 倍预留，只支持 = / IN 等值检索，不纳入 keyword）：
---   md_supplier.tax_no / md_customer.tax_no / md_contact.phone,email / md_bank.account_no
+--   md_supplier.tax_no / md_customer.tax_no / md_store.phone / md_contact.phone,email / md_bank.account_no
 --   md_person.mobile / md_person.email / md_person.id_no（人员基本信息暂不与 iam 用户打通）
 
 CREATE TABLE `md_brand`
@@ -529,6 +531,46 @@ CREATE TABLE `md_customer`
 ) COMMENT ='客户主数据（租户内统一身份）';
 
 -- 客户分类字典已并入 md_category（type = CUSTOMER），DDL 不再在此重复
+
+-- 店铺主数据：主表 + 通用从表聚合，不复用 ECS merchant_store（履约门店）。
+-- 主表按 tenant_id 隔离、status 启停、不物理删除；联系人 / 地址 / 附件 / 日志不建 tenant_id，靠 ref_type = STORE + ref_id 间接隔离。
+-- 主表 code 租户内唯一（创建后不可变）；phone 可空且加密存储（空串由服务层规范化为 NULL 后落库）。
+-- config 为类型化参数 JSON：OFFLINE = 收银终端号 + 省市区；ONLINE = 平台类型；VIRTUAL 可为空，按 store_type 校验。
+-- version 为聚合乐观锁：主表及通用从表变更都会推进，更新须回传列表/详情拿到的值。
+-- 联系人 / 地址 / 附件随主表 upsert 全量维护：null 不改、空列表清空；主联系人 / 默认地址由 feature 位表达，服务层保证唯一。
+-- 分类字典复用 md_category（type = STORE），不单独建表；变更日志复用 md_log（ref_type = STORE），快照敏感字段须掩码。
+CREATE TABLE `md_store`
+(
+    `id`            bigint unsigned primary key auto_increment,
+    `code`          varchar(64)   not null default '' comment '店铺编码（租户内唯一，创建后不可变，缺省由发号器生成）',
+    `name`          varchar(255)  not null default '' comment '店铺名称',
+    `short_name`    varchar(128)  null default null comment '店铺简称',
+    `store_type`     varchar(16)   not null default 'OFFLINE' comment '店铺类型：ONLINE 线上 / OFFLINE 线下 / VIRTUAL 虚拟',
+    `category_id`   bigint unsigned null default null comment '店铺分类ID（md_category.id，type = STORE）',
+    `phone`         varchar(128)  null default null comment '联系电话（加密存储，密文预留长度；只支持等值检索）',
+    `address`       varchar(512)  null default null comment '店铺地址（纯文本，结构化地址在 md_address 维护）',
+    `remark`        varchar(512)  null default null comment '备注',
+    `config`        json          null comment '类型化参数（OFFLINE 终端号/省市区，ONLINE 平台类型，VIRTUAL 可空）',
+    `status`        varchar(16)   not null default 'ENABLE' comment '状态：ENABLE / DISABLE',
+    `version`       int unsigned  not null default 0 comment '聚合乐观锁版本号（主表与子表变更都会推进）',
+
+    `tenant_id`   bigint          not null default 0 comment '租户',
+    `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性（首期无已登记位）',
+    `ext`         json           null comment '额外信息，使用 json 便于查询',
+    `creator_id`  bigint         not null comment '创建者id',
+    `creator`     varchar(64)    not null comment '创建者',
+    `create_time` datetime(3)    not null default current_timestamp(3),
+    `modifier_id` bigint         null comment '更新者id',
+    `modifier`    varchar(64)    null comment '更新者',
+    `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `uk_md_store_tenant_code` (`tenant_id`, `code`),
+    KEY `idx_md_store_tenant_category` (`tenant_id`, `category_id`),
+    KEY `idx_md_store_tenant_type` (`tenant_id`, `store_type`),
+    KEY `idx_md_store_tenant_name` (`tenant_id`, `name`),
+    KEY `idx_md_store_tenant_phone` (`tenant_id`, `phone`)
+) COMMENT ='店铺主数据（租户内统一身份，不复用 ECS 履约门店）';
+
+-- 店铺分类字典已并入 md_category（type = STORE），DDL 不再在此重复
 
 -- 组织架构域（全局唯一组织主档：iam 已下线 iam_org，账号 / 数据权限 / 业务 org_id 统一使用 md_org.id）。
 -- md_org / md_post 按 tenant_id 隔离、status 启停、不物理删除；code 租户内唯一且创建后不可变，由调用方显式传入。

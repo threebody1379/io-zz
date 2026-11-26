@@ -14,6 +14,7 @@ public enum RefType {
     SKU("SKU"),
     SUPPLIER("供应商"),
     CUSTOMER("客户"),
+    STORE("店铺"),
     ;
 
     private final String desc;

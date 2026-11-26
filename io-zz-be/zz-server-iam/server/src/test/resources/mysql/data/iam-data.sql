@@ -126,7 +126,10 @@ values
     (1, '2026-11-23 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:barcode', 127, ';111;116;127;', 'admin', 1, '2026-11-23 00:00:00.000', 'SKU主档', NULL, 116, '/mdm/material/sku', 'mdm:material:sku', 2, 'C', 'ENABLE', 1),
     -- 品牌主档：物料与 SKU 共用，挂在「主数据 > 物料」分组下
     (1, '2026-11-23 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:award', 128, ';111;116;128;', 'admin', 1, '2026-11-23 00:00:00.000', '品牌主档', NULL, 116, '/mdm/material/brand', 'mdm:material:brand', 3, 'C', 'ENABLE', 1),
-    -- 会员中心（member-server）：path 与前端 views/member/** 目录一致；id 167-174 避开本地库 WMS 占用的 150-166
+    -- 店铺主数据：分组 + 店铺维护；分类改由「通用 > 分类」页按 type = STORE 维护；id 175/176 避开本地库 WMS 占用的 129-166 与会员中心 167-174
+    (1, '2026-11-26 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:store', 175, ';111;175;', 'admin', 1, '2026-11-26 00:00:00.000', '店铺', NULL, 111, '/mdm/store-group', 'mdm:store-group', 6, 'M', 'ENABLE', 1),
+    (1, '2026-11-26 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:store', 176, ';111;175;176;', 'admin', 1, '2026-11-26 00:00:00.000', '店铺维护', NULL, 175, '/mdm/store/store', 'mdm:store:store', 1, 'C', 'ENABLE', 1),
+    -- 会员中心（member-server）：path 与前端 views/member/** 目录一致；id 167-174 避开本地库 WMS 占用的 129-166
     (1, '2026-11-25 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:users-round', 167, ';167;', 'admin', 1, '2026-11-25 00:00:00.000', '会员中心', NULL, NULL, '/member', 'member', 10, 'M', 'ENABLE', 1),
     (1, '2026-11-25 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:contact', 168, ';167;168;', 'admin', 1, '2026-11-25 00:00:00.000', '会员列表', NULL, 167, '/member/core', 'member:core', 1, 'C', 'ENABLE', 1),
     (1, '2026-11-25 00:00:00.000', 'admin', 1, NULL, 0, 'lucide:folder-tree', 171, ';167;171;', 'admin', 1, '2026-11-25 00:00:00.000', '会员分类', NULL, 167, '/member/core/category', 'member:core:category', 2, 'C', 'ENABLE', 1),
@@ -228,7 +231,10 @@ values
     ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 882, 121, 2, 1),
     -- 人员主数据授权给 ADMIN
     ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 883, 125, 2, 1),
-    ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 884, 126, 2, 1);
+    ('2026-11-19 00:00:00.000', 'admin', 1, NULL, 0, 884, 126, 2, 1),
+    -- 店铺主数据授权给 ADMIN（id 1910/1911 避开已占用的 885-1909）
+    ('2026-11-26 00:00:00.000', 'admin', 1, NULL, 0, 1910, 175, 2, 1),
+    ('2026-11-26 00:00:00.000', 'admin', 1, NULL, 0, 1911, 176, 2, 1);
 
 -- 账户（admin 超级管理员，密码已加密；人员信息由 md_person 提供）
 insert into `iam_account`

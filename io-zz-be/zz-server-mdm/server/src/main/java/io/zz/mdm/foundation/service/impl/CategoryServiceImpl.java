@@ -17,6 +17,8 @@ import io.zz.mdm.org.dao.PostMapper;
 import io.zz.mdm.org.domain.Post;
 import io.zz.mdm.material.dao.SkuMapper;
 import io.zz.mdm.material.entity.Sku;
+import io.zz.mdm.store.dao.StoreMapper;
+import io.zz.mdm.store.domain.Store;
 import io.zz.mdm.supplier.dao.SupplierMapper;
 import io.zz.mdm.supplier.domain.Supplier;
 import io.zz.support.common.cloud.SeqnoClient;
@@ -56,6 +58,7 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, Category> i
     private final MaterialMapper materialMapper;
     private final SupplierMapper supplierMapper;
     private final CustomerMapper customerMapper;
+    private final StoreMapper storeMapper;
     private final PostMapper postMapper;
     private final SkuMapper skuMapper;
 
@@ -112,6 +115,9 @@ public class CategoryServiceImpl extends ServiceImpl<CategoryMapper, Category> i
                 case CUSTOMER -> customerMapper.selectCount(Wrappers.<Customer>lambdaQuery()
                         .eq(Customer::getCategoryId, category.getId())
                         .eq(Customer::getStatus, EnableEnum.ENABLE));
+                case STORE -> storeMapper.selectCount(Wrappers.<Store>lambdaQuery()
+                        .eq(Store::getCategoryId, category.getId())
+                        .eq(Store::getStatus, EnableEnum.ENABLE));
                 case POST -> postMapper.selectCount(Wrappers.<Post>lambdaQuery()
                         .eq(Post::getCategoryId, category.getId())
                         .eq(Post::getStatus, EnableEnum.ENABLE));
