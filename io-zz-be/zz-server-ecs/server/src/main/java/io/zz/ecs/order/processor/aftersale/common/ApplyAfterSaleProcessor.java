@@ -51,7 +51,6 @@ public class ApplyAfterSaleProcessor implements OrderAfterSaleProcessor {
                         .orderId(param.getOrderId())
                         .orderNo(param.getOrderNo())
                         .memberId(param.getMemberId())
-                        .merchantId(param.getMerchantId())
                         .storeId(param.getStoreId())
                         .type(param.getType())
                         .reasonType(param.getReasonType())
@@ -85,7 +84,6 @@ public class ApplyAfterSaleProcessor implements OrderAfterSaleProcessor {
         Long orderId;
         String orderNo;
         Long memberId;
-        Long merchantId;
         Long storeId;
         OrderAfterSale.Type type;
         OrderAfterSale.ReasonType reasonType;

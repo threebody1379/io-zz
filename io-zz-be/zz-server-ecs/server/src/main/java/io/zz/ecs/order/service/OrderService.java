@@ -4,8 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import io.zz.ecs.goods.entity.SpuSku;
-import io.zz.ecs.merchant.service.MerchantService.MerchantDTO;
-import io.zz.ecs.merchant.service.MerchantStoreService.MerchantStoreDTO;
+import io.zz.mdm.store.MdmStoreApi;
 import io.zz.ecs.order.entity.Order;
 import io.zz.ecs.order.entity.OrderDiscount;
 import io.zz.ecs.order.entity.OrderItem;
@@ -95,7 +94,6 @@ public interface OrderService {
         @CriteriaField(ignore = true)
         SpuSku.ProductType itemType;
         Order.Platform sourcePlatform;
-        Long merchantId;
         Long storeId;
         Long memberId;
         Order.TradeScene tradeScene;
@@ -121,9 +119,9 @@ public interface OrderService {
         Boolean needDiscounts;
         @CriteriaField(ignore = true)
         Boolean needPayments;
-        /** 是否回查完整商户 / 门店档案（表里只存 merchant_id / store_id，不冗余） */
+        /** 是否回查完整门店档案（表里只存 store_id，不冗余） */
         @CriteriaField(ignore = true)
-        Boolean needMerchant;
+        Boolean needStore;
 
         @CriteriaField(ignore = true)
         Integer limitSize;
@@ -231,10 +229,8 @@ public interface OrderService {
         private List<OrderDiscount> discounts;
         /** 收款记录（order_payment，支付中心回写） */
         private List<OrderPayment> payments;
-        /** 商户档案（needMerchant=true 时按 merchantId 回查，非落库字段） */
-        private MerchantDTO merchant;
-        /** 门店档案（needMerchant=true 时按 storeId 回查，非落库字段） */
-        private MerchantStoreDTO store;
+        /** 门店档案（needStore=true 时按 storeId 回查主数据，非落库字段） */
+        private MdmStoreApi.StoreVO store;
 
         public Set<Order.Feature> getFeatures() {
             return BitMask.getEnabledBitMasks(Order.Feature.values(), getFeature());

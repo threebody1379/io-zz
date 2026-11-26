@@ -55,13 +55,29 @@ const refundTabTitle = computed(() =>
 /** 退款单列表列定义 */
 const refundColumns: TableColumnsType = [
   { dataIndex: 'refundNo', key: 'refundNo', title: '退款单号', width: 200 },
-  { dataIndex: 'refundAmount', key: 'refundAmount', title: '退款金额', width: 110 },
+  {
+    dataIndex: 'refundAmount',
+    key: 'refundAmount',
+    title: '退款金额',
+    width: 110,
+  },
   { dataIndex: 'status', key: 'status', title: '状态', width: 100 },
-  { dataIndex: 'channelRefundNo', key: 'channelRefundNo', title: '渠道退款单号', width: 180 },
+  {
+    dataIndex: 'channelRefundNo',
+    key: 'channelRefundNo',
+    title: '渠道退款单号',
+    width: 180,
+  },
   { dataIndex: 'reason', key: 'reason', title: '退款原因', width: 160 },
   { dataIndex: 'refundTime', key: 'refundTime', title: '退款时间', width: 180 },
   { dataIndex: 'createTime', key: 'createTime', title: '创建时间', width: 180 },
-  { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 90 },
+  {
+    dataIndex: 'operation',
+    key: 'operation',
+    title: '操作',
+    fixed: 'right',
+    width: 90,
+  },
 ];
 
 /** 退款单详情抽屉（在关联退款单页签内打开） */
@@ -262,7 +278,9 @@ watch(
                 >
                   {{ optionText(orderFeatureOptions, feature) }}
                 </Tag>
-                <span v-if="!detailData.features?.length" class="text-sm">-</span>
+                <span v-if="!detailData.features?.length" class="text-sm"
+                  >-</span
+                >
               </div>
             </div>
             <div>
@@ -350,9 +368,9 @@ watch(
               </div>
             </div>
             <div>
-              <div class="text-xs text-muted-foreground">商户ID / 门店ID</div>
+              <div class="text-xs text-muted-foreground">门店ID</div>
               <div class="mt-1 break-all text-sm">
-                {{ detailData.merchantId ?? '-' }} / {{ detailData.storeId ?? '-' }}
+                {{ detailData.storeId ?? '-' }}
               </div>
             </div>
             <div>
@@ -421,7 +439,9 @@ watch(
 
       <!-- 关联退款单 -->
       <Tabs.TabPane key="refunds" :tab="refundTabTitle">
-        <div class="mb-3 flex flex-wrap items-center gap-4 text-xs text-text-tertiary">
+        <div
+          class="mb-3 flex flex-wrap items-center gap-4 text-xs text-text-tertiary"
+        >
           <span>
             累计已退金额：
             <span class="font-medium text-foreground">
@@ -471,7 +491,12 @@ watch(
       </Tabs.TabPane>
     </Tabs>
 
-    <Drawer v-model:open="refundDetailOpen" placement="right" title="退款单详情" width="640px">
+    <Drawer
+      v-model:open="refundDetailOpen"
+      placement="right"
+      title="退款单详情"
+      width="640px"
+    >
       <PayRefundDetail :key="refundDetailKey" :id="refundDetailId" />
       <template #footer>
         <Button @click="refundDetailOpen = false">关闭</Button>

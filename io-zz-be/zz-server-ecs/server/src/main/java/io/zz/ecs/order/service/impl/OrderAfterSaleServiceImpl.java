@@ -133,12 +133,11 @@ public class OrderAfterSaleServiceImpl extends ServiceImpl<OrderAfterSaleMapper,
             afterSale.setApplyTime(Objects.requireNonNullElseGet(afterSale.getApplyTime(), LocalDateTime::now));
             afterSale.setImages(Optional.ofNullable(afterSale.getImages()).orElse(List.of()));
         } else {
-            // 创建后不可变：单号 / 订单 / 会员 / 商户 / 门店 / 类型
+            // 创建后不可变：单号 / 订单 / 会员 / 门店 / 类型
             afterSale.setAfterSaleNo(exist.getAfterSaleNo());
             afterSale.setOrderId(exist.getOrderId());
             afterSale.setOrderNo(exist.getOrderNo());
             afterSale.setMemberId(exist.getMemberId());
-            afterSale.setMerchantId(exist.getMerchantId());
             afterSale.setStoreId(exist.getStoreId());
             afterSale.setType(exist.getType());
             // 实际退款 / 退款单号 / 物流 / 换货信息只由退款与换货动作回写，不接受管理端直接改

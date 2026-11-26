@@ -7,8 +7,8 @@
  * <p>
  * 拆分原则：主表只放订单级汇总与状态，金额明细下沉子表；子表全部通过 {@code order_id} 归集。
  * <p>
- * 商户与门店：{@code order.merchant_id} 是归属 / 结算主体，{@code order.store_id} 是履约门店；
- * {@code order_payment} 只快照这两个 ID（对齐支付单），不存编码与名称；
- * 线下支付渠道门店号由支付侧按门店ID回查 {@code merchant_store.code}，展示时按 ID 批量回查档案。
+ * 门店：{@code order.store_id} 是履约门店（主数据 {@code md_store.id}）；
+ * {@code order_payment} 只快照门店 ID（对齐支付单），不存编码与名称；
+ * 线下支付渠道门店号由支付侧按门店ID回查 {@code md_store.code}，展示时按 ID 批量回查档案。
  */
 package io.zz.ecs.order;

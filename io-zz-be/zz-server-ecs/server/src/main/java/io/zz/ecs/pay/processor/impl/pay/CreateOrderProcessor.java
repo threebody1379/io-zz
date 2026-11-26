@@ -48,7 +48,6 @@ public class CreateOrderProcessor implements PayOrderProcessor {
                         .bizNo(param.getBizNo())
                         .tradeScene(param.getTradeScene())
                         .channelCode(param.getChannelCode())
-                        .merchantId(param.getMerchantId())
                         .storeId(param.getStoreId())
                         .terminalNo(param.getTerminalNo())
                         .cashierId(param.getCashierId())
@@ -85,9 +84,7 @@ public class CreateOrderProcessor implements PayOrderProcessor {
         private PayOrder.TradeScene tradeScene;
         /** 支付渠道编码（与 terminalNo 二选一：传终端时由终端绑定的渠道反查） */
         private String channelCode;
-        /** 商户ID（merchant.id；传门店时由门店档案回查覆盖） */
-        private Long merchantId;
-        /** 门店ID（merchant_store.id，线下支付必填；pay 侧按 ID 回查门店档案与归属商户） */
+        /** 门店ID（md_store.id，线下支付必填；pay 侧按 ID 回查主数据门店档案） */
         private Long storeId;
         /** 终端号 / 设备号（线下收银台、自助机） */
         private String terminalNo;

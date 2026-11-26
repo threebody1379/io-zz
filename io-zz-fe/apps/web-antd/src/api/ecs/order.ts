@@ -9,8 +9,7 @@ import type {
   WebOption,
   WebOptionGroup,
 } from '../common';
-import type { MerchantDTO } from './merchant';
-import type { MerchantStoreDTO } from './store';
+import type { StoreDTO as MdmStoreDTO } from '../mdm/store';
 
 import { requestClient } from '#/api/request';
 
@@ -155,9 +154,7 @@ export interface OrderPaymentDTO extends BaseDTO {
   channelCode?: string;
   /** 渠道场景快照 */
   payScene?: string;
-  /** 商户ID快照（merchant.id） */
-  merchantId?: number;
-  /** 门店ID快照（merchant_store.id） */
+  /** 门店ID快照（md_store.id） */
   storeId?: number;
   /** 支付方式（现金 / 微信 / 支付宝 / 银联 / 余额 / 积分 / 其它） */
   payMethod?: OrderPaymentMethod;
@@ -183,8 +180,6 @@ export interface OrderDTO extends BaseDTO {
   orderNo?: string;
   /** 来源平台 */
   sourcePlatform?: OrderPlatform;
-  /** 商户ID */
-  merchantId?: number;
   /** 会员ID */
   memberId?: number;
   /** 交易场景 */
@@ -267,12 +262,10 @@ export interface OrderDTO extends BaseDTO {
   orgName?: string;
   /** 已启用特性 */
   features?: OrderFeature[];
-  /** 商户档案（needMerchant=true 时按 merchantId 回查） */
-  merchant?: MerchantDTO;
-  /** 门店ID（merchant_store.id） */
+  /** 门店ID（md_store.id） */
   storeId?: number;
-  /** 门店档案（needMerchant=true 时按 storeId 回查） */
-  store?: MerchantStoreDTO;
+  /** 门店档案（needStore=true 时按 storeId 回查主数据） */
+  store?: MdmStoreDTO;
   /** 订单明细 */
   items?: OrderItemDTO[];
   /** 收款记录 */
@@ -293,8 +286,6 @@ export interface OrderPageQuery extends PageParams {
   itemType?: OrderItemType;
   /** 来源平台 */
   sourcePlatform?: OrderPlatform;
-  /** 商户ID */
-  merchantId?: number;
   /** 门店ID */
   storeId?: number;
   /** 会员ID */
@@ -321,8 +312,8 @@ export interface OrderPageQuery extends PageParams {
   needPayments?: boolean;
   /** 是否回填优惠明细 */
   needDiscounts?: boolean;
-  /** 是否回查商户 / 门店档案，补编码与名称 */
-  needMerchant?: boolean;
+  /** 是否回查门店档案，补编码与名称 */
+  needStore?: boolean;
   /** 排序，形如 id__DESC；缺省后端按 id DESC */
   sort?: string[];
 }
@@ -366,9 +357,7 @@ export interface OrderCreateParams extends OrderProcessParams {
   action: 'CREATE';
   /** 会员ID（必填） */
   memberId: number;
-  /** 商户ID（必填，归属 / 结算主体） */
-  merchantId: number;
-  /** 门店ID（必填，merchant_store.id，履约 / 对账 / 线下支付门店归属） */
+  /** 门店ID（必填，md_store.id，线下门店；履约 / 对账 / 线下支付门店归属） */
   storeId: number;
   /** 收货地址ID（member_address.id，只用于取快照；任一行快递发货时必填，同时作为未显式指定行的缺省推导依据） */
   receiverAddressId?: number;

@@ -29,11 +29,7 @@ import {
   Tag,
 } from 'ant-design-vue';
 
-import {
-  getOrderPageApi,
-  getOrderWebOptions,
-  processOrderApi,
-} from '#/api';
+import { getOrderPageApi, getOrderWebOptions, processOrderApi } from '#/api';
 import QueryCard from '#/components/list-page/QueryCard.vue';
 import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
@@ -45,14 +41,14 @@ import OrderDetail from './detail.vue';
 const queryForm = reactive<{
   itemType?: string;
   memberId?: number;
-  merchantId?: number;
+  storeId?: number;
   orderNo?: string;
   payStatus?: OrderPayStatus;
   status?: OrderStatus;
 }>({
   orderNo: undefined,
   memberId: undefined,
-  merchantId: undefined,
+  storeId: undefined,
   itemType: undefined,
   status: undefined,
   payStatus: undefined,
@@ -80,14 +76,20 @@ const detailKey = ref(0);
 const columns: TableColumnsType = [
   { dataIndex: 'orderNo', key: 'orderNo', title: '订单号', width: 190 },
   { dataIndex: 'memberId', key: 'memberId', title: '会员', width: 90 },
-  { dataIndex: 'merchant', key: 'merchant', title: '商户 / 门店', width: 180 },
+  { dataIndex: 'store', key: 'store', title: '门店', width: 180 },
   { dataIndex: 'totalAmount', key: 'totalAmount', title: '总金额', width: 110 },
   { dataIndex: 'payAmount', key: 'payAmount', title: '应付', width: 110 },
   { dataIndex: 'paidAmount', key: 'paidAmount', title: '实收', width: 110 },
   { dataIndex: 'status', key: 'status', title: '状态', width: 100 },
   { dataIndex: 'payStatus', key: 'payStatus', title: '支付状态', width: 110 },
   { dataIndex: 'orderTime', key: 'orderTime', title: '下单时间', width: 180 },
-  { dataIndex: 'operation', key: 'operation', title: '操作', fixed: 'right', width: 180 },
+  {
+    dataIndex: 'operation',
+    key: 'operation',
+    title: '操作',
+    fixed: 'right',
+    width: 180,
+  },
 ];
 
 /** 字典 code → 文本 */
@@ -204,17 +206,17 @@ function canQuery(row: OrderDTO) {
 async function loadData() {
   loading.value = true;
   try {
-    const { orderNo, memberId, merchantId, itemType, status, payStatus } =
+    const { orderNo, memberId, storeId, itemType, status, payStatus } =
       queryForm;
     const params: OrderPageQuery = {
       page: pager.current,
       pageSize: pager.pageSize,
-      needMerchant: true,
+      needStore: true,
     };
     if (orderNo) params.orderNo = orderNo.trim();
     if (memberId !== undefined && memberId !== null) params.memberId = memberId;
-    if (merchantId !== undefined && merchantId !== null) {
-      params.merchantId = merchantId;
+    if (storeId !== undefined && storeId !== null) {
+      params.storeId = storeId;
     }
     if (itemType) params.itemType = itemType as OrderPageQuery['itemType'];
     if (status) params.status = status;
@@ -235,14 +237,17 @@ function handleSearch() {
 function handleReset() {
   queryForm.orderNo = undefined;
   queryForm.memberId = undefined;
-  queryForm.merchantId = undefined;
+  queryForm.storeId = undefined;
   queryForm.itemType = undefined;
   queryForm.status = undefined;
   queryForm.payStatus = undefined;
   handleSearch();
 }
 
-function handleTableChange(pagination: { current?: number; pageSize?: number }) {
+function handleTableChange(pagination: {
+  current?: number;
+  pageSize?: number;
+}) {
   pager.current = pagination.current ?? 1;
   pager.pageSize = pagination.pageSize ?? 10;
   loadData();
@@ -306,7 +311,9 @@ const refundableAmount = computed(() => {
   }
   return Math.max(
     0,
-    Number((Number(row.paidAmount ?? 0) - Number(row.refundAmount ?? 0)).toFixed(2)),
+    Number(
+      (Number(row.paidAmount ?? 0) - Number(row.refundAmount ?? 0)).toFixed(2),
+    ),
   );
 });
 
@@ -394,12 +401,12 @@ onMounted(async () => {
           placeholder="会员ID"
         />
       </Form.Item>
-      <Form.Item label="商户ID" name="merchantId">
+      <Form.Item label="门店ID" name="storeId">
         <InputNumber
-          v-model:value="queryForm.merchantId"
+          v-model:value="queryForm.storeId"
           :min="1"
           class="w-32"
-          placeholder="商户ID"
+          placeholder="门店ID"
         />
       </Form.Item>
       <Form.Item label="商品类型" name="itemType">
@@ -466,11 +473,10 @@ onMounted(async () => {
           <template v-if="column.key === 'memberId'">
             {{ record.memberId ?? '-' }}
           </template>
-          <template v-if="column.key === 'merchant'">
-            {{ record.merchant?.name || record.merchant?.code || record.merchantId || '-' }}
-            <span v-if="record.store?.name || record.storeId" class="text-xs text-muted-foreground">
-              / {{ record.store?.name || record.store?.code || record.storeId }}
-            </span>
+          <template v-if="column.key === 'store'">
+            {{
+              record.store?.name || record.store?.code || record.storeId || '-'
+            }}
           </template>
           <template v-if="column.key === 'totalAmount'">
             {{ formatMoney(record.totalAmount) }}
@@ -496,7 +502,11 @@ onMounted(async () => {
           </template>
           <template v-if="column.key === 'operation'">
             <Space :size="0" wrap>
-              <Button size="small" type="link" @click="openDetail(record as OrderDTO)">
+              <Button
+                size="small"
+                type="link"
+                @click="openDetail(record as OrderDTO)"
+              >
                 详情
               </Button>
               <Button
@@ -597,7 +607,9 @@ onMounted(async () => {
           />
         </template>
 
-        <template v-else-if="actionType === 'REFUND' || actionType === 'RETURN'">
+        <template
+          v-else-if="actionType === 'REFUND' || actionType === 'RETURN'"
+        >
           <Form.Item label="申请退款金额" required>
             <InputNumber
               v-model:value="actionForm.refundAmount"

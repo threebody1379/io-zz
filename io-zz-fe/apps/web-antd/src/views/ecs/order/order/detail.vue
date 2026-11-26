@@ -72,9 +72,19 @@ const ITEM_TYPE_TEXT: Record<string, string> = {
 
 /** 商品明细列 */
 const itemColumns: TableColumnsType = [
-  { dataIndex: 'productName', key: 'productName', title: '商品名称', width: 200 },
+  {
+    dataIndex: 'productName',
+    key: 'productName',
+    title: '商品名称',
+    width: 200,
+  },
   { dataIndex: 'itemType', key: 'itemType', title: '类型', width: 80 },
-  { dataIndex: 'deliveryType', key: 'deliveryType', title: '履约方式', width: 110 },
+  {
+    dataIndex: 'deliveryType',
+    key: 'deliveryType',
+    title: '履约方式',
+    width: 110,
+  },
   { dataIndex: 'skuCode', key: 'skuCode', title: 'SKU 编码', width: 140 },
   { dataIndex: 'spec', key: 'spec', title: '规格', width: 160 },
   { dataIndex: 'price', key: 'price', title: '单价', width: 100 },
@@ -97,7 +107,12 @@ const paymentColumns: TableColumnsType = [
   { dataIndex: 'payMethod', key: 'payMethod', title: '支付方式', width: 110 },
   { dataIndex: 'channelCode', key: 'channelCode', title: '渠道', width: 130 },
   { dataIndex: 'amount', key: 'amount', title: '支付金额', width: 110 },
-  { dataIndex: 'refundAmount', key: 'refundAmount', title: '已退金额', width: 110 },
+  {
+    dataIndex: 'refundAmount',
+    key: 'refundAmount',
+    title: '已退金额',
+    width: 110,
+  },
   { dataIndex: 'status', key: 'status', title: '状态', width: 110 },
   { dataIndex: 'payTime', key: 'payTime', title: '支付时间', width: 180 },
 ];
@@ -248,7 +263,9 @@ watch(
         <div class="grid grid-cols-2 gap-x-6 gap-y-4">
           <div>
             <div class="text-xs text-muted-foreground">订单号</div>
-            <div class="mt-1 break-all text-sm">{{ detailData.orderNo || '-' }}</div>
+            <div class="mt-1 break-all text-sm">
+              {{ detailData.orderNo || '-' }}
+            </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">订单状态</div>
@@ -284,19 +301,26 @@ watch(
           </div>
           <div>
             <div class="text-xs text-muted-foreground">会员ID</div>
-            <div class="mt-1 break-all text-sm">{{ detailData.memberId ?? '-' }}</div>
+            <div class="mt-1 break-all text-sm">
+              {{ detailData.memberId ?? '-' }}
+            </div>
           </div>
           <div>
-            <div class="text-xs text-muted-foreground">商户 / 门店</div>
+            <div class="text-xs text-muted-foreground">门店</div>
             <div class="mt-1 break-all text-sm">
-              {{ detailData.merchant?.name || detailData.merchant?.code || detailData.merchantId || '-' }}
-              /
-              {{ detailData.store?.name || detailData.store?.code || detailData.storeId || '-' }}
+              {{
+                detailData.store?.name ||
+                detailData.store?.code ||
+                detailData.storeId ||
+                '-'
+              }}
             </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">所属组织</div>
-            <div class="mt-1 break-all text-sm">{{ detailData.orgName || '-' }}</div>
+            <div class="mt-1 break-all text-sm">
+              {{ detailData.orgName || '-' }}
+            </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">特性</div>
@@ -325,27 +349,39 @@ watch(
         <div class="grid grid-cols-2 gap-x-6 gap-y-4">
           <div>
             <div class="text-xs text-muted-foreground">商品金额</div>
-            <div class="mt-1 text-sm">{{ formatMoney(detailData.itemAmount) }}</div>
+            <div class="mt-1 text-sm">
+              {{ formatMoney(detailData.itemAmount) }}
+            </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">运费</div>
-            <div class="mt-1 text-sm">{{ formatMoney(detailData.freightAmount) }}</div>
+            <div class="mt-1 text-sm">
+              {{ formatMoney(detailData.freightAmount) }}
+            </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">优惠金额</div>
-            <div class="mt-1 text-sm">{{ formatMoney(detailData.discountAmount) }}</div>
+            <div class="mt-1 text-sm">
+              {{ formatMoney(detailData.discountAmount) }}
+            </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">订单总金额</div>
-            <div class="mt-1 text-sm">{{ formatMoney(detailData.totalAmount) }}</div>
+            <div class="mt-1 text-sm">
+              {{ formatMoney(detailData.totalAmount) }}
+            </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">应付金额</div>
-            <div class="mt-1 text-sm">{{ formatMoney(detailData.payAmount) }}</div>
+            <div class="mt-1 text-sm">
+              {{ formatMoney(detailData.payAmount) }}
+            </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">实收金额</div>
-            <div class="mt-1 text-sm">{{ formatMoney(detailData.paidAmount) }}</div>
+            <div class="mt-1 text-sm">
+              {{ formatMoney(detailData.paidAmount) }}
+            </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">待收金额</div>
@@ -355,7 +391,9 @@ watch(
           </div>
           <div>
             <div class="text-xs text-muted-foreground">已退金额</div>
-            <div class="mt-1 text-sm">{{ formatMoney(detailData.refundAmount) }}</div>
+            <div class="mt-1 text-sm">
+              {{ formatMoney(detailData.refundAmount) }}
+            </div>
           </div>
         </div>
       </section>
@@ -371,31 +409,45 @@ watch(
         <div class="grid grid-cols-2 gap-x-6 gap-y-4">
           <div>
             <div class="text-xs text-muted-foreground">收货人</div>
-            <div class="mt-1 break-all text-sm">{{ detailData.receiverName || '-' }}</div>
+            <div class="mt-1 break-all text-sm">
+              {{ detailData.receiverName || '-' }}
+            </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">收货电话</div>
-            <div class="mt-1 break-all text-sm">{{ detailData.receiverPhone || '-' }}</div>
+            <div class="mt-1 break-all text-sm">
+              {{ detailData.receiverPhone || '-' }}
+            </div>
           </div>
           <div class="col-span-2">
             <div class="text-xs text-muted-foreground">收货地址</div>
-            <div class="mt-1 break-all text-sm">{{ fullAddress(detailData) }}</div>
+            <div class="mt-1 break-all text-sm">
+              {{ fullAddress(detailData) }}
+            </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">买家留言</div>
-            <div class="mt-1 break-all text-sm">{{ detailData.buyerRemark || '-' }}</div>
+            <div class="mt-1 break-all text-sm">
+              {{ detailData.buyerRemark || '-' }}
+            </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">卖家备注</div>
-            <div class="mt-1 break-all text-sm">{{ detailData.sellerRemark || '-' }}</div>
+            <div class="mt-1 break-all text-sm">
+              {{ detailData.sellerRemark || '-' }}
+            </div>
           </div>
           <div class="col-span-2">
             <div class="text-xs text-muted-foreground">备注</div>
-            <div class="mt-1 break-all text-sm">{{ detailData.remark || '-' }}</div>
+            <div class="mt-1 break-all text-sm">
+              {{ detailData.remark || '-' }}
+            </div>
           </div>
           <div v-if="detailData.cancelReason" class="col-span-2">
             <div class="text-xs text-muted-foreground">取消原因</div>
-            <div class="mt-1 break-all text-sm">{{ detailData.cancelReason }}</div>
+            <div class="mt-1 break-all text-sm">
+              {{ detailData.cancelReason }}
+            </div>
           </div>
         </div>
       </section>
@@ -411,31 +463,45 @@ watch(
         <div class="grid grid-cols-2 gap-x-6 gap-y-4">
           <div>
             <div class="text-xs text-muted-foreground">下单时间</div>
-            <div class="mt-1 text-sm">{{ formatDateTime(detailData.orderTime) }}</div>
+            <div class="mt-1 text-sm">
+              {{ formatDateTime(detailData.orderTime) }}
+            </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">待支付超时</div>
-            <div class="mt-1 text-sm">{{ formatDateTime(detailData.expireTime) }}</div>
+            <div class="mt-1 text-sm">
+              {{ formatDateTime(detailData.expireTime) }}
+            </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">支付时间</div>
-            <div class="mt-1 text-sm">{{ formatDateTime(detailData.payTime) }}</div>
+            <div class="mt-1 text-sm">
+              {{ formatDateTime(detailData.payTime) }}
+            </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">发货 / 履约时间</div>
-            <div class="mt-1 text-sm">{{ formatDateTime(detailData.deliveryTime) }}</div>
+            <div class="mt-1 text-sm">
+              {{ formatDateTime(detailData.deliveryTime) }}
+            </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">完成时间</div>
-            <div class="mt-1 text-sm">{{ formatDateTime(detailData.finishTime) }}</div>
+            <div class="mt-1 text-sm">
+              {{ formatDateTime(detailData.finishTime) }}
+            </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">取消时间</div>
-            <div class="mt-1 text-sm">{{ formatDateTime(detailData.cancelTime) }}</div>
+            <div class="mt-1 text-sm">
+              {{ formatDateTime(detailData.cancelTime) }}
+            </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">关闭时间</div>
-            <div class="mt-1 text-sm">{{ formatDateTime(detailData.closeTime) }}</div>
+            <div class="mt-1 text-sm">
+              {{ formatDateTime(detailData.closeTime) }}
+            </div>
           </div>
         </div>
       </section>
@@ -458,13 +524,33 @@ watch(
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'itemType'">
-              <Tag :color="(record as OrderItemDTO).itemType === 'VIRTUAL' ? 'purple' : 'blue'">
-                {{ ITEM_TYPE_TEXT[(record as OrderItemDTO).itemType ?? 'PHYSICAL'] }}
+              <Tag
+                :color="
+                  (record as OrderItemDTO).itemType === 'VIRTUAL'
+                    ? 'purple'
+                    : 'blue'
+                "
+              >
+                {{
+                  ITEM_TYPE_TEXT[
+                    (record as OrderItemDTO).itemType ?? 'PHYSICAL'
+                  ]
+                }}
               </Tag>
             </template>
             <template v-if="column.key === 'deliveryType'">
-              <Tag :color="(record as OrderItemDTO).deliveryType === 'VIRTUAL' ? 'purple' : 'blue'">
-                {{ DELIVERY_TYPE_TEXT[(record as OrderItemDTO).deliveryType ?? ''] ?? '-' }}
+              <Tag
+                :color="
+                  (record as OrderItemDTO).deliveryType === 'VIRTUAL'
+                    ? 'purple'
+                    : 'blue'
+                "
+              >
+                {{
+                  DELIVERY_TYPE_TEXT[
+                    (record as OrderItemDTO).deliveryType ?? ''
+                  ] ?? '-'
+                }}
               </Tag>
             </template>
             <template v-if="column.key === 'price'">
@@ -480,10 +566,16 @@ watch(
               {{ formatMoney(record.refundAmount) }}
             </template>
             <template v-if="column.key === 'fulfillNo'">
-              <span class="break-all text-xs">{{ (record as OrderItemDTO).fulfillNo?.join(', ') || '-' }}</span>
+              <span class="break-all text-xs">{{
+                (record as OrderItemDTO).fulfillNo?.join(', ') || '-'
+              }}</span>
             </template>
             <template v-if="column.key === 'fulfillStatus'">
-              <Tag :color="itemFulfillStatusColor((record as OrderItemDTO).fulfillStatus)">
+              <Tag
+                :color="
+                  itemFulfillStatusColor((record as OrderItemDTO).fulfillStatus)
+                "
+              >
                 {{
                   optionText(
                     fulfillStatusOptions,
@@ -516,7 +608,9 @@ watch(
             <template v-if="column.key === 'payMethod'">
               <Tag
                 :color="
-                  (record as OrderPaymentDTO).payMethod === 'CASH' ? 'green' : 'blue'
+                  (record as OrderPaymentDTO).payMethod === 'CASH'
+                    ? 'green'
+                    : 'blue'
                 "
               >
                 {{
@@ -537,7 +631,12 @@ watch(
               {{ formatMoney(record.refundAmount) }}
             </template>
             <template v-if="column.key === 'status'">
-              {{ optionText(ORDER_PAYMENT_STATUS_OPTIONS, (record as OrderPaymentDTO).status) }}
+              {{
+                optionText(
+                  ORDER_PAYMENT_STATUS_OPTIONS,
+                  (record as OrderPaymentDTO).status,
+                )
+              }}
             </template>
             <template v-if="column.key === 'payTime'">
               {{ formatDateTime(record.payTime) }}
@@ -561,7 +660,9 @@ watch(
           </div>
           <div>
             <div class="text-xs text-muted-foreground">创建时间</div>
-            <div class="mt-1 text-sm">{{ formatDateTime(detailData.createTime) }}</div>
+            <div class="mt-1 text-sm">
+              {{ formatDateTime(detailData.createTime) }}
+            </div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">修改人</div>
@@ -569,7 +670,9 @@ watch(
           </div>
           <div>
             <div class="text-xs text-muted-foreground">修改时间</div>
-            <div class="mt-1 text-sm">{{ formatDateTime(detailData.modifyTime) }}</div>
+            <div class="mt-1 text-sm">
+              {{ formatDateTime(detailData.modifyTime) }}
+            </div>
           </div>
         </div>
       </section>

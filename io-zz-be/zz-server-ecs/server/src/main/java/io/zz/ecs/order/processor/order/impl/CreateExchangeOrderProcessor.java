@@ -70,7 +70,6 @@ public class CreateExchangeOrderProcessor extends AbstractOrderProcessor {
 
         LocalDateTime now = LocalDateTime.now();
         Order order = Order.builder()
-                .merchantId(origin.getMerchantId())
                 .storeId(origin.getStoreId())
                 .memberId(origin.getMemberId())
                 .sourcePlatform(origin.getSourcePlatform())

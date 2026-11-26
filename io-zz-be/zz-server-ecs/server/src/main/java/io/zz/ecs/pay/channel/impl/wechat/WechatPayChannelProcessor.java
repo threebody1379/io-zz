@@ -1,7 +1,6 @@
 package io.zz.ecs.pay.channel.impl.wechat;
 
-import io.zz.ecs.merchant.dao.MerchantStoreMapper;
-import io.zz.ecs.merchant.entity.MerchantStore;
+import io.zz.mdm.store.MdmStoreApi;
 import io.zz.ecs.pay.entity.PayChannel;
 import io.zz.ecs.pay.entity.PayOrder;
 import io.zz.ecs.pay.entity.PayRefund;
@@ -27,6 +26,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * 微信支付适配器（APIv3）。
@@ -44,12 +44,16 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class WechatPayChannelProcessor implements PayChannelProcessor {
 
-    private final MerchantStoreMapper merchantStoreMapper;
+    private final MdmStoreApi mdmStoreApi;
 
-    /** 按支付单的门店ID回查门店档案（编码即渠道门店号；支付单不落编码 / 名称快照） */
-    private MerchantStore store(PayOrder order) {
+    /** 按支付单的门店ID回查主数据门店档案（编码即渠道门店号；支付单不落编码 / 名称快照） */
+    private MdmStoreApi.StoreVO store(PayOrder order) {
         return order.getStoreId() == null || order.getStoreId() <= 0
-                ? null : merchantStoreMapper.selectById(order.getStoreId());
+                ? null : mdmStoreApi.list(MdmStoreApi.ListReq.builder()
+                        .ids(Set.of(order.getStoreId()))
+                        .limitSize(1)
+                        .build())
+                .stream().findFirst().orElse(null);
     }
 
     private static final String DEFAULT_BASE_URL = "https://api.mch.weixin.qq.com";
@@ -301,7 +305,7 @@ public class WechatPayChannelProcessor implements PayChannelProcessor {
     /**
      * 线下场景信息：付款码支付要求上报客户端IP，终端号与门店用于风控与对账。
      * <p>
-     * 支付单只存 store_id，门店号（{@code store_info.id}）与名称按 ID 回查 merchant_store，
+     * 支付单只存 store_id，门店号（{@code store_info.id}）与名称按 ID 回查主数据 md_store，
      * 不再依赖支付单上的编码 / 名称快照。
      */
     private Map<String, Object> sceneInfo(PayOrder order) {
@@ -311,7 +315,7 @@ public class WechatPayChannelProcessor implements PayChannelProcessor {
         if (StringUtils.hasText(order.getTerminalNo())) {
             scene.put("device_id", order.getTerminalNo());
         }
-        MerchantStore store = store(order);
+        MdmStoreApi.StoreVO store = store(order);
         if (store != null && StringUtils.hasText(store.getCode())) {
             Map<String, Object> storeInfo = new LinkedHashMap<>();
             storeInfo.put("id", store.getCode());

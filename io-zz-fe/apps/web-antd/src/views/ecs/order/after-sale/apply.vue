@@ -76,9 +76,24 @@ const columns: TableColumnsType = [
   { dataIndex: 'skuId', key: 'skuId', title: 'SKU', width: 90 },
   { dataIndex: 'maxQuantity', key: 'maxQuantity', title: '可申请', width: 90 },
   { dataIndex: 'quantity', key: 'quantity', title: '申请数量', width: 120 },
-  { dataIndex: 'refundAmount', key: 'refundAmount', title: '退款金额', width: 130 },
-  { dataIndex: 'exchangeSkuId', key: 'exchangeSkuId', title: '换货目标SKU', width: 140 },
-  { dataIndex: 'exchangeQuantity', key: 'exchangeQuantity', title: '换货数量', width: 120 },
+  {
+    dataIndex: 'refundAmount',
+    key: 'refundAmount',
+    title: '退款金额',
+    width: 130,
+  },
+  {
+    dataIndex: 'exchangeSkuId',
+    key: 'exchangeSkuId',
+    title: '换货目标SKU',
+    width: 140,
+  },
+  {
+    dataIndex: 'exchangeQuantity',
+    key: 'exchangeQuantity',
+    title: '换货数量',
+    width: 120,
+  },
 ];
 
 function reset() {
@@ -93,7 +108,11 @@ function reset() {
 }
 
 async function loadOrder() {
-  if (!orderId.value || !Number.isInteger(orderId.value) || orderId.value <= 0) {
+  if (
+    !orderId.value ||
+    !Number.isInteger(orderId.value) ||
+    orderId.value <= 0
+  ) {
     message.warning('请输入有效的订单ID');
     return;
   }
@@ -132,7 +151,7 @@ function onQuantityChange(row: ApplyItemRow, value?: unknown) {
   row.quantity = quantity;
   if (row.maxQuantity > 0) {
     row.refundAmount = Number(
-      (Number(row.payAmount ?? 0) * quantity / row.maxQuantity).toFixed(2),
+      ((Number(row.payAmount ?? 0) * quantity) / row.maxQuantity).toFixed(2),
     );
   }
   row.exchangeQuantity = quantity;
@@ -192,7 +211,6 @@ async function submit() {
     const result = await processAfterSaleApi({
       action: 'APPLY',
       items,
-      merchantId: detail.merchantId,
       memberId: detail.memberId,
       orderId: detail.id,
       orderNo: detail.orderNo,
@@ -202,9 +220,7 @@ async function submit() {
       storeId: detail.storeId,
       type: type.value,
     });
-    message.success(
-      `售后申请已提交：${result.afterSale?.afterSaleNo ?? '-'}`,
-    );
+    message.success(`售后申请已提交：${result.afterSale?.afterSaleNo ?? '-'}`);
     emit('applied');
     emit('update:open', false);
   } finally {
@@ -314,7 +330,9 @@ onMounted(async () => {
               :min="1"
               :value="(record as ApplyItemRow).quantity"
               size="small"
-              @change="(value) => onQuantityChange(record as ApplyItemRow, value)"
+              @change="
+                (value) => onQuantityChange(record as ApplyItemRow, value)
+              "
             />
           </template>
           <template v-else-if="column.key === 'refundAmount'">
@@ -351,7 +369,11 @@ onMounted(async () => {
               size="small"
               @change="
                 (value) =>
-                  onNumberChange(record as ApplyItemRow, 'exchangeQuantity', value)
+                  onNumberChange(
+                    record as ApplyItemRow,
+                    'exchangeQuantity',
+                    value,
+                  )
               "
             />
             <span v-else>-</span>

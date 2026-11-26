@@ -27,8 +27,8 @@ import java.util.function.Supplier;
  * <p>
  * 主表只承载订单级信息与汇总额度，行级金额下沉到 {@link OrderItem}，
  * 优惠明细在 {@link OrderDiscount}，收款记录在 {@link OrderPayment}；
- * 商户 / 门店档案在 {@code io.zz.ecs.merchant} 模块，本表同时存 {@link #merchantId}（归属 / 结算）
- * 与 {@link #storeId}（履约 / 对账 / 渠道门店号）；编码与名称不冗余，展示时按 ID 回查档案。
+ * 门店档案由主数据 {@code md_store} 维护，本表只存 {@link #storeId}（履约 / 对账 / 渠道门店号）；
+ * 编码与名称不冗余，展示时按 ID 回查主数据门店。
  * <p>
  * 表名 {@code order} 是 MySQL 保留字，{@code @TableName} 必须带反引号，否则生成的 SQL 语法错误。
  * 金额口径：totalAmount = itemAmount + freightAmount；payAmount = totalAmount - discountAmount；
@@ -55,16 +55,9 @@ public class Order extends UpsertTenantEntity {
     private Platform sourcePlatform;
 
     /**
-     * 商户ID（merchant.id）：归属与结算主体。
+     * 门店ID（md_store.id）：履约、对账与线下支付门店归属。
      * <p>
-     * 商户编码 / 名称以档案为准，展示时按 ID 回查，不冗余（改名不会留下失真快照）。
-     */
-    private Long merchantId;
-
-    /**
-     * 门店ID（merchant_store.id）：履约、对账与线下支付门店归属。
-     * <p>
-     * 线下支付渠道需要的门店号由支付侧按此 ID 回查 {@code merchant_store.code}，
+     * 线下支付渠道需要的门店号由支付侧按此 ID 回查 {@code md_store.code}，
      * 支付单只存门店ID，不冗余编码与名称。
      */
     private Long storeId;

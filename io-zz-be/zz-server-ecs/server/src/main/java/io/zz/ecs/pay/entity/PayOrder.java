@@ -65,10 +65,7 @@ public class PayOrder extends UpsertTenantEntity {
      */
     private PayChannel.Scene payScene;
 
-    /** 商户ID（merchant.id，归属 / 结算主体；由门店档案回查） */
-    private Long merchantId;
-
-    /** 门店ID（merchant_store.id；渠道门店号与名称按此 ID 回查门店档案，支付单不落编码 / 名称快照） */
+    /** 门店ID（md_store.id；渠道门店号与名称按此 ID 回查主数据门店档案，支付单不落编码 / 名称快照） */
     private Long storeId;
 
     /** 终端号 / 设备号（线下收银台、自助机） */

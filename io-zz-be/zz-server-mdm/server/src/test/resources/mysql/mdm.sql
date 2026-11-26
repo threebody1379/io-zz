@@ -532,7 +532,7 @@ CREATE TABLE `md_customer`
 
 -- 客户分类字典已并入 md_category（type = CUSTOMER），DDL 不再在此重复
 
--- 店铺主数据：主表 + 通用从表聚合，不复用 ECS merchant_store（履约门店）。
+-- 店铺主数据：主表 + 通用从表聚合；ECS 门店已下线，store_id 即 md_store.id（线下门店 storeType=OFFLINE）。
 -- 主表按 tenant_id 隔离、status 启停、不物理删除；联系人 / 地址 / 附件 / 日志不建 tenant_id，靠 ref_type = STORE + ref_id 间接隔离。
 -- 主表 code 租户内唯一（创建后不可变）；phone 可空且加密存储（空串由服务层规范化为 NULL 后落库）。
 -- config 为类型化参数 JSON：OFFLINE = 收银终端号 + 省市区；ONLINE = 平台类型；VIRTUAL 可为空，按 store_type 校验。

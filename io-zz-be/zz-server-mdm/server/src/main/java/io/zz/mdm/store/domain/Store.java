@@ -25,7 +25,7 @@ import java.util.Map;
  * code 租户内唯一且创建后不可变；phone 加密存储，空串由服务层规范化为 NULL 后落库。
  * config 为按 storeType 区分的参数 JSON：线下收银终端号 / 省市区，线上平台类型，虚拟暂无参数。
  * version 为聚合乐观锁，主表与联系人 / 地址 / 附件变更都会推进。
- * 不复用 ECS merchant_store（履约门店），store_id 不作为身份或隔离维度。
+ * ECS 已移除 merchant / merchantStore；store_id 就是 md_store.id（线下门店为 OFFLINE），不作为身份或隔离维度。
  */
 @Data
 @SuperBuilder

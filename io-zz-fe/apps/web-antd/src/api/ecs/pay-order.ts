@@ -58,9 +58,7 @@ export interface PayOrderDTO extends BaseDTO {
   channelCode?: string;
   /** 渠道场景快照 */
   payScene?: PayChannelScene;
-  /** 商户ID（merchant.id，由门店档案回查） */
-  merchantId?: number;
-  /** 门店ID（merchant_store.id；渠道门店号与名称按此 ID 回查档案） */
+  /** 门店ID（md_store.id；渠道门店号与名称按此 ID 回查主数据档案） */
   storeId?: number;
   /** 终端号 / 设备号 */
   terminalNo?: string;
@@ -124,8 +122,6 @@ export interface PayOrderPageQuery extends PageParams {
   tradeScene?: PayOrderTradeScene;
   /** 渠道场景（精确匹配） */
   payScene?: PayChannelScene;
-  /** 商户ID（精确匹配） */
-  merchantId?: number;
   /** 门店ID（精确匹配） */
   storeId?: number;
   /** 终端号（精确匹配） */
@@ -212,10 +208,7 @@ export async function getPayOrderPageApi(params: PayOrderPageQuery) {
 
 /** 支付订单列表（不分页，用于下拉选项等） */
 export async function getPayOrderListApi(params?: PayOrderListQuery) {
-  return requestClient.post<PayOrderDTO[]>(
-    '/ecs/pay/order/list',
-    params ?? {},
-  );
+  return requestClient.post<PayOrderDTO[]>('/ecs/pay/order/list', params ?? {});
 }
 
 /** 支付订单详情（回填渠道配置，便于展示渠道名称 / 类型） */

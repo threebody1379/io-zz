@@ -11,7 +11,7 @@
 // - OFFLINE.config：terminalNo + 省市区名称/编码；ONLINE.config：platformType；VIRTUAL 无专属参数；
 // - phone 空串由后端规范化为 NULL；主联系人 / 默认地址各最多一条（feature 位）；
 // - phone / email / contactPhone 加密存储，只支持等值检索，变更日志快照自动掩码；
-// - 不复用 ECS merchant_store（履约门店），店铺编码与 store_id 无关。
+// - 门店主数据即业务侧履约门店：ECS 订单 / 支付只存 md_store.id，线下门店按 storeType=OFFLINE 筛选。
 import type {
   BaseDTO,
   BaseUpsertParams,
@@ -305,7 +305,10 @@ export async function getStoreListApi(params?: StoreQuery) {
 }
 
 /** 店铺详情（子表按需装配） */
-export async function getStoreDetailApi(id: number, params?: Omit<StoreQuery, 'id'>) {
+export async function getStoreDetailApi(
+  id: number,
+  params?: Omit<StoreQuery, 'id'>,
+) {
   return requestClient.post<StoreDTO>('/mdm/store/detail', {
     id,
     ...params,
@@ -340,9 +343,9 @@ function fallbackStoreConfigFields(type: StoreType): StoreConfigField[] {
 /** 店铺类型下拉选项（ext 结构化，fields 缺失时用本地元信息补齐） */
 export function getStoreTypeOptions(): Promise<StoreTypeOption[]> {
   return getStoreWebOptions().then((groups) => {
-    const types = (groups.storeTypes?.length
-      ? groups.storeTypes
-      : STORE_TYPE_OPTIONS) as StoreTypeOption[];
+    const types = (
+      groups.storeTypes?.length ? groups.storeTypes : STORE_TYPE_OPTIONS
+    ) as StoreTypeOption[];
     return types.map((item) => {
       const ext = (item.ext ?? {}) as StoreTypeExt;
       return {

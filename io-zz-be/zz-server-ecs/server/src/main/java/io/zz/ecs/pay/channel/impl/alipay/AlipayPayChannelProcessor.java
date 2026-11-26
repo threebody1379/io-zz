@@ -1,7 +1,6 @@
 package io.zz.ecs.pay.channel.impl.alipay;
 
-import io.zz.ecs.merchant.dao.MerchantStoreMapper;
-import io.zz.ecs.merchant.entity.MerchantStore;
+import io.zz.mdm.store.MdmStoreApi;
 import io.zz.ecs.pay.entity.PayChannel;
 import io.zz.ecs.pay.entity.PayOrder;
 import io.zz.ecs.pay.entity.PayRefund;
@@ -26,6 +25,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 
 /**
@@ -45,12 +45,16 @@ import java.util.TreeMap;
 @RequiredArgsConstructor
 public class AlipayPayChannelProcessor implements PayChannelProcessor {
 
-    private final MerchantStoreMapper merchantStoreMapper;
+    private final MdmStoreApi mdmStoreApi;
 
-    /** 按支付单的门店ID回查门店档案（编码即渠道门店号；支付单不落编码 / 名称快照） */
-    private MerchantStore store(PayOrder order) {
+    /** 按支付单的门店ID回查主数据门店档案（编码即渠道门店号；支付单不落编码 / 名称快照） */
+    private MdmStoreApi.StoreVO store(PayOrder order) {
         return order.getStoreId() == null || order.getStoreId() <= 0
-                ? null : merchantStoreMapper.selectById(order.getStoreId());
+                ? null : mdmStoreApi.list(MdmStoreApi.ListReq.builder()
+                        .ids(Set.of(order.getStoreId()))
+                        .limitSize(1)
+                        .build())
+                .stream().findFirst().orElse(null);
     }
 
     private static final String DEFAULT_GATEWAY = "https://openapi.alipay.com/gateway.do";
@@ -129,7 +133,7 @@ public class AlipayPayChannelProcessor implements PayChannelProcessor {
         biz.put("auth_code", authCode);
         biz.put("timeout_express", "5m");
         // 门店信息：线下被扫必填（支付宝据此做门店对账），门店号按 store_id 回查档案
-        MerchantStore store = store(order);
+        MdmStoreApi.StoreVO store = store(order);
         if (store != null && StringUtils.hasText(store.getCode())) {
             biz.put("store_id", store.getCode());
         }

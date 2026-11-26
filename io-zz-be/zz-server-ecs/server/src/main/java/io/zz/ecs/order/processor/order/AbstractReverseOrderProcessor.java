@@ -157,7 +157,6 @@ public abstract class AbstractReverseOrderProcessor extends AbstractOrderProcess
                 .orderId(order.getId())
                 .orderNo(order.getOrderNo())
                 .memberId(order.getMemberId())
-                .merchantId(order.getMerchantId())
                 .storeId(order.getStoreId())
                 .type(type)
                 .reasonType(Objects.requireNonNullElse(reasonType, OrderAfterSale.ReasonType.OTHER))

@@ -9,8 +9,13 @@
 --   order_item.fulfill_no 是本次履约产生的单据号 JSON 数组（权益凭证编码 / 物流单号），由履约发起侧回填；
 --   线下服务次数权益行发放完成即置 COMPLETED，快递行由物流签收消息回写，
 --   订单主状态再由所有行聚合刷新。
--- 商户 / 门店口径：merchant_id 是归属 / 结算主体，store_id 是履约门店；
---   线下支付渠道门店号按 store_id 回查 merchant_store.code，支付单只存门店ID，编码与名称均不冗余。
+-- 门店口径：store_id 是履约门店（主数据 md_store.id）；
+--   线下支付渠道门店号按 store_id 回查 md_store.code，支付单只存门店ID，编码与名称均不冗余。
+-- 存量库迁移（商户模块下线，门店统一由主数据维护）：
+--   alter table `order` drop key `idx_order_merchant`, drop column `merchant_id`;
+--   alter table `order_payment` drop key `idx_order_payment_merchant`, drop column `merchant_id`;
+--   alter table `order_after_sale` drop key `idx_after_sale_merchant`, drop column `merchant_id`;
+--   drop table if exists `merchant_attachment`, `merchant_store`, `merchant`;
 -- 表名 order 为 MySQL 保留字，SQL 中一律加反引号（实体 @TableName 同样带反引号）。
 
 -- 订单主表：自有商城订单（外部平台暂不接入，source_platform 当前恒为 SELF）
@@ -19,8 +24,7 @@ CREATE TABLE `order`
     `id`              bigint unsigned primary key auto_increment,
     `order_no`        varchar(64)   not null default '' comment '订单号（唯一，后端生成，创建后不可变）',
     `source_platform` varchar(24)   not null default 'SELF' comment '订单来源平台：SELF-自有商城（外部平台暂不接入）',
-    `merchant_id`     bigint unsigned not null default 0 comment '商户ID（merchant.id，归属 / 结算主体）',
-    `store_id`        bigint unsigned not null default 0 comment '门店ID（merchant_store.id，履约 / 对账 / 线下支付门店归属）',
+    `store_id`        bigint unsigned not null default 0 comment '门店ID（md_store.id，履约 / 对账 / 线下支付门店归属）',
     `trade_scene`     varchar(16)   not null default 'ONLINE' comment '交易场景：ONLINE-线上 / OFFLINE-线下门店',
     `terminal_no`     varchar(64)   not null default '' comment '收银终端号（线下 POS 下单快照）',
     `cashier_id`      bigint        null comment '收银员ID（线下订单，业绩与对账归属）',
@@ -76,7 +80,6 @@ CREATE TABLE `order`
     KEY `idx_order_member_id` (`member_id`, `id`),
     KEY `idx_order_status` (`status`, `id`),
     KEY `idx_order_pay_status` (`pay_status`, `id`),
-    KEY `idx_order_merchant` (`merchant_id`),
     KEY `idx_order_store` (`store_id`, `id`),
     KEY `idx_order_create_time` (`create_time`)
 ) COMMENT ='订单主表';
@@ -184,8 +187,7 @@ CREATE TABLE `order_payment`
     `channel_type`  varchar(16)   null comment '支付渠道类型：WECHAT/ALIPAY/UNIONPAY/MOCK（对齐 pay_channel.type）',
     `channel_code`  varchar(32)   not null default '' comment '支付渠道编码（渠道配置快照，对齐 pay_channel.code，如 wxpay-mini）',
     `pay_scene`     varchar(16)   null comment '渠道支付场景快照（对齐 pay_order.pay_scene）：JSAPI/MINI/APP/H5/NATIVE/MICRO_PAY',
-    `merchant_id`   bigint unsigned not null default 0 comment '商户ID快照（merchant.id，对齐 pay_order.merchant_id，归属 / 结算主体）',
-    `store_id`      bigint unsigned not null default 0 comment '门店ID快照（merchant_store.id，对齐 pay_order.store_id）',
+    `store_id`      bigint unsigned not null default 0 comment '门店ID快照（md_store.id，对齐 pay_order.store_id）',
     `pay_method`    varchar(24)   not null default '' comment '支付方式：WECHAT/ALIPAY/UNIONPAY/BANK_CARD/BALANCE/POINT/CASH/OTHER',
     `status`        varchar(24)   not null default 'SUCCESS' comment '收款状态：SUCCESS/PARTIAL_REFUNDED/REFUNDED',
     `amount`        decimal(14, 2) not null default 0.00 comment '支付金额',
@@ -210,7 +212,6 @@ CREATE TABLE `order_payment`
     KEY `idx_order_payment_order_no` (`order_no`),
     KEY `idx_order_payment_status` (`status`, `id`),
     KEY `idx_order_payment_channel` (`channel_code`),
-    KEY `idx_order_payment_merchant` (`merchant_id`, `id`),
     KEY `idx_order_payment_store` (`store_id`, `id`),
     KEY `idx_order_payment_pay_time` (`pay_time`)
 ) COMMENT ='订单支付';
@@ -294,8 +295,7 @@ CREATE TABLE `order_after_sale`
     `order_id`                 bigint unsigned not null default 0 comment '关联订单ID（order.id）',
     `order_no`                 varchar(64)    not null default '' comment '关联订单号（冗余，便于按单号追溯）',
     `member_id`                bigint unsigned not null default 0 comment '会员ID（member.id，冗余）',
-    `merchant_id`              bigint unsigned not null default 0 comment '商户ID（merchant.id，冗余）',
-    `store_id`                 bigint unsigned not null default 0 comment '门店ID（merchant_store.id，冗余，便于按门店查售后）',
+    `store_id`                 bigint unsigned not null default 0 comment '门店ID（md_store.id，冗余，便于按门店查售后）',
     `type`                     varchar(24)    not null default 'REFUND' comment '售后类型：CANCEL-取消订单 / REFUND-仅退款 / RETURN_REFUND-退货退款 / EXCHANGE-换货',
     `status`                   varchar(24)    not null default 'APPLYING' comment '售后状态：APPLYING-待审核 / APPROVED-已同意 / REJECTED-已拒绝 / WAITING_RETURN-待寄回 / RETURNED-已寄回 / REFUNDING-退款中 / EXCHANGING-换货处理中 / COMPLETED-已完成 / CLOSED-已关闭',
     `reason_type`              varchar(24)    not null default 'OTHER' comment '申请原因类型：NOT_WANT/QUALITY/WRONG_DAMAGED/SIZE/LOGISTICS/OTHER',
@@ -338,7 +338,6 @@ CREATE TABLE `order_after_sale`
     KEY `idx_after_sale_order` (`order_id`, `id`),
     KEY `idx_after_sale_no` (`order_no`),
     KEY `idx_after_sale_member` (`member_id`),
-    KEY `idx_after_sale_merchant` (`merchant_id`),
     KEY `idx_after_sale_store` (`store_id`, `id`),
     KEY `idx_after_sale_status` (`status`, `id`),
     KEY `idx_after_sale_apply_time` (`apply_time`)

@@ -78,7 +78,6 @@ public interface OrderAfterSaleService {
         Long orderId;
         String orderNo;
         Long memberId;
-        Long merchantId;
         Long storeId;
         OrderAfterSale.Type type;
         @CriteriaField(field = "type", operator = Operator.IN)

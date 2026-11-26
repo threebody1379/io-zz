@@ -7,10 +7,9 @@ import type {
   CartSettleDTO,
   GoodsSkuDTO,
   GoodsSpuDTO,
-  MerchantDTO,
-  MerchantStoreDTO,
   OrderCreateParams,
   OrderDeliveryType,
+  StoreDTO,
   TmsSupplierType,
   WebOption,
 } from '#/api';
@@ -27,14 +26,12 @@ import {
   Button,
   Card,
   Checkbox,
-  Col,
   Form,
   Input,
   InputNumber,
   message,
   Modal,
   Radio,
-  Row,
   Select,
   Space,
   Spin,
@@ -50,12 +47,11 @@ import {
   getGoodsSkuListApi,
   getGoodsSpuListApi,
   getLogisticsSupplierListApi,
-  getMerchantListApi,
-  getMerchantStoreListApi,
   getOrderDeliveryTypeOptions,
   getOrderItemTypeOptions,
   ORDER_DELIVERY_TYPE_OPTIONS,
   removeCartItemsApi,
+  getStoreListApi,
   selectCartItemsApi,
   settleCartApi,
   TMS_SUPPLIER_TYPE_OPTIONS,
@@ -73,16 +69,14 @@ const saving = ref(false);
 const cartLoading = ref(false);
 const adding = ref(false);
 
-/** 主表单（金额不传，商品快照与金额由后端回查计算；商户 + 门店共同确定订单归属） */
+/** 主表单（金额不传，商品快照与金额由后端回查计算；会员 + 线下门店共同确定购物车与订单） */
 const form = reactive<{
   buyerRemark?: string;
   memberId?: number;
-  merchantId?: number;
   receiverAddressId?: number;
   storeId?: number;
 }>({
   memberId: undefined,
-  merchantId: undefined,
   storeId: undefined,
   receiverAddressId: undefined,
   buyerRemark: '',
@@ -93,14 +87,6 @@ const editRules: Record<string, RuleObject | RuleObject[]> = {
     {
       required: true,
       message: '请选择会员',
-      trigger: 'change',
-      type: 'number',
-    },
-  ],
-  merchantId: [
-    {
-      required: true,
-      message: '请选择商户',
       trigger: 'change',
       type: 'number',
     },
@@ -135,11 +121,10 @@ const pick = reactive<{
   remark: '',
 });
 
-/** 商品 / 商户 / 门店下拉选项 */
+/** 商品 / 门店下拉选项 */
 const spuOptions = ref<{ label: string; value: number }[]>([]);
 const skuOptions = ref<{ label: string; value: number }[]>([]);
 const skuMap = new Map<number, GoodsSkuDTO>();
-const merchantOptions = ref<{ label: string; value: number }[]>([]);
 const storeOptions = ref<{ label: string; value: number }[]>([]);
 
 /** 收货地址录入方式：会员地址带入 / 手动录入 */
@@ -309,31 +294,16 @@ watch(hasExpressDelivery, (hasExpress) => {
   }
 });
 
-/** 商户下拉（默认加载启用商户） */
-async function loadMerchantOptions() {
-  try {
-    const list = await getMerchantListApi({ status: 'ENABLE', limitSize: 200 });
-    merchantOptions.value = list.map((e: MerchantDTO) => ({
-      label: e.name,
-      value: e.id as number,
-    }));
-  } catch {
-    merchantOptions.value = [];
-  }
-}
-
-/** 门店下拉：按所选商户过滤，仅展示启用门店 */
-async function loadStoreOptions(merchantId?: number) {
+/** 门店下拉：仅展示主数据中启用中的线下门店 */
+async function loadStoreOptions() {
   storeOptions.value = [];
-  form.storeId = undefined;
-  if (!merchantId) return;
   try {
-    const list = await getMerchantStoreListApi({
-      merchantId,
+    const list = await getStoreListApi({
+      storeType: 'OFFLINE',
       status: 'ENABLE',
       limitSize: 200,
     });
-    storeOptions.value = list.map((e: MerchantStoreDTO) => ({
+    storeOptions.value = list.map((e: StoreDTO) => ({
       label: `${e.name}（${e.code || '-'}）`,
       value: e.id as number,
     }));
@@ -381,14 +351,6 @@ async function loadSkuOptions(spuId?: number) {
     skuOptions.value = [];
   }
 }
-
-/** 商户变更：重置门店并重新加载该商户下的门店 */
-watch(
-  () => form.merchantId,
-  (merchantId) => {
-    loadStoreOptions(merchantId);
-  },
-);
 
 /** 加载会员地址簿（下单选择 / 手动录入带入共用） */
 async function loadMemberAddresses(memberId?: number) {
@@ -643,7 +605,7 @@ async function loadDeliveryTypeOptions() {
 
 async function loadOptions() {
   await Promise.all([
-    loadMerchantOptions(),
+    loadStoreOptions(),
     loadDeliveryTypeOptions(),
     loadSpuOptions(),
     loadSupplierTypeOptions(),
@@ -706,7 +668,7 @@ watch(
 /** 加入购物车（后端按会员 + 门店 + SKU + 履约方式去重累加数量，新增默认勾选） */
 async function addToCart() {
   if (!form.memberId || !form.storeId) {
-    message.warning('请先选择会员、商户与门店');
+    message.warning('请先选择会员与线下门店');
     return;
   }
   if (!pick.spuId) {
@@ -875,7 +837,6 @@ const formRef = ref();
 /** 重置表单（不清空后端购物车，避免误删；购物车请单独点「清空购物车」） */
 function resetForm() {
   form.memberId = undefined;
-  form.merchantId = undefined;
   form.storeId = undefined;
   form.receiverAddressId = undefined;
   form.buyerRemark = '';
@@ -928,7 +889,6 @@ async function handleSubmit() {
     const params: OrderCreateParams = {
       action: 'CREATE',
       memberId: form.memberId as number,
-      merchantId: form.merchantId as number,
       storeId: form.storeId as number,
       receiverAddressId,
       buyerRemark: form.buyerRemark ? form.buyerRemark.trim() : undefined,
@@ -968,43 +928,18 @@ loadOptions();
                 <MemberSelect v-model:value="form.memberId" />
               </div>
             </Form.Item>
-            <Row :gutter="16">
-              <Col :span="12">
-                <Form.Item
-                  :label-col="{ span: 8 }"
-                  :wrapper-col="{ span: 16 }"
-                  label="商户"
-                  name="merchantId"
-                >
-                  <Select
-                    v-model:value="form.merchantId"
-                    :options="merchantOptions"
-                    allow-clear
-                    :filter-option="true"
-                    placeholder="选择商户"
-                    show-search
-                  />
-                </Form.Item>
-              </Col>
-              <Col :span="12">
-                <Form.Item
-                  :label-col="{ span: 8 }"
-                  :wrapper-col="{ span: 16 }"
-                  label="门店"
-                  name="storeId"
-                >
-                  <Select
-                    v-model:value="form.storeId"
-                    :options="storeOptions"
-                    :disabled="!form.merchantId"
-                    allow-clear
-                    :filter-option="true"
-                    placeholder="选择门店（先选商户）"
-                    show-search
-                  />
-                </Form.Item>
-              </Col>
-            </Row>
+            <Form.Item label="线下门店" name="storeId">
+              <div class="max-w-[340px]">
+                <Select
+                  v-model:value="form.storeId"
+                  :options="storeOptions"
+                  allow-clear
+                  :filter-option="true"
+                  placeholder="选择线下门店"
+                  show-search
+                />
+              </div>
+            </Form.Item>
             <Form.Item
               v-if="hasExpressDelivery"
               :required="hasExpressDelivery"
@@ -1197,9 +1132,8 @@ loadOptions();
           </Button>
         </div>
         <div v-if="pickSku" class="mt-2 text-xs text-muted-foreground">
-          已选：{{ pickSku.mdSkuName }}（{{ pickSku.mdSkuCode || '-' }}） · 售价 ¥{{
-            formatMoney(pickSku.price)
-          }}
+          已选：{{ pickSku.mdSkuName }}（{{ pickSku.mdSkuCode || '-' }}） · 售价
+          ¥{{ formatMoney(pickSku.price) }}
         </div>
         <div
           v-if="!skuOptions.length && pick.spuId"
@@ -1224,7 +1158,7 @@ loadOptions();
         <Alert
           v-if="!form.memberId || !form.storeId"
           class="mb-3"
-          message="请先选择会员、商户与门店，购物车按「会员 + 门店」隔离展示"
+          message="请先选择会员与线下门店，购物车按「会员 + 门店」隔离展示"
           show-icon
           type="info"
         />

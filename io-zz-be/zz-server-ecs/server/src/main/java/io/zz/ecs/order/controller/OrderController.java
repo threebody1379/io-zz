@@ -45,7 +45,7 @@ public class OrderController {
      * 统一动作入口：下单 / 发起支付都从这里按 {@code action} 分发（{@link OrderProcessor.Action}）。
      * <p>
      * 请求体即动作参数，例如
-     * {@code {"action":"CREATE","memberId":1,"merchantId":1,"storeId":1,"receiverAddressId":1,"items":[{"skuId":1,"quantity":2}]}}、
+     * {@code {"action":"CREATE","memberId":1,"storeId":1,"receiverAddressId":1,"items":[{"skuId":1,"quantity":2}]}}、
      * {@code {"action":"PAY","orderNo":"OD...","channelCode":"mock-native","clientIp":"1.2.3.4"}}。
      * 各处理器只解析自己需要的字段，未识别字段忽略。
      * <p>
@@ -209,7 +209,7 @@ public class OrderController {
         req.setNeedItems(true);
         req.setNeedDiscounts(true);
         req.setNeedPayments(true);
-        req.setNeedMerchant(true);
+        req.setNeedStore(true);
         return orderService.list(req).stream().findFirst()
                 .orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);
     }

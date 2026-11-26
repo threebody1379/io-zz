@@ -24,4 +24,4 @@
 ## 说明
 
 - 根目录仅做项目聚合与路径定义，具体规范以各子项目内的 `AGENT.md` 为准。
-- 多租户隔离以 `tenant_id` 为准（`TenantHandler` / `DataIsolationContext`）；`store_id` 只是履约门店（`merchant_store.id`），不参与租户隔离。
+- 多租户隔离以 `tenant_id` 为准（`TenantHandler` / `DataIsolationContext`）；`store_id` 只是履约门店（主数据 `md_store.id`，线下门店为 `storeType=OFFLINE`），不参与租户隔离。

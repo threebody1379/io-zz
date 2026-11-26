@@ -3,10 +3,7 @@ package io.zz.ecs.order.processor.order.impl;
 import io.zz.ecs.goods.entity.SpuSku;
 import io.zz.ecs.goods.service.SpuSkuService;
 import io.zz.member.MemberApi;
-import io.zz.ecs.merchant.entity.Merchant;
-import io.zz.ecs.merchant.entity.MerchantStore;
-import io.zz.ecs.merchant.service.MerchantService;
-import io.zz.ecs.merchant.service.MerchantStoreService;
+import io.zz.mdm.store.MdmStoreApi;
 import io.zz.ecs.cart.service.CartItemService;
 import io.zz.ecs.tms.entity.LogisticsSupplier;
 import io.zz.ecs.order.entity.Order;
@@ -38,11 +35,11 @@ import java.util.stream.Collectors;
 /**
  * 下单：会员选购商品 → 生成待支付订单。
  * <p>
- * 只做「下单语义」的校验与快照组装（会员 / 商户 / 门店 / SKU / 收货地址全部回查库中数据），
+ * 只做「下单语义」的校验与快照组装（会员 / 门店 / SKU / 收货地址全部回查库中数据），
  * 金额口径、单号、初始状态、落库与事件统一交给 {@link OrderService#upsert}，避免两条写入口径不一致。
  * <p>
- * 一商户多门店：商户是归属 / 结算主体，门店是履约主体；下单必须指定门店且门店归属该商户、未被停用，
- * 订单同时落 {@code merchant_id} 与 {@code store_id}，线下支付由支付侧按门店ID回查门店编码。
+ * 门店由主数据维护：下单必须指定线下门店且未被停用，订单只落 {@code store_id}，
+ * 线下支付由支付侧按门店ID回查主数据门店编码。
  * <p>
  * 快照原则：商品（名称 / 编码 / 图片 / 单价）与收货地址（收货人 / 电话 / 省市区 / 详址）全部按下单时刻
  * 的库中数据复制，商品改价、地址修改都不影响历史订单；订单表不存商品信息与收货地址来源ID。
@@ -88,19 +85,16 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
     }
 
     private final SpuSkuService skuService;
-    private final MerchantService merchantService;
-    private final MerchantStoreService merchantStoreService;
+    private final MdmStoreApi mdmStoreApi;
     private final MemberApi memberApi;
     private final CartItemService cartItemService;
 
     public CreateOrderProcessor(OrderService orderService, OrderLogService orderLogService,
-                                SpuSkuService skuService, MerchantService merchantService,
-                                MerchantStoreService merchantStoreService, MemberApi memberApi,
+                                SpuSkuService skuService, MdmStoreApi mdmStoreApi, MemberApi memberApi,
                                 CartItemService cartItemService) {
         super(orderService, orderLogService);
         this.skuService = skuService;
-        this.merchantService = merchantService;
-        this.merchantStoreService = merchantStoreService;
+        this.mdmStoreApi = mdmStoreApi;
         this.memberApi = memberApi;
         this.cartItemService = cartItemService;
     }
@@ -135,29 +129,20 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
         }
 
         Zssert.checkNonNull(param.getMemberId(), "会员不能为空");
-        Zssert.checkNonNull(param.getMerchantId(), "商户不能为空");
         Zssert.checkNonNull(param.getStoreId(), "门店不能为空");
         Zssert.checkNotEmpty(param.getItems(), "下单商品不能为空");
 
-        // 商户：必须存在且未停用；订单归属组织随商户带入（数据隔离口径一致）
-        Merchant merchant = merchantService.list(MerchantService.ListReq.builder()
-                        .id(param.getMerchantId())
-                        .build())
-                .stream().findFirst().orElse(null);
-        Zssert.checkNonNull(merchant, ResultCode.ENTITY_NOT_FOUND, "商户不存在");
-        Zssert.check(!Objects.equals(EnableEnum.DISABLE, merchant.getStatus()),
-                ResultCode.INVALID_PARAMS, "商户[{}]已停用", merchant.getName());
-
-        // 门店：必须存在、属于该商户且未停用；线下支付门店号按门店档案回查
-        MerchantStore store = merchantStoreService.list(MerchantStoreService.ListReq.builder()
-                        .id(param.getStoreId())
+        // 门店：主数据中必须存在、启用且为线下门店；线下支付门店号按门店档案回查
+        MdmStoreApi.StoreVO store = mdmStoreApi.list(MdmStoreApi.ListReq.builder()
+                        .ids(Set.of(param.getStoreId()))
+                        .limitSize(1)
                         .build())
                 .stream().findFirst().orElse(null);
         Zssert.checkNonNull(store, ResultCode.ENTITY_NOT_FOUND, "门店不存在");
-        Zssert.check(Objects.equals(store.getMerchantId(), merchant.getId()),
-                ResultCode.INVALID_PARAMS, "门店[{}]不属于商户[{}]", store.getName(), merchant.getName());
-        Zssert.check(!Objects.equals(EnableEnum.DISABLE, store.getStatus()),
+        Zssert.check(EnableEnum.ENABLE == store.getStatus(),
                 ResultCode.INVALID_PARAMS, "门店[{}]已停用", store.getName());
+        Zssert.check("OFFLINE".equals(store.getStoreType()),
+                ResultCode.INVALID_PARAMS, "门店[{}]不是线下门店", store.getName());
 
         // 同一 SKU 多行合并数量：明细不允许出现重复行，备注 / 履约方式 / 承运商类型取首行
         Map<Long, Integer> quantities = new LinkedHashMap<>();
@@ -250,7 +235,6 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
 
         LocalDateTime now = LocalDateTime.now();
         Order order = Order.builder()
-                .merchantId(merchant.getId())
                 .storeId(store.getId())
                 .memberId(param.getMemberId())
                 .sourcePlatform(Order.Platform.SELF)
@@ -260,8 +244,8 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
                 .totalQuantity(items.stream().mapToInt(OrderItem::getQuantity).sum())
                 .freightAmount(calculateFreight())
                 .buyerRemark(param.getBuyerRemark())
-                .orgId(merchant.getOrgId())
-                .orgName(merchant.getOrgName())
+                .orgId(context.getOperator().getOperatorOrgId())
+                .orgName(context.getOperator().getOperatorOrgName())
                 .orderTime(now)
                 .expireTime(now.plusMinutes(PAY_EXPIRE_MINUTES))
                 .build();
@@ -294,8 +278,8 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
                         .orElse(BigDecimal.ZERO).toPlainString()
                         + " 元，共 " + Optional.ofNullable(created.getTotalQuantity()).orElse(0) + " 件商品",
                 context.getOperator());
-        log.info("会员下单成功: memberId={}, merchantId={}, storeId={}, orderNo={}, payAmount={}",
-                param.getMemberId(), param.getMerchantId(), param.getStoreId(),
+        log.info("会员下单成功: memberId={}, storeId={}, orderNo={}, payAmount={}",
+                param.getMemberId(), param.getStoreId(),
                 Optional.ofNullable(created).map(Order::getOrderNo).orElse(null),
                 Optional.ofNullable(created).map(Order::getPayAmount).orElse(null));
 
@@ -326,9 +310,7 @@ public class CreateOrderProcessor extends AbstractOrderProcessor {
     public static class Param {
         /** 会员ID（member.id） */
         private Long memberId;
-        /** 商户ID（merchant.id） */
-        private Long merchantId;
-        /** 门店ID（merchant_store.id，必填且必须归属该商户） */
+        /** 门店ID（md_store.id，必填且必须是启用中的线下门店） */
         private Long storeId;
         /** 收货地址ID（member_address.id，只用于取快照；填了按快递发货，不填按门店自提） */
         private Long receiverAddressId;

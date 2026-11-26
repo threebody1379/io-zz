@@ -8,22 +8,30 @@ import type {
   MemberBenefitRuleDTO,
   MemberBenefitRuleTypeExt,
   MemberBenefitType,
-  MerchantStoreDTO,
   WebOption,
 } from '#/api/member';
+import type { StoreDTO } from '#/api';
 
 import { computed, reactive, ref, watch } from 'vue';
 
-import { Form, Input, InputNumber, message, Select, Spin, Textarea } from 'ant-design-vue';
+import {
+  Form,
+  Input,
+  InputNumber,
+  message,
+  Select,
+  Spin,
+  Textarea,
+} from 'ant-design-vue';
 
 import {
   getMemberBenefitRuleDetailApi,
   getMemberBenefitRuleGrantTypeOptions,
   getMemberBenefitRuleStatusOptions,
   getMemberBenefitRuleTypeOptions,
-  getMerchantStoreListApi,
   upsertMemberBenefitRuleApi,
 } from '#/api/member';
+import { getStoreListApi } from '#/api';
 
 import {
   BENEFIT_RULE_CONFIG_FIELD_HINTS,
@@ -75,7 +83,7 @@ const grantTypeOptions = ref<WebOption[]>([]);
 const statusOptions = ref<WebOption[]>([]);
 
 /** 门店选项（配置字段含 storeId 时加载） */
-const storeOptions = ref<MerchantStoreDTO[]>([]);
+const storeOptions = ref<StoreDTO[]>([]);
 
 /** 当前类型对应的配置字段元数据（web-options types[].ext.fields） */
 const configFields = computed<MemberBenefitConfigField[]>(() => {
@@ -86,7 +94,9 @@ const configFields = computed<MemberBenefitConfigField[]>(() => {
 
 /** 当前类型需要门店下拉的配置项 */
 const hasStoreField = computed(() =>
-  configFields.value.some((field) => BENEFIT_RULE_STORE_FIELDS.includes(field.name)),
+  configFields.value.some((field) =>
+    BENEFIT_RULE_STORE_FIELDS.includes(field.name),
+  ),
 );
 
 /** 是否为数字型配置字段 */
@@ -104,7 +114,13 @@ const configRules = computed<Record<string, RuleObject[]>>(() => {
     BENEFIT_RULE_REQUIRED_CONFIG_FIELDS[editForm.type ?? ''] ?? [];
   configFields.value.forEach((field) => {
     rules[field.name] = requiredFields.includes(field.name)
-      ? [{ message: `请输入${configFieldLabel(field.name)}`, required: true, trigger: 'blur' }]
+      ? [
+          {
+            message: `请输入${configFieldLabel(field.name)}`,
+            required: true,
+            trigger: 'blur',
+          },
+        ]
       : [];
   });
   return rules;
@@ -137,7 +153,9 @@ watch(
     if (!isEdit.value) return;
     loading.value = true;
     try {
-      const detail: MemberBenefitRuleDTO = await getMemberBenefitRuleDetailApi(id as number);
+      const detail: MemberBenefitRuleDTO = await getMemberBenefitRuleDetailApi(
+        id as number,
+      );
       editForm.id = detail.id;
       // 规则编码由后端自动生成，编辑时不可见、不可改
       editForm.name = detail.name ?? '';
@@ -149,7 +167,10 @@ watch(
       editForm.status = detail.status ?? 'ENABLE';
       const config: Record<string, any> = {};
       Object.entries(detail.config ?? {}).forEach(([key, value]) => {
-        config[key] = typeof value === 'number' || typeof value === 'string' ? value : undefined;
+        config[key] =
+          typeof value === 'number' || typeof value === 'string'
+            ? value
+            : undefined;
       });
       editForm.config = config;
     } catch {
@@ -180,7 +201,10 @@ watch(
   async (need) => {
     if (!need || storeOptions.value.length > 0) return;
     try {
-      storeOptions.value = await getMerchantStoreListApi({});
+      storeOptions.value = await getStoreListApi({
+        storeType: 'OFFLINE',
+        status: 'ENABLE',
+      });
     } catch {
       storeOptions.value = [];
     }
@@ -257,17 +281,28 @@ defineExpose({ saving, submit });
       <Form.Item label="规则名称" name="name">
         <Input v-model:value="editForm.name" placeholder="请输入规则名称" />
       </Form.Item>
-      <Form.Item label="权益类型" name="type" extra="类型决定下方配置项，创建后不建议变更">
+      <Form.Item
+        label="权益类型"
+        name="type"
+        extra="类型决定下方配置项，创建后不建议变更"
+      >
         <Select
           v-model:value="editForm.type"
-          :options="typeOptions.map((item) => ({ label: item.name, value: item.code }))"
+          :options="
+            typeOptions.map((item) => ({ label: item.name, value: item.code }))
+          "
           placeholder="请选择权益类型"
         />
       </Form.Item>
       <Form.Item label="发放方式" name="grantType">
         <Select
           v-model:value="editForm.grantType"
-          :options="grantTypeOptions.map((item) => ({ label: item.name, value: item.code }))"
+          :options="
+            grantTypeOptions.map((item) => ({
+              label: item.name,
+              value: item.code,
+            }))
+          "
           placeholder="请选择发放方式"
         />
       </Form.Item>
@@ -285,7 +320,9 @@ defineExpose({ saving, submit });
           v-if="BENEFIT_RULE_STORE_FIELDS.includes(field.name)"
           v-model:value="editForm.config[field.name]"
           allow-clear
-          :options="storeOptions.map((item) => ({ label: item.name, value: item.id }))"
+          :options="
+            storeOptions.map((item) => ({ label: item.name, value: item.id }))
+          "
           placeholder="请选择门店（留空不限门店）"
           show-search
           :filter-option="
@@ -306,19 +343,44 @@ defineExpose({ saving, submit });
         />
       </Form.Item>
 
-      <Form.Item label="有效天数" name="validDays" extra="发放后多少天内有效，0 表示长期有效">
-        <InputNumber v-model:value="editForm.validDays" class="w-full" :min="0" />
+      <Form.Item
+        label="有效天数"
+        name="validDays"
+        extra="发放后多少天内有效，0 表示长期有效"
+      >
+        <InputNumber
+          v-model:value="editForm.validDays"
+          class="w-full"
+          :min="0"
+        />
       </Form.Item>
-      <Form.Item label="次数上限" name="useLimit" extra="单个权益可使用次数，0 表示不限次数">
-        <InputNumber v-model:value="editForm.useLimit" class="w-full" :min="0" />
+      <Form.Item
+        label="次数上限"
+        name="useLimit"
+        extra="单个权益可使用次数，0 表示不限次数"
+      >
+        <InputNumber
+          v-model:value="editForm.useLimit"
+          class="w-full"
+          :min="0"
+        />
       </Form.Item>
       <Form.Item label="规则说明" name="description">
-        <Textarea v-model:value="editForm.description" :rows="3" placeholder="选填" />
+        <Textarea
+          v-model:value="editForm.description"
+          :rows="3"
+          placeholder="选填"
+        />
       </Form.Item>
       <Form.Item label="状态" name="status">
         <Select
           v-model:value="editForm.status"
-          :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
+          :options="
+            statusOptions.map((item) => ({
+              label: item.name,
+              value: item.code,
+            }))
+          "
           placeholder="请选择状态"
         />
       </Form.Item>

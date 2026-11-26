@@ -139,7 +139,6 @@ public class OrderPayServiceImpl implements OrderPayService {
                 .channelType(channelType)
                 .channelCode(Optional.ofNullable(payOrder.getChannelCode()).orElse(""))
                 .payScene(payOrder.getPayScene())
-                .merchantId(payOrder.getMerchantId())
                 .storeId(payOrder.getStoreId())
                 .payMethod(toPayMethod(channelType))
                 .status(OrderPayment.Status.SUCCESS)

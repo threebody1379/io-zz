@@ -1,5 +1,7 @@
 -- 支付中心：支付渠道配置 / 支付订单 / 支付退款单 / 支付渠道请求日志
--- 全新环境初始化用本脚本；存量环境请执行对应的 ALTER TABLE 迁移语句（见交付说明）。
+-- 全新环境初始化用本脚本；存量环境请执行对应的 ALTER TABLE 迁移语句。
+-- 存量库迁移（商户模块下线，门店统一由主数据维护）：
+--   alter table `pay_order` drop key `idx_pay_order_merchant`, drop column `merchant_id`;
 
 CREATE TABLE `pay_channel`
 (
@@ -42,8 +44,7 @@ CREATE TABLE `pay_order`
     `trade_scene`      VARCHAR(16)   NOT NULL DEFAULT 'ONLINE' COMMENT '交易场景：ONLINE-线上 / OFFLINE-线下门店',
     `channel_code`     VARCHAR(64)   NOT NULL DEFAULT '' COMMENT '支付渠道编码（下单时快照）',
     `pay_scene`        VARCHAR(16)   NOT NULL DEFAULT '' COMMENT '渠道场景快照：JSAPI/MINI/APP/H5/NATIVE（主扫）/MICRO_PAY（被扫）',
-    `merchant_id`      bigint unsigned NOT NULL DEFAULT 0 COMMENT '商户ID（merchant.id，由门店档案回查，归属 / 结算主体）',
-    `store_id`         bigint unsigned NOT NULL DEFAULT 0 COMMENT '门店ID（merchant_store.id；渠道门店号与名称按此 ID 回查档案，不落编码 / 名称快照）',
+    `store_id`         bigint unsigned NOT NULL DEFAULT 0 COMMENT '门店ID（md_store.id；渠道门店号与名称按此 ID 回查主数据档案，不落编码 / 名称快照）',
     `terminal_no`      VARCHAR(64)   NOT NULL DEFAULT '' COMMENT '终端号 / 设备号（线下）',
     `cashier_id`       bigint        null comment '收银员ID（线下）',
     `member_id`        bigint unsigned NOT NULL DEFAULT 0 COMMENT '会员ID',
@@ -78,7 +79,6 @@ CREATE TABLE `pay_order`
     KEY `idx_pay_order_biz` (`biz_type`, `biz_no`),
     KEY `idx_pay_order_channel` (`channel_code`, `id`),
     KEY `idx_pay_order_member` (`member_id`, `id`),
-    KEY `idx_pay_order_merchant` (`merchant_id`, `id`),
     KEY `idx_pay_order_store` (`store_id`, `create_time`),
     KEY `idx_pay_order_terminal_time` (`terminal_no`, `create_time`),
     KEY `idx_pay_order_expire` (`status`, `expire_time`),

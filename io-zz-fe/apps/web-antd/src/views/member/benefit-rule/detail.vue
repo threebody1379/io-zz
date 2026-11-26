@@ -14,11 +14,14 @@ import {
   getMemberBenefitRuleGrantTypeOptions,
   getMemberBenefitRuleStatusOptions,
   getMemberBenefitRuleTypeOptions,
-  getMerchantStoreListApi,
 } from '#/api/member';
+import { getStoreListApi } from '#/api';
 import { formatDateTime } from '#/utils/time';
 
-import { BENEFIT_RULE_CONFIG_FIELD_LABELS, configFieldLabel } from './config-fields';
+import {
+  BENEFIT_RULE_CONFIG_FIELD_LABELS,
+  configFieldLabel,
+} from './config-fields';
 
 const props = defineProps<{
   /** 规则ID */
@@ -36,26 +39,39 @@ const storeNames = ref<Record<number, string>>({});
 const configEntries = computed(() => {
   const config = detailData.value?.config ?? {};
   return Object.entries(config)
-    .filter(([, value]) => value !== null && value !== undefined && value !== '')
+    .filter(
+      ([, value]) => value !== null && value !== undefined && value !== '',
+    )
     .map(([key, value]) => ({
       key,
       label: configFieldLabel(key),
-      value: key === 'storeId' ? (storeNames.value[Number(value)] ?? `门店#${value}`) : String(value),
+      value:
+        key === 'storeId'
+          ? (storeNames.value[Number(value)] ?? `门店#${value}`)
+          : String(value),
     }));
 });
 
 function typeText(type?: MemberBenefitType) {
-  return typeOptions.value.find((item) => item.code === type)?.name ?? type ?? '-';
+  return (
+    typeOptions.value.find((item) => item.code === type)?.name ?? type ?? '-'
+  );
 }
 
 function grantTypeText(grantType?: MemberBenefitGrantType) {
   return (
-    grantTypeOptions.value.find((item) => item.code === grantType)?.name ?? grantType ?? '-'
+    grantTypeOptions.value.find((item) => item.code === grantType)?.name ??
+    grantType ??
+    '-'
   );
 }
 
 function statusText(status?: string) {
-  return statusOptions.value.find((item) => item.code === status)?.name ?? status ?? '-';
+  return (
+    statusOptions.value.find((item) => item.code === status)?.name ??
+    status ??
+    '-'
+  );
 }
 
 watch(
@@ -89,7 +105,7 @@ getMemberBenefitRuleStatusOptions().then((options) => {
 });
 
 /** 配置里出现门店ID时补一次门店名称（仅展示用） */
-getMerchantStoreListApi({})
+getStoreListApi({ storeType: 'OFFLINE' })
   .then((stores) => {
     storeNames.value = Object.fromEntries(
       stores.filter((store) => store.id).map((store) => [store.id, store.name]),
@@ -124,18 +140,28 @@ getMerchantStoreListApi({})
         </div>
         <div>
           <div class="text-xs text-muted-foreground">发放方式</div>
-          <div class="mt-1 text-sm">{{ grantTypeText(detailData.grantType) }}</div>
+          <div class="mt-1 text-sm">
+            {{ grantTypeText(detailData.grantType) }}
+          </div>
         </div>
         <div>
           <div class="text-xs text-muted-foreground">有效天数</div>
           <div class="mt-1 text-sm">
-            {{ detailData.validDays && detailData.validDays > 0 ? `${detailData.validDays} 天` : '长期有效' }}
+            {{
+              detailData.validDays && detailData.validDays > 0
+                ? `${detailData.validDays} 天`
+                : '长期有效'
+            }}
           </div>
         </div>
         <div>
           <div class="text-xs text-muted-foreground">次数上限</div>
           <div class="mt-1 text-sm">
-            {{ detailData.useLimit && detailData.useLimit > 0 ? `${detailData.useLimit} 次` : '不限次数' }}
+            {{
+              detailData.useLimit && detailData.useLimit > 0
+                ? `${detailData.useLimit} 次`
+                : '不限次数'
+            }}
           </div>
         </div>
         <div>
@@ -148,11 +174,15 @@ getMerchantStoreListApi({})
         </div>
         <div>
           <div class="text-xs text-muted-foreground">创建时间</div>
-          <div class="mt-1 text-sm">{{ formatDateTime(detailData.createTime) }}</div>
+          <div class="mt-1 text-sm">
+            {{ formatDateTime(detailData.createTime) }}
+          </div>
         </div>
         <div>
           <div class="text-xs text-muted-foreground">修改时间</div>
-          <div class="mt-1 text-sm">{{ formatDateTime(detailData.modifyTime) }}</div>
+          <div class="mt-1 text-sm">
+            {{ formatDateTime(detailData.modifyTime) }}
+          </div>
         </div>
       </div>
 
@@ -160,10 +190,15 @@ getMerchantStoreListApi({})
         <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
         <span class="text-sm font-semibold">规则配置</span>
       </div>
-      <div v-if="configEntries.length > 0" class="grid grid-cols-2 gap-x-6 gap-y-4">
+      <div
+        v-if="configEntries.length > 0"
+        class="grid grid-cols-2 gap-x-6 gap-y-4"
+      >
         <div v-for="item in configEntries" :key="item.key">
           <div class="text-xs text-muted-foreground">
-            {{ BENEFIT_RULE_CONFIG_FIELD_LABELS[item.key] ? item.label : item.key }}
+            {{
+              BENEFIT_RULE_CONFIG_FIELD_LABELS[item.key] ? item.label : item.key
+            }}
           </div>
           <div class="mt-1 break-all text-sm">{{ item.value }}</div>
         </div>

@@ -18,7 +18,6 @@ Authorization: Raw {}
 {
   "action": "CREATE",
   "memberId": 1,
-  "merchantId": 1,
   "storeId": 1,
   "receiverAddressId": 1,
   "buyerRemark": "请下午送达",
@@ -40,7 +39,6 @@ Authorization: Raw {}
 {
   "action": "CREATE",
   "memberId": 1,
-  "merchantId": 1,
   "storeId": 1,
   "deliveryType": "EXPRESS",
   "receiverAddressId": 1,
@@ -179,9 +177,8 @@ Authorization: Raw {}
   "page": 1,
   "pageSize": 10,
   "sort": ["id__DESC"],
-  "merchantId": 1,
   "statuses": ["PENDING", "PAID"],
-  "needMerchant": true
+  "needStore": true
 }
 
 ### 订单列表（带明细 / 优惠 / 收款记录）
@@ -194,7 +191,7 @@ Authorization: Raw {}
   "needItems": true,
   "needDiscounts": true,
   "needPayments": true,
-  "needMerchant": true,
+  "needStore": true,
   "limitSize": 50
 }
 

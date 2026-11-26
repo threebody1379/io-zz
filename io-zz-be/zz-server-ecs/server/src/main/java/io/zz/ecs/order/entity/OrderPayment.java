@@ -59,10 +59,7 @@ public class OrderPayment extends UpsertEntity {
     /** 渠道支付场景快照（对齐 pay_order.pay_scene，如 MINI 小程序 / MICRO_PAY 付款码） */
     private PayChannel.Scene payScene;
 
-    /** 商户ID快照（merchant.id，对齐 pay_order.merchant_id；归属 / 结算主体） */
-    private Long merchantId;
-
-    /** 门店ID快照（merchant_store.id，对齐 pay_order.store_id；线上订单为空） */
+    /** 门店ID快照（md_store.id，对齐 pay_order.store_id；线上订单为空） */
     private Long storeId;
 
     /** 支付方式，见 {@link PayMethod}（组合支付时按方式拆多条） */

@@ -4,8 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
-import io.zz.ecs.merchant.dao.MerchantStoreMapper;
-import io.zz.ecs.merchant.entity.MerchantStore;
+import io.zz.mdm.store.MdmStoreApi;
 import io.zz.ecs.pay.channel.PayChannelProcessor;
 import io.zz.ecs.pay.dao.PayOrderMapper;
 import io.zz.ecs.pay.dao.PayRefundMapper;
@@ -64,7 +63,7 @@ public class PayOrderServiceImpl extends ServiceImpl<PayOrderMapper, PayOrder> i
     private final PayOrderQueryService payOrderQueryService;
     private final PayRequestLogService payRequestLogService;
     private final PayRefundMapper payRefundMapper;
-    private final MerchantStoreMapper merchantStoreMapper;
+    private final MdmStoreApi mdmStoreApi;
 
     @Override
     @Transactional(rollbackFor = Throwable.class)
@@ -161,20 +160,18 @@ public class PayOrderServiceImpl extends ServiceImpl<PayOrderMapper, PayOrder> i
             order.setChannelCode(channel.getCode());
             // 渠道场景快照：主扫即 NATIVE，决定 prepay 返回二维码还是唤起参数
             order.setPayScene(channel.getScene());
-            // 线上默认为 ONLINE；门店与商户归属在建单时按档案归一，只落 ID、不存编码与名称快照
+            // 线上默认为 ONLINE；门店启停在建单时按主数据档案校验，只落 ID、不存编码与名称快照
             order.setTradeScene(Optional.ofNullable(order.getTradeScene())
                     .orElse(PayOrder.TradeScene.ONLINE));
             if (order.getStoreId() != null && order.getStoreId() > 0) {
-                MerchantStore store = merchantStoreMapper.selectById(order.getStoreId());
+                MdmStoreApi.StoreVO store = mdmStoreApi.list(MdmStoreApi.ListReq.builder()
+                                .ids(Set.of(order.getStoreId()))
+                                .limitSize(1)
+                                .build())
+                        .stream().findFirst().orElse(null);
                 Zssert.checkNonNull(store, ResultCode.ENTITY_NOT_FOUND, "门店不存在");
-                Zssert.check(!Objects.equals(EnableEnum.DISABLE, store.getStatus()),
+                Zssert.check(EnableEnum.ENABLE == store.getStatus(),
                         ResultCode.INVALID_PARAMS, "门店[{}]已停用", store.getName());
-                // 以门店档案为准：归属商户 / 组织由门店带出，调用方传值不覆盖
-                order.setMerchantId(store.getMerchantId());
-                if (order.getOrgId() == null) {
-                    order.setOrgId(store.getOrgId());
-                    order.setOrgName(store.getOrgName());
-                }
             }
             if (order.getTradeScene() == PayOrder.TradeScene.OFFLINE) {
                 Zssert.check(order.getStoreId() != null && order.getStoreId() > 0,

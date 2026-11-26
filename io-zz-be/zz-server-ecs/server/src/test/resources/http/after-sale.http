@@ -19,7 +19,6 @@ Authorization: Raw {}
   "orderId": 1,
   "orderNo": "OD1810000000000000001",
   "memberId": 1,
-  "merchantId": 1,
   "reasonType": "NOT_WANT",
   "reason": "不想要了",
   "items": [
@@ -46,7 +45,6 @@ Authorization: Raw {}
   "orderId": 1,
   "orderNo": "OD1810000000000000001",
   "memberId": 1,
-  "merchantId": 1,
   "reasonType": "QUALITY",
   "reason": "质量问题",
   "items": [
@@ -73,7 +71,6 @@ Authorization: Raw {}
   "orderId": 1,
   "orderNo": "OD1810000000000000001",
   "memberId": 1,
-  "merchantId": 1,
   "reasonType": "SIZE",
   "reason": "尺码不符",
   "items": [

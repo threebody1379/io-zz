@@ -164,10 +164,9 @@ public class OrderPrepayProcessor extends AbstractOrderProcessor {
             Zssert.check(order.getStoreId() != null && order.getStoreId() > 0,
                     ResultCode.INVALID_PARAMS, "线下支付必须关联门店（storeId）");
         }
-        // 门店归属随订单带过去，便于支付单按门店对账
+        // 门店随订单带过去，便于支付单按门店对账
         if (order.getStoreId() != null && order.getStoreId() > 0) {
             params.put("storeId", order.getStoreId());
-            params.put("merchantId", order.getMerchantId());
         }
 
         PayOrderProcessor.ProcessResult created = payOrderService.process(PayOrderService.ProcessReq.builder()

@@ -6,10 +6,7 @@ import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import io.zz.ecs.goods.entity.SpuSku;
-import io.zz.ecs.merchant.dao.MerchantMapper;
-import io.zz.ecs.merchant.dao.MerchantStoreMapper;
-import io.zz.ecs.merchant.entity.Merchant;
-import io.zz.ecs.merchant.entity.MerchantStore;
+import io.zz.mdm.store.MdmStoreApi;
 import io.zz.ecs.order.dao.OrderDiscountMapper;
 import io.zz.ecs.order.dao.OrderItemMapper;
 import io.zz.ecs.order.dao.OrderMapper;
@@ -55,7 +52,7 @@ import java.util.stream.Collectors;
  * 订单中心：主表只承载订单级汇总，金额事实来源是明细（order_item）与优惠（order_discount）；
  * 收款记录（order_payment）只由支付中心回写，本服务只读。
  * <p>
- * 商户 / 门店只存 ID（merchant_id / store_id），展示时按 ID 批量回查完整商户 / 门店档案（见 {@link #assemble}）。
+ * 门店只存 ID（store_id），展示时按 ID 批量回查主数据门店档案（见 {@link #assemble}）。
  */
 @Slf4j
 @Service
@@ -65,13 +62,10 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     private final ApplicationContext applicationContext;
     private final EventProducer eventProducer;
     private final BeanConverter beanConverter;
-    /** 商户域转换器：与订单域 {@link BeanConverter} 同名，用全限定名区分 */
-    private final io.zz.ecs.merchant.service.BeanConverter merchantBeanConverter;
+    private final MdmStoreApi mdmStoreApi;
     private final OrderItemMapper orderItemMapper;
     private final OrderDiscountMapper orderDiscountMapper;
     private final OrderPaymentMapper orderPaymentMapper;
-    private final MerchantMapper merchantMapper;
-    private final MerchantStoreMapper merchantStoreMapper;
     /** 快递行未指定承运商时，按启用且适配器已装配的供应商档案解析默认类型 */
     private final LogisticsSupplierService logisticsSupplierService;
 
@@ -167,8 +161,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         }
 
         if (order.getId() == null) {
-            // 建单：商户 / 门店必填、明细至少一行；单号 / 状态由后端生成
-            Zssert.checkNonNull(order.getMerchantId(), "商户不能为空");
+            // 建单：门店必填、明细至少一行；单号 / 状态由后端生成
             Zssert.checkNonNull(order.getStoreId(), "门店不能为空");
             Zssert.checkNotEmpty(req.getItems(), "订单明细不能为空");
             if (StringUtils.isBlank(order.getOrderNo())) {
@@ -187,9 +180,8 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
             order.setPaidAmount(BigDecimal.ZERO);
             order.setRefundAmount(BigDecimal.ZERO);
         } else {
-            // 创建后不可变：单号 / 商户 / 门店 / 会员 / 来源平台 / 交易场景 / 币种
+            // 创建后不可变：单号 / 门店 / 会员 / 来源平台 / 交易场景 / 币种
             order.setOrderNo(exist.getOrderNo());
-            order.setMerchantId(exist.getMerchantId());
             order.setStoreId(exist.getStoreId());
             order.setMemberId(exist.getMemberId());
             order.setSourcePlatform(exist.getSourcePlatform());
@@ -350,7 +342,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
                 .needItems(true)
                 .needDiscounts(true)
                 .needPayments(true)
-                .needMerchant(true)
+                .needStore(true)
                 .build())
                 .stream().findFirst().orElseThrow(ResultCode.INVALID_PARAMS::toException);
         // 订单变更统一只发 ORDER_UPSERTED；履约 handler 用 payload 的 newValue/oldValue 判断触发条件，
@@ -536,7 +528,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     /**
      * 关联数据一律批量查 + groupingBy，禁止在循环里查库。
      * <p>
-     * 商户 / 门店编码与名称不在订单表冗余，needMerchant=true 时按 merchant_id、store_id 各一次 IN 回查。
+     * 门店编码与名称不在订单表冗余，needStore=true 时按 store_id 一次批量回查主数据门店。
      */
     private void assemble(List<OrderDTO> records, ListReq req) {
         if (CollectionUtils.isEmpty(records)) {
@@ -572,32 +564,20 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
                     .collect(Collectors.groupingBy(OrderPayment::getOrderId));
             records.forEach(e -> e.setPayments(payments.getOrDefault(e.getId(), List.of())));
         }
-        if (BooleanUtils.isTrue(req.getNeedMerchant())) {
-            Set<Long> merchantIds = records.stream()
-                    .map(Order::getMerchantId)
-                    .filter(Objects::nonNull)
-                    .collect(Collectors.toSet());
-            if (!merchantIds.isEmpty()) {
-                Map<Long, Merchant> merchants = merchantMapper.selectList(Wrappers.<Merchant>lambdaQuery()
-                                .in(Merchant::getId, merchantIds)
-                                .last("limit 10000"))
-                        .stream()
-                        .collect(Collectors.toMap(Merchant::getId, e -> e, (a, b) -> a));
-                records.forEach(e -> Optional.ofNullable(merchants.get(e.getMerchantId()))
-                        .ifPresent(m -> e.setMerchant(merchantBeanConverter.fromMerchant(m))));
-            }
+        if (BooleanUtils.isTrue(req.getNeedStore())) {
             Set<Long> storeIds = records.stream()
                     .map(Order::getStoreId)
                     .filter(Objects::nonNull)
                     .collect(Collectors.toSet());
             if (!storeIds.isEmpty()) {
-                Map<Long, MerchantStore> stores = merchantStoreMapper.selectList(Wrappers.<MerchantStore>lambdaQuery()
-                                .in(MerchantStore::getId, storeIds)
-                                .last("limit 10000"))
+                Map<Long, MdmStoreApi.StoreVO> stores = mdmStoreApi.list(MdmStoreApi.ListReq.builder()
+                                .ids(storeIds)
+                                .limitSize(storeIds.size())
+                                .build())
                         .stream()
-                        .collect(Collectors.toMap(MerchantStore::getId, e -> e, (a, b) -> a));
+                        .collect(Collectors.toMap(MdmStoreApi.StoreVO::getId, e -> e, (a, b) -> a));
                 records.forEach(e -> Optional.ofNullable(stores.get(e.getStoreId()))
-                        .ifPresent(s -> e.setStore(merchantBeanConverter.fromMerchantStore(s))));
+                        .ifPresent(e::setStore));
             }
         }
     }

@@ -2,6 +2,7 @@ import type {
   ComponentRecordType,
   GenerateMenuAndRoutesOptions,
   MenuRecordRaw,
+  RouteRecordStringComponent,
 } from '@vben/types';
 
 import { generateAccessible } from '@vben/access';
@@ -16,6 +17,21 @@ import { mergeMemberMenus } from '#/router/member-menus';
 import { mergeWmsMenus } from '#/router/wms-menus';
 
 const forbiddenComponent = () => import('#/views/_core/fallback/forbidden.vue');
+
+/** 剔除后端菜单库中残留的 ECS 商户 / 门店菜单，避免加载已删除的页面 */
+function removeLegacyMerchantMenus(
+  menus: RouteRecordStringComponent[],
+): RouteRecordStringComponent[] {
+  return menus.flatMap((menu) => {
+    const children = menu.children
+      ? removeLegacyMerchantMenus(menu.children)
+      : menu.children;
+    if (menu.path?.startsWith('/ecs/merchant') || menu.path === '/ecs/store') {
+      return [];
+    }
+    return [{ ...menu, children }];
+  });
+}
 
 async function generateAccess(options: GenerateMenuAndRoutesOptions) {
   const pageMap: ComponentRecordType = import.meta.glob('../views/**/*.vue');
@@ -32,7 +48,9 @@ async function generateAccess(options: GenerateMenuAndRoutesOptions) {
         content: `${$t('common.loadingMenu')}...`,
         duration: 1.5,
       });
-      return mergeMemberMenus(mergeWmsMenus(await getAllMenusApi()));
+      return removeLegacyMerchantMenus(
+        mergeMemberMenus(mergeWmsMenus(await getAllMenusApi())),
+      );
     },
     // 可以指定没有权限跳转403页面
     forbiddenComponent,

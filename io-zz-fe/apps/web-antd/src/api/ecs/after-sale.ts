@@ -104,8 +104,6 @@ export interface AfterSaleDTO extends BaseDTO {
   orderNo?: string;
   /** 会员ID */
   memberId?: number;
-  /** 商户ID */
-  merchantId?: number;
   /** 门店ID */
   storeId?: number;
   /** 售后类型 */
@@ -186,8 +184,6 @@ export interface AfterSalePageQuery extends PageParams {
   orderNo?: string;
   /** 会员ID */
   memberId?: number;
-  /** 商户ID */
-  merchantId?: number;
   /** 门店ID */
   storeId?: number;
   /** 售后类型 */

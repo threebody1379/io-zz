@@ -9,7 +9,7 @@ CREATE TABLE `cart_item`
 (
     `id`            bigint unsigned primary key auto_increment,
     `member_id`     bigint unsigned not null default 0 comment '会员ID（member.id）',
-    `store_id`      bigint unsigned not null default 0 comment '门店ID（merchant_store.id；租户隔离由 tenant_id 独立承担，不能用门店ID覆写）',
+    `store_id`      bigint unsigned not null default 0 comment '门店ID（md_store.id；租户隔离由 tenant_id 独立承担，不能用门店ID覆写）',
     `sku_id`        bigint unsigned not null default 0 comment '商品SKU ID（goods_spu_sku.id）',
     `quantity`      int           not null default 0 comment '购买数量',
     `delivery_type` varchar(16)   null comment '本行履约方式覆盖（可选，空表示按下单时推导；枚举 name 对齐 Sku.DeliveryType：EXPRESS/PICKUP/VERIFY/VIRTUAL）',

@@ -56,10 +56,7 @@ public class OrderAfterSale extends UpsertTenantEntity {
     /** 会员ID（member.id，冗余，便于按会员查售后） */
     private Long memberId;
 
-    /** 商户ID（merchant.id，冗余，便于按商户查售后） */
-    private Long merchantId;
-
-    /** 门店ID（merchant_store.id，冗余，便于按门店查售后） */
+    /** 门店ID（md_store.id，冗余，便于按门店查售后） */
     private Long storeId;
 
     /** 售后类型，见 {@link Type} */
