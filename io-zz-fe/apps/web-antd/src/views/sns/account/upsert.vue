@@ -21,6 +21,8 @@ import {
   Spin,
 } from 'ant-design-vue';
 
+import ImageUploader from '#/components/uploader/ImageUploader.vue';
+
 import {
   ENABLE_STATUS_OPTIONS,
   getSnsAccountDetailApi,
@@ -286,8 +288,13 @@ defineExpose({ saving, submit });
       <Form.Item label="账号昵称" name="nickname">
         <Input v-model:value="editForm.nickname" placeholder="请输入账号昵称" />
       </Form.Item>
-      <Form.Item label="头像地址" name="avatarUrl">
-        <Input v-model:value="editForm.avatarUrl" placeholder="请输入头像地址" />
+      <Form.Item label="头像" name="avatarUrl">
+        <ImageUploader
+          v-model="editForm.avatarUrl"
+          biz-type="sns-account-avatar"
+          tip="上传图片后自动裁剪为 1:1，保存时提交头像地址"
+          upload-text="上传头像"
+        />
       </Form.Item>
       <Form.Item label="状态" name="status">
         <Select
