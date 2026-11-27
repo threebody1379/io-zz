@@ -21,6 +21,9 @@
 | [ADR-0008](./ADR-0008-sku-and-brand-master-data.md) | 品牌与 SKU 主数据（共用品牌、SKU 独立主档） | 已被 ADR-0010 取代 | 2026-11-23 |
 | [ADR-0010](./ADR-0010-ecs-sales-layer-sku-binding.md) | ECS 销售层绑定 MDM SKU（goods_spu_sku，销售价 / 履约策略独立维护） | 已接受 | 2026-11-25 |
 | [ADR-0011](./ADR-0011-contract-master-data.md) | 合同主数据（甲方为公司组织，乙方为供应商或客户） | 提议 | 2026-11-26 |
+| [ADR-0012](./ADR-0012-org-and-post-master-data.md) | 组织与岗位主数据（iam 下线 iam_org/iam_post，统一 `md_org.id` 身份空间） | 已接受 | 2026-11-27 |
+| [ADR-0013](./ADR-0013-person-master-data.md) | 人员主数据（`md_person.id` 统一身份，账号/工作流只引用不复制） | 已接受 | 2026-11-27 |
+| [ADR-0014](./ADR-0014-store-master-data.md) | 店铺主数据（ECS 门店下线，`store_id` 即 `md_store.id`） | 已接受 | 2026-11-27 |
 
 ## 贯穿约定
 
