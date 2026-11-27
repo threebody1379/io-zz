@@ -21,4 +21,7 @@ public class WechatAccountConfig implements IAccountConfig {
 
     /** OAuth 授权回调地址 */
     private String redirectUri;
+
+    /** 事件回调验签 token（非密钥，需与公众平台服务器配置一致） */
+    private String callbackToken;
 }
