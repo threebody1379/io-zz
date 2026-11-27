@@ -367,7 +367,11 @@ agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新
 
 ## 13. 社交业务域（sns）后端 API
 
-社交域对接 sns-server（端口 8101、库 `zz_sns`、应用码 010），代理前缀 `/api/sns` → `http://localhost:8101`，网关路由 `/sns/**`。**当前仅前后端模块骨架，尚无业务模型、接口与页面**。
+社交域对接 sns-server（端口 8101、库 `zz_sns`、应用码 010），代理前缀 `/api/sns` → `http://localhost:8101`，网关路由 `/sns/**`（见 ADR-0015）。
 
-- 前端占位：`apps/web-antd/src/api/sns/index.ts`（顶层 `#/api` 已 re-export）、`src/views/sns/`（`.gitkeep`）、`src/router/routes/modules/sns.ts`（空静态路由）、`src/router/sns-menus.ts`（空静态菜单 + `mergeSnsMenus`，已接入 `access.ts`）。
-- 后续新增页面时：在 `src/api/sns/` 按域补接口类型与函数，在 `views/sns/<模块>/` 落 `{index,detail,upsert}.vue`，在 `sns-menus.ts` 登记菜单（后端下发 `/sns` 后以后端为准），并在 `iam_resource` 补权限记录与 ADMIN 授权。
+- 前端骨架：`apps/web-antd/src/api/sns/index.ts`（顶层 `#/api` 已 re-export）、`src/router/routes/modules/sns.ts`（暂无脱离后端菜单的静态路由）、`src/router/sns-menus.ts`（静态菜单 + `mergeSnsMenus`，已接入 `access.ts`）。
+- 账号管理（`/sns/account`，后端 `io.zz.sns.external`）：`api/sns/account.ts`、`views/sns/account/{index,detail,upsert}.vue`，菜单「社交中心 > 账号管理」（后端下发 `/sns` 后以后端为准，生产环境仍需在 `iam_resource` 补权限记录与 ADMIN 授权）。
+  - 接口 `/sns/account/{web-options,page,list,detail,upsert}`：POST + JSON、upsert 幂等；`platform / accountType / platformAccountId` 是租户内唯一身份且创建后不可修改。
+  - `appSecret` 加密存储、对外打码；编辑表单留空表示沿用原凭证，不回传打码值。
+  - `config` 按 `accountType` 变化：`web-options` 的 `accountTypes[].ext.fields` 由后端反射配置类生成，前端用 `resolveSnsAccountConfigFields` 合并中文标签动态渲染；敏感值不得放 `config`。
+- 后续新增页面时：在 `src/api/sns/` 按域补接口类型与函数，在 `views/sns/<模块>/` 落 `{index,detail,upsert}.vue`，在 `sns-menus.ts` 登记菜单，并在 `iam_resource` 补权限记录与 ADMIN 授权。

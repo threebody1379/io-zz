@@ -1,0 +1,84 @@
+### 下拉选项
+POST {{host}}/account/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 分页
+POST {{host}}/account/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 列表
+POST {{host}}/account/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "platform": "WECHAT",
+  "limitSize": 50
+}
+
+### 详情
+POST {{host}}/account/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增
+POST {{host}}/account/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "platform": "WECHAT",
+  "accountType": "MINI_PROGRAM",
+  "platformAccountId": "wx-app-001",
+  "appId": "wx-app-001",
+  "appSecret": "demo-secret",
+  "nickname": "示例小程序",
+  "status": "ENABLE",
+  "config": {
+    "scene": "1001",
+    "componentAppId": "",
+    "redirectUri": ""
+  },
+  "remark": "自测数据"
+}
+
+### 更新（platform / accountType / platformAccountId 不可修改；appSecret 留空表示不修改）
+POST {{host}}/account/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "appId": "wx-app-001",
+  "nickname": "示例小程序（改名）",
+  "avatarUrl": "",
+  "status": "DISABLE",
+  "config": {
+    "scene": "1001",
+    "componentAppId": "",
+    "redirectUri": ""
+  },
+  "remark": "自测数据",
+  "updateNullFields": []
+}

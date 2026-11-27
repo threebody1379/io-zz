@@ -3,10 +3,31 @@ import type { RouteRecordStringComponent } from '@vben/types';
 /**
  * SNS 业务域菜单（对接 sns-server）
  * @description accessMode=backend 时菜单由 /iam/mine/resource 下发；
- * 当前尚无页面，静态菜单树为空，后续落地页面时在此登记并以 {path}/index 约定解析组件。
- * 后端一旦下发 path=/sns 的菜单，本文件不再追加，保证菜单权限仍由后端控制。
+ * 后端未下发社交中心菜单树时（如新环境未执行菜单 SQL），在菜单请求返回后补充这棵静态菜单；
+ * 一旦后端下发了 path=/sns 的菜单，本文件不再追加，保证菜单权限仍由后端控制。
+ * 页面组件按 {path}/index 约定解析到 src/views{path}/index.vue。
  */
-const snsMenus: RouteRecordStringComponent[] = [];
+const snsMenus: RouteRecordStringComponent[] = [
+  {
+    component: '',
+    meta: {
+      icon: 'lucide:share-2',
+      order: 95,
+      title: '社交中心',
+    },
+    name: 'SnsCenter',
+    path: '/sns',
+    redirect: '/sns/account',
+    children: [
+      {
+        component: '/sns/account/index',
+        meta: { icon: 'lucide:at-sign', title: '账号管理', order: 1 },
+        name: 'SnsAccount',
+        path: '/sns/account',
+      },
+    ],
+  },
+];
 
 export function mergeSnsMenus(
   menus: RouteRecordStringComponent[],

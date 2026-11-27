@@ -27,7 +27,7 @@ export * from './foundation';
 // 主数据业务域模块（与 /mdm/** 页面一一对应，对接 mdm-server /api/mdm）
 export * from './mdm';
 
-// SNS 业务域模块（与 /sns/** 页面一一对应，对接 sns-server /api/sns；当前为空骨架）
+// SNS 业务域模块（与 /sns/** 页面一一对应，对接 sns-server /api/sns）
 export * from './sns';
 
 // 仓储业务域模块（与 /wms/** 页面一一对应，对接 wms-server /api/wms）

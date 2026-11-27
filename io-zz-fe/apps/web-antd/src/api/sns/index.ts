@@ -1,3 +1,3 @@
 // SNS 业务域（小程序 / 小红书），对接 sns-server /api/sns。
-// 后续接口与类型统一在本文件及同目录模块中聚合；当前仅保留域骨架。
-export {};
+// 接口与类型按域拆分，统一在本文件聚合后由顶层 #/api re-export。
+export * from './account';

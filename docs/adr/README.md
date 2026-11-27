@@ -37,3 +37,4 @@
 | [ADR-0012](./master-data/ADR-0012-org-and-post-master-data.md) | 组织与岗位主数据（iam 下线自建组织，统一 `md_org.id` 身份空间） | 已接受 | 2026-11-27 |
 | [ADR-0013](./master-data/ADR-0013-person-master-data.md) | 人员主数据（`md_person.id` 统一身份，账号/工作流只引用） | 已接受 | 2026-11-27 |
 | [ADR-0014](./master-data/ADR-0014-store-master-data.md) | 店铺主数据（ECS 门店下线，`store_id` 即 `md_store.id`） | 已接受 | 2026-11-27 |
+| [ADR-0015](./ADR-0015-sns-module-first-cut.md) | SNS 模块首版：账号配置、平台适配、内容与消息 | 提议 | 2026-11-27 |
