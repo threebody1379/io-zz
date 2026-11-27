@@ -25,6 +25,12 @@ const snsMenus: RouteRecordStringComponent[] = [
         name: 'SnsAccount',
         path: '/sns/account',
       },
+      {
+        component: '/sns/fan/index',
+        meta: { icon: 'lucide:users', title: '粉丝管理', order: 2 },
+        name: 'SnsFan',
+        path: '/sns/fan',
+      },
     ],
   },
 ];

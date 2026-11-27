@@ -1,6 +1,8 @@
 package io.zz.sns.external.service;
 
 import io.zz.sns.external.entity.Account;
+import io.zz.sns.external.entity.ApiLog;
+import io.zz.sns.external.entity.Fan;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Builder;
 import org.mapstruct.Mapper;
@@ -14,4 +16,10 @@ public interface BeanConverter {
      */
     @BeanMapping(builder = @Builder(disableBuilder = true))
     AccountService.AccountDTO fromAccount(Account account);
+
+    @BeanMapping(builder = @Builder(disableBuilder = true))
+    ApiLogService.ApiLogDTO fromApiLog(ApiLog apiLog);
+
+    @BeanMapping(builder = @Builder(disableBuilder = true))
+    FanService.FanDTO fromFan(Fan fan);
 }
