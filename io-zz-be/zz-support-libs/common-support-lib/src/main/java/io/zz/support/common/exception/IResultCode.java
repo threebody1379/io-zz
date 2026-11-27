@@ -4,6 +4,8 @@ import com.google.common.base.Strings;
 import io.zz.support.common.utils.VarParamFormatter;
 import org.apache.commons.lang3.StringUtils;
 
+import java.util.IllegalFormatException;
+
 public interface IResultCode {
     /**
      * 返回错误码
@@ -52,7 +54,7 @@ public interface IResultCode {
             return toException(customMsg);
         }
 
-        String msg = VarParamFormatter.format(customMsg, objects);
+        String msg = formatMessage(customMsg, objects);
         //如果最后一个参数是Throwable. 则将SimpleName附加到msg中
         if (objects[objects.length - 1] instanceof Throwable) {
             Throwable throwable = (Throwable) objects[objects.length - 1];
@@ -64,5 +66,17 @@ public interface IResultCode {
 
     default String getExceptionPrefix() {
         return StringUtils.EMPTY;
+    }
+
+    private static String formatMessage(String messagePattern, Object... arguments) {
+        if (messagePattern != null && !messagePattern.contains("{}") && messagePattern.contains("%")
+                && arguments != null && arguments.length > 0) {
+            try {
+                return String.format(messagePattern, arguments);
+            } catch (IllegalFormatException ignored) {
+                // 非格式化文案中的 % 保持原样
+            }
+        }
+        return VarParamFormatter.format(messagePattern, arguments);
     }
 }

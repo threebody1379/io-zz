@@ -162,7 +162,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <Page>
+  <Page content-class="!px-3 !py-4 sm:!px-4">
     <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
       <template #tip>
         <span class="text-xs text-muted-foreground">粉丝数据仅由平台同步产生，关注 / 取关状态由平台事件维护</span>
@@ -171,7 +171,7 @@ onMounted(() => {
         <Select
           v-model:value="queryForm.accountId"
           allow-clear
-          class="w-48"
+          class="w-full sm:w-48"
           placeholder="请选择账号"
           :options="accountOptions.map((item) => ({ label: item.nickname || item.platformAccountId, value: item.id }))"
         />
@@ -180,7 +180,7 @@ onMounted(() => {
         <Select
           v-model:value="queryForm.platform"
           allow-clear
-          class="w-32"
+          class="w-full sm:w-32"
           placeholder="请选择平台"
           :options="platformOptions.map((item) => ({ label: item.name, value: item.code }))"
         />
@@ -189,7 +189,7 @@ onMounted(() => {
         <Select
           v-model:value="queryForm.status"
           allow-clear
-          class="w-32"
+          class="w-full sm:w-32"
           placeholder="请选择状态"
           :options="SNS_FAN_STATUS_OPTIONS.map((item) => ({ label: item.name, value: item.code }))"
         />
@@ -198,7 +198,7 @@ onMounted(() => {
         <Input
           v-model:value="queryForm.nicknameLike"
           allow-clear
-          class="w-40"
+          class="w-full sm:w-40"
           placeholder="昵称模糊匹配"
           @press-enter="handleSearch"
         />
@@ -222,6 +222,7 @@ onMounted(() => {
           total,
         }"
         row-key="id"
+        :scroll="{ x: 'max-content' }"
         @change="handleTableChange"
       >
         <template #bodyCell="{ column, record }">
@@ -246,7 +247,7 @@ onMounted(() => {
       </Table>
     </TableCard>
 
-    <Drawer v-model:open="detailOpen" placement="right" title="粉丝详情" width="520px">
+    <Drawer v-model:open="detailOpen" placement="right" title="粉丝详情" width="min(520px, 100vw)">
       <SnsFanDetail :id="detailId" />
       <template #footer>
         <Space>
@@ -256,3 +257,11 @@ onMounted(() => {
     </Drawer>
   </Page>
 </template>
+
+<style scoped>
+@media (max-width: 639px) {
+  :deep(.query-fields .ant-form-item) {
+    flex: 1 1 100%;
+  }
+}
+</style>

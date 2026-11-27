@@ -133,8 +133,11 @@ public class WechatPlatformAdapter implements PlatformAdapter {
         List<FanDTO> fans = new ArrayList<>();
         String url = BASE_URL + PATH_USER_INFO_BATCHGET + "?access_token=" + encode(token);
         for (List<String> batch : Lists.partition(openids, USER_INFO_BATCH_SIZE)) {
+            List<Map<String, String>> userList = batch.stream()
+                    .map(openid -> Map.of("openid", openid))
+                    .toList();
             Map<String, Object> body = parse(WechatHttpClient.postJson(url,
-                    JsonUtil.toJsonString(Map.of("openid_list", batch))).body());
+                    JsonUtil.toJsonString(Map.of("user_list", userList))).body());
             checkError(body, "获取粉丝资料");
             if (body.get("user_info_list") instanceof List<?> infoList) {
                 for (Object item : infoList) {
