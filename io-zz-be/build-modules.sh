@@ -10,7 +10,7 @@
 #   选项: ./build-modules.sh -j iam                 # 并行构建（-T 1C）
 #   帮助: ./build-modules.sh -h
 #
-# 可选模块：iam / infra / flow / agent / ecs / report / ticket / mdm / wms / member / gateway
+# 可选模块：iam / infra / flow / agent / ecs / report / ticket / mdm / wms / member / sns / gateway
 #
 # 相比 run-modules.sh（后台起 jar），本脚本只负责“把代码编译到 target/classes 并 install 到本地仓库”，
 # 不启动进程，也不清理日志/PID。目的是让 IDEA 的 Run Application 直接跑得起来：
@@ -70,6 +70,7 @@ module_main() {
     ticket)  echo "io.zz.ticket.IoTicketApplication" ;;
     report)  echo "io.zz.report.IoReportApplication" ;;
     member)  echo "io.zz.member.IoMemberApplication" ;;
+    sns)     echo "io.zz.sns.IoSnsApplication" ;;
     gateway) echo "io.zz.gateway.IoGatewayApplication" ;;
     *)       echo "" ;;
   esac

@@ -123,6 +123,9 @@ export default defineConfig(async () => {
 
           // 对接本地 member-server 后端（会员中心，前缀 /api/member）
           '/api/member': createServerProxy('/api/member', 'http://localhost:8100'),
+
+          // 对接本地 sns-server 后端（SNS 业务域，前缀 /api/sns）
+          '/api/sns': createServerProxy('/api/sns', 'http://localhost:8101'),
         },
       },
     },

@@ -362,3 +362,12 @@ agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新
 - 优惠券：模板 `/member/coupon/template/{web-options,page,list,detail,upsert,stat}` 的 `config` 按券类型（FIXED_AMOUNT / DISCOUNT）存 JSON，字段元数据由 `web-options` 的 `types[].ext.fields` 反射下发，页面按类型动态渲染（`couponConfigFieldLabel` + `COUPON_CONFIG_FIELD_HINTS` 统一中文标签/提示）；模板编码与已发放数量由后端维护。券实例 `/member/coupon/{web-options,page,list,detail,upsert,ship,use,stat}` 发放走 `/ship`（校验发行量/每人限领、来源单号幂等），核销走 `/use`（`bizNo` 幂等、`orderNo` 必填）；券码/名称/类型/配置快照发放时固化，管理端只开放状态/失效时间/摘要备注修改。
 - 菜单：`iam_resource` id 167–174（会员中心 + 会员列表 / 会员分类 / 积分规则 / 权益规则 / 权益 / 优惠券模板 / 会员优惠券，已授权 ADMIN；150–166 被本地库 WMS 菜单占用）；静态兜底 `src/router/member-menus.ts` 经 `access.ts` 的 `mergeMemberMenus` 合并，后端下发 `/member` 后以后端为准。
 - **权益实例独立菜单**（`/member/benefit`，`iam_resource` id 174）：`views/member/benefit/{index,detail,upsert}.vue` 为全量权益列表（可跨会员查询），发放时通过 `MemberSelect` 选会员 + 启用规则下拉，核销支持按行 ID 或手输权益编码（`bizNo` 幂等）；`member/core/detail.vue` 的「会员数据 > 权益」Tab 保留，仅用于按会员查看。详情接口 `getMemberBenefitDetailApi(id, needRule, needLogs)` 默认装配关联规则与变更日志，修改表单仅开放状态 / 次数 / 失效时间 / 摘要备注。
+
+---
+
+## 13. 社交业务域（sns）后端 API
+
+社交域对接 sns-server（端口 8101、库 `zz_sns`、应用码 010），代理前缀 `/api/sns` → `http://localhost:8101`，网关路由 `/sns/**`。**当前仅前后端模块骨架，尚无业务模型、接口与页面**。
+
+- 前端占位：`apps/web-antd/src/api/sns/index.ts`（顶层 `#/api` 已 re-export）、`src/views/sns/`（`.gitkeep`）、`src/router/routes/modules/sns.ts`（空静态路由）、`src/router/sns-menus.ts`（空静态菜单 + `mergeSnsMenus`，已接入 `access.ts`）。
+- 后续新增页面时：在 `src/api/sns/` 按域补接口类型与函数，在 `views/sns/<模块>/` 落 `{index,detail,upsert}.vue`，在 `sns-menus.ts` 登记菜单（后端下发 `/sns` 后以后端为准），并在 `iam_resource` 补权限记录与 ADMIN 授权。

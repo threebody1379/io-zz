@@ -14,6 +14,7 @@ import { getAllMenusApi } from '#/api';
 import { BasicLayout, IFrameView } from '#/layouts';
 import { $t } from '#/locales';
 import { mergeMemberMenus } from '#/router/member-menus';
+import { mergeSnsMenus } from '#/router/sns-menus';
 import { mergeWmsMenus } from '#/router/wms-menus';
 
 const forbiddenComponent = () => import('#/views/_core/fallback/forbidden.vue');
@@ -49,7 +50,9 @@ async function generateAccess(options: GenerateMenuAndRoutesOptions) {
         duration: 1.5,
       });
       return removeLegacyMerchantMenus(
-        mergeMemberMenus(mergeWmsMenus(await getAllMenusApi())),
+        mergeSnsMenus(
+          mergeMemberMenus(mergeWmsMenus(await getAllMenusApi())),
+        ),
       );
     },
     // 可以指定没有权限跳转403页面

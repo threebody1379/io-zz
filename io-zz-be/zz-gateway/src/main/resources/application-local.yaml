@@ -66,6 +66,12 @@ spring:
                 - Path=/member/**
               filters:
                 - StripPrefix=1
+            - id: sns-server
+              uri: http://127.0.0.1:8101
+              predicates:
+                - Path=/sns/**
+              filters:
+                - StripPrefix=1
 logging:
   level:
     org.springframework.cloud.gateway: debug

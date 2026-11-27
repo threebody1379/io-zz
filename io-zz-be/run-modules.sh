@@ -9,7 +9,7 @@
 #   状态: ./run-modules.sh status
 #   状态: ./run-modules.sh status iam infra flow
 #
-# 可选模块：iam / infra / agent / flow / ecs / report / ticket / mdm / wms / member（stop / status 不带模块则处理全部模块）
+# 可选模块：iam / infra / agent / flow / ecs / report / ticket / mdm / wms / member / sns（stop / status 不带模块则处理全部模块）
 # 启动后以 nohup 后台运行，日志写入 */server/nohup-<mod>.log，PID 写入 */server/<mod>.pid。
 #
 # 说明：为兼容 macOS 自带 bash 3.2，不使用关联数组（declare -A），改用 case 映射。

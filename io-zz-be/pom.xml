@@ -21,6 +21,7 @@
         <module>zz-server-mdm</module>
         <module>zz-server-wms</module>
         <module>zz-server-member</module>
+        <module>zz-server-sns</module>
     </modules>
 
     <properties>

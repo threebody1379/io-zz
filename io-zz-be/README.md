@@ -47,6 +47,7 @@ io-zz-be
 | `zz-server-iam` | `zz-iam-server` | 8092 | 用户 / 角色 / 菜单 / 应用 / 组织 / 登录日志 / SSO |
 | `zz-server-agent` | `zz-agent-server` | 8093 | Agent / MCP / Skill / Tool / RAG（Qdrant） |
 | `zz-server-report` | `zz-report-server` | 8096 | 报表数据集（DSL→SPL，可复用）/ 报表定义（列表、大屏展示配置）/ JDBC 数据源维护 |
+| `zz-server-sns` | `zz-sns-server` | 8101 | 社交服务（小程序 / 小红书粉丝与消息），当前仅服务骨架 |
 
 ## 环境要求
 

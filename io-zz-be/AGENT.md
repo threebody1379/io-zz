@@ -34,6 +34,7 @@
 | `zz-server-agent` | - | **智能体（Agent）**：形态编排（ReAct/Flow/Sequential/Parallel/LlmRouting/Supervisor/Loop/A2A）、技能/工具关联、模型配置；模型字段按 type 存于 `agent.config` JSON |
 | `zz-server-report/server` | `zz-report-server` | **报表（Report）**：报表数据集（DSL→SPL，润乾 esproc JDBC 驱动）、报表定义（列表/大屏展示配置，引用数据集），端口 8096，业务根包 `io.zz.report` |
 | `zz-server-member/server` | `zz-member-server` | **会员中心（Member）**：会员主档、积分/余额账户与流水、权益规则与发放，端口 8100、库 `zz_member`，业务根包 `io.zz.member`；由 `ecs/member` 移植，表与接口沿用 `member_*` 命名 |
+| `zz-server-sns/server` | `zz-sns-server` | **社交（SNS）**：小程序 / 小红书粉丝与消息，当前仅服务骨架，端口 8101、库 `zz_sns`、应用码 `010`，业务根包 `io.zz.sns` |
 
 业务代码根包：`io.zz.infra.<模块名>`。新增业务模块一律照抄 `docs/vibe/skills/be/` 下的代码模板（`Entity/Service/ServiceImpl/Controller/Mapper/BeanConverter/Event*` 等），并遵循 `docs/vibe/rules/be/*.mdc` 规则。
 
