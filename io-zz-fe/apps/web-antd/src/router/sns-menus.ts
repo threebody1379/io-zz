@@ -31,6 +31,12 @@ const snsMenus: RouteRecordStringComponent[] = [
         name: 'SnsFan',
         path: '/sns/fan',
       },
+      {
+        component: '/sns/message/index',
+        meta: { icon: 'lucide:message-circle', title: '私信管理', order: 3 },
+        name: 'SnsMessage',
+        path: '/sns/message',
+      },
     ],
   },
 ];

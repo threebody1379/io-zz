@@ -2,8 +2,10 @@ package io.zz.sns.external.controller.callback;
 
 import io.zz.sns.external.dao.AccountMapper;
 import io.zz.sns.external.entity.Account;
+import io.zz.sns.external.entity.Message;
 import io.zz.sns.external.entity.config.WechatAccountConfig;
 import io.zz.sns.external.service.FanSyncSupport;
+import io.zz.sns.external.service.MessageSyncSupport;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.json.JsonUtil;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.web.bind.annotation.RestController;
 
 import javax.xml.XMLConstants;
@@ -24,12 +27,16 @@ import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
 /**
- * 微信公众号 / 服务号事件回调：关注 / 取消关注是取关状态的唯一来源。
+ * 微信公众号 / 服务号事件回调：关注 / 取消关注是取关状态的唯一来源；
+ * 普通消息（文本 / 图片 / 语音 / 视频 / 链接）走私信落库，是微信私信的唯一接收入口。
  * <p>
  * 公众平台配置服务器地址时带 accountId 参数，例如：
  * {@code https://gateway/sns/wechat/event?accountId=1}；
@@ -43,6 +50,7 @@ public class WechatCallbackController {
 
     private final AccountMapper accountMapper;
     private final FanSyncSupport fanSyncSupport;
+    private final MessageSyncSupport messageSyncSupport;
 
     /** 服务器配置验证：微信带 echostr 来确认归属；必须返回 echostr 明文，不能被全局响应包装 */
     @IgnoreResponseWrapper
@@ -58,7 +66,7 @@ public class WechatCallbackController {
         return echostr;
     }
 
-    /** 事件推送：只处理订阅 / 取消订阅，其余事件直接回 success */
+    /** 事件推送：处理订阅 / 取消订阅与用户消息，其余事件直接回 success */
     @IgnoreResponseWrapper
     @PostMapping(consumes = "text/xml", produces = "text/plain;charset=UTF-8")
     public String onEvent(@RequestParam Long accountId,
@@ -88,6 +96,23 @@ public class WechatCallbackController {
                     .accountId(account.getId())
                     .platformFanId(openid)
                     .followed(false)
+                    .operator(WebOperator.SYS)
+                    .build());
+        }
+
+        // 微信没有主动拉取消息的开放接口，所有用户消息都从回调入本地私信表
+        String msgType = fields.get("MsgType");
+        if (StringUtils.isNotBlank(msgType) && !"event".equalsIgnoreCase(msgType)) {
+            messageSyncSupport.applyIncoming(MessageSyncSupport.IncomingMessageReq.builder()
+                    .accountId(account.getId())
+                    // 微信私信没有独立会话 ID，用对端 openid 作为平台会话 ID
+                    .platformConversationId(openid)
+                    .platformFanId(openid)
+                    .platformMessageId(fields.get("MsgId"))
+                    .messageType(toMessageType(msgType))
+                    .content(toMessageContent(fields, msgType))
+                    .sendTime(toLocalDateTime(fields.get("CreateTime")))
+                    .ext(new HashMap<>(fields))
                     .operator(WebOperator.SYS)
                     .build());
         }
@@ -128,6 +153,38 @@ public class WechatCallbackController {
         } catch (Exception e) {
             log.warn("微信事件验签异常", e);
             return false;
+        }
+    }
+
+    private static Message.MessageType toMessageType(String msgType) {
+        return switch (msgType.toLowerCase(java.util.Locale.ROOT)) {
+            case "text" -> Message.MessageType.TEXT;
+            case "image" -> Message.MessageType.IMAGE;
+            case "voice" -> Message.MessageType.VOICE;
+            case "video" -> Message.MessageType.VIDEO;
+            case "link" -> Message.MessageType.LINK;
+            default -> Message.MessageType.OTHER;
+        };
+    }
+
+    /** 富媒体只保留可展示的链接 / 描述，原始 XML 字段仍完整存 ext */
+    private static String toMessageContent(Map<String, String> fields, String msgType) {
+        return switch (msgType.toLowerCase(java.util.Locale.ROOT)) {
+            case "text" -> fields.get("Content");
+            case "image" -> fields.get("PicUrl");
+            case "voice" -> StringUtils.defaultIfBlank(fields.get("Recognition"), fields.get("MediaId"));
+            case "video" -> StringUtils.defaultIfBlank(fields.get("Title"), fields.get("MediaId"));
+            case "link" -> StringUtils.defaultIfBlank(fields.get("Url"), fields.get("Title"));
+            default -> fields.get("Event");
+        };
+    }
+
+    private static LocalDateTime toLocalDateTime(String epochSeconds) {
+        try {
+            return LocalDateTime.ofInstant(Instant.ofEpochSecond(Long.parseLong(epochSeconds)),
+                    ZoneId.systemDefault());
+        } catch (Exception e) {
+            return LocalDateTime.now();
         }
     }
 

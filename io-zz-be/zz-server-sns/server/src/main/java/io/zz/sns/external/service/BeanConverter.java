@@ -3,7 +3,9 @@ package io.zz.sns.external.service;
 import io.zz.sns.external.entity.Account;
 import io.zz.sns.external.entity.AccountToken;
 import io.zz.sns.external.entity.ApiLog;
+import io.zz.sns.external.entity.Conversation;
 import io.zz.sns.external.entity.Fan;
+import io.zz.sns.external.entity.Message;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Builder;
 import org.mapstruct.Mapper;
@@ -26,4 +28,10 @@ public interface BeanConverter {
 
     @BeanMapping(builder = @Builder(disableBuilder = true))
     AccountTokenService.AccountTokenDTO fromAccountToken(AccountToken accountToken);
+
+    @BeanMapping(builder = @Builder(disableBuilder = true))
+    ConversationService.ConversationDTO fromConversation(Conversation conversation);
+
+    @BeanMapping(builder = @Builder(disableBuilder = true))
+    MessageService.MessageDTO fromMessage(Message message);
 }

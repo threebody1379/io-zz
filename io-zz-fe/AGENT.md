@@ -374,4 +374,5 @@ agent 模块对接 agent-server。后端接口契约（OpenAPI）会频繁更新
   - 接口 `/sns/account/{web-options,page,list,detail,upsert}`：POST + JSON、upsert 幂等；`platform / accountType / platformAccountId` 是租户内唯一身份且创建后不可修改。
   - `appSecret` 加密存储、对外打码；编辑表单留空表示沿用原凭证，不回传打码值。
   - `config` 按 `accountType` 变化：`web-options` 的 `accountTypes[].ext.fields` 由后端反射配置类生成，前端用 `resolveSnsAccountConfigFields` 合并中文标签动态渲染；敏感值不得放 `config`。
+- 私信管理（`/sns/message`，后端 `io.zz.sns.external`）：`api/sns/message.ts`、`views/sns/message/index.vue`（左侧会话列表 + 右侧对话/回复）。接口 `/sns/conversation/{page,list,detail,read}`、`/sns/message/{page,list,detail,reply,sync}`；消息 append-only，无手工 upsert。微信没有主动拉取粉丝消息的开放接口，收信走公众号 XML 事件回调（`WechatCallbackController`），回复走 `/cgi-bin/message/custom/send` 且仅支持文本；`/message/sync` 为未来支持主动拉取的平台预留，微信调用返回明确参数错误。消息表无 `tenant_id`，消息查询必须传 `conversationId` 由后端校验归属；未读由会话 `lastReadMessageId` 推导，打开会话即调 `/conversation/read`。
 - 后续新增页面时：在 `src/api/sns/` 按域补接口类型与函数，在 `views/sns/<模块>/` 落 `{index,detail,upsert}.vue`，在 `sns-menus.ts` 登记菜单，并在 `iam_resource` 补权限记录与 ADMIN 授权。

@@ -1,6 +1,8 @@
 package io.zz.sns.external.adapter;
 
 import io.zz.sns.external.entity.Account;
+import io.zz.sns.external.entity.Message;
+import io.zz.support.common.exception.ResultCode;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -30,6 +32,17 @@ public interface PlatformAdapter {
 
     /** 按游标分页拉取粉丝 */
     FanPageDTO fetchFans(Account account, FanQuery query);
+
+    /**
+     * 按游标分页拉取私信消息；无主动拉取能力的平台（如微信走事件回调）保留默认拒绝，
+     * 调用方据此给出明确提示，不静默返回空数据。
+     */
+    default MessagePageDTO pullMessages(Account account, MessageQuery query) {
+        throw ResultCode.INVALID_PARAMS.toException("平台[%s]私信不支持主动拉取", platform());
+    }
+
+    /** 回复私信：只做平台调用，本地消息落库由调用方完成 */
+    ReplyResultDTO replyMessage(Account account, ReplyMessageCommand command);
 
     @Data
     @Builder
@@ -76,5 +89,62 @@ public interface PlatformAdapter {
         List<FanDTO> fans;
         String nextCursor;
         Boolean hasMore;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class MessageQuery {
+        /** 平台游标；首页传空 */
+        String cursor;
+        /** 单次拉取条数 */
+        Integer size;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class PlatformMessageDTO {
+        /** 平台会话 ID；微信没有独立会话 ID，用对端 openid 代替 */
+        String platformConversationId;
+        String platformFanId;
+        String platformMessageId;
+        Message.MessageDirection direction;
+        Message.MessageType messageType;
+        String content;
+        LocalDateTime sendTime;
+        /** 平台原始字段，只放非检索内容 */
+        Map<String, Object> ext;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class MessagePageDTO {
+        List<PlatformMessageDTO> messages;
+        String nextCursor;
+        Boolean hasMore;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class ReplyMessageCommand {
+        String platformFanId;
+        String content;
+        Message.MessageType messageType;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class ReplyResultDTO {
+        /** 平台返回的消息 ID，可能为空 */
+        String platformMessageId;
     }
 }

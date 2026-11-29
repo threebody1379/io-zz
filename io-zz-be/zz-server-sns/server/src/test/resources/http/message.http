@@ -1,0 +1,78 @@
+### 会话分页（按最近消息时间倒序）
+POST {{host}}/conversation/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["lastMessageTime__DESC"]
+}
+
+### 只看未读会话
+POST {{host}}/conversation/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "accountId": 1,
+  "unreadOnly": true,
+  "limitSize": 50
+}
+
+### 会话详情
+POST {{host}}/conversation/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 标记已读（不传 lastReadMessageId 时取最近一条接收消息）
+POST {{host}}/conversation/read
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 消息分页（必须传会话 ID，按发送时间正序）
+POST {{host}}/message/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "conversationId": 1,
+  "page": 1,
+  "pageSize": 100,
+  "sort": ["sendTime__ASC"]
+}
+
+### 回复私信（微信走客服消息接口，仅支持 48 小时内互动的用户）
+POST {{host}}/message/reply
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "conversationId": 1,
+  "content": "您好，消息已收到"
+}
+
+### 主动拉取私信（微信不支持，由事件回调接收）
+POST {{host}}/message/sync
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "accountId": 1,
+  "size": 100
+}

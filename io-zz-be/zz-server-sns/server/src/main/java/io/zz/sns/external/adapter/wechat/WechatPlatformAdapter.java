@@ -3,6 +3,7 @@ package io.zz.sns.external.adapter.wechat;
 import com.google.common.collect.Lists;
 import io.zz.sns.external.adapter.PlatformAdapter;
 import io.zz.sns.external.entity.Account;
+import io.zz.sns.external.entity.Message;
 import io.zz.sns.external.service.AccountTokenService;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
@@ -19,6 +20,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -28,6 +30,8 @@ import java.util.Map;
  * token：GET /cgi-bin/token，缓存到 sns_external_account_token（提前 5 分钟过期）；
  * 粉丝：GET /cgi-bin/user/get 拉 openid 游标，再按 50 个一批 POST /cgi-bin/user/info/batchget 补资料；
  * 取关：由微信事件回调走 {@code FanSyncSupport#applyEvent}，不靠全量对比。
+ * 私信：微信没有主动拉取粉丝消息的开放接口，收发由公众号事件回调 + 客服消息接口承载，
+ * 因此不实现 {@code pullMessages}；回复走 POST /cgi-bin/message/custom/send。
  * <p>
  * 小程序拿不到关注者列表，接入时按 accountType 显式拒绝。
  */
@@ -40,6 +44,7 @@ public class WechatPlatformAdapter implements PlatformAdapter {
     private static final String PATH_TOKEN = "/cgi-bin/token";
     private static final String PATH_USER_GET = "/cgi-bin/user/get";
     private static final String PATH_USER_INFO_BATCHGET = "/cgi-bin/user/info/batchget";
+    private static final String PATH_CUSTOM_SEND = "/cgi-bin/message/custom/send";
 
     /** 微信 batchget 单次上限 */
     private static final int USER_INFO_BATCH_SIZE = 50;
@@ -60,7 +65,7 @@ public class WechatPlatformAdapter implements PlatformAdapter {
 
     @Override
     public TokenDTO fetchToken(Account account) {
-        checkAccountType(account);
+        checkWechatAccount(account);
         AccountTokenService.AccountTokenDTO cached = accountTokenService.getValid(account);
         if (cached != null) {
             return TokenDTO.builder()
@@ -123,6 +128,33 @@ public class WechatPlatformAdapter implements PlatformAdapter {
                 .nextCursor(nextCursor)
                 .hasMore(StringUtils.isNotBlank(nextCursor))
                 .build();
+    }
+
+    @Override
+    public ReplyResultDTO replyMessage(Account account, ReplyMessageCommand command) {
+        checkWechatAccount(account);
+        Zssert.checkNonNull(command, ResultCode.INVALID_PARAMS, "回复内容不能为空");
+        Zssert.checkStringNotEmpty(command.getPlatformFanId(), ResultCode.INVALID_PARAMS, "接收方粉丝ID不能为空");
+        Zssert.checkStringNotEmpty(command.getContent(), ResultCode.INVALID_PARAMS, "回复内容不能为空");
+        // 富媒体客服消息要走素材 / 小程序额外接口，首版只开放文本
+        Zssert.check(command.getMessageType() == null || command.getMessageType() == Message.MessageType.TEXT,
+                ResultCode.INVALID_PARAMS, "微信客服消息目前仅支持文本");
+
+        String url = BASE_URL + PATH_CUSTOM_SEND + "?access_token=" + encode(fetchToken(account).getAccessToken());
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("touser", command.getPlatformFanId());
+        payload.put("msgtype", "text");
+        payload.put("text", Map.of("content", StringUtils.abbreviate(command.getContent(), 2048)));
+        Map<String, Object> body = parse(WechatHttpClient.postJson(url, JsonUtil.toJsonString(payload)).body());
+
+        // 微信可能提前撤销 token：清缓存并重取一次
+        if (isTokenExpired(body)) {
+            accountTokenService.revoke(account, WebOperator.SYS);
+            url = BASE_URL + PATH_CUSTOM_SEND + "?access_token=" + encode(fetchToken(account).getAccessToken());
+            body = parse(WechatHttpClient.postJson(url, JsonUtil.toJsonString(payload)).body());
+        }
+        checkError(body, "发送客服消息");
+        return ReplyResultDTO.builder().platformMessageId(str(body, "msgid")).build();
     }
 
     /** user/get 只返回 openid，按 50 个一批调 batchget 补全昵称 / 头像 / unionId */
@@ -195,6 +227,14 @@ public class WechatPlatformAdapter implements PlatformAdapter {
         Zssert.check(account.getAccountType() == Account.AccountType.SERVICE_ACCOUNT
                         || account.getAccountType() == Account.AccountType.OFFICIAL_ACCOUNT,
                 ResultCode.INVALID_PARAMS, "微信粉丝同步仅支持服务号与公众号");
+    }
+
+    /** 令牌与客服消息对小程序 / 服务号 / 公众号均可用，粉丝列表仅后两者支持 */
+    private static void checkWechatAccount(Account account) {
+        Zssert.check(account.getAccountType() == Account.AccountType.MINI_PROGRAM
+                        || account.getAccountType() == Account.AccountType.SERVICE_ACCOUNT
+                        || account.getAccountType() == Account.AccountType.OFFICIAL_ACCOUNT,
+                ResultCode.INVALID_PARAMS, "仅支持微信小程序 / 服务号 / 公众号");
     }
 
     private static Map<String, Object> parse(String body) {

@@ -30,6 +30,8 @@ public interface ApiLogService {
     /** 平台接口标识，避免散落魔法字符串 */
     String API_FETCH_TOKEN = "fetch_token";
     String API_FETCH_FANS = "fetch_fans";
+    String API_PULL_MESSAGES = "pull_messages";
+    String API_REPLY_MESSAGE = "reply_message";
 
     void record(RecordReq req);
 
