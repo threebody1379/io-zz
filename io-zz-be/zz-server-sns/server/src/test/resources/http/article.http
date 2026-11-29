@@ -1,0 +1,84 @@
+### 下拉选项
+POST {{host}}/article/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 分页
+POST {{host}}/article/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 列表（按账号收口）
+POST {{host}}/article/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "accountId": 1,
+  "status": "DRAFT",
+  "limitSize": 50
+}
+
+### 详情
+POST {{host}}/article/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增草稿（platform 由账号推导；扩展字段放微信封面素材）
+POST {{host}}/article/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "accountId": 1,
+  "contentType": "HTML",
+  "title": "示例文章",
+  "content": "<p>正文内容</p>",
+  "coverUrl": "",
+  "ext": {
+    "digest": "摘要",
+    "thumb_media_id": "微信永久封面素材ID"
+  }
+}
+
+### 修改草稿（已发布 / 发布中的文章不可修改）
+POST {{host}}/article/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "title": "示例文章（改名）",
+  "content": "<p>修改后的正文</p>",
+  "coverUrl": "",
+  "updateNullFields": []
+}
+
+### 发布（失败时落 PUBLISH_FAILED 并在 publishError 展示原因）
+POST {{host}}/article/publish
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}

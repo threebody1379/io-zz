@@ -94,7 +94,7 @@ Agent 以 DSL 定义（`agent` 表，JSON config），按类型绑定工厂与�
 | 报表（Report） | `zz-server-report` / `8096` | `zz_report` | 数据源维护（MySQL / PostgreSQL）、数据集 DSL → 润乾 SPL 翻译与复用、报表分类树、列表报表与大屏报表定义、可视化设计器（拖拽画布 + ECharts 指标卡 / 柱线饼 / 仪表盘等）、执行预览、Excel 异步导出与免登录分享。 |
 | 会员中心（Member） | `zz-server-member` / `8100` | `zz_member` | 从 ECS 会员子域拆分的独立服务：会员主档（core）、积分/余额账户与流水（account）、权益规则与发放（benefit）、优惠券与会员分类；通过 `zz-member-api` 向 ECS 提供地址 / 权益查询与权益发放能力；前端菜单 `/member`。 |
 | 仓储（WMS） | `zz-server-wms` / `8099` | `zz_wms` | 从 ECS 库存子域重新建模的独立服务：仓库 / 库区 / 库位主数据、LPN 库存真源、冻结单、出入库 / 调拨单据与作业任务；以 LPN + 流水替代 ECS 旧 `wms_inventory` 台账。 |
-| 社交（SNS） | `zz-server-sns` / `8101` | `zz_sns` | 小程序 / 小红书粉丝与消息业务域，当前仅前后端服务骨架，模型与接口后续补充。 |
+| 社交（SNS） | `zz-server-sns` / `8101` | `zz_sns` | 小程序 / 小红书业务域：账号凭证、粉丝同步、私信与会话、分析快照、文章草稿与发布。 |
 
 > 以上服务经网关 `/ecs`、`/ticket`、`/report`、`/flow`、`/member`、`/wms`、`/sns` 路由；开发模式下 Vite 直连对应端口（8094–8101）。
 
@@ -113,7 +113,7 @@ zz/
 │   ├── zz-server-wms/     # 仓储：LPN 库存 / 出入库 / 调拨 / 作业任务
 │   ├── zz-server-flow/    # 工作流：Flowable 流程定义与审批
 │   ├── zz-server-ticket/  # 工单：建单 / SLA / 分派 / 统计
-│   ├── zz-server-sns/     # 社交：小程序 / 小红书（当前为服务骨架）
+│   ├── zz-server-sns/     # 社交：账号 / 粉丝 / 私信 / 分析 / 文章
 │   └── zz-server-report/  # 报表：数据集 / 设计器 / 大屏（润乾 SPL）
 ├── io-zz-fe/              # 前端：Vben Admin 5 monorepo（核心应用 apps/web-antd）
 ├── docs/vibe/             # AI 编程上下文资产（Agent / Rules / Skills）

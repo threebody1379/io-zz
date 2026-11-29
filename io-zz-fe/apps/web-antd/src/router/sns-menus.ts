@@ -39,9 +39,19 @@ const snsMenus: RouteRecordStringComponent[] = [
       },
       {
         component: '/sns/analysis/index',
-        meta: { icon: 'lucide:chart-no-axes-column', title: '分析快照', order: 4 },
+        meta: {
+          icon: 'lucide:chart-no-axes-column',
+          title: '分析快照',
+          order: 4,
+        },
         name: 'SnsAnalysis',
         path: '/sns/analysis',
+      },
+      {
+        component: '/sns/article/index',
+        meta: { icon: 'lucide:file-text', title: '文章管理', order: 5 },
+        name: 'SnsArticle',
+        path: '/sns/article',
       },
     ],
   },

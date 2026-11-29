@@ -4,6 +4,7 @@ import com.google.common.collect.Lists;
 import io.zz.sns.external.adapter.PlatformAdapter;
 import io.zz.sns.external.entity.Account;
 import io.zz.sns.external.entity.AnalysisSnapshot;
+import io.zz.sns.external.entity.Article;
 import io.zz.sns.external.entity.Message;
 import io.zz.sns.external.service.AccountTokenService;
 import io.zz.support.common.exception.ResultCode;
@@ -51,6 +52,8 @@ public class WechatPlatformAdapter implements PlatformAdapter {
     private static final String PATH_USER_GET = "/cgi-bin/user/get";
     private static final String PATH_USER_INFO_BATCHGET = "/cgi-bin/user/info/batchget";
     private static final String PATH_CUSTOM_SEND = "/cgi-bin/message/custom/send";
+    private static final String PATH_DRAFT_ADD = "/cgi-bin/draft/add";
+    private static final String PATH_FREE_PUBLISH_SUBMIT = "/cgi-bin/freepublish/submit";
     private static final String PATH_DATACUBE_USER_SUMMARY = "/cgi-bin/datacube/getusersummary";
     private static final String PATH_DATACUBE_USER_CUMULATE = "/cgi-bin/datacube/getusercumulate";
     private static final String PATH_DATACUBE_ARTICLE_SUMMARY = "/cgi-bin/datacube/getarticlesummary";
@@ -319,6 +322,63 @@ public class WechatPlatformAdapter implements PlatformAdapter {
         }
         checkError(body, "发送客服消息");
         return ReplyResultDTO.builder().platformMessageId(str(body, "msgid")).build();
+    }
+
+    /**
+     * 发布图文：先写草稿箱拿 media_id，再提交免费发布拿 publish_id。
+     * 微信要求封面是永久素材，thumb_media_id 由文章 ext 传入；小程序不支持公众号图文发布。
+     */
+    @Override
+    public PublishArticleDTO publishArticle(Account account, PublishArticleCommand command) {
+        checkAccountType(account);
+        Zssert.checkNonNull(command, ResultCode.INVALID_PARAMS, "文章内容不能为空");
+        Zssert.checkStringNotEmpty(command.getTitle(), ResultCode.INVALID_PARAMS, "标题不能为空");
+        Zssert.checkStringNotEmpty(command.getContent(), ResultCode.INVALID_PARAMS, "正文不能为空");
+        Zssert.check(command.getContentType() != Article.ContentType.XHS_STRUCTURED,
+                ResultCode.INVALID_PARAMS, "微信图文不支持小红书结构化笔记");
+        Zssert.checkStringNotEmpty(command.getThumbMediaId(), ResultCode.INVALID_PARAMS,
+                "请先在文章扩展字段配置 thumb_media_id（微信永久封面素材ID）");
+
+        Map<String, Object> article = new LinkedHashMap<>();
+        article.put("title", StringUtils.abbreviate(command.getTitle(), 64));
+        article.put("author", "");
+        article.put("digest", StringUtils.defaultString(command.getDigest()));
+        article.put("content", command.getContent());
+        article.put("content_source_url", "");
+        article.put("thumb_media_id", command.getThumbMediaId());
+        article.put("need_open_comment", 0);
+        article.put("only_fans_can_comment", 0);
+        String draftPayload = JsonUtil.toJsonString(Map.of("articles", List.of(article)));
+
+        String token = fetchToken(account).getAccessToken();
+        Map<String, Object> body = parse(WechatHttpClient.postJson(
+                BASE_URL + PATH_DRAFT_ADD + "?access_token=" + encode(token), draftPayload).body());
+        if (isTokenExpired(body)) {
+            accountTokenService.revoke(account, WebOperator.SYS);
+            token = fetchToken(account).getAccessToken();
+            body = parse(WechatHttpClient.postJson(
+                    BASE_URL + PATH_DRAFT_ADD + "?access_token=" + encode(token), draftPayload).body());
+        }
+        checkError(body, "新增图文草稿");
+        String mediaId = str(body, "media_id");
+        Zssert.checkStringNotEmpty(mediaId, ResultCode.NETWORK_FAILURE, "微信未返回草稿素材ID");
+
+        String publishPayload = JsonUtil.toJsonString(Map.of("media_id", mediaId));
+        String publishUrl = BASE_URL + PATH_FREE_PUBLISH_SUBMIT + "?access_token=" + encode(token);
+        Map<String, Object> publishBody = parse(WechatHttpClient.postJson(publishUrl, publishPayload).body());
+        if (isTokenExpired(publishBody)) {
+            accountTokenService.revoke(account, WebOperator.SYS);
+            publishUrl = BASE_URL + PATH_FREE_PUBLISH_SUBMIT
+                    + "?access_token=" + encode(fetchToken(account).getAccessToken());
+            publishBody = parse(WechatHttpClient.postJson(publishUrl, publishPayload).body());
+        }
+        checkError(publishBody, "发布图文");
+        String publishId = str(publishBody, "publish_id");
+        Zssert.checkStringNotEmpty(publishId, ResultCode.NETWORK_FAILURE, "微信未返回发布任务ID");
+        return PublishArticleDTO.builder()
+                .platformArticleId(publishId)
+                .publishTime(LocalDateTime.now())
+                .build();
     }
 
     /** user/get 只返回 openid，按 50 个一批调 batchget 补全昵称 / 头像 / unionId */

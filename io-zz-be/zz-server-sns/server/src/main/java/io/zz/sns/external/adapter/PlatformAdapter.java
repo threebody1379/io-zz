@@ -2,6 +2,7 @@ package io.zz.sns.external.adapter;
 
 import io.zz.sns.external.entity.Account;
 import io.zz.sns.external.entity.AnalysisSnapshot;
+import io.zz.sns.external.entity.Article;
 import io.zz.sns.external.entity.Message;
 import io.zz.support.common.exception.ResultCode;
 import lombok.AllArgsConstructor;
@@ -53,6 +54,14 @@ public interface PlatformAdapter {
 
     /** 回复私信：只做平台调用，本地消息落库由调用方完成 */
     ReplyResultDTO replyMessage(Account account, ReplyMessageCommand command);
+
+    /**
+     * 发布文章：只做平台调用，本地草稿状态与发布结果回写由调用方完成。
+     * 未接入的平台保留默认拒绝，由调用方给出明确提示，不静默成功。
+     */
+    default PublishArticleDTO publishArticle(Account account, PublishArticleCommand command) {
+        throw ResultCode.INVALID_PARAMS.toException("平台[%s]文章发布尚未接入", platform());
+    }
 
     @Data
     @Builder
@@ -182,5 +191,30 @@ public interface PlatformAdapter {
     class ReplyResultDTO {
         /** 平台返回的消息 ID，可能为空 */
         String platformMessageId;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class PublishArticleCommand {
+        Article.ContentType contentType;
+        String title;
+        String content;
+        String coverUrl;
+        /** 微信图文摘要 */
+        String digest;
+        /** 微信永久素材封面 media_id */
+        String thumbMediaId;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class PublishArticleDTO {
+        /** 平台返回的发布任务 / 文章 ID */
+        String platformArticleId;
+        LocalDateTime publishTime;
     }
 }

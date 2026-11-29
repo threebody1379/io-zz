@@ -33,6 +33,7 @@ public interface ApiLogService {
     String API_FETCH_ANALYSIS = "fetch_analysis";
     String API_PULL_MESSAGES = "pull_messages";
     String API_REPLY_MESSAGE = "reply_message";
+    String API_PUBLISH_ARTICLE = "publish_article";
 
     void record(RecordReq req);
 
