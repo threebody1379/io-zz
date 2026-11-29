@@ -1,6 +1,7 @@
 package io.zz.sns.external.adapter;
 
 import io.zz.sns.external.entity.Account;
+import io.zz.sns.external.entity.AnalysisSnapshot;
 import io.zz.sns.external.entity.Message;
 import io.zz.support.common.exception.ResultCode;
 import lombok.AllArgsConstructor;
@@ -8,6 +9,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +34,14 @@ public interface PlatformAdapter {
 
     /** 按游标分页拉取粉丝 */
     FanPageDTO fetchFans(Account account, FanQuery query);
+
+    /**
+     * 按指标类型 + 日期区间拉取分析指标，一个统计日一条快照。
+     * 未接入分析能力的平台保留默认拒绝，由调用方给出明确提示，不静默返回空数据。
+     */
+    default List<AnalysisDTO> fetchAnalysis(Account account, AnalysisQuery query) {
+        throw ResultCode.INVALID_PARAMS.toException("平台[%s]分析数据尚未接入", platform());
+    }
 
     /**
      * 按游标分页拉取私信消息；无主动拉取能力的平台（如微信走事件回调）保留默认拒绝，
@@ -89,6 +99,32 @@ public interface PlatformAdapter {
         List<FanDTO> fans;
         String nextCursor;
         Boolean hasMore;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class AnalysisQuery {
+        AnalysisSnapshot.MetricType metricType;
+        /** 开始日期（含） */
+        LocalDate statDate;
+        /** 结束日期（含）；为空时与 statDate 相同 */
+        LocalDate endDate;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class AnalysisDTO {
+        AnalysisSnapshot.MetricType metricType;
+        /** 指标归属日期 */
+        LocalDate statDate;
+        /** 实际采集时间；为空时由同步编排补当前时间 */
+        LocalDateTime collectTime;
+        /** 平台原始指标，键取 AnalysisSnapshot.MetricKey */
+        Map<String, Object> metrics;
     }
 
     @Data

@@ -2,6 +2,7 @@ package io.zz.sns.external.service;
 
 import io.zz.sns.external.entity.Account;
 import io.zz.sns.external.entity.AccountToken;
+import io.zz.sns.external.entity.AnalysisSnapshot;
 import io.zz.sns.external.entity.ApiLog;
 import io.zz.sns.external.entity.Conversation;
 import io.zz.sns.external.entity.Fan;
@@ -25,6 +26,9 @@ public interface BeanConverter {
 
     @BeanMapping(builder = @Builder(disableBuilder = true))
     FanService.FanDTO fromFan(Fan fan);
+
+    @BeanMapping(builder = @Builder(disableBuilder = true))
+    AnalysisService.AnalysisSnapshotDTO fromAnalysisSnapshot(AnalysisSnapshot snapshot);
 
     @BeanMapping(builder = @Builder(disableBuilder = true))
     AccountTokenService.AccountTokenDTO fromAccountToken(AccountToken accountToken);

@@ -3,6 +3,7 @@ package io.zz.sns.external.adapter.wechat;
 import com.google.common.collect.Lists;
 import io.zz.sns.external.adapter.PlatformAdapter;
 import io.zz.sns.external.entity.Account;
+import io.zz.sns.external.entity.AnalysisSnapshot;
 import io.zz.sns.external.entity.Message;
 import io.zz.sns.external.service.AccountTokenService;
 import io.zz.support.common.exception.ResultCode;
@@ -17,12 +18,17 @@ import org.springframework.stereotype.Component;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
+import java.util.TreeSet;
 
 /**
  * 微信平台适配器：公众号 / 服务号共用。
@@ -45,6 +51,10 @@ public class WechatPlatformAdapter implements PlatformAdapter {
     private static final String PATH_USER_GET = "/cgi-bin/user/get";
     private static final String PATH_USER_INFO_BATCHGET = "/cgi-bin/user/info/batchget";
     private static final String PATH_CUSTOM_SEND = "/cgi-bin/message/custom/send";
+    private static final String PATH_DATACUBE_USER_SUMMARY = "/cgi-bin/datacube/getusersummary";
+    private static final String PATH_DATACUBE_USER_CUMULATE = "/cgi-bin/datacube/getusercumulate";
+    private static final String PATH_DATACUBE_ARTICLE_SUMMARY = "/cgi-bin/datacube/getarticlesummary";
+    private static final String PATH_DATACUBE_UPSTREAM_MSG = "/cgi-bin/datacube/getupstreammsg";
 
     /** 微信 batchget 单次上限 */
     private static final int USER_INFO_BATCH_SIZE = 50;
@@ -128,6 +138,160 @@ public class WechatPlatformAdapter implements PlatformAdapter {
                 .nextCursor(nextCursor)
                 .hasMore(StringUtils.isNotBlank(nextCursor))
                 .build();
+    }
+
+    @Override
+    public List<AnalysisDTO> fetchAnalysis(Account account, AnalysisQuery query) {
+        checkAccountType(account);
+        Zssert.checkNonNull(query, ResultCode.INVALID_PARAMS, "分析查询参数不能为空");
+        Zssert.checkNonNull(query.getMetricType(), ResultCode.INVALID_PARAMS, "指标类型不能为空");
+        LocalDate begin = query.getStatDate();
+        LocalDate end = query.getEndDate() == null ? begin : query.getEndDate();
+        Zssert.checkNonNull(begin, ResultCode.INVALID_PARAMS, "统计日期不能为空");
+        Zssert.check(!end.isBefore(begin), ResultCode.INVALID_PARAMS, "结束日期不能早于开始日期");
+        Zssert.check(ChronoUnit.DAYS.between(begin, end) <= 6,
+                ResultCode.INVALID_PARAMS, "微信单次最多同步 7 天分析数据");
+
+        return switch (query.getMetricType()) {
+            case ACCOUNT_OVERVIEW -> accountMetrics(account, begin, end,
+                    AnalysisSnapshot.MetricType.ACCOUNT_OVERVIEW);
+            case FAN -> accountMetrics(account, begin, end, AnalysisSnapshot.MetricType.FAN);
+            case ARTICLE -> articleMetrics(account, begin, end);
+            case MESSAGE -> messageMetrics(account, begin, end);
+        };
+    }
+
+    /** 用户增减 + 累计用户：账号概览与粉丝分析共用同一组 datacube 数据 */
+    private List<AnalysisDTO> accountMetrics(Account account, LocalDate begin, LocalDate end,
+                                             AnalysisSnapshot.MetricType metricType) {
+        Map<LocalDate, Map<String, Object>> summary = sumByDate(
+                fetchDatacube(account, PATH_DATACUBE_USER_SUMMARY, begin, end, "获取用户增减数据"),
+                List.of("new_user", "cancel_user"));
+        Map<LocalDate, Map<String, Object>> cumulate = sumByDate(
+                fetchDatacube(account, PATH_DATACUBE_USER_CUMULATE, begin, end, "获取累计用户数据"),
+                List.of("cumulate_user"));
+        TreeSet<LocalDate> dates = new TreeSet<>(summary.keySet());
+        dates.addAll(cumulate.keySet());
+        return dates.stream().map(date -> {
+            Map<String, Object> metrics = new LinkedHashMap<>();
+            putMetric(metrics, AnalysisSnapshot.MetricKey.NEW_USER,
+                    summary.getOrDefault(date, Map.of()).get("new_user"));
+            putMetric(metrics, AnalysisSnapshot.MetricKey.CANCEL_USER,
+                    summary.getOrDefault(date, Map.of()).get("cancel_user"));
+            putMetric(metrics, AnalysisSnapshot.MetricKey.CUMULATE_USER,
+                    cumulate.getOrDefault(date, Map.of()).get("cumulate_user"));
+            return AnalysisDTO.builder()
+                    .metricType(metricType)
+                    .statDate(date)
+                    .collectTime(LocalDateTime.now())
+                    .metrics(metrics)
+                    .build();
+        }).toList();
+    }
+
+    private List<AnalysisDTO> articleMetrics(Account account, LocalDate begin, LocalDate end) {
+        Map<LocalDate, Map<String, Object>> rows = sumByDate(
+                fetchDatacube(account, PATH_DATACUBE_ARTICLE_SUMMARY, begin, end, "获取图文统计数据"),
+                List.of("int_page_read_user", "int_page_read_count", "share_user"));
+        return rows.entrySet().stream().map(entry -> {
+            Map<String, Object> metrics = new LinkedHashMap<>();
+            putMetric(metrics, AnalysisSnapshot.MetricKey.ARTICLE_READ_USER,
+                    entry.getValue().get("int_page_read_user"));
+            putMetric(metrics, AnalysisSnapshot.MetricKey.ARTICLE_READ_COUNT,
+                    entry.getValue().get("int_page_read_count"));
+            putMetric(metrics, AnalysisSnapshot.MetricKey.ARTICLE_SHARE_USER,
+                    entry.getValue().get("share_user"));
+            return AnalysisDTO.builder()
+                    .metricType(AnalysisSnapshot.MetricType.ARTICLE)
+                    .statDate(entry.getKey())
+                    .collectTime(LocalDateTime.now())
+                    .metrics(metrics)
+                    .build();
+        }).toList();
+    }
+
+    private List<AnalysisDTO> messageMetrics(Account account, LocalDate begin, LocalDate end) {
+        Map<LocalDate, Map<String, Object>> rows = sumByDate(
+                fetchDatacube(account, PATH_DATACUBE_UPSTREAM_MSG, begin, end, "获取消息发送数据"),
+                List.of("msg_user", "msg_count"));
+        return rows.entrySet().stream().map(entry -> {
+            Map<String, Object> metrics = new LinkedHashMap<>();
+            putMetric(metrics, AnalysisSnapshot.MetricKey.MESSAGE_USER,
+                    entry.getValue().get("msg_user"));
+            putMetric(metrics, AnalysisSnapshot.MetricKey.MESSAGE_COUNT,
+                    entry.getValue().get("msg_count"));
+            return AnalysisDTO.builder()
+                    .metricType(AnalysisSnapshot.MetricType.MESSAGE)
+                    .statDate(entry.getKey())
+                    .collectTime(LocalDateTime.now())
+                    .metrics(metrics)
+                    .build();
+        }).toList();
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> fetchDatacube(Account account, String path,
+                                                    LocalDate begin, LocalDate end, String apiName) {
+        String payload = JsonUtil.toJsonString(Map.of(
+                "begin_date", begin.toString(), "end_date", end.toString()));
+        String token = fetchToken(account).getAccessToken();
+        String url = datacubeUrl(path, token);
+        Map<String, Object> body = parse(WechatHttpClient.postJson(url, payload).body());
+        if (isTokenExpired(body)) {
+            accountTokenService.revoke(account, WebOperator.SYS);
+            token = fetchToken(account).getAccessToken();
+            body = parse(WechatHttpClient.postJson(datacubeUrl(path, token), payload).body());
+        }
+        checkError(body, apiName);
+        if (!(body.get("list") instanceof List<?> rows)) {
+            return List.of();
+        }
+        return rows.stream()
+                .filter(Map.class::isInstance)
+                .map(row -> (Map<String, Object>) row)
+                .toList();
+    }
+
+    private static String datacubeUrl(String path, String token) {
+        return BASE_URL + path + "?access_token=" + encode(token);
+    }
+
+    /** datacube 同一天按来源 / 消息类型分行返回，按 ref_date 汇总数值列 */
+    private static Map<LocalDate, Map<String, Object>> sumByDate(
+            List<Map<String, Object>> rows, List<String> sumKeys) {
+        Map<LocalDate, Map<String, Object>> result = new TreeMap<>();
+        for (Map<String, Object> row : rows) {
+            LocalDate date = parseDate(str(row, "ref_date"));
+            if (date == null) {
+                continue;
+            }
+            Map<String, Object> metrics = result.computeIfAbsent(date, key -> new LinkedHashMap<>());
+            for (String sumKey : sumKeys) {
+                if (row.get(sumKey) instanceof Number n) {
+                    metrics.merge(sumKey, n.longValue(),
+                            (oldValue, newValue) -> ((Number) oldValue).longValue() + ((Number) newValue).longValue());
+                }
+            }
+        }
+        return result;
+    }
+
+    private static LocalDate parseDate(String value) {
+        if (StringUtils.isBlank(value)) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(value.length() > 10 ? value.substring(0, 10) : value);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static void putMetric(Map<String, Object> target,
+                                  AnalysisSnapshot.MetricKey key, Object value) {
+        if (value != null) {
+            target.put(key.getKey(), value);
+        }
     }
 
     @Override

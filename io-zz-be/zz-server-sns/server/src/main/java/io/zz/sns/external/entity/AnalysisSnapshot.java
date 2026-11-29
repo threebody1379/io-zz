@@ -63,4 +63,22 @@ public class AnalysisSnapshot extends InsertTenantEntity {
 
         private final String desc;
     }
+
+    /** metrics JSON 中的稳定指标键：跨平台共用，按 metricType 取子集 */
+    @Getter
+    @AllArgsConstructor
+    public enum MetricKey {
+        NEW_USER("newUser", "新增用户"),
+        CANCEL_USER("cancelUser", "取消关注"),
+        CUMULATE_USER("cumulateUser", "累计关注"),
+        ARTICLE_READ_USER("articleReadUser", "图文阅读人数"),
+        ARTICLE_READ_COUNT("articleReadCount", "图文阅读次数"),
+        ARTICLE_SHARE_USER("articleShareUser", "图文分享人数"),
+        MESSAGE_USER("messageUser", "消息人数"),
+        MESSAGE_COUNT("messageCount", "消息条数"),
+        ;
+
+        private final String key;
+        private final String desc;
+    }
 }

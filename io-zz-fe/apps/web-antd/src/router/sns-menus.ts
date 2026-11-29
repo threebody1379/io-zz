@@ -37,6 +37,12 @@ const snsMenus: RouteRecordStringComponent[] = [
         name: 'SnsMessage',
         path: '/sns/message',
       },
+      {
+        component: '/sns/analysis/index',
+        meta: { icon: 'lucide:chart-no-axes-column', title: '分析快照', order: 4 },
+        name: 'SnsAnalysis',
+        path: '/sns/analysis',
+      },
     ],
   },
 ];
