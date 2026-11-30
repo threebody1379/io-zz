@@ -57,6 +57,8 @@ io:
           ## 否则所有回调都会被拦成 TOKEN_EXPIRED。
           ## /iam/agreement/published 为登录页按 appCode + 场景查询需阅读协议的入口，
           ## 此时用户尚未登录（业务侧已标 @IgnoreAuth），必须同步在网关放行。
+          ## /sns/im/ws 为内部 IM 的 WebSocket 握手入口：浏览器无法设置 Authorization 头，
+          ## 身份由 SNS 侧校验一次性 ticket（见 ADR-0016），因此这里必须匿名放行。
           ignore-auth-paths:
             - /iam/auth/**
             - /iam/agreement/published
@@ -73,6 +75,7 @@ io:
             - /iam/doc.html
             - /iam/webjars/**
             - /ecs/pay/callback/**
+            - /sns/im/ws
             - /actuator/**
         sentinel:
           # 规则从 Nacos 拉取，改规则无需重启；Nacos 不可用或 dataId 不存在时自动回退到内置兜底规则

@@ -1,0 +1,61 @@
+package io.zz.sns.im.service;
+
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import io.zz.sns.im.entity.Conversation;
+import io.zz.support.common.web.WebOperator;
+import io.zz.support.dao.support.mysql.QueryWrapperHelper;
+import io.zz.support.dao.support.wrapper.CriteriaField;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
+import lombok.experimental.SuperBuilder;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * 内部 IM 会话：单聊双方归一化；群聊指向群主档。
+ */
+public interface ImConversationService {
+
+    List<ConversationDTO> list(ListReq req);
+
+    ConversationDTO detail(Long id);
+
+    /** 确保当前账号与对端的单聊会话存在（对端账号归属由 AccountApi 在调用方校验） */
+    ConversationDTO ensurePrivate(Long peerAccountId, WebOperator operator);
+
+    /** 确保群聊会话存在（调用方已校验当前账号是群成员） */
+    ConversationDTO ensureGroup(Long groupId, WebOperator operator);
+
+    /** 用最新消息推进会话快照 */
+    void touch(Long conversationId, Long messageId, LocalDateTime sendTime, WebOperator operator);
+
+    /** 推进当前账号在该会话的已读水位；未读数由消息 id 与水位比较得出 */
+    void markRead(Long conversationId, Long messageId, WebOperator operator);
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class ListReq {
+        Long id;
+        Long groupId;
+        @CriteriaField(ignore = true)
+        @Builder.Default
+        Integer limitSize = 200;
+
+        public QueryWrapper<Conversation> toQueryWrapper() {
+            return QueryWrapperHelper.fromBean(this, Conversation.class);
+        }
+    }
+
+    @Data
+    @SuperBuilder
+    @NoArgsConstructor
+    @EqualsAndHashCode(callSuper = true)
+    class ConversationDTO extends Conversation {
+    }
+}

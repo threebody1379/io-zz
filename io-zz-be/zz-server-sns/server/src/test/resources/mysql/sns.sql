@@ -220,3 +220,134 @@ CREATE TABLE `sns_external_api_log`
     KEY `idx_sns_external_api_log_account_time` (`account_id`, `create_time`),
     KEY `idx_sns_external_api_log_platform_status` (`platform`, `status`)
 ) COMMENT ='SNS 第三方调用日志（append-only，无 tenant_id，经父账号隔离）';
+
+-- ============================================================================
+-- 内部 IM（ADR-0016）：io.zz.sns.im 域，表前缀 sns_im_，与平台粉丝私信严格隔离。
+-- 隔离口径：会话/消息/群/删除水位带 tenant_id；群成员、已读水位为子表，无 tenant_id，
+--   查询前必须先经父会话 / 父群校验归属。消息与删除水位 append-only，不建 modifier* 列。
+-- 幂等口径：sns_im_message 用 (tenant_id, sender_id, client_msg_id) 联合唯一。
+-- 撤回口径：原消息不改，追加 msg_type=RECALL 消息，ext.recallOf 指向原消息 id。
+-- ============================================================================
+
+CREATE TABLE `sns_im_conversation`
+(
+    `id`                bigint unsigned primary key auto_increment,
+    `type`              varchar(16)   not null default '' comment '会话类型：PRIVATE / GROUP',
+    `account_a`         bigint        not null default 0 comment '私聊参与方A（归一化较小 account_id）；群聊为 0',
+    `account_b`         bigint        not null default 0 comment '私聊参与方B（归一化较大 account_id）；群聊为 0',
+    `group_id`          bigint unsigned not null default 0 comment '群聊对应的 sns_im_group.id；私聊为 0',
+    `last_message_id`   bigint unsigned not null default 0 comment '最近消息ID快照',
+    `last_message_time` datetime(3)    null default null comment '最近消息时间',
+
+    `tenant_id`   bigint          not null default 0 comment '租户',
+    `feature`     bigint unsigned not null default 0 comment '特性标识（首期无已登记位）',
+    `ext`         json           null comment '额外信息，只放非检索扩展字段',
+    `creator_id`  bigint         not null comment '创建者id',
+    `creator`     varchar(64)    not null comment '创建者',
+    `create_time` datetime(3)    not null default current_timestamp(3),
+    `modifier_id` bigint         null comment '更新者id',
+    `modifier`    varchar(64)    null comment '更新者',
+    `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `uk_sns_im_conversation_parties` (`tenant_id`, `type`, `account_a`, `account_b`, `group_id`),
+    KEY `idx_sns_im_conversation_tenant_time` (`tenant_id`, `last_message_time`)
+) COMMENT ='内部 IM 会话（单聊归一化双方；群聊指向群主档）';
+
+CREATE TABLE `sns_im_message`
+(
+    `id`              bigint unsigned primary key auto_increment,
+    `conversation_id` bigint unsigned not null comment '所属会话 sns_im_conversation.id',
+    `sender_id`       bigint          not null comment '发送者 IAM account_id',
+    `sender_name`     varchar(64)     not null default '' comment '发送时姓名快照',
+    `receiver_id`     bigint          not null default 0 comment '单聊接收者 IAM account_id；群聊为 0',
+    `message_type`    varchar(16)     not null default 'TEXT' comment 'TEXT / IMAGE / FILE / SYSTEM / RECALL',
+    `content`         text            null comment '文本正文或文件说明',
+    `client_msg_id`   varchar(64)     not null default '' comment '客户端幂等ID',
+    `send_time`       datetime(3)     not null default current_timestamp(3) comment '发送时间',
+
+    `tenant_id`   bigint          not null default 0 comment '租户',
+    `feature`     bigint unsigned not null default 0 comment '特性标识（首期无已登记位）',
+    `ext`         json           null comment '文件元信息 / 撤回目标 recallOf，只放非检索字段',
+    `creator_id`  bigint         not null comment '创建者id',
+    `creator`     varchar(64)    not null comment '创建者',
+    `create_time` datetime(3)    not null default current_timestamp(3),
+    UNIQUE KEY `uk_sns_im_message_idempotent` (`tenant_id`, `sender_id`, `client_msg_id`),
+    KEY `idx_sns_im_message_conversation_id` (`conversation_id`, `id`),
+    KEY `idx_sns_im_message_tenant_send` (`tenant_id`, `send_time`)
+) COMMENT ='内部 IM 消息明细（append-only，无 status 列；投递状态不做）';
+
+CREATE TABLE `sns_im_group`
+(
+    `id`       bigint unsigned primary key auto_increment,
+    `name`     varchar(128)  not null default '' comment '群名称',
+    `owner_id` bigint         not null comment '群主 IAM account_id',
+    `notice`   varchar(512)  not null default '' comment '群公告',
+    `status`   varchar(16)   not null default 'ENABLE' comment 'ENABLE / DISABLE',
+    `version`  int unsigned  not null default 0 comment '聚合乐观锁：入群 CAS 防超员',
+
+    `tenant_id`   bigint          not null default 0 comment '租户',
+    `feature`     bigint unsigned not null default 0 comment '特性标识（首期无已登记位）',
+    `ext`         json           null comment '额外信息，只放非检索扩展字段',
+    `creator_id`  bigint         not null comment '创建者id',
+    `creator`     varchar(64)    not null comment '创建者',
+    `create_time` datetime(3)    not null default current_timestamp(3),
+    `modifier_id` bigint         null comment '更新者id',
+    `modifier`    varchar(64)    null comment '更新者',
+    `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
+    KEY `idx_sns_im_group_tenant_status` (`tenant_id`, `status`)
+) COMMENT ='内部 IM 群主档（成员上限 10）';
+
+CREATE TABLE `sns_im_group_member`
+(
+    `id`        bigint unsigned primary key auto_increment,
+    `group_id`  bigint unsigned not null comment '所属群 sns_im_group.id（隔离入口）',
+    `account_id` bigint         not null comment '群成员 IAM account_id',
+    `join_time` datetime(3)     not null default current_timestamp(3) comment '入群时间',
+    `status`    varchar(16)     not null default 'JOINED' comment 'JOINED / QUIT',
+
+    `feature`     bigint unsigned not null default 0 comment '特性标识（首期无已登记位）',
+    `ext`         json           null comment '额外信息，只放非检索扩展字段',
+    `creator_id`  bigint         not null comment '创建者id',
+    `creator`     varchar(64)    not null comment '创建者',
+    `create_time` datetime(3)    not null default current_timestamp(3),
+    `modifier_id` bigint         null comment '更新者id',
+    `modifier`    varchar(64)    null comment '更新者',
+    `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `uk_sns_im_group_member` (`group_id`, `account_id`),
+    KEY `idx_sns_im_group_member_account` (`account_id`, `status`)
+) COMMENT ='内部 IM 群成员（无 tenant_id，经父群隔离；上限 10）';
+
+CREATE TABLE `sns_im_conversation_read`
+(
+    `id`                  bigint unsigned primary key auto_increment,
+    `conversation_id`     bigint unsigned not null comment '所属会话 sns_im_conversation.id（隔离入口）',
+    `account_id`          bigint          not null comment 'IAM account_id',
+    `last_read_message_id` bigint unsigned not null default 0 comment '已读水位（纯游标）',
+
+    `feature`     bigint unsigned not null default 0 comment '特性标识（首期无已登记位）',
+    `ext`         json           null comment '额外信息，只放非检索扩展字段',
+    `creator_id`  bigint         not null comment '创建者id',
+    `creator`     varchar(64)    not null comment '创建者',
+    `create_time` datetime(3)    not null default current_timestamp(3),
+    `modifier_id` bigint         null comment '更新者id',
+    `modifier`    varchar(64)    null comment '更新者',
+    `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `uk_sns_im_conversation_read` (`conversation_id`, `account_id`)
+) COMMENT ='内部 IM 每会话每账号已读水位（无 tenant_id，经父会话隔离）';
+
+CREATE TABLE `sns_im_message_deletion`
+(
+    `id`              bigint unsigned primary key auto_increment,
+    `conversation_id` bigint unsigned not null comment '所属会话 sns_im_conversation.id',
+    `account_id`      bigint          not null comment '执行删除的 IAM account_id',
+    `message_id`      bigint unsigned not null default 0 comment '按消息删除时为具体消息ID；按会话删除时为最大消息ID水位',
+    `delete_type`     varchar(16)     not null default 'MESSAGE' comment 'MESSAGE / CHAT',
+
+    `tenant_id`   bigint          not null default 0 comment '租户',
+    `feature`     bigint unsigned not null default 0 comment '特性标识（首期无已登记位）',
+    `ext`         json           null comment '额外信息，只放非检索扩展字段',
+    `creator_id`  bigint         not null comment '创建者id',
+    `creator`     varchar(64)    not null comment '创建者',
+    `create_time` datetime(3)    not null default current_timestamp(3),
+    KEY `idx_sns_im_message_deletion_account_conv` (`tenant_id`, `account_id`, `conversation_id`),
+    KEY `idx_sns_im_message_deletion_conv_msg` (`conversation_id`, `message_id`)
+) COMMENT ='内部 IM 删除水位（append-only，只对自己隐藏，不物理删消息）';

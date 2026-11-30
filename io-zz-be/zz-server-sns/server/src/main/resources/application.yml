@@ -20,3 +20,18 @@ spring:
       initialization-fail-timeout: 1
       auto-commit: true
       read-only: false
+
+io:
+  zz:
+    sns:
+      im:
+        ## 消息保留期（天），超期由 sns-im-message-cleanup 任务分批清理
+        retention-days: 365
+        ## 离线拉取窗口：最近 30 天、最多 500 条
+        sync-days: 30
+        sync-count: 500
+        ## 单文件上传上限（字节），20MB
+        max-upload-bytes: 20971520
+        ## WebSocket 握手允许的 Origin，* 表示不校验（生产建议显式配置）
+        allowed-origins:
+          - "*"

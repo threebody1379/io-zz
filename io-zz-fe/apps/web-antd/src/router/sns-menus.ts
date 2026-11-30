@@ -53,6 +53,12 @@ const snsMenus: RouteRecordStringComponent[] = [
         name: 'SnsArticle',
         path: '/sns/article',
       },
+      {
+        component: '/sns/im/index',
+        meta: { icon: 'lucide:message-square', title: '内部消息', order: 6 },
+        name: 'SnsIm',
+        path: '/sns/im',
+      },
     ],
   },
 ];

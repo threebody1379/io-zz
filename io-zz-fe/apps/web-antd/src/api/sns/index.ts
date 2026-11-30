@@ -4,4 +4,5 @@ export * from './account';
 export * from './analysis';
 export * from './article';
 export * from './fan';
+export * from './im';
 export * from './message';

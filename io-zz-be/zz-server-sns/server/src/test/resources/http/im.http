@@ -1,0 +1,135 @@
+### 换 WS ticket（响应体 data.ticket 用于 ws://localhost:8090/sns/im/ws?ticket=xxx）
+POST {{host}}/im/ws-ticket
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{}
+
+### 会话列表
+POST {{host}}/im/conversation/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"limitSize": 50}
+
+### 会话详情
+POST {{host}}/im/conversation/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"id": 1}
+
+### 标记已读
+POST {{host}}/im/conversation/read
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"conversationId": 1, "messageId": 100}
+
+### 消息分页
+POST {{host}}/im/message/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"conversationId": 1, "page": 1, "pageSize": 20, "sort": ["id__ASC"]}
+
+### 消息列表
+POST {{host}}/im/message/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"conversationId": 1, "limitSize": 100}
+
+### 上线后增量拉取
+POST {{host}}/im/message/sync
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"conversationId": 1, "cursor": 0}
+
+### 发送文本消息
+POST {{host}}/im/message/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"conversationId": 1, "receiverId": 2, "messageType": "TEXT", "content": "你好", "clientMsgId": "client-001"}
+
+### 撤回消息（发送者 5 分钟内）
+POST {{host}}/im/message/recall
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"messageId": 100}
+
+### 按消息删除（仅对自己隐藏）
+POST {{host}}/im/message/delete
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"conversationId": 1, "messageId": 100, "deleteType": "MESSAGE"}
+
+### 按会话删除（水位）
+POST {{host}}/im/message/delete
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"conversationId": 1, "deleteType": "CHAT"}
+
+### 建群（自动把群主拉入群）
+POST {{host}}/im/group/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"name": "内部项目群", "notice": "测试群"}
+
+### 群详情
+POST {{host}}/im/group/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"id": 1}
+
+### 群列表
+POST {{host}}/im/group/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"limitSize": 50}
+
+### 群成员列表
+POST {{host}}/im/group/members
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"id": 1}
+
+### 拉人入群（含 10 人上限校验）
+POST {{host}}/im/group/members/add
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"groupId": 1, "accountIds": [2, 3, 4]}
+
+### 文件上传（bytes 为 base64；bizNo 传会话ID）
+POST {{host}}/im/file/upload
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"fileName": "hello.txt", "contentType": "text/plain", "bizNo": "1", "bytes": "aGVsbG8="}

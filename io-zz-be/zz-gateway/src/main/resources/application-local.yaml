@@ -66,6 +66,12 @@ spring:
                 - Path=/member/**
               filters:
                 - StripPrefix=1
+            - id: sns-server-ws
+              uri: ws://127.0.0.1:8101
+              predicates:
+                - Path=/sns/im/ws
+              filters:
+                - StripPrefix=1
             - id: sns-server
               uri: http://127.0.0.1:8101
               predicates:

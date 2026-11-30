@@ -38,3 +38,4 @@
 | [ADR-0013](./master-data/ADR-0013-person-master-data.md) | 人员主数据（`md_person.id` 统一身份，账号/工作流只引用） | 已接受 | 2026-11-27 |
 | [ADR-0014](./master-data/ADR-0014-store-master-data.md) | 店铺主数据（ECS 门店下线，`store_id` 即 `md_store.id`） | 已接受 | 2026-11-27 |
 | [ADR-0015](./ADR-0015-sns-module-first-cut.md) | SNS 模块首版：账号配置、平台适配、内容与消息 | 提议 | 2026-11-27 |
+| [ADR-0016](./ADR-0016-sns-internal-im-chat.md) | SNS 内部 IM 简版：单服务内嵌 WebSocket，复用 IAM 账号 | 提议 | 2026-11-30 |
