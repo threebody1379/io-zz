@@ -14,6 +14,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class AudioContent extends FileContent {
 
+    /** 语音时长（秒），必须大于 0 */
     private Integer duration;
 
     @Override

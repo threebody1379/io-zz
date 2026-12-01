@@ -30,15 +30,22 @@ public class ImMessagePin extends UpsertTenantEntity {
     /** 置顶人 IAM account_id */
     private Long accountId;
 
+    /** 原消息 ID */
     private Long messageId;
+    /** 原消息所属会话 ID */
     private Long conversationId;
+    /** 原消息发送人账号 */
     private Long senderId;
+    /** 原消息发送人姓名快照 */
     private String senderName;
+    /** 原消息类型 */
     private Message.MsgType messageType;
 
+    /** 消息内容快照，结构同 sns_im_message.content */
     @TableField(typeHandler = Jackson3TypeHandler.class)
     private Map<String, Object> content;
 
+    /** 原消息发送时间快照 */
     private LocalDateTime sendTime;
 
     /** ENABLE / DISABLE，取消置顶置 DISABLE */

@@ -11,6 +11,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
+/** 按账号隔离的消息删除记录；MESSAGE 为单条 ID 黑名单，CHAT 为会话水位，不物理删除消息。 */
 @Data
 @SuperBuilder
 @NoArgsConstructor
@@ -22,9 +23,13 @@ public class MessageDeletion extends InsertTenantEntity {
     @TableId(type = IdType.AUTO)
     private Long id;
 
+    /** 所属会话 ID */
     private Long conversationId;
+    /** 删除操作归属账号（IAM account_id） */
     private Long accountId;
+    /** MESSAGE 为被删消息 ID；CHAT 为删除水位，清空空会话时写 0 */
     private Long messageId;
+    /** 删除粒度 */
     private DeleteType deleteType;
 
     @Getter
@@ -33,6 +38,7 @@ public class MessageDeletion extends InsertTenantEntity {
         MESSAGE("按消息删除"),
         CHAT("按会话删除"),
         ;
+        /** 展示文案 */
         private final String desc;
     }
 }

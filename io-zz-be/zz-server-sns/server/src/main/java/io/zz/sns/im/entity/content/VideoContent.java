@@ -14,8 +14,11 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class VideoContent extends FileContent {
 
+    /** 视频时长（秒），必须大于 0 */
     private Integer duration;
+    /** 视频宽度，大于 0 时校验 */
     private Integer width;
+    /** 视频高度，大于 0 时校验 */
     private Integer height;
 
     @Override

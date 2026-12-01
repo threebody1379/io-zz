@@ -14,7 +14,9 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class ImageContent extends FileContent {
 
+    /** 图片宽度，大于 0 时校验 */
     private Integer width;
+    /** 图片高度，大于 0 时校验 */
     private Integer height;
 
     @Override

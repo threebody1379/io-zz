@@ -10,6 +10,7 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
+/** 按账号隔离的会话个性化设置；群聊只允许 muted / pinned，blocked / remark 仅用于单聊。 */
 @Data
 @SuperBuilder
 @NoArgsConstructor
@@ -21,7 +22,9 @@ public class ConversationSetting extends UpsertEntity {
     @TableId(type = IdType.AUTO)
     private Long id;
 
+    /** 所属会话 ID */
     private Long conversationId;
+    /** 设置归属账号（IAM account_id） */
     private Long accountId;
     /** 消息免打扰 */
     private Boolean muted;

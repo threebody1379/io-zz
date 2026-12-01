@@ -15,7 +15,9 @@ public class LinkContent implements IMessageContent {
     /** 仅允许 http(s) */
     private String url;
 
+    /** 链接标题 */
     private String title;
+    /** 链接摘要描述 */
     private String description;
 
     @Override

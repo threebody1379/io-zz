@@ -12,6 +12,7 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class SystemContent implements IMessageContent {
 
+    /** 系统提示文案 */
     private String tip;
 
     @Override

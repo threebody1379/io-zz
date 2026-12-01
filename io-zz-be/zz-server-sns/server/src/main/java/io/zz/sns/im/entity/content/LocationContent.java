@@ -12,8 +12,11 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class LocationContent implements IMessageContent {
 
+    /** 纬度，范围 [-90, 90] */
     private Double lat;
+    /** 经度，范围 [-180, 180] */
     private Double lng;
+    /** 地址文字 */
     private String address;
 
     @Override
