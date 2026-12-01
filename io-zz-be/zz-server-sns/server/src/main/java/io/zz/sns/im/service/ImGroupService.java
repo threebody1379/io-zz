@@ -33,6 +33,40 @@ public interface ImGroupService {
 
     boolean isMember(Long groupId, Long accountId);
 
+    /** 群主开关全员禁言 */
+    void setMuted(SetMutedReq req);
+
+    /** 群主移除成员（软删为 QUIT） */
+    void removeMembers(RemoveMembersReq req);
+
+    /** 群主按档位设置成员禁言，NONE 表示解除 */
+    void muteMember(MuteMemberReq req);
+
+    /** 普通成员主动退群（软删为 QUIT），群主不可退群 */
+    void quit(QuitReq req);
+
+    /** 发送消息前的群状态校验：成员身份、全员禁言、个人禁言 */
+    void checkSendable(Long groupId, Long accountId);
+
+    /** 成员禁言档位 */
+    enum MuteDuration {
+        NONE(0),
+        TEN_MINUTES(10),
+        ONE_HOUR(60),
+        ONE_DAY(1440),
+        PERMANENT(-1),
+        ;
+        private final int minutes;
+
+        MuteDuration(int minutes) {
+            this.minutes = minutes;
+        }
+
+        public int getMinutes() {
+            return minutes;
+        }
+    }
+
     @Data
     @Builder
     @NoArgsConstructor
@@ -64,6 +98,46 @@ public interface ImGroupService {
     class AddMembersReq {
         Long groupId;
         Set<Long> accountIds;
+        WebOperator operator;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class SetMutedReq {
+        Long groupId;
+        Boolean muted;
+        WebOperator operator;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class RemoveMembersReq {
+        Long groupId;
+        Set<Long> accountIds;
+        WebOperator operator;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class MuteMemberReq {
+        Long groupId;
+        Long accountId;
+        MuteDuration duration;
+        WebOperator operator;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class QuitReq {
+        Long groupId;
         WebOperator operator;
     }
 

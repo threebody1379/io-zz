@@ -26,7 +26,9 @@ public class Group extends UpsertTenantEntity {
     private Long ownerId;
     private String notice;
     private Status status;
-    /** 聚合乐观锁：入群 CAS 防超员 */
+    /** 全员禁言：开启后仅群主可发言 */
+    private Boolean muted;
+    /** 聚合乐观锁：入群 / 成员变更 CAS 防并发覆盖 */
     private Integer version;
 
     @Getter

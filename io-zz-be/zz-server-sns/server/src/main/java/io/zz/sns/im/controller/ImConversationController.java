@@ -68,7 +68,7 @@ public class ImConversationController {
         return conversationService.onlineAccountIds(operator == null ? null : operator.getTenantId());
     }
 
-    /** 单聊会话设置（免打扰 / 置顶 / 黑名单 / 备注），按当前账号隔离 */
+    /** 会话设置（免打扰 / 置顶 / 黑名单 / 备注），按当前账号隔离；群聊仅支持免打扰 / 置顶 */
     @PostMapping("/settings")
     public ImConversationSettingService.SettingDTO settings(@RequestBody SettingReq req,
                                                             WebOperator operator) {

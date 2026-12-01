@@ -125,8 +125,8 @@ erDiagram
 | --- | --- |
 | `sns_im_conversation` | 会话：`tenant_id`、`type`（`PRIVATE` / `GROUP`）、私聊双方 `account_id`（归一化）/ 群聊 `group_id`、`last_message_id`、`last_message_time`；唯一键保证同租户同参与方只有一条会话 |
 | `sns_im_message` | append-only 消息：`tenant_id`、`conversation_id`、`sender_id` + `sender_name` 快照、`receiver_id`、`msg_type`、`content` JSON、`client_msg_id`、`send_time`。**`content` 结构由 `MsgType#getContentClass()` 决定**，每种类型一个明确实体类（`io.zz.sns.im.entity.content.*`）：`TEXT`→`TextContent{text}`、`IMAGE`→`ImageContent{fileKey,url,previewUrl,fileName,fileSize,md5,width,height}`、`FILE`→`FileContent{fileKey,url,...}`、`AUDIO`→`AudioContent{...,duration}`、`VIDEO`→`VideoContent{...,duration,width,height}`、`LINK`→`LinkContent{url,title,description}`、`LOCATION`→`LocationContent{lat,lng,address}`、`SYSTEM`→`SystemContent{tip}`、`RECALL`→`RecallContent{recallOf,tip}`。沿用 `PayChannel.config` / `Account.config` 范式：实体存 `Map<String,Object>` + `Jackson3TypeHandler`，`typedContent()` 按需反序列化，发送前按类型 `check()`；基类 `ext` 仅作通用扩展，不承载业务内容。**唯一键 `(tenant_id, sender_id, client_msg_id)`** 做幂等；`id` 自增即拉取游标；**无 `status` 列**。`SYSTEM` / `RECALL` 只由服务端生成 |
-| `sns_im_group` | 群主档：`name`、`owner_id`、`notice`、`status`、`version`；成员上限固定 10，`version` 用于并发入群 CAS |
-| `sns_im_group_member` | 群成员：`group_id`、`account_id`、`join_time`、`status`；拉人 / 加入时校验在群成员数 < 10 |
+| `sns_im_group` | 群主档：`name`、`owner_id`、`notice`、`status`、`muted`（全员禁言）、`version`；成员上限固定 10，`version` 用于并发入群与成员变更 CAS |
+| `sns_im_group_member` | 群成员：`group_id`、`account_id`、`join_time`、`status`、`mute_until`（个人禁言到期）；拉人 / 加入时校验在群成员数 < 10 |
 | `sns_im_conversation_read` | 每会话每账号已读水位：`conversation_id`、`account_id`、`last_read_message_id`、`previous_read_message_id`（撤销已读回退用，upsert） |
 | `sns_im_message_deletion` | append-only 删除水位：`tenant_id`、账号、会话、`message_id`（按会话删除时记最大 id）、`delete_type`（`MESSAGE` / `CHAT`） |
 
@@ -162,13 +162,25 @@ erDiagram
 
 **做**：同租户内单聊 + 群聊（**群人数上限 10**，含并发保护）、文本 / 图片 / 文件 / 语音 / 视频（附件走 `OssApi`，按类型用内容实体校验 `content`）/ 链接卡片 / 位置卡片、在线推送、上线后离线拉取（近 30 天 / 500 条）、已读与回执（飞书式已读人数展示 + 撤销已读）、单聊与群聊 5 分钟内撤回、按消息 / 按会话删除、365 天消息清理、心跳重连、领域事件、联系人取「最近会话 + 指定 accountId 添加」。前端聊天页参考 box-im 的会话栏 + 消息气泡 + 输入工具栏形态，表情按 box-im 做法作为 `TextContent.text` 中的 `[微笑]` 占位符渲染，不新增消息类型。
 
-**不做**：WebRTC 音视频通话（语音 / 视频只是可播放的消息附件）、敏感词、群角色与 @、群内逐人已读回执、投递状态、分片上传、群主退群 / 群解散 / 空群清理（首版群主不可退群、群只增不删）、跨租户聊天、多节点集群、uniapp、本地 IndexedDB、**全库账号关键词搜索（后续待实现）**。
+**不做**：WebRTC 音视频通话（语音 / 视频只是可播放的消息附件）、敏感词、群角色与 @、群内逐人已读回执、投递状态、分片上传、群解散 / 空群清理（群主不可退群，见 §11）、跨租户聊天、多节点集群、uniapp、本地 IndexedDB、**全库账号关键词搜索（后续待实现）**。
 
 ### 10. 前端落点
 
 在 `apps/web-antd` 内扩展，不新建 app：`src/api/sns/im.ts`（HTTP 接口、换票、文件上传）、`src/views/sns/im/index.vue` + `components/`（聊天页，参考 box-im 的 260px 会话栏、头像 + 昵称 + 气泡、居中时间/撤回提示、按类型渲染图片/文件/语音/视频/链接/位置、输入工具栏含表情/图片/文件/语音/视频/链接/位置、消息项只保留撤回不含复制/删除，含群成员上限提示）、复用公共组件 `src/components/map-picker/MapPicker.vue` 选点、新增只读公共组件 `MapViewer.vue` 回显位置（共用 `amap.ts` 脚本加载器与现有 `VITE_GLOB_AMAP_KEY`，未配置 Key 时降级文本 + 高德链接）；Pinia store 存会话与消息（不引 IndexedDB）、WS 单例封装负责心跳 / 重连 / `cmd` 分发 / 按 id 去重，WS 地址用 `import.meta.env.VITE_SNS_IM_WS_URL` 配置（本地缺省回落到 Vite 代理 `/api/sns/im/ws`）并经网关 `/sns/im/ws`。菜单在 `src/router/sns-menus.ts` 登记 `/sns/im`，并在 `iam_resource` 补权限与授权 ADMIN（参照 `io-zz-fe/AGENT.md` §13）。现有菜单里「私信管理」是平台粉丝私信，新菜单建议叫「内部消息」以免混淆。
 
 **接口权限范围**：IM 的 HTTP / WS 接口只要求**已登录**（网关验 token，握手验 ticket），不做角色级拦截；菜单可见性由 `iam_resource` 控制。若后续要按角色限制使用，另加权限点与网关侧校验，不在首版范围。
+
+### 11. 群聊设置增强（2026-12-01 决策）
+
+参考 box-im 的 `group-info` 形态，把群聊右上角入口与单聊统一为「⋯」设置侧栏，群聊新增：群员管理、消息免打扰、会话置顶、全员禁言、成员禁言、清空聊天记录、退出群聊。
+
+- **免打扰 / 置顶仍存 `sns_im_conversation_setting`**：该表由「单聊专用」改为单聊 / 群聊共用；`blocked` / `remark` 仍仅对单聊有效，服务端对群会话传入这两项直接 `INVALID_PARAMS`。按 `(conversation_id, account_id)` 隔离，与 box-im 的 `im_group_member.is_dnd/is_top` 语义等价，但不污染成员主档。
+- **禁言分两级**：群主档 `sns_im_group.muted` 控制全员禁言（开启后仅群主可发言）；成员档 `sns_im_group_member.mute_until` 控制个人禁言，前端按 10 分钟 / 1 小时 / 1 天 / 永久四档下发，服务端换算为到期时间。发送走 HTTP 时在 `ImMessageServiceImpl#send` 统一校验，系统生成的 `SYSTEM` / `RECALL` 消息不受禁言影响。box-im 只有管理员维度的整群封禁（`is_banned`，无时限），本项目按自身权限模型扩展为群主可操作的成员级禁言。
+- **群员管理**：沿用 10 人上限与 `version` CAS；群主可添加 / 移除成员、设置或解除个人禁言，不能移除 / 禁言群主，也不能对自己操作。成员列表仍为 `sns_im_group_member` 的 `JOINED` 行，重新入群清掉旧禁言。
+- **退出群聊**：普通成员软删为 `GroupMember.Status.QUIT`（不物理删），群主不可退出（与 box-im 一致，群解散仍不做）。会话列表按当前账号在群状态过滤，退群 / 被移除后不再展示该群会话；消息读取链路同步校验成员身份，防止退群后凭会话 ID 继续拉取。
+- **清空聊天记录**：由单聊扩展为单聊 / 群聊共用，仍只写当前账号的 `CHAT` 删除水位，不影响他人。
+- **系统提示**：成员移除 / 退群 / 禁言变更由 `IM_GROUP_MEMBERS_CHANGED` 事件带 `tip`，事件消费侧落一条 `SYSTEM` 消息（cmd 5）并走内存注册表推送；失败只记日志，不回滚主流程。
+- **会话上下文**：`ConversationDTO` 增加 `groupOwnerId` / `groupMuted` / `memberMuteUntil` 三个非表字段，在会话列表装配时回填，前端无需为每会话额外请求群详情。
 
 ## 后果
 
@@ -228,4 +240,4 @@ erDiagram
 7. box-im 中已有的**已读 / 回执、撤回、按消息 / 按会话删除**纳入首版；box-im 没有的能力（如群内逐人 `receipt_ok` 之外的复杂状态）一律不做。
 8. **WS 首版经过网关 `/sns/im/ws`**（新增 `ws://` 路由 + `StripPrefix=1` + 匿名放行），握手身份由 SNS 侧校验 ticket；网关 WS 路由改动首版即落地。
 9. IM 接口只要求登录态，不做角色级拦截；菜单权限由 `iam_resource` 控制。
-10. 不做投递状态、群主退群 / 群解散 / 空群清理；WS 地址走 `import.meta.env.VITE_SNS_IM_WS_URL`，生产用 `wss`。
+10. 不做投递状态、群解散 / 空群清理；WS 地址走 `import.meta.env.VITE_SNS_IM_WS_URL`，生产用 `wss`。普通成员退群、群主禁言与群员管理见 §11（2026-12-01 补充确认）。

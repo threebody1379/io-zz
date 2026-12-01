@@ -16,6 +16,7 @@ import io.zz.sns.im.entity.Message;
 import io.zz.sns.im.entity.MessageDeletion;
 import io.zz.sns.im.entity.content.IMessageContent;
 import io.zz.sns.im.entity.content.RecallContent;
+import io.zz.sns.im.entity.content.SystemContent;
 import io.zz.sns.im.event.inner.ImEventCode;
 import io.zz.sns.im.event.inner.payload.ImMessageDeletedPayload;
 import io.zz.sns.im.event.inner.payload.ImMessageInsertedPayload;
@@ -52,6 +53,7 @@ public class ImMessageServiceImpl extends ServiceImpl<ImMessageMapper, Message> 
 
     private static final int CMD_PRIVATE = 3;
     private static final int CMD_GROUP = 4;
+    private static final int CMD_SYSTEM = 5;
     private static final int CMD_RECALL = 10;
     private static final long RECALL_WINDOW_SECONDS = 5L * 60;
 
@@ -68,8 +70,8 @@ public class ImMessageServiceImpl extends ServiceImpl<ImMessageMapper, Message> 
 
     @Override
     public IPage<MessageDTO> page(PageReq req) {
-        checkConversation(req.getConversationId());
         WebOperator operator = req.getOperator() == null ? WebOperator.SYS : req.getOperator();
+        checkConversation(req.getConversationId(), operator);
         QueryWrapper<Message> wrapper = req.toQueryWrapper();
         applyFilters(wrapper, req.getConversationId(), operator.getOperatorId());
         if (org.springframework.util.CollectionUtils.isEmpty(req.getSort())) {
@@ -83,8 +85,8 @@ public class ImMessageServiceImpl extends ServiceImpl<ImMessageMapper, Message> 
 
     @Override
     public List<MessageDTO> list(ListReq req) {
-        checkConversation(req.getConversationId());
         WebOperator operator = req.getOperator() == null ? WebOperator.SYS : req.getOperator();
+        checkConversation(req.getConversationId(), operator);
         QueryWrapper<Message> wrapper = req.toQueryWrapper();
         applyFilters(wrapper, req.getConversationId(), operator.getOperatorId());
         List<MessageDTO> result = list(wrapper.last("limit " + Optional.ofNullable(req.getLimitSize()).orElse(200)))
@@ -96,8 +98,8 @@ public class ImMessageServiceImpl extends ServiceImpl<ImMessageMapper, Message> 
     @Override
     public List<MessageDTO> sync(SyncReq req) {
         Zssert.notNull(req, ResultCode.INVALID_PARAMS, "同步请求不能为空");
-        checkConversation(req.getConversationId());
         WebOperator operator = req.getOperator() == null ? WebOperator.SYS : req.getOperator();
+        checkConversation(req.getConversationId(), operator);
         QueryWrapper<Message> wrapper = Wrappers.<Message>query()
                 .eq("conversation_id", req.getConversationId())
                 .gt("id", req.getCursor() == null ? 0L : req.getCursor())
@@ -138,8 +140,7 @@ public class ImMessageServiceImpl extends ServiceImpl<ImMessageMapper, Message> 
                     AccountApi.ListByIdsReq.builder().ids(Set.of(receiverId)).build());
             Zssert.checkNotEmpty(peers, ResultCode.ENTITY_NOT_FOUND, "接收账号不存在或不属于当前租户");
         } else {
-            Zssert.isTrue(groupService.isMember(conversation.getGroupId(), operator.getOperatorId()),
-                    ResultCode.INVALID_PARAMS, "当前账号不在群内");
+            groupService.checkSendable(conversation.getGroupId(), operator.getOperatorId());
         }
 
         String clientMsgId = StringUtils.isBlank(req.getClientMsgId())
@@ -257,8 +258,8 @@ public class ImMessageServiceImpl extends ServiceImpl<ImMessageMapper, Message> 
         if (keyword.isEmpty()) {
             return List.of();
         }
-        checkConversation(req.getConversationId());
         WebOperator operator = req.getOperator() == null ? WebOperator.SYS : req.getOperator();
+        checkConversation(req.getConversationId(), operator);
         int limit = Math.min(Optional.ofNullable(req.getLimitSize()).orElse(100), 200);
         QueryWrapper<Message> wrapper = Wrappers.<Message>query()
                 .eq("conversation_id", req.getConversationId())
@@ -279,10 +280,14 @@ public class ImMessageServiceImpl extends ServiceImpl<ImMessageMapper, Message> 
         Zssert.notNull(req.getConversationId(), ResultCode.INVALID_PARAMS, "会话ID不能为空");
         WebOperator operator = req.getOperator() == null ? WebOperator.SYS : req.getOperator();
         Conversation conversation = conversationService.detail(req.getConversationId());
-        Zssert.isTrue(conversation.getType() == Conversation.Type.PRIVATE
-                        && (operator.getOperatorId().equals(conversation.getAccountA())
-                        || operator.getOperatorId().equals(conversation.getAccountB())),
-                ResultCode.INVALID_PARAMS, "无权清空该会话");
+        if (conversation.getType() == Conversation.Type.PRIVATE) {
+            Zssert.isTrue(operator.getOperatorId().equals(conversation.getAccountA())
+                            || operator.getOperatorId().equals(conversation.getAccountB()),
+                    ResultCode.INVALID_PARAMS, "无权清空该会话");
+        } else {
+            Zssert.isTrue(groupService.isMember(conversation.getGroupId(), operator.getOperatorId()),
+                    ResultCode.INVALID_PARAMS, "当前账号不在群内");
+        }
         Message last = getOne(Wrappers.<Message>lambdaQuery()
                 .eq(Message::getConversationId, req.getConversationId())
                 .orderByDesc(Message::getId)
@@ -293,6 +298,40 @@ public class ImMessageServiceImpl extends ServiceImpl<ImMessageMapper, Message> 
                 .deleteType(MessageDeletion.DeleteType.CHAT)
                 .operator(operator)
                 .build());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Throwable.class)
+    public void systemNotice(SystemNoticeReq req) {
+        Zssert.notNull(req, ResultCode.INVALID_PARAMS, "系统提示请求不能为空");
+        Zssert.notNull(req.getConversationId(), ResultCode.INVALID_PARAMS, "会话ID不能为空");
+        Conversation conversation = conversationService.detail(req.getConversationId());
+        Zssert.isTrue(conversation.getType() == Conversation.Type.GROUP,
+                ResultCode.INVALID_PARAMS, "系统提示仅用于群聊");
+        SystemContent content = new SystemContent(req.getTip());
+        content.check();
+        WebOperator operator = req.getOperator() == null ? WebOperator.SYS : req.getOperator();
+
+        LocalDateTime now = LocalDateTime.now();
+        Message message = Message.builder()
+                .tenantId(operator.getTenantId())
+                .conversationId(req.getConversationId())
+                .senderId(0L)
+                .senderName("系统")
+                .receiverId(0L)
+                .messageType(Message.MsgType.SYSTEM)
+                .content(JsonUtil.toMap(JsonUtil.toJsonString(content)))
+                .clientMsgId(UUID.randomUUID().toString().replace("-", ""))
+                .sendTime(now)
+                .creatorId(operator.getOperatorId())
+                .creator(operator.getOperatorName())
+                .build();
+        save(message);
+        MessageDTO inserted = beanConverter.fromMessage(getById(message.getId()));
+        conversationService.touch(req.getConversationId(), message.getId(), now, operator);
+        eventProducer.send(ImEventCode.IM_MESSAGE_INSERTED,
+                ImMessageInsertedPayload.builder().newValue(inserted).build());
+        push(conversation, operator.getTenantId(), CMD_SYSTEM, inserted);
     }
 
     /** 删除水位与被撤回的原消息对所有读取入口统一生效 */
@@ -410,8 +449,12 @@ public class ImMessageServiceImpl extends ServiceImpl<ImMessageMapper, Message> 
         content.check();
     }
 
-    private void checkConversation(Long conversationId) {
+    private void checkConversation(Long conversationId, WebOperator operator) {
         Zssert.notNull(conversationId, ResultCode.INVALID_PARAMS, "会话ID不能为空");
-        conversationService.detail(conversationId);
+        Conversation conversation = conversationService.detail(conversationId);
+        if (conversation.getType() == Conversation.Type.GROUP) {
+            Zssert.isTrue(groupService.isMember(conversation.getGroupId(), operator.getOperatorId()),
+                    ResultCode.INVALID_PARAMS, "当前账号不在群内");
+        }
     }
 }

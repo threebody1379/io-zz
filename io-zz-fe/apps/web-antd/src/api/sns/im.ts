@@ -160,14 +160,20 @@ export interface ImConversationDTO {
   lastMessageTime?: string;
   /** 当前账号未读数 */
   unreadCount?: number;
-  /** 以下为当前账号的会话设置，双方互不影响 */
+  /** 以下为当前账号的会话设置，双方互不影响；群聊仅 muted / pinned 有效 */
   muted?: boolean;
   pinned?: boolean;
   blocked?: boolean;
   remark?: string;
+  /** 群聊：群主 accountId */
+  groupOwnerId?: number;
+  /** 群聊：是否全员禁言（开启后仅群主可发言） */
+  groupMuted?: boolean;
+  /** 群聊：当前账号禁言到期时间，过期视为未禁言 */
+  memberMuteUntil?: string;
 }
 
-/** 单聊会话设置（免打扰 / 置顶 / 黑名单 / 备注） */
+/** 会话设置（免打扰 / 置顶 / 黑名单 / 备注）；群聊仅支持前两项 */
 export interface ImConversationSettings {
   conversationId?: number;
   muted?: boolean;
@@ -201,6 +207,8 @@ export interface ImGroupDTO {
   notice?: string;
   ownerId?: number;
   status?: ImGroupStatus;
+  /** 全员禁言：开启后仅群主可发言 */
+  muted?: boolean;
   version?: number;
 }
 
@@ -210,7 +218,12 @@ export interface ImGroupMemberDTO {
   accountId?: number;
   joinTime?: string;
   status?: string;
+  /** 禁言到期时间，过期视为未禁言 */
+  muteUntil?: string;
 }
+
+/** 成员禁言档位，与后端 ImGroupService.MuteDuration 一一对应 */
+export type ImGroupMuteDuration = 'DAY' | 'HOUR' | 'MINUTES10' | 'NONE' | 'PERMANENT';
 
 export interface ImFileUploadResult {
   fileKey?: string;
@@ -356,6 +369,30 @@ export async function addImGroupMembersApi(params: {
   groupId: number;
 }) {
   return requestClient.post<void>('/sns/im/group/members/add', params);
+}
+
+/** 群主开关全员禁言 */
+export async function setImGroupMutedApi(params: { groupId: number; muted: boolean }) {
+  return requestClient.post<void>('/sns/im/group/mute', params);
+}
+
+/** 群主移除成员（软删为 QUIT） */
+export async function removeImGroupMembersApi(params: { accountIds: number[]; groupId: number }) {
+  return requestClient.post<void>('/sns/im/group/members/remove', params);
+}
+
+/** 群主按档位禁言 / 解除禁言成员 */
+export async function muteImGroupMemberApi(params: {
+  accountId: number;
+  duration: ImGroupMuteDuration;
+  groupId: number;
+}) {
+  return requestClient.post<void>('/sns/im/group/members/mute', params);
+}
+
+/** 当前账号退出群聊；群主不可退出 */
+export async function quitImGroupApi(groupId: number) {
+  return requestClient.post<void>('/sns/im/group/quit', { groupId });
 }
 
 /** bytes 为 base64（不含 data: 前缀），后端按 byte[] 解码 */

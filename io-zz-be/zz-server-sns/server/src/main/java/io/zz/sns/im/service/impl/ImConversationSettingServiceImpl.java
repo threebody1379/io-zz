@@ -4,8 +4,10 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import io.zz.sns.im.dao.ImConversationMapper;
 import io.zz.sns.im.dao.ImConversationSettingMapper;
+import io.zz.sns.im.dao.ImGroupMemberMapper;
 import io.zz.sns.im.entity.Conversation;
 import io.zz.sns.im.entity.ConversationSetting;
+import io.zz.sns.im.entity.GroupMember;
 import io.zz.sns.im.event.inner.ImEventCode;
 import io.zz.sns.im.event.inner.payload.ImConversationSettingUpsertedPayload;
 import io.zz.sns.im.service.ImConversationSettingService;
@@ -32,6 +34,7 @@ public class ImConversationSettingServiceImpl
         implements ImConversationSettingService {
 
     private final ImConversationMapper conversationMapper;
+    private final ImGroupMemberMapper groupMemberMapper;
     private final EventProducer eventProducer;
 
     @Override
@@ -69,7 +72,7 @@ public class ImConversationSettingServiceImpl
     public SettingDTO upsert(UpsertReq req, WebOperator operator) {
         Zssert.notNull(req, ResultCode.INVALID_PARAMS, "设置请求不能为空");
         Zssert.notNull(operator, ResultCode.INVALID_PARAMS, "当前账号不能为空");
-        requirePrivateConversation(req.getConversationId(), operator.getOperatorId());
+        requireConversationAccess(req, operator.getOperatorId());
 
         SettingDTO current = get(req.getConversationId(), operator.getOperatorId());
         if (req.getMuted() != null) {
@@ -123,15 +126,23 @@ public class ImConversationSettingServiceImpl
         return current;
     }
 
-    private void requirePrivateConversation(Long conversationId, Long accountId) {
-        Zssert.notNull(conversationId, ResultCode.INVALID_PARAMS, "会话ID不能为空");
-        Conversation conversation = conversationMapper.selectById(conversationId);
+    private void requireConversationAccess(UpsertReq req, Long accountId) {
+        Zssert.notNull(req.getConversationId(), ResultCode.INVALID_PARAMS, "会话ID不能为空");
+        Conversation conversation = conversationMapper.selectById(req.getConversationId());
         Zssert.notNull(conversation, ResultCode.ENTITY_NOT_FOUND, "会话不存在");
-        Zssert.isTrue(conversation.getType() == Conversation.Type.PRIVATE,
-                ResultCode.INVALID_PARAMS, "仅单聊支持会话设置");
-        Zssert.isTrue(Objects.equals(conversation.getAccountA(), accountId)
-                        || Objects.equals(conversation.getAccountB(), accountId),
-                ResultCode.INVALID_PARAMS, "当前账号不属于该会话");
+        if (conversation.getType() == Conversation.Type.PRIVATE) {
+            Zssert.isTrue(Objects.equals(conversation.getAccountA(), accountId)
+                            || Objects.equals(conversation.getAccountB(), accountId),
+                    ResultCode.INVALID_PARAMS, "当前账号不属于该会话");
+            return;
+        }
+        Zssert.isTrue(req.getBlocked() == null && req.getRemark() == null,
+                ResultCode.INVALID_PARAMS, "群聊仅支持消息免打扰与会话置顶");
+        Zssert.isTrue(groupMemberMapper.selectCount(Wrappers.<GroupMember>lambdaQuery()
+                        .eq(GroupMember::getGroupId, conversation.getGroupId())
+                        .eq(GroupMember::getAccountId, accountId)
+                        .eq(GroupMember::getStatus, GroupMember.Status.JOINED)) > 0,
+                ResultCode.INVALID_PARAMS, "当前账号不在群内");
     }
 
     private SettingDTO toDTO(ConversationSetting setting, Long conversationId) {

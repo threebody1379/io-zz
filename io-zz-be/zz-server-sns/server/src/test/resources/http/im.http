@@ -182,6 +182,54 @@ Authorization: Raw {}
 
 {"groupId": 1, "accountIds": [2, 3, 4]}
 
+### 群主开关全员禁言（开启后仅群主可发言）
+POST {{host}}/im/group/mute
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"groupId": 1, "muted": true}
+
+### 群主禁言成员（NONE / TEN_MINUTES / ONE_HOUR / ONE_DAY / PERMANENT）
+POST {{host}}/im/group/members/mute
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"groupId": 1, "accountId": 2, "duration": "ONE_HOUR"}
+
+### 群主移除成员
+POST {{host}}/im/group/members/remove
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"groupId": 1, "accountIds": [2]}
+
+### 普通成员退群（群主不可退）
+POST {{host}}/im/group/quit
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"groupId": 1}
+
+### 群会话设置（群聊仅免打扰 / 置顶）
+POST {{host}}/im/conversation/settings/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"conversationId": 2, "muted": true, "pinned": false}
+
+### 清空当前账号的群聊记录（只写 CHAT 水位）
+POST {{host}}/im/message/clear
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"conversationId": 2}
+
 ### 文件上传（bytes 为 base64；bizNo 传会话ID）
 POST {{host}}/im/file/upload
 Accept: application/json

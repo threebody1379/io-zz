@@ -5,10 +5,14 @@ import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import io.zz.iam.account.AccountApi;
 import io.zz.sns.im.dao.ImConversationMapper;
 import io.zz.sns.im.dao.ImConversationReadMapper;
+import io.zz.sns.im.dao.ImGroupMapper;
+import io.zz.sns.im.dao.ImGroupMemberMapper;
 import io.zz.sns.im.dao.ImMessageDeletionMapper;
 import io.zz.sns.im.dao.ImMessageMapper;
 import io.zz.sns.im.entity.Conversation;
 import io.zz.sns.im.entity.ConversationRead;
+import io.zz.sns.im.entity.Group;
+import io.zz.sns.im.entity.GroupMember;
 import io.zz.sns.im.entity.Message;
 import io.zz.sns.im.entity.MessageDeletion;
 import io.zz.sns.im.entity.content.RecallContent;
@@ -45,6 +49,8 @@ public class ImConversationServiceImpl extends ServiceImpl<ImConversationMapper,
     private final AccountApi accountApi;
     private final ImSessionRegistry sessionRegistry;
     private final ImConversationSettingService settingService;
+    private final ImGroupMapper groupMapper;
+    private final ImGroupMemberMapper groupMemberMapper;
 
     @Override
     public List<ConversationDTO> list(ListReq req) {
@@ -52,9 +58,33 @@ public class ImConversationServiceImpl extends ServiceImpl<ImConversationMapper,
         List<ConversationDTO> result = list(req.toQueryWrapper()
                         .last("limit " + Optional.ofNullable(req.getLimitSize()).orElse(200)))
                 .stream().map(beanConverter::fromConversation).toList();
+        Set<Long> joinedGroupIds = groupMemberMapper.selectList(Wrappers.<GroupMember>lambdaQuery()
+                        .eq(GroupMember::getAccountId, operator.getOperatorId())
+                        .eq(GroupMember::getStatus, GroupMember.Status.JOINED)
+                        .last("limit 10000"))
+                .stream().map(GroupMember::getGroupId).filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        // 退群 / 被移除后不再展示该群会话
+        result = result.stream()
+                .filter(item -> item.getType() != Conversation.Type.GROUP
+                        || joinedGroupIds.contains(item.getGroupId()))
+                .toList();
         result.forEach(item -> item.setUnreadCount(unreadCount(item, operator)));
         Map<Long, ImConversationSettingService.SettingDTO> settings = settingService.mapByConversationIds(
                 result.stream().map(ConversationDTO::getId).toList(), operator.getOperatorId());
+        Set<Long> groupIds = result.stream()
+                .filter(item -> item.getType() == Conversation.Type.GROUP)
+                .map(ConversationDTO::getGroupId).filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        Map<Long, Group> groups = groupIds.isEmpty() ? Map.of()
+                : groupMapper.selectBatchIds(groupIds).stream()
+                        .collect(Collectors.toMap(Group::getId, item -> item, (a, b) -> a));
+        Map<Long, GroupMember> myMembers = groupIds.isEmpty() ? Map.of()
+                : groupMemberMapper.selectList(Wrappers.<GroupMember>lambdaQuery()
+                                .in(GroupMember::getGroupId, groupIds)
+                                .eq(GroupMember::getAccountId, operator.getOperatorId())
+                                .eq(GroupMember::getStatus, GroupMember.Status.JOINED))
+                        .stream().collect(Collectors.toMap(GroupMember::getGroupId, item -> item, (a, b) -> a));
         result.forEach(item -> {
             ImConversationSettingService.SettingDTO setting = settings.get(item.getId());
             if (setting != null) {
@@ -62,6 +92,17 @@ public class ImConversationServiceImpl extends ServiceImpl<ImConversationMapper,
                 item.setPinned(setting.getPinned());
                 item.setBlocked(setting.getBlocked());
                 item.setRemark(setting.getRemark());
+            }
+            if (item.getType() == Conversation.Type.GROUP) {
+                Group group = groups.get(item.getGroupId());
+                if (group != null) {
+                    item.setGroupOwnerId(group.getOwnerId());
+                    item.setGroupMuted(Boolean.TRUE.equals(group.getMuted()));
+                }
+                GroupMember mine = myMembers.get(item.getGroupId());
+                if (mine != null) {
+                    item.setMemberMuteUntil(mine.getMuteUntil());
+                }
             }
         });
         return result;

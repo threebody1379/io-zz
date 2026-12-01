@@ -90,6 +90,14 @@ public interface ImConversationService {
         private Boolean blocked;
         @TableField(exist = false)
         private String remark;
+        /** 以下为群聊上下文，单聊会话为空 */
+        @TableField(exist = false)
+        private Long groupOwnerId;
+        @TableField(exist = false)
+        private Boolean groupMuted;
+        /** 当前账号在群内的禁言到期时间 */
+        @TableField(exist = false)
+        private LocalDateTime memberMuteUntil;
     }
 
     @Data

@@ -11,7 +11,7 @@ import java.util.Map;
 
 /**
  * 内部 IM 每会话每账号的本地设置：免打扰 / 置顶 / 黑名单 / 备注。
- * 与会话主档隔离，双方设置互不影响。
+ * 与会话主档隔离，双方设置互不影响；单聊与群聊共用本表，黑名单与备注仅对单聊有效。
  */
 public interface ImConversationSettingService {
 

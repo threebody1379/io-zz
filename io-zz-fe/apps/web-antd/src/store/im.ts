@@ -103,6 +103,7 @@ export const useImStore = defineStore('im', () => {
   let socket: null | WebSocket = null;
   let heartbeatTimer: number | undefined;
   let reconnectTimer: number | undefined;
+  let listReloadTimer: number | undefined;
   let manuallyClosed = false;
 
   const currentAccountId = computed(() => Number(useUserStore().userInfo?.userId || 0));
@@ -148,6 +149,19 @@ export const useImStore = defineStore('im', () => {
     }
   }
 
+  /** 收到未知会话的推送时补拉会话列表（例如刚被拉入群） */
+  function scheduleConversationReload() {
+    if (listReloadTimer !== undefined) {
+      return;
+    }
+    listReloadTimer = window.setTimeout(() => {
+      listReloadTimer = undefined;
+      void loadConversations().catch(() => {
+        // 刷新失败保留现状，后续推送会再次触发
+      });
+    }, 200);
+  }
+
   function applyPush(message: ImMessageDTO) {
     if (!message.id || !message.conversationId) {
       return;
@@ -170,6 +184,9 @@ export const useImStore = defineStore('im', () => {
     if (conversation) {
       conversation.lastMessageId = message.id;
       conversation.lastMessageTime = message.sendTime;
+    } else {
+      // 刚入群时会话列表还没拉到该会话，补拉一次
+      scheduleConversationReload();
     }
     if (
       activeConversationId.value === conversationId &&
@@ -208,6 +225,7 @@ export const useImStore = defineStore('im', () => {
       socket.onopen = () => {
         connected.value = true;
         startHeartbeat();
+        void loadConversations();
         void loadOnlineAccounts();
         void syncActive();
       };
@@ -219,7 +237,7 @@ export const useImStore = defineStore('im', () => {
           };
           if (frame.cmd === 11 && frame.data) {
             applyPresence(frame.data as { accountId?: number; online?: boolean });
-          } else if ([3, 4, 10].includes(frame.cmd ?? 0) && frame.data) {
+          } else if ([3, 4, 5, 10].includes(frame.cmd ?? 0) && frame.data) {
             applyPush(frame.data as ImMessageDTO);
           }
         } catch {
@@ -250,6 +268,10 @@ export const useImStore = defineStore('im', () => {
       window.clearInterval(heartbeatTimer);
       heartbeatTimer = undefined;
     }
+    if (listReloadTimer !== undefined) {
+      window.clearTimeout(listReloadTimer);
+      listReloadTimer = undefined;
+    }
     socket?.close();
     socket = null;
     connected.value = false;
@@ -273,6 +295,15 @@ export const useImStore = defineStore('im', () => {
       conversation.lastMessageId = 0;
       conversation.lastMessageTime = undefined;
       conversation.unreadCount = 0;
+    }
+  }
+
+  /** 退群 / 被移除后立即从会话列表与消息缓存中摘除 */
+  function removeConversation(conversationId: number) {
+    conversations.value = conversations.value.filter((item) => item.id !== conversationId);
+    delete messages.value[conversationId];
+    if (activeConversationId.value === conversationId) {
+      activeConversationId.value = null;
     }
   }
 
@@ -391,6 +422,7 @@ export const useImStore = defineStore('im', () => {
     loadConversations,
     updateConversationSettings,
     clearConversationMessages,
+    removeConversation,
     startPrivateConversation,
     selectConversation,
     syncActive,

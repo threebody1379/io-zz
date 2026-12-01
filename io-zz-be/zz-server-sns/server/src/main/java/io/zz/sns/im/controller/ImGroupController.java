@@ -49,6 +49,35 @@ public class ImGroupController {
         groupService.addMembers(req.toReq(operator));
     }
 
+    /** 群主设置全员禁言 */
+    @PostMapping("/mute")
+    public void setMuted(@RequestBody SetMutedReq req, WebOperator operator) {
+        groupService.setMuted(ImGroupService.SetMutedReq.builder()
+                .groupId(req.getGroupId()).muted(req.getMuted()).operator(operator).build());
+    }
+
+    /** 群主移除成员 */
+    @PostMapping("/members/remove")
+    public void removeMembers(@RequestBody RemoveMembersReq req, WebOperator operator) {
+        groupService.removeMembers(ImGroupService.RemoveMembersReq.builder()
+                .groupId(req.getGroupId()).accountIds(req.getAccountIds()).operator(operator).build());
+    }
+
+    /** 群主禁言 / 解除禁言成员 */
+    @PostMapping("/members/mute")
+    public void muteMember(@RequestBody MuteMemberReq req, WebOperator operator) {
+        groupService.muteMember(ImGroupService.MuteMemberReq.builder()
+                .groupId(req.getGroupId()).accountId(req.getAccountId())
+                .duration(req.getDuration()).operator(operator).build());
+    }
+
+    /** 普通成员退群；群主不可退群 */
+    @PostMapping("/quit")
+    public void quit(@RequestBody QuitReq req, WebOperator operator) {
+        groupService.quit(ImGroupService.QuitReq.builder()
+                .groupId(req.getGroupId()).operator(operator).build());
+    }
+
     @Data
     static class DetailReq {
         Long id;
@@ -86,5 +115,29 @@ public class ImGroupController {
                     .operator(operator)
                     .build();
         }
+    }
+
+    @Data
+    static class SetMutedReq {
+        Long groupId;
+        Boolean muted;
+    }
+
+    @Data
+    static class RemoveMembersReq {
+        Long groupId;
+        Set<Long> accountIds;
+    }
+
+    @Data
+    static class MuteMemberReq {
+        Long groupId;
+        Long accountId;
+        ImGroupService.MuteDuration duration;
+    }
+
+    @Data
+    static class QuitReq {
+        Long groupId;
     }
 }

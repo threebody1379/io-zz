@@ -28,6 +28,8 @@ public class GroupMember extends UpsertEntity {
     private Long accountId;
     private LocalDateTime joinTime;
     private Status status;
+    /** 成员禁言到期时间，null 或已过期表示未禁言 */
+    private LocalDateTime muteUntil;
 
     @Getter
     @AllArgsConstructor

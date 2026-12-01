@@ -5,6 +5,8 @@ import type {
   ImConversationDTO,
   ImConversationSettings,
   ImGroupDTO,
+  ImGroupMemberDTO,
+  ImGroupMuteDuration,
   ImLocationContent,
   ImMessageDTO,
 } from '#/api';
@@ -17,10 +19,10 @@ import {
   Input as AInput,
   Button,
   Drawer,
+  Dropdown,
   Empty,
   message,
   Modal,
-  Select,
   Switch,
   Tag,
 } from 'ant-design-vue';
@@ -31,16 +33,22 @@ import {
   getImAccountOptionsApi,
   getImAccountProfileApi,
   getImGroupListApi,
+  getImGroupMembersApi,
   imContentText,
   markImConversationUnreadApi,
+  muteImGroupMemberApi,
+  quitImGroupApi,
   recallImMessageApi,
+  removeImGroupMembersApi,
   searchImMessagesApi,
+  setImGroupMutedApi,
   upsertImConversationSettingsApi,
   upsertImGroupApi,
 } from '#/api';
 import { useImStore } from '#/store';
 import { formatDateTime } from '#/utils/time';
 
+import AccountPicker from './components/AccountPicker.vue';
 import ChatComposer from './components/ChatComposer.vue';
 import ChatMessageItem from './components/ChatMessageItem.vue';
 
@@ -52,15 +60,25 @@ const SEARCH_TABS: { label: string; value: 'ALL' | 'AUDIO' | 'FILE' | 'IMAGE' | 
   { label: '文件', value: 'FILE' },
   { label: '语音', value: 'AUDIO' },
 ];
+const MUTE_MENU_ITEMS = [
+  { key: 'TEN_MINUTES', label: '禁言 10 分钟' },
+  { key: 'ONE_HOUR', label: '禁言 1 小时' },
+  { key: 'ONE_DAY', label: '禁言 1 天' },
+  { key: 'PERMANENT', label: '永久禁言' },
+];
 const keyword = ref('');
 const groupModalOpen = ref(false);
 const newGroupName = ref('');
 const privateModalOpen = ref(false);
-const peerAccountId = ref<number | undefined>();
+const peerAccountIds = ref<number[]>([]);
 const accountOptions = ref<ImAccountOption[]>([]);
 const groupOptions = ref<ImGroupDTO[]>([]);
 const memberModalOpen = ref(false);
-const memberIdsText = ref('');
+const inviteTargetIds = ref<number[]>([]);
+const memberManageOpen = ref(false);
+const memberLoading = ref(false);
+const groupMembers = ref<ImGroupMemberDTO[]>([]);
+const selectedMemberId = ref<number | undefined>();
 const messageListRef = ref<HTMLElement>();
 const profileOpen = ref(false);
 const profileLoading = ref(false);
@@ -93,14 +111,12 @@ const filteredConversations = computed(() => {
 });
 const accountMap = computed(() => new Map(accountOptions.value.map((item) => [item.id, item])));
 const groupMap = computed(() => new Map(groupOptions.value.map((item) => [item.id, item])));
-const accountSelectOptions = computed(() =>
-  accountOptions.value
-    .filter((item) => item.id !== imStore.currentAccountId)
-    .map((item) => ({
-      label: `${item.nickName || item.accountName || item.id}（${item.accountName}）`,
-      value: item.id,
-    })),
-);
+const inviteExcludeIds = computed(() => [
+  imStore.currentAccountId,
+  ...groupMembers.value
+    .map((item) => item.accountId)
+    .filter((id): id is number => id != null),
+]);
 const messageRows = computed(() => {
   let previous: ImMessageDTO | undefined;
   return imStore.activeMessages.map((current) => {
@@ -116,6 +132,44 @@ const profileOnline = computed(() =>
 );
 const profileAvatarText = computed(() =>
   String(profile.value?.nickName || profile.value?.accountName || '?').slice(0, 1).toUpperCase(),
+);
+const isGroup = computed(() => selectedConversation.value?.type === 'GROUP');
+// 会话列表字段可能滞后于群列表，群主 ID 双源回退
+const resolvedOwnerId = computed(
+  () =>
+    selectedConversation.value?.groupOwnerId
+    ?? groupMap.value.get(selectedConversation.value?.groupId ?? 0)?.ownerId,
+);
+const ownerDisplayName = computed(() => {
+  const id = resolvedOwnerId.value;
+  if (!id) {
+    return '未知';
+  }
+  const account = accountMap.value.get(id);
+  return account?.nickName || account?.accountName || `账号 ${id}`;
+});
+const isGroupOwner = computed(
+  () => isGroup.value && resolvedOwnerId.value === imStore.currentAccountId,
+);
+const memberMuted = computed(() => {
+  const until = selectedConversation.value?.memberMuteUntil;
+  return until ? Date.parse(until) > Date.now() : false;
+});
+const groupNotice = computed(() => {
+  const conversation = selectedConversation.value;
+  if (conversation?.type !== 'GROUP') {
+    return '';
+  }
+  if (memberMuted.value) {
+    return '你已被禁言，暂时无法发言';
+  }
+  if (conversation.groupMuted && !isGroupOwner.value) {
+    return '本群已开启全员禁言，仅群主可以发言';
+  }
+  return '';
+});
+const composerDisabled = computed(
+  () => !selectedId.value || Boolean(selectedConversation.value?.blocked) || Boolean(groupNotice.value),
 );
 const filteredSearchResults = computed(() =>
   searchTab.value === 'ALL'
@@ -148,6 +202,19 @@ watch(
   () => {
     void nextTick(scrollToBottom);
   },
+);
+
+watch(
+  () => [selectedId.value, isGroup.value] as const,
+  ([id, group]) => {
+    if (id && group) {
+      void loadGroupMembers();
+    } else {
+      groupMembers.value = [];
+      selectedMemberId.value = undefined;
+    }
+  },
+  { immediate: true },
 );
 
 function scrollToBottom() {
@@ -248,9 +315,7 @@ async function handleLocation(payload: ImLocationContent) {
   }
 }
 
-async function openPrivateModal() {
-  peerAccountId.value = undefined;
-  privateModalOpen.value = true;
+async function refreshAccountOptions() {
   try {
     accountOptions.value = await getImAccountOptionsApi();
   } catch {
@@ -258,13 +323,26 @@ async function openPrivateModal() {
   }
 }
 
+async function openPrivateModal() {
+  peerAccountIds.value = [];
+  privateModalOpen.value = true;
+  await refreshAccountOptions();
+}
+
+async function openInviteModal() {
+  inviteTargetIds.value = [];
+  memberModalOpen.value = true;
+  await refreshAccountOptions();
+}
+
 async function startPrivateChat() {
-  if (!peerAccountId.value || peerAccountId.value <= 0) {
+  const peerId = peerAccountIds.value[0];
+  if (!peerId || peerId <= 0) {
     message.warning('请选择要聊天的人');
     return;
   }
   try {
-    await imStore.startPrivateConversation(peerAccountId.value);
+    await imStore.startPrivateConversation(peerId);
     privateModalOpen.value = false;
     message.success('已打开单聊会话');
   } catch {
@@ -344,6 +422,157 @@ function setPinned(value: unknown) {
 
 function setBlocked(value: unknown) {
   void updateSettings({ blocked: Boolean(value) });
+}
+
+async function setGroupMuted(value: unknown) {
+  const groupId = selectedConversation.value?.groupId;
+  if (!groupId || !isGroupOwner.value) {
+    return;
+  }
+  try {
+    await setImGroupMutedApi({ groupId, muted: Boolean(value) });
+    await imStore.loadConversations();
+    message.success('已保存');
+  } catch {
+    message.error('全员禁言设置失败');
+  }
+}
+
+function memberName(member: ImGroupMemberDTO) {
+  const account = accountMap.value.get(member.accountId ?? 0);
+  return account?.nickName || account?.accountName || `账号 ${member.accountId}`;
+}
+
+function isMemberOwner(member: ImGroupMemberDTO) {
+  return member.accountId === resolvedOwnerId.value;
+}
+
+const selectedMember = computed(() =>
+  groupMembers.value.find((item) => item.accountId === selectedMemberId.value),
+);
+const selectedMemberMenu = computed(() =>
+  selectedMember.value ? muteMenu(selectedMember.value) : { items: MUTE_MENU_ITEMS, onClick: () => {} },
+);
+
+function memberMutedNow(member: ImGroupMemberDTO) {
+  const until = member.muteUntil;
+  return until ? Date.parse(until) > Date.now() : false;
+}
+
+function muteMenu(member: ImGroupMemberDTO) {
+  return {
+    items: MUTE_MENU_ITEMS,
+    onClick: ({ key }: { key: number | string }) => {
+      void handleMemberMute(member, String(key) as ImGroupMuteDuration);
+    },
+  };
+}
+
+async function loadGroupMembers() {
+  const groupId = selectedConversation.value?.groupId;
+  if (!groupId) {
+    return;
+  }
+  memberLoading.value = true;
+  try {
+    const members = await getImGroupMembersApi(groupId);
+    groupMembers.value = members;
+    if (!members.some((item) => item.accountId === selectedMemberId.value)) {
+      selectedMemberId.value = members.find((item) => !isMemberOwner(item))?.accountId;
+    }
+  } catch {
+    message.error('加载群成员失败');
+  } finally {
+    memberLoading.value = false;
+  }
+}
+
+async function openMemberManage() {
+  memberManageOpen.value = true;
+  await loadGroupMembers();
+}
+
+async function handleMemberMute(member: ImGroupMemberDTO, duration: ImGroupMuteDuration) {
+  const groupId = selectedConversation.value?.groupId;
+  if (!groupId || !member.accountId) {
+    return;
+  }
+  try {
+    await muteImGroupMemberApi({ groupId, accountId: member.accountId, duration });
+    message.success('禁言设置已保存');
+    await loadGroupMembers();
+    if (member.accountId === imStore.currentAccountId) {
+      await imStore.loadConversations();
+    }
+  } catch {
+    message.error('禁言设置失败');
+  }
+}
+
+function handleInviteMember() {
+  void openInviteModal();
+}
+
+function handleRemoveSelected() {
+  if (selectedMember.value) {
+    handleRemoveMember(selectedMember.value);
+  }
+}
+
+function handleUnmuteSelected() {
+  if (selectedMember.value) {
+    void handleMemberMute(selectedMember.value, 'NONE');
+  }
+}
+
+function handleRemoveMember(member: ImGroupMemberDTO) {
+  const groupId = selectedConversation.value?.groupId;
+  if (!groupId || !member.accountId) {
+    return;
+  }
+  Modal.confirm({
+    title: '移出群聊',
+    content: `确认将“${memberName(member)}”移出群聊吗？`,
+    okText: '确定',
+    cancelText: '取消',
+    okType: 'danger',
+    onOk: async () => {
+      try {
+        await removeImGroupMembersApi({ groupId, accountIds: [member.accountId!] });
+        await loadGroupMembers();
+        await imStore.loadConversations();
+        message.success('已移出群聊');
+      } catch {
+        message.error('移出成员失败');
+      }
+    },
+  });
+}
+
+function handleQuitGroup() {
+  const groupId = selectedConversation.value?.groupId;
+  if (!groupId || isGroupOwner.value) {
+    return;
+  }
+  const title = conversationTitle(selectedConversation.value);
+  Modal.confirm({
+    title: '退出群聊',
+    content: `确认退出“${title}”吗？退出后将不再收到该群消息。`,
+    okText: '确定',
+    cancelText: '取消',
+    okType: 'danger',
+    onOk: async () => {
+      try {
+        await quitImGroupApi(groupId);
+        sideOpen.value = false;
+        memberManageOpen.value = false;
+        imStore.removeConversation(selectedId.value!);
+        message.success('已退出群聊');
+      } catch {
+        message.error('退出群聊失败');
+      }
+    },
+  });
 }
 
 function startRemarkEdit() {
@@ -437,19 +666,17 @@ async function createGroup() {
 }
 
 async function addMembers() {
-  const ids = memberIdsText.value
-    .split(/[,，\s]+/)
-    .map((item) => Number(item))
-    .filter((item) => Number.isFinite(item) && item > 0);
+  const ids = inviteTargetIds.value.filter((id) => Number.isFinite(id) && id > 0);
   if (!selectedConversation.value?.groupId || ids.length === 0) {
-    message.warning('请先选择群会话并输入账号ID');
+    message.warning('请选择要邀请的账号');
     return;
   }
   try {
     await addImGroupMembersApi({ groupId: selectedConversation.value.groupId, accountIds: ids });
     message.success('已添加成员');
     memberModalOpen.value = false;
-    memberIdsText.value = '';
+    inviteTargetIds.value = [];
+    await loadGroupMembers();
   } catch {
     message.error('添加成员失败，请检查人数上限与账号归属');
   }
@@ -567,17 +794,10 @@ function isMine(msg: ImMessageDTO) {
               </Tag>
             </div>
             <div class="flex shrink-0 items-center gap-2">
-              <Button
-                v-if="selectedConversation?.type === 'GROUP'"
-                size="small"
-                @click="memberModalOpen = true"
-              >
-                添加成员
-              </Button>
               <button
-                v-if="selectedConversation?.type === 'PRIVATE'"
+                v-if="selectedConversation"
                 type="button"
-                title="聊天信息"
+                :title="selectedConversation.type === 'GROUP' ? '群聊设置' : '聊天信息'"
                 class="flex size-8 items-center justify-center rounded text-lg text-text-tertiary hover:bg-muted hover:text-primary"
                 :class="sideOpen ? 'bg-muted text-primary' : ''"
                 @click="toggleSide"
@@ -597,6 +817,13 @@ function isMine(msg: ImMessageDTO) {
             </button>
           </div>
 
+          <div
+            v-if="groupNotice"
+            class="border-b border-border bg-muted/50 px-4 py-2 text-xs text-text-tertiary"
+          >
+            {{ groupNotice }}
+          </div>
+
           <div ref="messageListRef" class="min-h-0 flex-1 space-y-2 overflow-auto bg-muted/30 px-4 py-4">
             <ChatMessageItem
               v-for="row in messageRows"
@@ -613,7 +840,7 @@ function isMine(msg: ImMessageDTO) {
           </div>
 
           <ChatComposer
-            :disabled="!selectedId || Boolean(selectedConversation?.blocked)"
+            :disabled="composerDisabled"
             :busy="imStore.sending"
             @text="handleSendText"
             @attachment="handleAttachment"
@@ -622,7 +849,7 @@ function isMine(msg: ImMessageDTO) {
         </div>
 
         <aside
-          v-if="sideOpen && selectedConversation?.type === 'PRIVATE'"
+          v-if="sideOpen && selectedConversation"
           class="flex w-[265px] shrink-0 flex-col gap-3 overflow-auto border-l border-border bg-muted/40 p-3"
         >
           <div class="flex items-center gap-3 rounded-[10px] border border-border bg-card p-4 shadow-sm">
@@ -636,10 +863,15 @@ function isMine(msg: ImMessageDTO) {
                 {{ conversationTitle(selectedConversation) }}
               </div>
               <div class="truncate text-[11px] text-text-tertiary">
-                {{ conversationPeerId(selectedConversation) }}
+                {{
+                  isGroup
+                    ? `群聊 · 群主：${ownerDisplayName}${isGroupOwner ? '（我）' : ''}`
+                    : conversationPeerId(selectedConversation)
+                }}
               </div>
             </div>
             <span
+              v-if="!isGroup"
               class="size-2 shrink-0 rounded-full"
               :class="conversationOnline(selectedConversation) ? 'bg-green-500' : 'bg-text-tertiary'"
               :title="conversationOnline(selectedConversation) ? '在线' : '离线'"
@@ -655,7 +887,22 @@ function isMine(msg: ImMessageDTO) {
               <span class="text-sm font-medium">会话置顶</span>
               <Switch :checked="Boolean(selectedConversation.pinned)" size="small" @change="setPinned" />
             </div>
-            <div class="flex items-center justify-between py-2">
+            <div
+              v-if="isGroup"
+              class="flex items-center justify-between border-b border-border py-2"
+              :title="isGroupOwner ? '开启后仅群主可以发言' : '仅群主可设置'"
+            >
+              <span class="text-sm font-medium" :class="selectedConversation.groupMuted ? 'text-red-500' : ''">
+                全员禁言
+              </span>
+              <Switch
+                :checked="Boolean(selectedConversation.groupMuted)"
+                :disabled="!isGroupOwner"
+                size="small"
+                @change="setGroupMuted"
+              />
+            </div>
+            <div v-if="!isGroup" class="flex items-center justify-between py-2">
               <span class="text-sm font-medium" :class="selectedConversation.blocked ? 'text-red-500' : ''">
                 加入黑名单
               </span>
@@ -663,7 +910,103 @@ function isMine(msg: ImMessageDTO) {
             </div>
           </div>
 
-          <div class="rounded-[10px] border border-border bg-card px-3 py-1 shadow-sm">
+          <div v-if="isGroup" class="rounded-[10px] border border-border bg-card px-3 py-3 shadow-sm">
+            <div class="mb-3 flex items-center justify-between">
+              <span class="text-sm font-semibold">群成员</span>
+              <button
+                type="button"
+                class="text-xs text-primary hover:underline"
+                @click="openMemberManage"
+              >
+                查看全部{{ groupMembers.length }}名成员
+              </button>
+            </div>
+            <div class="grid grid-cols-4 gap-2">
+              <button
+                v-for="member in groupMembers.slice(0, 8)"
+                :key="member.id"
+                type="button"
+                class="relative flex flex-col items-center gap-1 rounded-lg py-1"
+                :class="member.accountId === selectedMemberId ? 'bg-primary/10' : 'hover:bg-muted'"
+                @click="selectedMemberId = member.accountId"
+              >
+                <span
+                  class="relative flex size-10 items-center justify-center rounded-full bg-primary/10 text-xs text-primary"
+                  :class="member.accountId === selectedMemberId ? 'ring-2 ring-primary' : ''"
+                >
+                  {{ memberName(member).slice(0, 1).toUpperCase() }}
+                  <span
+                    v-if="imStore.isOnline(member.accountId)"
+                    class="absolute bottom-0 right-0 size-2.5 rounded-full bg-green-500 ring-2 ring-card"
+                  ></span>
+                </span>
+                <span class="w-full truncate text-center text-[11px] text-text-tertiary">
+                  {{ memberName(member) }}
+                </span>
+                <Tag
+                  v-if="isMemberOwner(member)"
+                  color="gold"
+                  class="!m-0 !px-1 !py-0 !text-[9px] !leading-4"
+                >
+                  管理员
+                </Tag>
+                <Tag
+                  v-else-if="memberMutedNow(member)"
+                  color="red"
+                  class="!m-0 !px-1 !py-0 !text-[9px] !leading-4"
+                >
+                  已禁言
+                </Tag>
+              </button>
+            </div>
+            <div class="mt-3 grid grid-cols-4 gap-2 border-t border-border pt-3">
+              <button type="button" class="flex flex-col items-center gap-1 hover:opacity-70" @click="handleInviteMember">
+                <span class="flex size-10 items-center justify-center rounded-full bg-muted text-xl text-text-tertiary">+</span>
+                <span class="text-[11px] text-text-tertiary">邀请</span>
+              </button>
+              <button
+                type="button"
+                :disabled="!isGroupOwner || !selectedMember || isMemberOwner(selectedMember)"
+                :title="isGroupOwner ? '移除选中成员' : '仅群主可移除成员'"
+                class="flex flex-col items-center gap-1 hover:opacity-70 disabled:cursor-not-allowed disabled:opacity-40"
+                @click="handleRemoveSelected"
+              >
+                <span class="flex size-10 items-center justify-center rounded-full bg-muted text-xl text-text-tertiary">−</span>
+                <span class="text-[11px] text-text-tertiary">移除</span>
+              </button>
+              <Dropdown
+                v-if="isGroupOwner && selectedMember && !isMemberOwner(selectedMember)"
+                :menu="selectedMemberMenu"
+                trigger="click"
+              >
+                <button type="button" class="flex flex-col items-center gap-1 hover:opacity-70">
+                  <span class="flex size-10 items-center justify-center rounded-full bg-muted text-sm text-text-tertiary">禁</span>
+                  <span class="text-[11px] text-text-tertiary">禁言</span>
+                </button>
+              </Dropdown>
+              <button
+                v-else
+                type="button"
+                disabled
+                class="flex cursor-not-allowed flex-col items-center gap-1 opacity-40"
+              >
+                <span class="flex size-10 items-center justify-center rounded-full bg-muted text-sm text-text-tertiary">禁</span>
+                <span class="text-[11px] text-text-tertiary">禁言</span>
+              </button>
+              <button
+                type="button"
+                :disabled="!isGroupOwner || !selectedMember || isMemberOwner(selectedMember) || !memberMutedNow(selectedMember)"
+                :title="isGroupOwner ? '解除选中成员禁言' : '仅群主可解除禁言'"
+                class="flex flex-col items-center gap-1 hover:opacity-70 disabled:cursor-not-allowed disabled:opacity-40"
+                @click="handleUnmuteSelected"
+              >
+                <span class="flex size-10 items-center justify-center rounded-full bg-muted text-sm text-text-tertiary">解</span>
+                <span class="text-[11px] text-text-tertiary">解除禁言</span>
+              </button>
+            </div>
+          </div>
+
+          <div v-if="!isGroup" class="rounded-[10px] border border-border bg-card px-3 py-1 shadow-sm">
             <div class="flex items-center gap-2 border-b border-border py-2">
               <span class="w-[72px] shrink-0 text-xs text-text-tertiary">备注</span>
               <AInput
@@ -701,25 +1044,83 @@ function isMine(msg: ImMessageDTO) {
           >
             清空聊天记录
           </button>
+
+          <button
+            v-if="isGroup"
+            type="button"
+            :disabled="isGroupOwner"
+            :title="isGroupOwner ? '群主不可退出群聊' : undefined"
+            class="w-full rounded-md py-3 text-sm font-medium text-red-500 hover:bg-muted disabled:cursor-not-allowed disabled:text-text-tertiary disabled:hover:bg-transparent"
+            @click="handleQuitGroup"
+          >
+            {{ isGroupOwner ? '群主不可退出群聊' : '退出群聊' }}
+          </button>
         </aside>
       </div>
     </div>
 
-    <Modal v-model:open="privateModalOpen" title="发起单聊" @ok="startPrivateChat">
-      <Select
-        v-model:value="peerAccountId"
-        show-search
-        option-filter-prop="label"
-        placeholder="搜索姓名或账号名"
-        :options="accountSelectOptions"
-        class="w-full"
+    <Modal v-model:open="privateModalOpen" title="发起单聊" :destroy-on-close="true" @ok="startPrivateChat">
+      <AccountPicker
+        v-model="peerAccountIds"
+        :exclude-ids="[imStore.currentAccountId]"
+        :multiple="false"
+        :options="accountOptions"
       />
     </Modal>
     <Modal v-model:open="groupModalOpen" title="新建群聊（上限 10 人）" @ok="createGroup">
       <AInput v-model:value="newGroupName" placeholder="群名称" />
     </Modal>
-    <Modal v-model:open="memberModalOpen" title="添加群成员（上限 10 人）" @ok="addMembers">
-      <AInput v-model:value="memberIdsText" placeholder="账号ID，多个用逗号分隔" />
+    <Modal v-model:open="memberModalOpen" title="邀请群成员（上限 10 人）" :destroy-on-close="true" @ok="addMembers">
+      <AccountPicker
+        v-model="inviteTargetIds"
+        :exclude-ids="inviteExcludeIds"
+        :options="accountOptions"
+      />
+    </Modal>
+
+    <Modal v-model:open="memberManageOpen" title="群员管理" :footer="null" :width="560">
+      <div class="mb-3 flex items-center justify-between">
+        <span class="text-xs text-text-tertiary">共 {{ groupMembers.length }} 人，上限 10 人</span>
+        <Button size="small" type="primary" @click="openInviteModal">添加成员</Button>
+      </div>
+      <div class="max-h-[420px] space-y-1 overflow-auto">
+        <div
+          v-for="member in groupMembers"
+          :key="member.id"
+          class="flex items-center gap-2 rounded-lg border border-border px-3 py-2"
+        >
+          <div
+            class="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs text-primary"
+          >
+            {{ memberName(member).slice(0, 1).toUpperCase() }}
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="truncate text-sm">{{ memberName(member) }}</div>
+            <div class="flex items-center gap-1 text-[11px] text-text-tertiary">
+              <span>账号 {{ member.accountId }}</span>
+              <Tag v-if="isMemberOwner(member)" color="gold">群主</Tag>
+              <Tag
+                v-if="memberMutedNow(member)"
+                color="red"
+                :title="member.muteUntil ? `禁言至 ${formatDateTime(member.muteUntil)}` : undefined"
+              >
+                已禁言
+              </Tag>
+            </div>
+          </div>
+          <template v-if="isGroupOwner && !isMemberOwner(member)">
+            <Dropdown :menu="muteMenu(member)" trigger="click">
+              <Button size="small">禁言</Button>
+            </Dropdown>
+            <Button size="small" danger @click="handleRemoveMember(member)">移除</Button>
+          </template>
+        </div>
+        <Empty
+          v-if="!memberLoading && groupMembers.length === 0"
+          description="暂无群成员"
+          :image-size="40"
+        />
+      </div>
     </Modal>
 
     <Drawer

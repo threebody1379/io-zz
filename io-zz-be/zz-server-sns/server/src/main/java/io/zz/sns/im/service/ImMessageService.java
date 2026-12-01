@@ -41,8 +41,11 @@ public interface ImMessageService {
     /** 按关键字搜索当前账号可见的会话消息（已套用删除水位与撤回过滤） */
     List<MessageDTO> search(SearchReq req);
 
-    /** 清空当前账号在会话中的消息（写入 CHAT 水位，不物理删除） */
+    /** 清空当前账号在会话中的消息（写入 CHAT 水位，不物理删除；单聊 / 群聊同语义） */
     void clear(ClearReq req);
+
+    /** 服务端生成 SYSTEM 提示消息（群成员变更等事件消费侧调用） */
+    void systemNotice(SystemNoticeReq req);
 
     @Data
     @Builder
@@ -140,6 +143,16 @@ public interface ImMessageService {
     @AllArgsConstructor
     class ClearReq {
         Long conversationId;
+        WebOperator operator;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class SystemNoticeReq {
+        Long conversationId;
+        String tip;
         WebOperator operator;
     }
 

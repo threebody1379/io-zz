@@ -283,7 +283,8 @@ CREATE TABLE `sns_im_group`
     `owner_id` bigint         not null comment '群主 IAM account_id',
     `notice`   varchar(512)  not null default '' comment '群公告',
     `status`   varchar(16)   not null default 'ENABLE' comment 'ENABLE / DISABLE',
-    `version`  int unsigned  not null default 0 comment '聚合乐观锁：入群 CAS 防超员',
+    `muted`    tinyint(1)     not null default 0 comment '全员禁言：开启后仅群主可发言',
+    `version`  int unsigned  not null default 0 comment '聚合乐观锁：入群及成员变更 CAS 防并发覆盖',
 
     `tenant_id`   bigint          not null default 0 comment '租户',
     `feature`     bigint unsigned not null default 0 comment '特性标识（首期无已登记位）',
@@ -304,6 +305,7 @@ CREATE TABLE `sns_im_group_member`
     `account_id` bigint         not null comment '群成员 IAM account_id',
     `join_time` datetime(3)     not null default current_timestamp(3) comment '入群时间',
     `status`    varchar(16)     not null default 'JOINED' comment 'JOINED / QUIT',
+    `mute_until` datetime(3)    null comment '成员禁言到期时间，NULL 或已过期表示未禁言',
 
     `feature`     bigint unsigned not null default 0 comment '特性标识（首期无已登记位）',
     `ext`         json           null comment '额外信息，只放非检索扩展字段',
@@ -355,7 +357,7 @@ CREATE TABLE `sns_im_conversation_setting`
     `modifier`    varchar(64)    null comment '更新者',
     `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
     UNIQUE KEY `uk_sns_im_conversation_setting` (`conversation_id`, `account_id`)
-) COMMENT ='内部 IM 每会话每账号设置（无 tenant_id，经父会话隔离；单聊专用）';
+) COMMENT ='内部 IM 每会话每账号设置（无 tenant_id，经父会话隔离；单聊/群聊共用，黑名单与备注仅单聊有效）';
 
 CREATE TABLE `sns_im_message_deletion`
 (
