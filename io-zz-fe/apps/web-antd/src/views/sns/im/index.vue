@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import type { ImConversationDTO, ImMessageDTO } from '#/api';
+import type { ImAccountOption, ImConversationDTO, ImMessageDTO } from '#/api';
 
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { Button, Empty, Input, message, Modal, Tag } from 'ant-design-vue';
+import { Button, Empty, Input, message, Modal, Select, Tag } from 'ant-design-vue';
 import { Page } from '@vben/common-ui';
 
 import {
   addImGroupMembersApi,
   deleteImMessageApi,
+  getImAccountOptionsApi,
   recallImMessageApi,
   upsertImGroupApi,
 } from '#/api';
@@ -18,12 +19,23 @@ const imStore = useImStore();
 const text = ref('');
 const groupModalOpen = ref(false);
 const newGroupName = ref('');
+const privateModalOpen = ref(false);
+const peerAccountId = ref<number | undefined>();
+const accountOptions = ref<ImAccountOption[]>([]);
 const memberModalOpen = ref(false);
 const memberIdsText = ref('');
 
 const selectedId = computed(() => imStore.activeConversationId);
 const selectedConversation = computed(() =>
   imStore.conversations.find((item) => item.id === selectedId.value),
+);
+const accountSelectOptions = computed(() =>
+  accountOptions.value
+    .filter((item) => item.id !== imStore.currentAccountId)
+    .map((item) => ({
+      label: `${item.nickName || item.accountName || item.id}（${item.accountName}）`,
+      value: item.id,
+    })),
 );
 
 onMounted(async () => {
@@ -59,6 +71,30 @@ function handleFileChange(event: Event) {
     void imStore.sendFile(file);
   }
   input.value = '';
+}
+
+async function openPrivateModal() {
+  peerAccountId.value = undefined;
+  privateModalOpen.value = true;
+  try {
+    accountOptions.value = await getImAccountOptionsApi();
+  } catch {
+    message.error('加载账号列表失败');
+  }
+}
+
+async function startPrivateChat() {
+  if (!peerAccountId.value || peerAccountId.value <= 0) {
+    message.warning('请选择要聊天的人');
+    return;
+  }
+  try {
+    await imStore.startPrivateConversation(peerAccountId.value);
+    privateModalOpen.value = false;
+    message.success('已打开单聊会话');
+  } catch {
+    message.error('发起单聊失败，请确认账号存在且属于同一租户');
+  }
 }
 
 async function handleRecall(msg: ImMessageDTO) {
@@ -139,7 +175,8 @@ function isMine(msg: ImMessageDTO) {
           </Tag>
         </div>
         <div class="flex gap-2 px-3 py-2">
-          <Button size="small" type="primary" @click="groupModalOpen = true">建群</Button>
+          <Button size="small" type="primary" @click="openPrivateModal">单聊</Button>
+          <Button size="small" @click="groupModalOpen = true">建群</Button>
           <Button size="small" @click="imStore.loadConversations()">刷新</Button>
         </div>
         <div class="max-h-[calc(100vh-320px)] overflow-auto">
@@ -223,6 +260,16 @@ function isMine(msg: ImMessageDTO) {
       </div>
     </div>
 
+    <Modal v-model:open="privateModalOpen" title="发起单聊" @ok="startPrivateChat">
+      <Select
+        v-model:value="peerAccountId"
+        show-search
+        option-filter-prop="label"
+        placeholder="搜索姓名或账号名"
+        :options="accountSelectOptions"
+        class="w-full"
+      />
+    </Modal>
     <Modal v-model:open="groupModalOpen" title="新建群聊" @ok="createGroup">
       <Input v-model:value="newGroupName" placeholder="群名称" />
     </Modal>

@@ -10,6 +10,7 @@ import io.zz.sns.im.entity.GroupMember;
 import io.zz.sns.im.event.inner.ImEventCode;
 import io.zz.sns.im.event.inner.payload.ImGroupUpsertedPayload;
 import io.zz.sns.im.service.BeanConverter;
+import io.zz.sns.im.service.ImConversationService;
 import io.zz.sns.im.service.ImGroupService;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
@@ -39,6 +40,7 @@ public class ImGroupServiceImpl extends ServiceImpl<ImGroupMapper, Group> implem
     private static final String JOIN_LOCK_SCENE = "sns:im:group:join";
 
     private final BeanConverter beanConverter;
+    private final ImConversationService conversationService;
     private final ImGroupMemberMapper groupMemberMapper;
     private final AccountApi accountApi;
     private final DistributedLock distributedLock;
@@ -91,6 +93,7 @@ public class ImGroupServiceImpl extends ServiceImpl<ImGroupMapper, Group> implem
                     .accountIds(Set.of(operator.getOperatorId()))
                     .operator(operator)
                     .build());
+            conversationService.ensureGroup(group.getId(), operator);
         }
         return dto;
     }

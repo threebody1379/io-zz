@@ -10,6 +10,7 @@ import {
   getImWsTicketApi,
   markImConversationReadApi,
   sendImMessageApi,
+  startImPrivateConversationApi,
   syncImMessageApi,
   uploadImFileApi,
 } from '#/api';
@@ -142,6 +143,15 @@ export const useImStore = defineStore('im', () => {
     conversations.value = await getImConversationListApi({ limitSize: 200 });
   }
 
+  async function startPrivateConversation(peerAccountId: number) {
+    const conversation = await startImPrivateConversationApi(peerAccountId);
+    if (!conversations.value.some((item) => item.id === conversation.id)) {
+      conversations.value = [conversation, ...conversations.value];
+    }
+    await selectConversation(conversation.id!);
+    return conversation;
+  }
+
   async function selectConversation(id: number) {
     activeConversationId.value = id;
     messages.value[id] = await getImMessageListApi({ conversationId: id, limitSize: 200 });
@@ -212,6 +222,7 @@ export const useImStore = defineStore('im', () => {
     connect,
     disconnect,
     loadConversations,
+    startPrivateConversation,
     selectConversation,
     syncActive,
     sendMessage,

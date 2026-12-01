@@ -2,6 +2,7 @@ package io.zz.sns.im.service.impl;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
+import io.zz.iam.account.AccountApi;
 import io.zz.sns.im.dao.ImConversationMapper;
 import io.zz.sns.im.dao.ImConversationReadMapper;
 import io.zz.sns.im.entity.Conversation;
@@ -13,12 +14,14 @@ import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.dao.support.mysql.MybatisPlusHelper;
 import lombok.RequiredArgsConstructor;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -27,6 +30,7 @@ public class ImConversationServiceImpl extends ServiceImpl<ImConversationMapper,
 
     private final BeanConverter beanConverter;
     private final ImConversationReadMapper conversationReadMapper;
+    private final AccountApi accountApi;
 
     @Override
     public List<ConversationDTO> list(ListReq req) {
@@ -46,6 +50,12 @@ public class ImConversationServiceImpl extends ServiceImpl<ImConversationMapper,
     public ConversationDTO ensurePrivate(Long peerAccountId, WebOperator operator) {
         Zssert.notNull(peerAccountId, ResultCode.INVALID_PARAMS, "对端账号不能为空");
         Zssert.notNull(operator.getOperatorId(), ResultCode.INVALID_PARAMS, "当前账号不能为空");
+        Zssert.isTrue(!peerAccountId.equals(operator.getOperatorId()),
+                ResultCode.INVALID_PARAMS, "不能与自己发起单聊");
+        // AccountApi 经网关透传的 Zz-Account 被 IAM 租户插件过滤，查不到即表示跨租户或账号不存在
+        Zssert.checkNotEmpty(
+                accountApi.list(AccountApi.ListByIdsReq.builder().ids(Set.of(peerAccountId)).build()),
+                ResultCode.ENTITY_NOT_FOUND, "对端账号不存在或不属于当前租户");
         long accountA = Math.min(operator.getOperatorId(), peerAccountId);
         long accountB = Math.max(operator.getOperatorId(), peerAccountId);
         Conversation exist = getOne(Wrappers.<Conversation>lambdaQuery()
@@ -68,6 +78,24 @@ public class ImConversationServiceImpl extends ServiceImpl<ImConversationMapper,
                 .build();
         save(conversation);
         return beanConverter.fromConversation(getById(conversation.getId()));
+    }
+
+    @Override
+    public List<AccountOptionDTO> listAccountOptions(String keyword) {
+        // ids 传空时 AccountApi.list 按当前租户返回最多 200 个账号（IAM 租户插件自动过滤）
+        List<AccountApi.AccountVO> accounts = accountApi.list(
+                AccountApi.ListByIdsReq.builder().build());
+        String normalizedKeyword = StringUtils.trimToEmpty(keyword).toLowerCase();
+        return accounts.stream()
+                .filter(account -> normalizedKeyword.isEmpty()
+                        || StringUtils.containsIgnoreCase(account.getAccountName(), normalizedKeyword)
+                        || StringUtils.containsIgnoreCase(account.getNickName(), normalizedKeyword))
+                .map(account -> AccountOptionDTO.builder()
+                        .id(account.getId())
+                        .accountName(account.getAccountName())
+                        .nickName(account.getNickName())
+                        .build())
+                .toList();
     }
 
     @Override

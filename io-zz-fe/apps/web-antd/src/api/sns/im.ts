@@ -37,6 +37,12 @@ export interface ImConversationDTO {
   lastMessageTime?: string;
 }
 
+export interface ImAccountOption {
+  id?: number;
+  accountName?: string;
+  nickName?: string;
+}
+
 export interface ImGroupDTO {
   id?: number;
   name?: string;
@@ -74,6 +80,16 @@ export async function getImConversationListApi(params: { limitSize?: number } = 
 
 export async function getImConversationDetailApi(id: number) {
   return requestClient.post<ImConversationDTO>('/sns/im/conversation/detail', { id });
+}
+
+/** 发起单聊可选账号（当前租户），用于下拉框；keyword 由前端本地过滤 */
+export async function getImAccountOptionsApi(keyword = '') {
+  return requestClient.post<ImAccountOption[]>('/sns/im/conversation/account-options', { keyword });
+}
+
+/** 发起单聊：传对方 IAM accountId，服务端校验同租户并归一化会话 */
+export async function startImPrivateConversationApi(peerAccountId: number) {
+  return requestClient.post<ImConversationDTO>('/sns/im/conversation/private', { peerAccountId });
 }
 
 export async function markImConversationReadApi(params: {

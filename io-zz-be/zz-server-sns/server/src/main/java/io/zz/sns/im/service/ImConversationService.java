@@ -27,6 +27,9 @@ public interface ImConversationService {
     /** 确保当前账号与对端的单聊会话存在（对端账号归属由 AccountApi 在调用方校验） */
     ConversationDTO ensurePrivate(Long peerAccountId, WebOperator operator);
 
+    /** 当前租户可选账号（用于发起单聊下拉框） */
+    List<AccountOptionDTO> listAccountOptions(String keyword);
+
     /** 确保群聊会话存在（调用方已校验当前账号是群成员） */
     ConversationDTO ensureGroup(Long groupId, WebOperator operator);
 
@@ -57,5 +60,15 @@ public interface ImConversationService {
     @NoArgsConstructor
     @EqualsAndHashCode(callSuper = true)
     class ConversationDTO extends Conversation {
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class AccountOptionDTO {
+        Long id;
+        String accountName;
+        String nickName;
     }
 }

@@ -21,6 +21,29 @@
     - `io-zz-be/zz-dependencies/`：依赖管理
   - 子项目说明详见 `io-zz-be/AGENT.md`
 
+## 本地调试启动约定（必须遵守）
+
+后端基础模块固定为 `iam`、`infra`、`mdm`（登录鉴权 / 基础设施 / 主数据），业务模块调试时这 3 个必须同时启动；前端使用 pnpm 启动。用户说“调试 <模块>”时，直接按下面模板启动，无需再确认：
+
+```shell
+# 后端：3 个基础模块 + 目标模块（在 io-zz-be/ 下执行）
+cd io-zz-be
+./run-modules.sh iam infra mdm <模块>   # 如 sns / wms；jar 缺失时脚本会自动 mvn 构建
+```
+
+```shell
+# 前端：始终启动（在 io-zz-fe/ 下执行，首次先 pnpm install）
+cd io-zz-fe
+pnpm dev                              # 开发服务器 http://localhost:5666
+```
+
+示例：
+
+- 调试 `sns`：`./run-modules.sh iam infra mdm sns` + `pnpm dev`（SNS 服务 8101，Vite 代理 `/api/sns`）。
+- 调试 `wms`：`./run-modules.sh iam infra mdm wms` + `pnpm dev`（WMS 服务 8099，Vite 代理 `/api/wms`）。
+
+辅助命令：`./run-modules.sh status [模块...]` 查状态（不带模块查全部），`./run-modules.sh stop [模块...]` 停止（不带模块停全部）。日志位于 `io-zz-be/zz-server-<模块>/server/nohup-<模块>.log`。
+
 ## 说明
 
 - 根目录仅做项目聚合与路径定义，具体规范以各子项目内的 `AGENT.md` 为准。

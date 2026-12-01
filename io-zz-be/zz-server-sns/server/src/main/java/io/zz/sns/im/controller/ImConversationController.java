@@ -36,6 +36,21 @@ public class ImConversationController {
         conversationService.markRead(req.getConversationId(), req.getMessageId(), operator);
     }
 
+    /** 发起单聊的可选账号（当前租户，最多 200 个；支持按账号名/姓名本地过滤） */
+    @PostMapping("/account-options")
+    public List<ImConversationService.AccountOptionDTO> accountOptions(
+            @RequestBody AccountOptionsReq req) {
+        return conversationService.listAccountOptions(req.getKeyword());
+    }
+
+    /** 发起单聊：传对方 IAM accountId，服务端归一化会话并校验同租户 */
+    @PostMapping("/private")
+    public ImConversationService.ConversationDTO startPrivate(@RequestBody PrivateReq req,
+                                                              WebOperator operator) {
+        Zssert.notNull(req.getPeerAccountId(), ResultCode.INVALID_PARAMS, "对端账号不能为空");
+        return conversationService.ensurePrivate(req.getPeerAccountId(), operator);
+    }
+
     @Data
     static class DetailReq {
         Long id;
@@ -45,5 +60,15 @@ public class ImConversationController {
     static class ReadReq {
         Long conversationId;
         Long messageId;
+    }
+
+    @Data
+    static class PrivateReq {
+        Long peerAccountId;
+    }
+
+    @Data
+    static class AccountOptionsReq {
+        String keyword;
     }
 }

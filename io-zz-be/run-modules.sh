@@ -30,6 +30,14 @@ module_jar() {
   echo "zz-$1-server"
 }
 
+# 模块 -> JVM 最大堆：默认 256m，SNS 收发文件需解码 base64/byte[]，调大避免 OOM
+module_heap() {
+  case "$1" in
+    sns) echo "768m" ;;
+    *)   echo "$MAX_HEAP" ;;
+  esac
+}
+
 # 全部模块（stop 不带参数时）：扫描 zz-server-*/server 目录动态发现
 all_modules() {
   local d mod
@@ -58,9 +66,10 @@ find_jar() {
 
 start_module() {
   local mod="$1"
-  local dir jar_prefix jar_file log_file pid_file
+  local dir jar_prefix jar_file log_file pid_file heap
   dir="$(module_dir "$mod")"
   jar_prefix="$(module_jar "$mod")"
+  heap="$(module_heap "$mod")"
   if [ ! -d "$ROOT_DIR/$dir" ]; then
     echo "跳过未知模块: $mod （目录 $dir 不存在）"
     return
@@ -90,9 +99,9 @@ start_module() {
     return
   fi
 
-  echo "启动 $mod -> java -Xmx$MAX_HEAP -jar $(basename "$jar_file")"
+  echo "启动 $mod -> java -Xmx$heap -jar $(basename "$jar_file")"
   # shellcheck disable=SC2312
-  nohup java -Xmx"$MAX_HEAP" -jar "$jar_file" > "$log_file" 2>&1 &
+  nohup java -Xmx"$heap" -jar "$jar_file" > "$log_file" 2>&1 &
   local pid=$!
   echo "$pid" > "$pid_file"
   echo "  pid=$pid  日志=$log_file"

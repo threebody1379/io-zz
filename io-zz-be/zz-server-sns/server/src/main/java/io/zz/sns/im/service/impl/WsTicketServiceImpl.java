@@ -39,6 +39,6 @@ public class WsTicketServiceImpl implements WsTicketService {
         }
         RBucket<String> bucket = redissonClient.getBucket(KEY_PREFIX + ticket);
         String json = bucket.getAndSet(null);
-        return json == null ? null : JsonUtil.convert(json, ZzAccount.class);
+        return json == null ? null : JsonUtil.toObject(json, ZzAccount.class);
     }
 }
