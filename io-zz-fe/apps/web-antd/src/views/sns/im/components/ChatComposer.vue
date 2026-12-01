@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ImLinkContent, ImLocationContent } from '#/api';
+import type { ImLocationContent } from '#/api';
 import type { MapPoint } from '#/components/map-picker/MapPicker.vue';
 
 import { ref } from 'vue';
@@ -23,7 +23,6 @@ defineProps<{
 
 const emit = defineEmits<{
   attachment: [payload: { file: File; type: AttachmentType }];
-  link: [payload: ImLinkContent];
   location: [payload: ImLocationContent];
   text: [content: string];
 }>();
@@ -43,11 +42,7 @@ const EMOJI: Record<string, string> = {
 
 const text = ref('');
 const emojiOpen = ref(false);
-const linkOpen = ref(false);
 const locationOpen = ref(false);
-const linkUrl = ref('');
-const linkTitle = ref('');
-const linkDescription = ref('');
 const locationPoint = ref<MapPoint>({});
 const imageInput = ref<HTMLInputElement>();
 const fileInput = ref<HTMLInputElement>();
@@ -92,23 +87,6 @@ function handleFileChange(event: Event, type: AttachmentType) {
   if (file) {
     emit('attachment', { file, type });
   }
-}
-
-function submitLink() {
-  const url = linkUrl.value.trim();
-  if (!/^https?:\/\//i.test(url)) {
-    message.warning('请输入 http(s) 链接');
-    return;
-  }
-  emit('link', {
-    url,
-    title: linkTitle.value.trim() || url,
-    description: linkDescription.value.trim(),
-  });
-  linkOpen.value = false;
-  linkUrl.value = '';
-  linkTitle.value = '';
-  linkDescription.value = '';
 }
 
 function submitLocation() {
@@ -182,14 +160,6 @@ function submitLocation() {
       </button>
       <button
         type="button"
-        title="链接"
-        class="rounded px-2 py-1 text-base hover:bg-muted"
-        @click="linkOpen = true"
-      >
-        🔗
-      </button>
-      <button
-        type="button"
         title="位置"
         class="rounded px-2 py-1 text-base hover:bg-muted"
         @click="locationOpen = true"
@@ -204,7 +174,7 @@ function submitLocation() {
         v-model:value="text"
         :rows="3"
         :disabled="disabled || busy"
-        placeholder="输入消息，支持 [微笑] 表情占位符；可粘贴链接"
+        placeholder="输入消息，支持 [微笑] 表情占位符"
         class="flex-1 resize-none"
         @keydown="handleKeydown"
       />
@@ -215,14 +185,6 @@ function submitLocation() {
     <input ref="fileInput" type="file" class="hidden" @change="handleFileChange($event, 'FILE')" />
     <input ref="audioInput" type="file" accept="audio/*" class="hidden" @change="handleFileChange($event, 'AUDIO')" />
     <input ref="videoInput" type="file" accept="video/*" class="hidden" @change="handleFileChange($event, 'VIDEO')" />
-
-    <Modal v-model:open="linkOpen" title="发送链接" @ok="submitLink">
-      <div class="space-y-3">
-        <AInput v-model:value="linkUrl" placeholder="https://example.com" />
-        <AInput v-model:value="linkTitle" placeholder="标题（可选）" />
-        <AInput v-model:value="linkDescription" placeholder="描述（可选）" />
-      </div>
-    </Modal>
 
     <Modal
       v-model:open="locationOpen"

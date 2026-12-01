@@ -58,6 +58,18 @@ public class ImMessageController {
         messageService.delete(req.toReq(operator));
     }
 
+    /** 查找聊天消息：仅返回当前账号未被删除/未被撤回的消息 */
+    @PostMapping("/search")
+    public List<ImMessageService.MessageDTO> search(@RequestBody SearchReq req, WebOperator operator) {
+        return messageService.search(req.toReq(operator));
+    }
+
+    /** 清空聊天记录：写入当前账号的会话删除水位，不影响对方 */
+    @PostMapping("/clear")
+    public void clear(@RequestBody ClearReq req, WebOperator operator) {
+        messageService.clear(req.toReq(operator));
+    }
+
     @Data
     static class SyncReq {
         Long conversationId;
@@ -115,6 +127,36 @@ public class ImMessageController {
                     .conversationId(conversationId)
                     .messageId(messageId)
                     .deleteType(deleteType)
+                    .operator(operator)
+                    .build();
+        }
+    }
+
+    @Data
+    static class SearchReq {
+        Long conversationId;
+        String keyword;
+        Integer limitSize;
+
+        ImMessageService.SearchReq toReq(WebOperator operator) {
+            Zssert.notNull(conversationId, ResultCode.INVALID_PARAMS, "会话ID不能为空");
+            return ImMessageService.SearchReq.builder()
+                    .conversationId(conversationId)
+                    .keyword(keyword)
+                    .limitSize(limitSize)
+                    .operator(operator)
+                    .build();
+        }
+    }
+
+    @Data
+    static class ClearReq {
+        Long conversationId;
+
+        ImMessageService.ClearReq toReq(WebOperator operator) {
+            Zssert.notNull(conversationId, ResultCode.INVALID_PARAMS, "会话ID不能为空");
+            return ImMessageService.ClearReq.builder()
+                    .conversationId(conversationId)
                     .operator(operator)
                     .build();
         }

@@ -72,6 +72,14 @@ public interface AccountApi {
          */
         private String nickName;
         /**
+         * 头像地址（账号资料）
+         */
+        private String avatar;
+        /**
+         * 账号状态：ENABLE / DISABLE
+         */
+        private EnableEnum status;
+        /**
          * 所属部门ID（来自人员主数据）
          */
         private Long orgId;

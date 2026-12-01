@@ -1,7 +1,7 @@
 // SNS 内部 IM（io.zz.sns.im）模块接口
 // 对接 sns-server /im/**，网关前缀 /sns，本地代理 /api/sns。
 // 约定：业务接口全部 POST + JSON body；WebSocket 只做推送与心跳，发送一律走 HTTP。
-import type { PageResult } from '../common';
+import type { EnableStatus, PageResult } from '../common';
 
 import { requestClient } from '#/api/request';
 
@@ -160,12 +160,39 @@ export interface ImConversationDTO {
   lastMessageTime?: string;
   /** 当前账号未读数 */
   unreadCount?: number;
+  /** 以下为当前账号的会话设置，双方互不影响 */
+  muted?: boolean;
+  pinned?: boolean;
+  blocked?: boolean;
+  remark?: string;
+}
+
+/** 单聊会话设置（免打扰 / 置顶 / 黑名单 / 备注） */
+export interface ImConversationSettings {
+  conversationId?: number;
+  muted?: boolean;
+  pinned?: boolean;
+  blocked?: boolean;
+  remark?: string;
 }
 
 export interface ImAccountOption {
   id?: number;
   accountName?: string;
   nickName?: string;
+}
+
+/** 聊天中查看的对方账号资料（不含手机/邮箱等敏感字段） */
+export interface ImAccountProfile {
+  id?: number;
+  accountName?: string;
+  nickName?: string;
+  avatar?: string;
+  /** 账号启用状态，非在线状态 */
+  status?: EnableStatus;
+  orgId?: number;
+  /** 是否有在线 WebSocket 会话 */
+  online?: boolean;
 }
 
 export interface ImGroupDTO {
@@ -210,6 +237,26 @@ export async function getImConversationDetailApi(id: number) {
 /** 发起单聊可选账号（当前租户），用于下拉框；keyword 由前端本地过滤 */
 export async function getImAccountOptionsApi(keyword = '') {
   return requestClient.post<ImAccountOption[]>('/sns/im/conversation/account-options', { keyword });
+}
+
+/** 聊天头像点击：查看同租户对方账号资料与在线状态 */
+export async function getImAccountProfileApi(accountId: number) {
+  return requestClient.post<ImAccountProfile>('/sns/im/conversation/profile', { accountId });
+}
+
+/** 当前租户在线账号 ID 集合 */
+export async function getImOnlineAccountIdsApi() {
+  return requestClient.post<number[]>('/sns/im/conversation/online-ids', {});
+}
+
+/** 单聊会话设置：查询 */
+export async function getImConversationSettingsApi(conversationId: number) {
+  return requestClient.post<ImConversationSettings>('/sns/im/conversation/settings', { conversationId });
+}
+
+/** 单聊会话设置：局部更新，remark 传空串表示清除备注 */
+export async function upsertImConversationSettingsApi(params: ImConversationSettings & { conversationId: number }) {
+  return requestClient.post<ImConversationSettings>('/sns/im/conversation/settings/upsert', params);
 }
 
 /** 发起单聊：传对方 IAM accountId，服务端校验同租户并归一化会话 */
@@ -271,6 +318,20 @@ export async function deleteImMessageApi(params: {
   messageId?: number;
 }) {
   return requestClient.post<void>('/sns/im/message/delete', params);
+}
+
+/** 查找聊天消息（已套用删除水位与撤回过滤） */
+export async function searchImMessagesApi(params: {
+  conversationId: number;
+  keyword: string;
+  limitSize?: number;
+}) {
+  return requestClient.post<ImMessageDTO[]>('/sns/im/message/search', params);
+}
+
+/** 清空当前账号的聊天记录（只对自己隐藏） */
+export async function clearImMessagesApi(conversationId: number) {
+  return requestClient.post<void>('/sns/im/message/clear', { conversationId });
 }
 
 export async function getImGroupListApi(params: { limitSize?: number } = {}) {

@@ -14,6 +14,8 @@ import io.zz.sns.im.entity.MessageDeletion;
 import io.zz.sns.im.entity.content.RecallContent;
 import io.zz.sns.im.service.BeanConverter;
 import io.zz.sns.im.service.ImConversationService;
+import io.zz.sns.im.service.ImConversationSettingService;
+import io.zz.sns.im.ws.ImSessionRegistry;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
@@ -25,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -40,6 +43,8 @@ public class ImConversationServiceImpl extends ServiceImpl<ImConversationMapper,
     private final ImMessageMapper messageMapper;
     private final ImMessageDeletionMapper messageDeletionMapper;
     private final AccountApi accountApi;
+    private final ImSessionRegistry sessionRegistry;
+    private final ImConversationSettingService settingService;
 
     @Override
     public List<ConversationDTO> list(ListReq req) {
@@ -48,6 +53,17 @@ public class ImConversationServiceImpl extends ServiceImpl<ImConversationMapper,
                         .last("limit " + Optional.ofNullable(req.getLimitSize()).orElse(200)))
                 .stream().map(beanConverter::fromConversation).toList();
         result.forEach(item -> item.setUnreadCount(unreadCount(item, operator)));
+        Map<Long, ImConversationSettingService.SettingDTO> settings = settingService.mapByConversationIds(
+                result.stream().map(ConversationDTO::getId).toList(), operator.getOperatorId());
+        result.forEach(item -> {
+            ImConversationSettingService.SettingDTO setting = settings.get(item.getId());
+            if (setting != null) {
+                item.setMuted(setting.getMuted());
+                item.setPinned(setting.getPinned());
+                item.setBlocked(setting.getBlocked());
+                item.setRemark(setting.getRemark());
+            }
+        });
         return result;
     }
 
@@ -108,6 +124,30 @@ public class ImConversationServiceImpl extends ServiceImpl<ImConversationMapper,
                         .nickName(account.getNickName())
                         .build())
                 .toList();
+    }
+
+    @Override
+    public AccountProfileDTO profile(Long accountId, WebOperator operator) {
+        Zssert.notNull(accountId, ResultCode.INVALID_PARAMS, "账号不能为空");
+        // AccountApi.list 经网关透传租户上下文，查不到即表示跨租户或账号不存在
+        AccountApi.AccountVO account = accountApi.list(
+                        AccountApi.ListByIdsReq.builder().ids(Set.of(accountId)).build())
+                .stream().findFirst()
+                .orElseThrow(() -> ResultCode.ENTITY_NOT_FOUND.toException("账号不存在或不属于当前租户"));
+        return AccountProfileDTO.builder()
+                .id(account.getId())
+                .accountName(account.getAccountName())
+                .nickName(account.getNickName())
+                .avatar(account.getAvatar())
+                .status(account.getStatus())
+                .orgId(account.getOrgId())
+                .online(sessionRegistry.isOnline(operator == null ? null : operator.getTenantId(), accountId))
+                .build();
+    }
+
+    @Override
+    public Set<Long> onlineAccountIds(Long tenantId) {
+        return sessionRegistry.onlineAccountIds(tenantId);
     }
 
     @Override

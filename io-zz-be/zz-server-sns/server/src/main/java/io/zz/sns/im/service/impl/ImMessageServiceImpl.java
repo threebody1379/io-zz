@@ -22,6 +22,7 @@ import io.zz.sns.im.event.inner.payload.ImMessageInsertedPayload;
 import io.zz.sns.im.event.inner.payload.ImMessageRecalledPayload;
 import io.zz.sns.im.service.BeanConverter;
 import io.zz.sns.im.service.ImConversationService;
+import io.zz.sns.im.service.ImConversationSettingService;
 import io.zz.sns.im.service.ImGroupService;
 import io.zz.sns.im.service.ImMessageService;
 import io.zz.sns.im.ws.ImSessionRegistry;
@@ -55,6 +56,7 @@ public class ImMessageServiceImpl extends ServiceImpl<ImMessageMapper, Message> 
     private static final long RECALL_WINDOW_SECONDS = 5L * 60;
 
     private final ImConversationService conversationService;
+    private final ImConversationSettingService settingService;
     private final ImGroupService groupService;
     private final ImMessageDeletionMapper deletionMapper;
     private final ImConversationReadMapper conversationReadMapper;
@@ -123,6 +125,8 @@ public class ImMessageServiceImpl extends ServiceImpl<ImMessageMapper, Message> 
             Zssert.isTrue(operator.getOperatorId().equals(conversation.getAccountA())
                             || operator.getOperatorId().equals(conversation.getAccountB()),
                     ResultCode.INVALID_PARAMS, "当前账号不属于该会话");
+            Zssert.isTrue(!settingService.isBlocked(req.getConversationId(), operator.getOperatorId()),
+                    ResultCode.INVALID_PARAMS, "你已将该用户加入黑名单，无法发送消息");
             if (receiverId == null) {
                 receiverId = operator.getOperatorId().equals(conversation.getAccountA())
                         ? conversation.getAccountB() : conversation.getAccountA();
@@ -245,6 +249,52 @@ public class ImMessageServiceImpl extends ServiceImpl<ImMessageMapper, Message> 
                         .build());
     }
 
+    @Override
+    public List<MessageDTO> search(SearchReq req) {
+        Zssert.notNull(req, ResultCode.INVALID_PARAMS, "搜索请求不能为空");
+        Zssert.notNull(req.getConversationId(), ResultCode.INVALID_PARAMS, "会话ID不能为空");
+        String keyword = StringUtils.trimToEmpty(req.getKeyword());
+        if (keyword.isEmpty()) {
+            return List.of();
+        }
+        checkConversation(req.getConversationId());
+        WebOperator operator = req.getOperator() == null ? WebOperator.SYS : req.getOperator();
+        int limit = Math.min(Optional.ofNullable(req.getLimitSize()).orElse(100), 200);
+        QueryWrapper<Message> wrapper = Wrappers.<Message>query()
+                .eq("conversation_id", req.getConversationId())
+                .notIn("message_type", List.of(Message.MsgType.RECALL, Message.MsgType.SYSTEM))
+                .and(item -> item.like("sender_name", keyword)
+                        .or()
+                        .apply("CAST(content AS CHAR) LIKE {0}", "%" + keyword + "%"))
+                .orderByDesc("id")
+                .last("limit " + limit);
+        applyFilters(wrapper, req.getConversationId(), operator.getOperatorId());
+        return list(wrapper).stream().map(beanConverter::fromMessage).toList();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Throwable.class)
+    public void clear(ClearReq req) {
+        Zssert.notNull(req, ResultCode.INVALID_PARAMS, "清空请求不能为空");
+        Zssert.notNull(req.getConversationId(), ResultCode.INVALID_PARAMS, "会话ID不能为空");
+        WebOperator operator = req.getOperator() == null ? WebOperator.SYS : req.getOperator();
+        Conversation conversation = conversationService.detail(req.getConversationId());
+        Zssert.isTrue(conversation.getType() == Conversation.Type.PRIVATE
+                        && (operator.getOperatorId().equals(conversation.getAccountA())
+                        || operator.getOperatorId().equals(conversation.getAccountB())),
+                ResultCode.INVALID_PARAMS, "无权清空该会话");
+        Message last = getOne(Wrappers.<Message>lambdaQuery()
+                .eq(Message::getConversationId, req.getConversationId())
+                .orderByDesc(Message::getId)
+                .last("limit 1"));
+        delete(DeleteReq.builder()
+                .conversationId(req.getConversationId())
+                .messageId(last == null ? 0L : last.getId())
+                .deleteType(MessageDeletion.DeleteType.CHAT)
+                .operator(operator)
+                .build());
+    }
+
     /** 删除水位与被撤回的原消息对所有读取入口统一生效 */
     private void applyFilters(QueryWrapper<Message> wrapper, Long conversationId, Long accountId) {
         if (conversationId == null || accountId == null) {
@@ -332,7 +382,9 @@ public class ImMessageServiceImpl extends ServiceImpl<ImMessageMapper, Message> 
     private void push(Conversation conversation, Long tenantId, int cmd, MessageDTO message) {
         Set<Long> recipients;
         if (conversation.getType() == Conversation.Type.PRIVATE) {
-            recipients = Set.of(conversation.getAccountA(), conversation.getAccountB());
+            recipients = Set.of(conversation.getAccountA(), conversation.getAccountB()).stream()
+                    .filter(accountId -> !settingService.isBlocked(conversation.getId(), accountId))
+                    .collect(Collectors.toSet());
         } else {
             recipients = groupService.listMembers(conversation.getGroupId()).stream()
                     .map(ImGroupService.GroupMemberDTO::getAccountId)

@@ -38,6 +38,12 @@ public interface ImMessageService {
 
     void delete(DeleteReq req);
 
+    /** 按关键字搜索当前账号可见的会话消息（已套用删除水位与撤回过滤） */
+    List<MessageDTO> search(SearchReq req);
+
+    /** 清空当前账号在会话中的消息（写入 CHAT 水位，不物理删除） */
+    void clear(ClearReq req);
+
     @Data
     @Builder
     @NoArgsConstructor
@@ -114,6 +120,26 @@ public interface ImMessageService {
         Long conversationId;
         Long messageId;
         MessageDeletion.DeleteType deleteType;
+        WebOperator operator;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class SearchReq {
+        Long conversationId;
+        String keyword;
+        Integer limitSize;
+        WebOperator operator;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class ClearReq {
+        Long conversationId;
         WebOperator operator;
     }
 

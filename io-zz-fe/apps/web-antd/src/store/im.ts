@@ -3,7 +3,6 @@ import type {
   ImConversationDTO,
   ImFileContent,
   ImImageContent,
-  ImLinkContent,
   ImLocationContent,
   ImMessageDTO,
   ImSendMessageContent,
@@ -20,6 +19,7 @@ import { defineStore } from 'pinia';
 import {
   getImConversationListApi,
   getImMessageListApi,
+  getImOnlineAccountIdsApi,
   getImWsTicketApi,
   imRecallOf,
   markImConversationReadApi,
@@ -95,6 +95,7 @@ function readMediaMetadata(
 export const useImStore = defineStore('im', () => {
   const connected = ref(false);
   const sending = ref(false);
+  const onlineAccountIds = ref<Set<number>>(new Set());
   const conversations = ref<ImConversationDTO[]>([]);
   const messages = ref<Record<number, ImMessageDTO[]>>({});
   const activeConversationId = ref<null | number>(null);
@@ -118,6 +119,33 @@ export const useImStore = defineStore('im', () => {
         socket.send(JSON.stringify({ cmd: 1, data: {} }));
       }
     }, 25_000);
+  }
+
+  function applyPresence(data: { accountId?: number; online?: boolean }) {
+    const accountId = Number(data.accountId ?? 0);
+    const online = data.online === true;
+    if (!accountId) {
+      return;
+    }
+    const next = new Set(onlineAccountIds.value);
+    if (online) {
+      next.add(accountId);
+    } else {
+      next.delete(accountId);
+    }
+    onlineAccountIds.value = next;
+  }
+
+  function isOnline(accountId?: number) {
+    return accountId ? onlineAccountIds.value.has(Number(accountId)) : false;
+  }
+
+  async function loadOnlineAccounts() {
+    try {
+      onlineAccountIds.value = new Set(await getImOnlineAccountIdsApi());
+    } catch {
+      // 刷新失败时保留已有状态，等待后续上下线推送
+    }
   }
 
   function applyPush(message: ImMessageDTO) {
@@ -158,6 +186,16 @@ export const useImStore = defineStore('im', () => {
     }
   }
 
+  function scheduleReconnect() {
+    if (manuallyClosed || reconnectTimer !== undefined) {
+      return;
+    }
+    reconnectTimer = window.setTimeout(() => {
+      reconnectTimer = undefined;
+      void connect();
+    }, 3000);
+  }
+
   async function connect() {
     if (socket && socket.readyState <= WebSocket.OPEN) {
       return;
@@ -170,13 +208,19 @@ export const useImStore = defineStore('im', () => {
       socket.onopen = () => {
         connected.value = true;
         startHeartbeat();
+        void loadOnlineAccounts();
         void syncActive();
       };
       socket.onmessage = (event) => {
         try {
-          const frame = JSON.parse(String(event.data)) as { cmd?: number; data?: ImMessageDTO };
-          if ([3, 4, 10].includes(frame.cmd ?? 0) && frame.data) {
-            applyPush(frame.data);
+          const frame = JSON.parse(String(event.data)) as {
+            cmd?: number;
+            data?: ImMessageDTO | { accountId?: number; online?: boolean };
+          };
+          if (frame.cmd === 11 && frame.data) {
+            applyPresence(frame.data as { accountId?: number; online?: boolean });
+          } else if ([3, 4, 10].includes(frame.cmd ?? 0) && frame.data) {
+            applyPush(frame.data as ImMessageDTO);
           }
         } catch {
           // 忽略非法帧
@@ -188,15 +232,11 @@ export const useImStore = defineStore('im', () => {
           window.clearInterval(heartbeatTimer);
           heartbeatTimer = undefined;
         }
-        if (!manuallyClosed && reconnectTimer === undefined) {
-          reconnectTimer = window.setTimeout(() => {
-            reconnectTimer = undefined;
-            void connect();
-          }, 3000);
-        }
+        scheduleReconnect();
       };
     } catch {
       connected.value = false;
+      scheduleReconnect();
     }
   }
 
@@ -217,6 +257,23 @@ export const useImStore = defineStore('im', () => {
 
   async function loadConversations() {
     conversations.value = await getImConversationListApi({ limitSize: 200 });
+  }
+
+  function updateConversationSettings(conversationId: number, settings: Partial<ImConversationDTO>) {
+    const conversation = conversations.value.find((item) => item.id === conversationId);
+    if (conversation) {
+      Object.assign(conversation, settings);
+    }
+  }
+
+  function clearConversationMessages(conversationId: number) {
+    messages.value[conversationId] = [];
+    const conversation = conversations.value.find((item) => item.id === conversationId);
+    if (conversation) {
+      conversation.lastMessageId = 0;
+      conversation.lastMessageTime = undefined;
+      conversation.unreadCount = 0;
+    }
   }
 
   async function startPrivateConversation(peerAccountId: number) {
@@ -313,10 +370,6 @@ export const useImStore = defineStore('im', () => {
     await sendAttachment(file, 'FILE');
   }
 
-  async function sendLink(link: ImLinkContent) {
-    await sendContent('LINK', link);
-  }
-
   async function sendLocation(location: ImLocationContent) {
     await sendContent('LOCATION', location);
   }
@@ -324,6 +377,10 @@ export const useImStore = defineStore('im', () => {
   return {
     connected,
     sending,
+    onlineAccountIds,
+    isOnline,
+    applyPresence,
+    loadOnlineAccounts,
     conversations,
     messages,
     activeConversationId,
@@ -332,13 +389,14 @@ export const useImStore = defineStore('im', () => {
     connect,
     disconnect,
     loadConversations,
+    updateConversationSettings,
+    clearConversationMessages,
     startPrivateConversation,
     selectConversation,
     syncActive,
     sendMessage,
     sendAttachment,
     sendFile,
-    sendLink,
     sendLocation,
   };
 });

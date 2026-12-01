@@ -32,6 +32,7 @@ public class ImWebSocketHandler extends TextWebSocketHandler {
             return;
         }
         registry.register(account.getAccountId(), session);
+        registry.broadcastPresence(account.getTenantId(), account.getAccountId(), true);
         log.info("IM WS connected, accountId = {}", account.getAccountId());
     }
 
@@ -49,12 +50,19 @@ public class ImWebSocketHandler extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
-        registry.remove(session);
+        offline(session);
     }
 
     @Override
     public void handleTransportError(WebSocketSession session, Throwable exception) {
         log.warn("IM WS transport error", exception);
-        registry.remove(session);
+        offline(session);
+    }
+
+    private void offline(WebSocketSession session) {
+        ZzAccount account = (ZzAccount) session.getAttributes().get(ImHandshakeInterceptor.ACCOUNT_ATTR);
+        if (registry.remove(session) && account != null) {
+            registry.broadcastPresence(account.getTenantId(), account.getAccountId(), false);
+        }
     }
 }

@@ -24,10 +24,12 @@ const props = defineProps<{
   group?: boolean;
   message: ImMessageDTO;
   mine: boolean;
+  online?: boolean;
   showTime?: boolean;
 }>();
 
 const emit = defineEmits<{
+  avatarClick: [senderId: number];
   recall: [message: ImMessageDTO];
 }>();
 
@@ -82,6 +84,12 @@ const avatarColor = computed(() => {
   const id = Number(props.message.senderId ?? 0);
   return AVATAR_COLORS[Math.abs(id) % AVATAR_COLORS.length];
 });
+
+function handleAvatarClick() {
+  if (props.message.senderId) {
+    emit('avatarClick', Number(props.message.senderId));
+  }
+}
 
 function parseRichText(content?: string): RichToken[] {
   const text = content ?? '';
@@ -141,12 +149,24 @@ function linkHost(url?: string) {
     <span class="rounded-full bg-muted px-3 py-1 text-xs text-text-tertiary">{{ tipText }}</span>
   </div>
 
-  <div v-else class="flex gap-2" :class="mine ? 'flex-row-reverse' : ''">
+  <div
+    v-else
+    class="flex gap-2"
+    :class="mine ? 'flex-row-reverse' : ''"
+    :data-message-id="message.id"
+  >
     <div
-      class="mt-1 flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-medium text-white"
+      class="relative mt-1 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-sm font-medium text-white ring-offset-2 ring-offset-card hover:ring-2 hover:ring-primary"
       :style="{ backgroundColor: avatarColor }"
+      title="查看账号资料"
+      @click="handleAvatarClick"
     >
       {{ avatarText }}
+      <span
+        v-if="online"
+        class="absolute bottom-0 right-0 size-2.5 rounded-full bg-green-500 ring-2 ring-card"
+        title="在线"
+      ></span>
     </div>
 
     <div

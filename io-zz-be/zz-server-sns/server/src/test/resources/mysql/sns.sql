@@ -336,6 +336,27 @@ CREATE TABLE `sns_im_conversation_read`
     UNIQUE KEY `uk_sns_im_conversation_read` (`conversation_id`, `account_id`)
 ) COMMENT ='内部 IM 每会话每账号已读水位（无 tenant_id，经父会话隔离）';
 
+CREATE TABLE `sns_im_conversation_setting`
+(
+    `id`              bigint unsigned primary key auto_increment,
+    `conversation_id` bigint unsigned not null comment '所属会话 sns_im_conversation.id（隔离入口）',
+    `account_id`      bigint          not null comment '设置归属 IAM account_id',
+    `muted`           tinyint(1)      not null default 0 comment '消息免打扰',
+    `pinned`          tinyint(1)      not null default 0 comment '置顶聊天',
+    `blocked`         tinyint(1)      not null default 0 comment '加入黑名单：屏蔽对方推送并禁止自己发送',
+    `remark`          varchar(128)    not null default '' comment '会话备注，覆盖对端姓名展示',
+
+    `feature`     bigint unsigned not null default 0 comment '特性标识（首期无已登记位）',
+    `ext`         json           null comment '额外信息，只放非检索扩展字段',
+    `creator_id`  bigint         not null comment '创建者id',
+    `creator`     varchar(64)    not null comment '创建者',
+    `create_time` datetime(3)    not null default current_timestamp(3),
+    `modifier_id` bigint         null comment '更新者id',
+    `modifier`    varchar(64)    null comment '更新者',
+    `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `uk_sns_im_conversation_setting` (`conversation_id`, `account_id`)
+) COMMENT ='内部 IM 每会话每账号设置（无 tenant_id，经父会话隔离；单聊专用）';
+
 CREATE TABLE `sns_im_message_deletion`
 (
     `id`              bigint unsigned primary key auto_increment,
