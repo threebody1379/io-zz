@@ -75,7 +75,11 @@ public class ImMessageSupport {
         }
     }
 
-    /** 删除水位与被撤回的原消息对所有读取入口统一生效 */
+    /**
+     * 对所有消息读取入口统一施加可见性过滤：
+     * CHAT 删除是水位（id > max），MESSAGE 删除是单条 ID 黑名单，撤回是另一套 ID 黑名单。
+     * 删除只影响当前账号的视图，撤回则按 RECALL 消息对会话全局生效。
+     */
     public void applyFilters(QueryWrapper<Message> wrapper, Long conversationId, Long accountId) {
         if (conversationId == null || accountId == null) {
             return;
@@ -104,6 +108,10 @@ public class ImMessageSupport {
         }
     }
 
+    /**
+     * 会话内被撤回的原消息 ID；撤回不改原消息，而是追加 RECALL 消息并在 content.recallOf 中记录目标。
+     * 为防止全表扫描，最多回溯最近 10000 条撤回消息。
+     */
     public Set<Long> recalledIds(Long conversationId) {
         return messageMapper.selectList(Wrappers.<Message>lambdaQuery()
                         .eq(Message::getConversationId, conversationId)
@@ -243,6 +251,10 @@ public class ImMessageSupport {
         }
     }
 
+    /**
+     * 单聊按当前账号的会话设置过滤黑名单，群聊按在群成员推送（不走单聊黑名单）；
+     * 实际发送由单实例内存注册表完成。
+     */
     public void push(Conversation conversation, Long tenantId, int cmd, ImMessageService.MessageDTO message) {
         Set<Long> recipients;
         if (conversation.getType() == Conversation.Type.PRIVATE) {

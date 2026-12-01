@@ -42,6 +42,7 @@ public class ListConversationProcessor implements ImConversationProcessor {
         return list((ImConversationService.ListReq) args[0]);
     }
 
+    /** 会话列表：先过滤已退群的会话，再批量装配未读数、会话设置与群上下文，避免逐条查询。 */
     public List<ImConversationService.ConversationDTO> list(ImConversationService.ListReq req) {
         WebOperator operator = req.getOperator() == null ? WebOperator.SYS : req.getOperator();
         List<ImConversationService.ConversationDTO> result = conversationMapper

@@ -49,7 +49,10 @@ public class ImConversationSupport {
                 .last("limit 1"));
     }
 
-    /** 未读数：已读水位之后、排除自己发出 / 已删除 / 被撤回的消息 */
+    /**
+     * 未读公式：max(已读水位, CHAT 删除水位) 之后，排除自己发出、单条删除与撤回的消息；
+     * 为避免大会话全表扫描，候选消息最多取 1000 条。
+     */
     public int unreadCount(ImConversationService.ConversationDTO conversation, WebOperator operator) {
         Long accountId = operator.getOperatorId();
         Long conversationId = conversation.getId();

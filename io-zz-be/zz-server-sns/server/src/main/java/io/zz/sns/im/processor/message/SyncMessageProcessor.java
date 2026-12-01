@@ -33,6 +33,10 @@ public class SyncMessageProcessor implements ImMessageProcessor {
         return sync((ImMessageService.SyncReq) args[0]);
     }
 
+    /**
+     * 按消息 ID 游标增量同步；游标不是已读水位，且同时受同步天数与单次条数限制。
+     * 删除与撤回过滤在查询条件末尾叠加，保证所有读取入口语义一致。
+     */
     public List<ImMessageService.MessageDTO> sync(ImMessageService.SyncReq req) {
         Zssert.notNull(req, ResultCode.INVALID_PARAMS, "同步请求不能为空");
         WebOperator operator = support.operator(req.getOperator());

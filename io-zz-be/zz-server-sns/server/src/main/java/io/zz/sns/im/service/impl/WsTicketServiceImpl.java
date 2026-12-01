@@ -38,6 +38,7 @@ public class WsTicketServiceImpl implements WsTicketService {
             return null;
         }
         RBucket<String> bucket = redissonClient.getBucket(KEY_PREFIX + ticket);
+        // getAndSet(null) 保证票据一次性消费，重放握手会拿不到账号
         String json = bucket.getAndSet(null);
         return json == null ? null : JsonUtil.toObject(json, ZzAccount.class);
     }

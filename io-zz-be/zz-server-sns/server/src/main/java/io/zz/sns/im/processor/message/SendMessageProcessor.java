@@ -26,6 +26,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+/**
+ * 发送消息：内容校验 → 单聊/群聊权限 → clientMsgId 幂等 → 引用快照 → append-only 落库 → 会话推进 → 事件与 WS 推送。
+ */
 @Component
 @RequiredArgsConstructor
 public class SendMessageProcessor implements ImMessageProcessor {
@@ -61,6 +64,7 @@ public class SendMessageProcessor implements ImMessageProcessor {
             Zssert.isTrue(operator.getOperatorId().equals(conversation.getAccountA())
                             || operator.getOperatorId().equals(conversation.getAccountB()),
                     ResultCode.INVALID_PARAMS, "当前账号不属于该会话");
+            // 单聊黑名单只校验发送方自己：拉黑后既不能发送，也收不到对方推送
             Zssert.isTrue(!settingService.isBlocked(req.getConversationId(), operator.getOperatorId()),
                     ResultCode.INVALID_PARAMS, "你已将该用户加入黑名单，无法发送消息");
             if (receiverId == null) {
@@ -76,6 +80,7 @@ public class SendMessageProcessor implements ImMessageProcessor {
             groupService.checkSendable(conversation.getGroupId(), operator.getOperatorId());
         }
 
+        // 幂等键按租户 + 发送人 + clientMsgId 唯一；重复请求直接返回原消息，不重复落库与推送
         String clientMsgId = StringUtils.isBlank(req.getClientMsgId())
                 ? UUID.randomUUID().toString().replace("-", "") : req.getClientMsgId();
         Message exist = messageMapper.selectOne(Wrappers.<Message>lambdaQuery()
@@ -105,6 +110,7 @@ public class SendMessageProcessor implements ImMessageProcessor {
                 .creatorId(operator.getOperatorId())
                 .creator(operator.getOperatorName())
                 .build();
+        // 消息表 append-only：删除/撤回都通过旁路记录或新增提示消息表达，不更新原消息
         messageMapper.insert(message);
         ImMessageService.MessageDTO inserted = beanConverter.fromMessage(messageMapper.selectById(message.getId()));
         support.assembleReadStatus(List.of(inserted), req.getConversationId(), operator.getOperatorId());

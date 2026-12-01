@@ -82,6 +82,7 @@ public class ImGroupSupport {
                 ImGroupUpsertedPayload.builder().newValue(beanConverter.fromGroup(group)).build());
     }
 
+    /** 永久禁言哨兵时间；判断发言时按 isBefore(now) 视为仍然禁言 */
     public LocalDateTime permanentMuteUntil() {
         return LocalDateTime.of(9999, 12, 31, 23, 59, 59);
     }

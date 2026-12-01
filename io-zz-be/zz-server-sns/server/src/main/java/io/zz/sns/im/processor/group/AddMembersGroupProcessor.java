@@ -63,6 +63,7 @@ public class AddMembersGroupProcessor implements ImGroupProcessor {
         WebOperator operator = support.operator(req.getOperator());
 
         distributedLock.execute(JOIN_LOCK_SCENE, req.getGroupId(), () -> {
+            // 分布式锁 + 二次计数 + group.version CAS：防止并发入群突破 10 人上限
             Group locked = support.one(req.getGroupId());
             Set<Long> incoming = new HashSet<>(req.getAccountIds());
             List<AccountApi.AccountVO> accounts = accountApi.list(

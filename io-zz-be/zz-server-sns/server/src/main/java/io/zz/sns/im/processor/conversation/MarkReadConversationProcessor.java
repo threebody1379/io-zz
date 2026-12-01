@@ -27,6 +27,9 @@ public class MarkReadConversationProcessor implements ImConversationProcessor {
         return null;
     }
 
+    /**
+     * 推进已读水位；只有水位真正前进时才保存旧值，供「标记未读」一次性回退。
+     */
     public void markRead(Long conversationId, Long messageId, WebOperator operator) {
         Zssert.notNull(conversationId, ResultCode.INVALID_PARAMS, "会话ID不能为空");
         Zssert.notNull(messageId, ResultCode.INVALID_PARAMS, "消息ID不能为空");

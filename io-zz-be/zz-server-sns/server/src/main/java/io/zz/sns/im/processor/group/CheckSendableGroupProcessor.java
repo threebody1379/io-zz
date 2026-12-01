@@ -27,6 +27,9 @@ public class CheckSendableGroupProcessor implements ImGroupProcessor {
         return null;
     }
 
+    /**
+     * 群发言校验：必须在群内；全员禁言只放过群主；个人禁言按绝对时间判断，过期后自动恢复。
+     */
     public void checkSendable(Long groupId, Long accountId) {
         Zssert.notNull(groupId, ResultCode.INVALID_PARAMS, "群ID不能为空");
         Zssert.notNull(accountId, ResultCode.INVALID_PARAMS, "当前账号不能为空");

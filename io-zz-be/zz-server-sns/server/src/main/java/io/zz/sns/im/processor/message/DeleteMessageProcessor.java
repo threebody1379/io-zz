@@ -33,6 +33,9 @@ public class DeleteMessageProcessor implements ImMessageProcessor {
         return null;
     }
 
+    /**
+     * 删除只写当前账号的删除记录，不物理删除消息；MESSAGE 为单条 ID 黑名单，CHAT 为会话水位。
+     */
     public void delete(ImMessageService.DeleteReq req) {
         Zssert.notNull(req, ResultCode.INVALID_PARAMS, "删除请求不能为空");
         Zssert.notNull(req.getConversationId(), ResultCode.INVALID_PARAMS, "会话ID不能为空");

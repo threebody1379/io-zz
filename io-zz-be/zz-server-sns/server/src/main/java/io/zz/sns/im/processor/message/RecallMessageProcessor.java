@@ -22,6 +22,9 @@ import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * 撤回：仅本人、5 分钟内可撤回；不修改原消息，而是追加 RECALL 提示消息，读取侧按 recallOf 过滤原消息。
+ */
 @Component
 @RequiredArgsConstructor
 public class RecallMessageProcessor implements ImMessageProcessor {

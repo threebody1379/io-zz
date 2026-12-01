@@ -35,6 +35,7 @@ public class MarkUnreadConversationProcessor implements ImConversationProcessor 
         if (exist == null) {
             return;
         }
+        // 只回退到上一次推进前的水位，并立即清空旧值，避免重复标记未读导致反复回退
         long target = exist.getPreviousReadMessageId() == null ? 0L : exist.getPreviousReadMessageId();
         long currentRead = exist.getLastReadMessageId() == null ? 0L : exist.getLastReadMessageId();
         if (target >= currentRead) {

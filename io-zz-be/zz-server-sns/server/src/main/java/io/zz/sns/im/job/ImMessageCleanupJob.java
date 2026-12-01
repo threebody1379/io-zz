@@ -48,12 +48,14 @@ public class ImMessageCleanupJob {
                         .orderByAsc(Message::getId)
                         .last("limit " + BATCH_SIZE)));
         if (rows.isEmpty()) {
+            // 本轮扫完将游标归零，下一轮从头按 send_time 重新判断哪些消息已超期
             ctx.put(CTX_CURSOR, 0L);
             return JobResult.builder().status(JobLogVO.Status.SUCCESS)
                     .results(Map.of("deleted", 0)).context(ctx).build();
         }
 
         List<Long> ids = rows.stream().map(Message::getId).toList();
+        // 只清理消息本体；删除水位、已读记录和收藏/置顶快照不随任务清理
         int deleted = CrossTenantQuery.call(() -> messageMapper.deleteBatchIds(ids));
         ctx.put(CTX_CURSOR, ids.get(ids.size() - 1));
         log.info("IM message cleanup: deleted = {}, cursor = {}", deleted, ctx.get(CTX_CURSOR));

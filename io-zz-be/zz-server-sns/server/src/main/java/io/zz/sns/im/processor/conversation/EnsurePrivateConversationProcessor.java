@@ -41,6 +41,7 @@ public class EnsurePrivateConversationProcessor implements ImConversationProcess
         Zssert.checkNotEmpty(
                 accountApi.list(AccountApi.ListByIdsReq.builder().ids(Set.of(peerAccountId)).build()),
                 ResultCode.ENTITY_NOT_FOUND, "对端账号不存在或不属于当前租户");
+        // 双方 ID 归一化后建立唯一单聊会话，避免 A→B 与 B→A 生成两条记录
         long accountA = Math.min(operator.getOperatorId(), peerAccountId);
         long accountB = Math.max(operator.getOperatorId(), peerAccountId);
         Conversation exist = conversationMapper.selectOne(Wrappers.<Conversation>lambdaQuery()

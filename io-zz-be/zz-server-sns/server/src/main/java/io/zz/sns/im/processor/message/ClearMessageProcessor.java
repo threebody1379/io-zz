@@ -48,6 +48,7 @@ public class ClearMessageProcessor implements ImMessageProcessor {
             Zssert.isTrue(groupService.isMember(conversation.getGroupId(), operator.getOperatorId()),
                     ResultCode.INVALID_PARAMS, "当前账号不在群内");
         }
+        // 清空写的是「当前最大消息 ID」水位；空会话写 0，表示所有现存消息都不可见
         Message last = messageMapper.selectOne(Wrappers.<Message>lambdaQuery()
                 .eq(Message::getConversationId, req.getConversationId())
                 .orderByDesc(Message::getId)
