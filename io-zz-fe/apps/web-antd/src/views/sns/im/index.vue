@@ -14,6 +14,7 @@ import type {
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 
 import { Page } from '@vben/common-ui';
+import { IconifyIcon } from '@vben/icons';
 
 import {
   Input as AInput,
@@ -22,6 +23,7 @@ import {
   Dropdown,
   Empty,
   message,
+  Menu,
   Modal,
   Switch,
   Tag,
@@ -697,13 +699,27 @@ function isMine(msg: ImMessageDTO) {
             {{ imStore.connected ? '已连接' : '连接中' }}
           </Tag>
         </div>
-        <div class="space-y-2 px-3 py-2">
-          <AInput v-model:value="keyword" allow-clear placeholder="搜索会话" size="small" />
-          <div class="flex gap-2">
-            <Button size="small" type="primary" class="flex-1" @click="openPrivateModal">单聊</Button>
-            <Button size="small" class="flex-1" @click="groupModalOpen = true">建群</Button>
-            <Button size="small" @click="imStore.loadConversations()">刷新</Button>
-          </div>
+        <div class="flex items-center gap-2 px-3 py-2">
+          <AInput v-model:value="keyword" allow-clear placeholder="搜索会话" class="min-w-0 flex-1">
+            <template #prefix>
+              <IconifyIcon icon="lucide:search" class="text-base text-text-tertiary" />
+            </template>
+          </AInput>
+          <Dropdown trigger="click" placement="bottomRight">
+            <button
+              type="button"
+              title="发起聊天 / 创建群聊"
+              class="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary transition hover:bg-primary/20"
+            >
+              <IconifyIcon icon="lucide:plus" class="text-xl" />
+            </button>
+            <template #overlay>
+              <Menu>
+                <Menu.Item key="private" @click="openPrivateModal">发起聊天</Menu.Item>
+                <Menu.Item key="group" @click="groupModalOpen = true">创建群聊</Menu.Item>
+              </Menu>
+            </template>
+          </Dropdown>
         </div>
         <div class="flex-1 overflow-auto">
           <div
