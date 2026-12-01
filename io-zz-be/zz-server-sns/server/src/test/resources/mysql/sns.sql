@@ -226,7 +226,8 @@ CREATE TABLE `sns_external_api_log`
 -- 隔离口径：会话/消息/群/删除水位带 tenant_id；群成员、已读水位为子表，无 tenant_id，
 --   查询前必须先经父会话 / 父群校验归属。消息与删除水位 append-only，不建 modifier* 列。
 -- 幂等口径：sns_im_message 用 (tenant_id, sender_id, client_msg_id) 联合唯一。
--- 撤回口径：原消息不改，追加 msg_type=RECALL 消息，ext.recallOf 指向原消息 id。
+-- 撤回口径：原消息不改，追加 msg_type=RECALL 消息，content JSON 中 recallOf 指向原消息 id。
+-- 内容口径：content 为 JSON，结构由 message_type 决定（对应 io.zz.sns.im.entity.content.*）；基类 ext 不承载业务内容。
 -- ============================================================================
 
 CREATE TABLE `sns_im_conversation`
@@ -259,14 +260,14 @@ CREATE TABLE `sns_im_message`
     `sender_id`       bigint          not null comment '发送者 IAM account_id',
     `sender_name`     varchar(64)     not null default '' comment '发送时姓名快照',
     `receiver_id`     bigint          not null default 0 comment '单聊接收者 IAM account_id；群聊为 0',
-    `message_type`    varchar(16)     not null default 'TEXT' comment 'TEXT / IMAGE / FILE / SYSTEM / RECALL',
-    `content`         text            null comment '文本正文或文件说明',
+    `message_type`    varchar(16)     not null default 'TEXT' comment 'TEXT / IMAGE / FILE / AUDIO / VIDEO / LINK / LOCATION / SYSTEM / RECALL',
+    `content`         json            null comment '内容 JSON，结构由 message_type 决定：TEXT{text} / IMAGE{fileKey,url,previewUrl,fileName,fileSize,md5,width,height} / FILE{fileKey,url,...} / AUDIO{fileKey,url,...,duration} / VIDEO{...,duration,width,height} / LINK{url,title,description} / LOCATION{lat,lng,address} / SYSTEM{tip} / RECALL{recallOf,tip}',
     `client_msg_id`   varchar(64)     not null default '' comment '客户端幂等ID',
     `send_time`       datetime(3)     not null default current_timestamp(3) comment '发送时间',
 
     `tenant_id`   bigint          not null default 0 comment '租户',
     `feature`     bigint unsigned not null default 0 comment '特性标识（首期无已登记位）',
-    `ext`         json           null comment '文件元信息 / 撤回目标 recallOf，只放非检索字段',
+    `ext`         json           null comment '基类通用扩展字段，IM 业务内容不使用（内容统一放 content JSON）',
     `creator_id`  bigint         not null comment '创建者id',
     `creator`     varchar(64)    not null comment '创建者',
     `create_time` datetime(3)    not null default current_timestamp(3),
@@ -321,7 +322,8 @@ CREATE TABLE `sns_im_conversation_read`
     `id`                  bigint unsigned primary key auto_increment,
     `conversation_id`     bigint unsigned not null comment '所属会话 sns_im_conversation.id（隔离入口）',
     `account_id`          bigint          not null comment 'IAM account_id',
-    `last_read_message_id` bigint unsigned not null default 0 comment '已读水位（纯游标）',
+    `last_read_message_id`     bigint unsigned not null default 0 comment '已读水位（纯游标）',
+    `previous_read_message_id` bigint unsigned not null default 0 comment '上次推进前的水位，用于撤销已读/标记未读（0 表示回到会话开头）',
 
     `feature`     bigint unsigned not null default 0 comment '特性标识（首期无已登记位）',
     `ext`         json           null comment '额外信息，只放非检索扩展字段',

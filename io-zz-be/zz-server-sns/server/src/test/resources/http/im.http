@@ -46,6 +46,14 @@ Authorization: Raw {}
 
 {"conversationId": 1, "messageId": 100}
 
+### 撤销已读 / 标记未读（回退到上次推进前的水位，单聊群聊同语义）
+POST {{host}}/im/conversation/unread
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"conversationId": 1}
+
 ### 消息分页
 POST {{host}}/im/message/page
 Accept: application/json
@@ -70,13 +78,45 @@ Authorization: Raw {}
 
 {"conversationId": 1, "cursor": 0}
 
-### 发送文本消息
+### 发送文本消息（content 结构由 messageType 决定）
 POST {{host}}/im/message/upsert
 Accept: application/json
 Content-Type: application/json
 Authorization: Raw {}
 
-{"conversationId": 1, "receiverId": 2, "messageType": "TEXT", "content": "你好", "clientMsgId": "client-001"}
+{"conversationId": 1, "receiverId": 2, "messageType": "TEXT", "content": {"text": "你好"}, "clientMsgId": "client-001"}
+
+### 发送语音消息（content 对应 AudioContent，fileKey/url 来自 /im/file/upload）
+POST {{host}}/im/message/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"conversationId": 1, "messageType": "AUDIO", "content": {"fileKey": "chat/voice.m4a", "url": "https://example.com/voice.m4a", "fileName": "voice.m4a", "fileSize": 1024, "md5": "xxx", "duration": 3}, "clientMsgId": "client-002"}
+
+### 发送视频消息（content 对应 VideoContent）
+POST {{host}}/im/message/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"conversationId": 1, "messageType": "VIDEO", "content": {"fileKey": "chat/demo.mp4", "url": "https://example.com/demo.mp4", "fileName": "demo.mp4", "fileSize": 4096, "md5": "xxx", "duration": 12, "width": 1280, "height": 720}, "clientMsgId": "client-003"}
+
+### 发送链接卡片（content 对应 LinkContent）
+POST {{host}}/im/message/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"conversationId": 1, "messageType": "LINK", "content": {"url": "https://example.com/doc", "title": "项目文档", "description": "需求与接口说明"}, "clientMsgId": "client-004"}
+
+### 发送位置消息（content 对应 LocationContent）
+POST {{host}}/im/message/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"conversationId": 1, "messageType": "LOCATION", "content": {"lat": 31.23, "lng": 121.47, "address": "上海市浦东新区世纪大道 1 号"}, "clientMsgId": "client-005"}
 
 ### 撤回消息（发送者 5 分钟内）
 POST {{host}}/im/message/recall

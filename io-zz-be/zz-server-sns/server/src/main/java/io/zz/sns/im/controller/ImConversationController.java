@@ -21,7 +21,9 @@ public class ImConversationController {
     private final ImConversationService conversationService;
 
     @PostMapping("/list")
-    public List<ImConversationService.ConversationDTO> list(@RequestBody ImConversationService.ListReq req) {
+    public List<ImConversationService.ConversationDTO> list(@RequestBody ImConversationService.ListReq req,
+                                                            WebOperator operator) {
+        req.setOperator(operator);
         return conversationService.list(req);
     }
 
@@ -34,6 +36,12 @@ public class ImConversationController {
     @PostMapping("/read")
     public void read(@RequestBody ReadReq req, WebOperator operator) {
         conversationService.markRead(req.getConversationId(), req.getMessageId(), operator);
+    }
+
+    /** 撤销已读 / 标记未读：回退到上次推进前的已读水位，单聊与群聊同语义 */
+    @PostMapping("/unread")
+    public void unread(@RequestBody UnreadReq req, WebOperator operator) {
+        conversationService.markUnread(req.getConversationId(), operator);
     }
 
     /** 发起单聊的可选账号（当前租户，最多 200 个；支持按账号名/姓名本地过滤） */
@@ -60,6 +68,11 @@ public class ImConversationController {
     static class ReadReq {
         Long conversationId;
         Long messageId;
+    }
+
+    @Data
+    static class UnreadReq {
+        Long conversationId;
     }
 
     @Data

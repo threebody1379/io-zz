@@ -5,8 +5,13 @@ import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import io.zz.iam.account.AccountApi;
 import io.zz.sns.im.dao.ImConversationMapper;
 import io.zz.sns.im.dao.ImConversationReadMapper;
+import io.zz.sns.im.dao.ImMessageDeletionMapper;
+import io.zz.sns.im.dao.ImMessageMapper;
 import io.zz.sns.im.entity.Conversation;
 import io.zz.sns.im.entity.ConversationRead;
+import io.zz.sns.im.entity.Message;
+import io.zz.sns.im.entity.MessageDeletion;
+import io.zz.sns.im.entity.content.RecallContent;
 import io.zz.sns.im.service.BeanConverter;
 import io.zz.sns.im.service.ImConversationService;
 import io.zz.support.common.exception.ResultCode;
@@ -20,8 +25,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -30,13 +37,18 @@ public class ImConversationServiceImpl extends ServiceImpl<ImConversationMapper,
 
     private final BeanConverter beanConverter;
     private final ImConversationReadMapper conversationReadMapper;
+    private final ImMessageMapper messageMapper;
+    private final ImMessageDeletionMapper messageDeletionMapper;
     private final AccountApi accountApi;
 
     @Override
     public List<ConversationDTO> list(ListReq req) {
-        return list(req.toQueryWrapper()
+        WebOperator operator = req.getOperator() == null ? WebOperator.SYS : req.getOperator();
+        List<ConversationDTO> result = list(req.toQueryWrapper()
                         .last("limit " + Optional.ofNullable(req.getLimitSize()).orElse(200)))
                 .stream().map(beanConverter::fromConversation).toList();
+        result.forEach(item -> item.setUnreadCount(unreadCount(item, operator)));
+        return result;
     }
 
     @Override
@@ -143,27 +155,109 @@ public class ImConversationServiceImpl extends ServiceImpl<ImConversationMapper,
         Zssert.notNull(messageId, ResultCode.INVALID_PARAMS, "消息ID不能为空");
         one(conversationId);
         WebOperator current = operator == null ? WebOperator.SYS : operator;
-        ConversationRead exist = conversationReadMapper.selectOne(Wrappers.<ConversationRead>lambdaQuery()
-                .eq(ConversationRead::getConversationId, conversationId)
-                .eq(ConversationRead::getAccountId, current.getOperatorId())
-                .last("limit 1"));
+        ConversationRead exist = readRecord(conversationId, current.getOperatorId());
         if (exist == null) {
             conversationReadMapper.insert(ConversationRead.builder()
                     .conversationId(conversationId)
                     .accountId(current.getOperatorId())
                     .lastReadMessageId(messageId)
+                    .previousReadMessageId(0L)
                     .creatorId(current.getOperatorId())
                     .creator(current.getOperatorName())
                     .build());
             return;
         }
-        if (exist.getLastReadMessageId() == null || messageId > exist.getLastReadMessageId()) {
+        Long currentRead = exist.getLastReadMessageId();
+        if (currentRead == null || messageId > currentRead) {
+            // 只在真正推进时记录旧水位，供「撤销已读」精确回退
+            exist.setPreviousReadMessageId(currentRead == null ? 0L : currentRead);
             exist.setLastReadMessageId(messageId);
         }
         exist.setModifierId(current.getOperatorId());
         exist.setModifier(current.getOperatorName());
         MybatisPlusHelper.nonNullContent(exist, "id");
         conversationReadMapper.updateById(exist);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Throwable.class)
+    public void markUnread(Long conversationId, WebOperator operator) {
+        Zssert.notNull(conversationId, ResultCode.INVALID_PARAMS, "会话ID不能为空");
+        one(conversationId);
+        WebOperator current = operator == null ? WebOperator.SYS : operator;
+        ConversationRead exist = readRecord(conversationId, current.getOperatorId());
+        if (exist == null) {
+            return;
+        }
+        long target = exist.getPreviousReadMessageId() == null ? 0L : exist.getPreviousReadMessageId();
+        long currentRead = exist.getLastReadMessageId() == null ? 0L : exist.getLastReadMessageId();
+        if (target >= currentRead) {
+            return;
+        }
+        exist.setLastReadMessageId(target);
+        exist.setPreviousReadMessageId(null);
+        exist.setModifierId(current.getOperatorId());
+        exist.setModifier(current.getOperatorName());
+        MybatisPlusHelper.nonNullContent(exist, "id");
+        conversationReadMapper.updateById(exist);
+    }
+
+    private ConversationRead readRecord(Long conversationId, Long accountId) {
+        if (conversationId == null || accountId == null) {
+            return null;
+        }
+        return conversationReadMapper.selectOne(Wrappers.<ConversationRead>lambdaQuery()
+                .eq(ConversationRead::getConversationId, conversationId)
+                .eq(ConversationRead::getAccountId, accountId)
+                .last("limit 1"));
+    }
+
+    /** 未读数：已读水位之后、排除自己发出 / 已删除 / 被撤回的消息 */
+    private int unreadCount(ConversationDTO conversation, WebOperator operator) {
+        Long accountId = operator.getOperatorId();
+        Long conversationId = conversation.getId();
+        if (accountId == null || conversationId == null) {
+            return 0;
+        }
+        ConversationRead read = readRecord(conversationId, accountId);
+        long cursor = read == null || read.getLastReadMessageId() == null
+                ? 0L : read.getLastReadMessageId();
+
+        List<MessageDeletion> deletions = messageDeletionMapper.selectList(
+                Wrappers.<MessageDeletion>lambdaQuery()
+                        .eq(MessageDeletion::getConversationId, conversationId)
+                        .eq(MessageDeletion::getAccountId, accountId));
+        long chatMax = deletions.stream()
+                .filter(item -> item.getDeleteType() == MessageDeletion.DeleteType.CHAT)
+                .map(MessageDeletion::getMessageId)
+                .filter(Objects::nonNull)
+                .max(Long::compareTo)
+                .orElse(0L);
+        Set<Long> deletedIds = deletions.stream()
+                .filter(item -> item.getDeleteType() == MessageDeletion.DeleteType.MESSAGE)
+                .map(MessageDeletion::getMessageId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+
+        List<Message> candidates = messageMapper.selectList(Wrappers.<Message>lambdaQuery()
+                .eq(Message::getConversationId, conversationId)
+                .gt(Message::getId, Math.max(cursor, chatMax))
+                .ne(Message::getSenderId, accountId)
+                .last("limit 1000"));
+        Set<Long> recalledIds = messageMapper.selectList(Wrappers.<Message>lambdaQuery()
+                        .eq(Message::getConversationId, conversationId)
+                        .eq(Message::getMessageType, Message.MsgType.RECALL)
+                        .last("limit 10000"))
+                .stream()
+                .map(Message::typedContent)
+                .filter(RecallContent.class::isInstance)
+                .map(RecallContent.class::cast)
+                .map(RecallContent::getRecallOf)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        return (int) candidates.stream()
+                .filter(item -> !deletedIds.contains(item.getId()) && !recalledIds.contains(item.getId()))
+                .count();
     }
 
     private Conversation one(Long id) {

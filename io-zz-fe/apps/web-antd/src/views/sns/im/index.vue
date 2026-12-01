@@ -1,34 +1,59 @@
 <script setup lang="ts">
-import type { ImAccountOption, ImConversationDTO, ImMessageDTO } from '#/api';
+import type {
+  ImAccountOption,
+  ImConversationDTO,
+  ImGroupDTO,
+  ImLinkContent,
+  ImLocationContent,
+  ImMessageDTO,
+} from '#/api';
 
-import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { Button, Empty, Input, message, Modal, Select, Tag } from 'ant-design-vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+
 import { Page } from '@vben/common-ui';
+
+import { Input as AInput, Button, Empty, message, Modal, Select, Tag } from 'ant-design-vue';
 
 import {
   addImGroupMembersApi,
-  deleteImMessageApi,
   getImAccountOptionsApi,
+  getImGroupListApi,
+  imContentText,
+  markImConversationUnreadApi,
   recallImMessageApi,
   upsertImGroupApi,
 } from '#/api';
 import { useImStore } from '#/store';
 import { formatDateTime } from '#/utils/time';
 
+import ChatComposer from './components/ChatComposer.vue';
+import ChatMessageItem from './components/ChatMessageItem.vue';
+
 const imStore = useImStore();
-const text = ref('');
+const keyword = ref('');
 const groupModalOpen = ref(false);
 const newGroupName = ref('');
 const privateModalOpen = ref(false);
 const peerAccountId = ref<number | undefined>();
 const accountOptions = ref<ImAccountOption[]>([]);
+const groupOptions = ref<ImGroupDTO[]>([]);
 const memberModalOpen = ref(false);
 const memberIdsText = ref('');
+const messageListRef = ref<HTMLElement>();
 
 const selectedId = computed(() => imStore.activeConversationId);
 const selectedConversation = computed(() =>
   imStore.conversations.find((item) => item.id === selectedId.value),
 );
+const filteredConversations = computed(() => {
+  const value = keyword.value.trim().toLowerCase();
+  if (!value) {
+    return imStore.conversations;
+  }
+  return imStore.conversations.filter((item) => conversationTitle(item).toLowerCase().includes(value));
+});
+const accountMap = computed(() => new Map(accountOptions.value.map((item) => [item.id, item])));
+const groupMap = computed(() => new Map(groupOptions.value.map((item) => [item.id, item])));
 const accountSelectOptions = computed(() =>
   accountOptions.value
     .filter((item) => item.id !== imStore.currentAccountId)
@@ -37,8 +62,28 @@ const accountSelectOptions = computed(() =>
       value: item.id,
     })),
 );
+const messageRows = computed(() => {
+  let previous: ImMessageDTO | undefined;
+  return imStore.activeMessages.map((current) => {
+    const currentTime = current.sendTime ? Date.parse(current.sendTime) : 0;
+    const previousTime = previous?.sendTime ? Date.parse(previous.sendTime) : 0;
+    const showTime = !previousTime || currentTime - previousTime > 5 * 60 * 1000;
+    previous = current;
+    return { message: current, showTime };
+  });
+});
 
 onMounted(async () => {
+  const [accounts, groups] = await Promise.allSettled([
+    getImAccountOptionsApi(),
+    getImGroupListApi({ limitSize: 200 }),
+  ]);
+  if (accounts.status === 'fulfilled') {
+    accountOptions.value = accounts.value;
+  }
+  if (groups.status === 'fulfilled') {
+    groupOptions.value = groups.value;
+  }
   await imStore.loadConversations();
   imStore.connect();
 });
@@ -47,30 +92,98 @@ onUnmounted(() => {
   imStore.disconnect();
 });
 
-async function handleSelect(conversation: ImConversationDTO) {
-  await imStore.selectConversation(conversation.id!);
+watch(
+  () => imStore.activeMessages.length,
+  () => {
+    void nextTick(scrollToBottom);
+  },
+);
+
+function scrollToBottom() {
+  const element = messageListRef.value;
+  if (element) {
+    element.scrollTop = element.scrollHeight;
+  }
 }
 
-async function handleSend() {
-  const value = text.value.trim();
-  if (!value) {
-    return;
+function conversationTitle(item: ImConversationDTO) {
+  if (item.type === 'GROUP') {
+    return groupMap.value.get(item.groupId ?? 0)?.name || `群聊 #${item.groupId}`;
   }
-  text.value = '';
+  const peerId =
+    item.accountA === imStore.currentAccountId ? item.accountB : item.accountA;
+  const peer = accountMap.value.get(peerId ?? 0);
+  return peer?.nickName || peer?.accountName || `会话 #${item.id}`;
+}
+
+function conversationAvatar(item: ImConversationDTO) {
+  const title = conversationTitle(item);
+  return title.slice(0, 1).toUpperCase();
+}
+
+function messagePreview(item?: ImMessageDTO) {
+  if (!item) {
+    return '暂无消息';
+  }
+  if (item.messageType === 'RECALL') {
+    return imContentText(item) || '撤回了一条消息';
+  }
+  if (item.messageType === 'TEXT' || item.messageType === 'LINK' || item.messageType === 'LOCATION') {
+    return imContentText(item) || '消息';
+  }
+  const labels: Record<string, string> = {
+    IMAGE: '[图片]',
+    FILE: '[文件]',
+    AUDIO: '[语音]',
+    VIDEO: '[视频]',
+    SYSTEM: '[系统提示]',
+  };
+  return labels[item.messageType || ''] || '[消息]';
+}
+
+function lastMessage(item: ImConversationDTO) {
+  return imStore.messages[item.id ?? 0]?.find((row) => row.id === item.lastMessageId);
+}
+
+async function handleSelect(conversation: ImConversationDTO) {
+  await imStore.selectConversation(conversation.id!);
+  await nextTick(scrollToBottom);
+}
+
+async function handleSendText(content: string) {
   try {
-    await imStore.sendMessage(value);
-  } catch (error) {
+    await imStore.sendMessage(content);
+  } catch {
     message.error('发送失败');
   }
 }
 
-function handleFileChange(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  if (file) {
-    void imStore.sendFile(file);
+async function handleAttachment(payload: { file: File; type: 'AUDIO' | 'FILE' | 'IMAGE' | 'VIDEO' }) {
+  if (payload.file.size > 20 * 1024 * 1024) {
+    message.error('单文件不能超过 20MB');
+    return;
   }
-  input.value = '';
+  try {
+    await imStore.sendAttachment(payload.file, payload.type);
+  } catch {
+    message.error('上传或发送失败');
+  }
+}
+
+async function handleLink(payload: ImLinkContent) {
+  try {
+    await imStore.sendLink(payload);
+  } catch {
+    message.error('发送链接失败');
+  }
+}
+
+async function handleLocation(payload: ImLocationContent) {
+  try {
+    await imStore.sendLocation(payload);
+  } catch {
+    message.error('发送位置失败');
+  }
 }
 
 async function openPrivateModal() {
@@ -109,19 +222,15 @@ async function handleRecall(msg: ImMessageDTO) {
   }
 }
 
-async function handleDelete(msg: ImMessageDTO) {
-  if (!msg.conversationId || !msg.id) {
+async function handleUnread(conversation: ImConversationDTO) {
+  if (!conversation.id) {
     return;
   }
   try {
-    await deleteImMessageApi({
-      conversationId: msg.conversationId,
-      messageId: msg.id,
-      deleteType: 'MESSAGE',
-    });
-    await imStore.selectConversation(msg.conversationId);
+    await markImConversationUnreadApi(conversation.id);
+    await imStore.loadConversations();
   } catch {
-    message.error('删除失败');
+    message.error('标记未读失败');
   }
 }
 
@@ -134,6 +243,7 @@ async function createGroup() {
     message.success('群聊已创建');
     groupModalOpen.value = false;
     newGroupName.value = '';
+    groupOptions.value = await getImGroupListApi({ limitSize: 200 });
     await imStore.loadConversations();
   } catch {
     message.error('创建群聊失败');
@@ -166,46 +276,81 @@ function isMine(msg: ImMessageDTO) {
 
 <template>
   <Page>
-    <div class="flex h-[calc(100vh-220px)] min-h-[520px] gap-3">
-      <div class="w-[260px] shrink-0 rounded-lg border bg-card">
-        <div class="flex items-center justify-between border-b px-3 py-2">
-          <span class="text-sm font-medium">会话</span>
+    <div class="flex h-[calc(100vh-180px)] min-h-[560px] gap-3">
+      <div class="flex w-[260px] shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-card">
+        <div class="flex items-center justify-between border-b border-border px-3 py-3">
+          <span class="text-sm font-semibold">消息</span>
           <Tag :color="imStore.connected ? 'green' : 'default'">
             {{ imStore.connected ? '已连接' : '连接中' }}
           </Tag>
         </div>
-        <div class="flex gap-2 px-3 py-2">
-          <Button size="small" type="primary" @click="openPrivateModal">单聊</Button>
-          <Button size="small" @click="groupModalOpen = true">建群</Button>
-          <Button size="small" @click="imStore.loadConversations()">刷新</Button>
+        <div class="space-y-2 px-3 py-2">
+          <AInput v-model:value="keyword" allow-clear placeholder="搜索会话" size="small" />
+          <div class="flex gap-2">
+            <Button size="small" type="primary" class="flex-1" @click="openPrivateModal">单聊</Button>
+            <Button size="small" class="flex-1" @click="groupModalOpen = true">建群</Button>
+            <Button size="small" @click="imStore.loadConversations()">刷新</Button>
+          </div>
         </div>
-        <div class="max-h-[calc(100vh-320px)] overflow-auto">
-          <button
-            v-for="item in imStore.conversations"
+        <div class="flex-1 overflow-auto">
+          <div
+            v-for="item in filteredConversations"
             :key="item.id"
-            type="button"
-            class="block w-full border-b px-3 py-2 text-left text-sm hover:bg-muted"
+            role="button"
+            tabindex="0"
+            class="group flex w-full cursor-pointer items-center gap-2 border-b border-border px-3 py-3 text-left hover:bg-muted"
             :class="item.id === selectedId ? 'bg-primary/10' : ''"
             @click="handleSelect(item)"
+            @keydown.enter="handleSelect(item)"
           >
-            <div class="flex items-center justify-between">
-              <span>{{ item.type === 'GROUP' ? '群聊' : '单聊' }} #{{ item.id }}</span>
-              <span class="text-xs text-text-tertiary">
-                {{ item.lastMessageTime ? formatDateTime(item.lastMessageTime) : '' }}
-              </span>
+            <div
+              class="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-medium text-primary"
+            >
+              {{ conversationAvatar(item) }}
             </div>
-            <div class="truncate text-xs text-text-tertiary">
-              {{ item.type === 'GROUP' ? `群 ${item.groupId}` : `${item.accountA} ↔ ${item.accountB}` }}
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <span class="min-w-0 flex-1 truncate text-sm font-medium">
+                  {{ conversationTitle(item) }}
+                </span>
+                <span
+                  v-if="(item.unreadCount ?? 0) > 0"
+                  class="shrink-0 rounded-full bg-primary px-1.5 text-[10px] leading-4 text-white"
+                >
+                  {{ item.unreadCount }}
+                </span>
+                <span class="shrink-0 text-[11px] text-text-tertiary">
+                  {{ item.lastMessageTime ? formatDateTime(item.lastMessageTime).slice(5, 16) : '' }}
+                </span>
+              </div>
+              <div class="mt-1 flex items-center gap-2">
+                <span class="min-w-0 flex-1 truncate text-xs text-text-tertiary">
+                  {{ messagePreview(lastMessage(item)) }}
+                </span>
+                <button
+                  type="button"
+                  title="撤销已读 / 标记未读"
+                  class="shrink-0 text-[10px] text-text-tertiary opacity-0 hover:underline group-hover:opacity-100"
+                  @click.stop="handleUnread(item)"
+                >
+                  标为未读
+                </button>
+              </div>
             </div>
-          </button>
-          <Empty v-if="imStore.conversations.length === 0" description="暂无会话" />
+          </div>
+          <Empty v-if="filteredConversations.length === 0" description="暂无会话" :image-size="48" />
         </div>
       </div>
 
-      <div class="flex flex-1 flex-col rounded-lg border bg-card">
-        <div class="flex items-center justify-between border-b px-4 py-2">
-          <div class="text-sm font-medium">
-            {{ selectedConversation ? `会话 #${selectedConversation.id}` : '请选择会话' }}
+      <div class="flex min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-card">
+        <div class="flex items-center justify-between border-b border-border px-4 py-3">
+          <div class="flex min-w-0 items-center gap-2">
+            <span class="truncate text-sm font-semibold">
+              {{ selectedConversation ? conversationTitle(selectedConversation) : '请选择会话' }}
+            </span>
+            <Tag v-if="selectedConversation" color="blue">
+              {{ selectedConversation.type === 'GROUP' ? '群聊' : '单聊' }}
+            </Tag>
           </div>
           <Button
             v-if="selectedConversation?.type === 'GROUP'"
@@ -216,47 +361,27 @@ function isMine(msg: ImMessageDTO) {
           </Button>
         </div>
 
-        <div class="flex-1 space-y-3 overflow-auto px-4 py-3">
-          <div
-            v-for="msg in imStore.activeMessages"
-            :key="msg.id"
-            class="flex flex-col"
-            :class="isMine(msg) ? 'items-end' : 'items-start'"
-          >
-            <div class="mb-1 text-xs text-text-tertiary">
-              {{ msg.senderName || msg.senderId }} · {{ formatDateTime(msg.sendTime || '') }}
-            </div>
-            <div
-              class="max-w-[78%] rounded-lg px-3 py-2 text-sm"
-              :class="isMine(msg) ? 'bg-primary text-white' : 'bg-muted'"
-            >
-              <div class="whitespace-pre-wrap break-all">{{ msg.content || '-' }}</div>
-              <a
-                v-if="msg.ext?.url && ['FILE', 'IMAGE'].includes(msg.messageType || '')"
-                :href="String(msg.ext.url)"
-                target="_blank"
-                rel="noreferrer"
-                class="mt-1 block text-xs underline"
-              >
-                打开文件
-              </a>
-            </div>
-            <div v-if="isMine(msg) && msg.messageType !== 'RECALL'" class="mt-1 flex gap-2 text-xs">
-              <Button size="small" type="link" @click="handleRecall(msg)">撤回</Button>
-              <Button size="small" type="link" @click="handleDelete(msg)">删除</Button>
-            </div>
-          </div>
-          <Empty v-if="imStore.activeMessages.length === 0" description="暂无消息" />
+        <div ref="messageListRef" class="min-h-0 flex-1 space-y-2 overflow-auto bg-muted/30 px-4 py-4">
+          <ChatMessageItem
+            v-for="row in messageRows"
+            :key="row.message.id || row.message.clientMsgId"
+            :message="row.message"
+            :mine="isMine(row.message)"
+            :group="selectedConversation?.type === 'GROUP'"
+            :show-time="row.showTime"
+            @recall="handleRecall"
+          />
+          <Empty v-if="messageRows.length === 0" description="暂无消息，发送一条开始聊天吧" :image-size="56" />
         </div>
 
-        <div v-if="selectedId" class="flex items-center gap-2 border-t px-4 py-3">
-          <Input v-model:value="text" placeholder="输入消息，Enter 发送" @press-enter="handleSend" />
-          <label class="cursor-pointer whitespace-nowrap text-sm">
-            文件
-            <input type="file" class="hidden" @change="handleFileChange" />
-          </label>
-          <Button type="primary" @click="handleSend">发送</Button>
-        </div>
+        <ChatComposer
+          :disabled="!selectedId"
+          :busy="imStore.sending"
+          @text="handleSendText"
+          @attachment="handleAttachment"
+          @link="handleLink"
+          @location="handleLocation"
+        />
       </div>
     </div>
 
@@ -270,11 +395,11 @@ function isMine(msg: ImMessageDTO) {
         class="w-full"
       />
     </Modal>
-    <Modal v-model:open="groupModalOpen" title="新建群聊" @ok="createGroup">
-      <Input v-model:value="newGroupName" placeholder="群名称" />
+    <Modal v-model:open="groupModalOpen" title="新建群聊（上限 10 人）" @ok="createGroup">
+      <AInput v-model:value="newGroupName" placeholder="群名称" />
     </Modal>
     <Modal v-model:open="memberModalOpen" title="添加群成员（上限 10 人）" @ok="addMembers">
-      <Input v-model:value="memberIdsText" placeholder="账号ID，多个用逗号分隔" />
+      <AInput v-model:value="memberIdsText" placeholder="账号ID，多个用逗号分隔" />
     </Modal>
   </Page>
 </template>

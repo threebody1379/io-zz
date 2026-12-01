@@ -1,5 +1,6 @@
 package io.zz.sns.im.service;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import io.zz.sns.im.entity.Conversation;
 import io.zz.support.common.web.WebOperator;
@@ -39,6 +40,9 @@ public interface ImConversationService {
     /** 推进当前账号在该会话的已读水位；未读数由消息 id 与水位比较得出 */
     void markRead(Long conversationId, Long messageId, WebOperator operator);
 
+    /** 撤销已读：回退到上一次推进前的水位，单聊 / 群聊共用同一条水位记录 */
+    void markUnread(Long conversationId, WebOperator operator);
+
     @Data
     @Builder
     @NoArgsConstructor
@@ -50,6 +54,10 @@ public interface ImConversationService {
         @Builder.Default
         Integer limitSize = 200;
 
+        /** 仅用于装配当前账号未读数，不写请求体 */
+        @CriteriaField(ignore = true)
+        WebOperator operator;
+
         public QueryWrapper<Conversation> toQueryWrapper() {
             return QueryWrapperHelper.fromBean(this, Conversation.class);
         }
@@ -60,6 +68,10 @@ public interface ImConversationService {
     @NoArgsConstructor
     @EqualsAndHashCode(callSuper = true)
     class ConversationDTO extends Conversation {
+
+        /** 当前账号在该会话的未读数（已套用删除水位与撤回过滤） */
+        @TableField(exist = false)
+        private Integer unreadCount;
     }
 
     @Data

@@ -29,8 +29,8 @@ public class ImProperties {
     /** WebSocket 握手允许的 Origin，包含 * 时不校验 */
     private java.util.List<String> allowedOrigins = java.util.List.of("*");
 
-    /** 允许上传的 MIME 前缀，空列表表示不限制 */
+    /** 允许上传的 MIME 前缀，空列表表示不限制；语音 / 视频走同一套 OssApi 上传 */
     private java.util.List<String> allowedContentTypes = java.util.List.of(
-            "image/", "text/", "application/pdf", "application/msword",
+            "image/", "audio/", "video/", "text/", "application/pdf", "application/msword",
             "application/vnd.openxmlformats-", "application/octet-stream");
 }

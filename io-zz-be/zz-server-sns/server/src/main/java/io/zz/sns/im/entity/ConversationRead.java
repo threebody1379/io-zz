@@ -24,4 +24,6 @@ public class ConversationRead extends UpsertEntity {
     private Long conversationId;
     private Long accountId;
     private Long lastReadMessageId;
+    /** 上次推进前的已读水位，用于「撤销已读 / 标记未读」回退 */
+    private Long previousReadMessageId;
 }

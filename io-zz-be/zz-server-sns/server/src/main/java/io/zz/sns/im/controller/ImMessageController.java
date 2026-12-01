@@ -77,8 +77,8 @@ public class ImMessageController {
         Long conversationId;
         Long receiverId;
         Message.MsgType messageType;
-        String content;
-        Map<String, Object> ext;
+        /** 按消息类型传对应的内容对象，例如 TEXT: {text: "你好"}、IMAGE: {fileKey, url, ...} */
+        Map<String, Object> content;
         String clientMsgId;
 
         ImMessageService.SendReq toReq(WebOperator operator) {
@@ -89,7 +89,6 @@ public class ImMessageController {
                     .receiverId(receiverId)
                     .messageType(messageType)
                     .content(content)
-                    .ext(ext)
                     .clientMsgId(clientMsgId)
                     .operator(operator)
                     .build();

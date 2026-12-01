@@ -1,5 +1,6 @@
 package io.zz.sns.im.service;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import io.zz.sns.im.entity.Message;
@@ -90,8 +91,8 @@ public interface ImMessageService {
         Long conversationId;
         Long receiverId;
         Message.MsgType messageType;
-        String content;
-        Map<String, Object> ext;
+        /** 结构由 MsgType#getContentClass() 决定 */
+        Map<String, Object> content;
         String clientMsgId;
         WebOperator operator;
     }
@@ -121,5 +122,13 @@ public interface ImMessageService {
     @NoArgsConstructor
     @EqualsAndHashCode(callSuper = true)
     class MessageDTO extends Message {
+
+        /** 自己发出的消息：已读人数（单聊为 0/1） */
+        @TableField(exist = false)
+        private Integer readCount;
+
+        /** 自己发出的消息：未读人数；群聊按在群成员减去已读人数计算 */
+        @TableField(exist = false)
+        private Integer unreadCount;
     }
 }

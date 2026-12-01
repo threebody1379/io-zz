@@ -50,6 +50,8 @@ import {
   Tag,
 } from 'ant-design-vue';
 
+import { hasAmapKey, loadAMap } from './amap';
+
 /**
  * 通用地图选点组件
  * @description 基于高德 JS API 2.0（运行时动态加载，不引 npm 包）：
@@ -100,12 +102,8 @@ const effectiveCity = computed(() =>
   (props.region?.city || props.city || '全国').trim(),
 );
 
-/** 高德 Key 与安全密钥（未配置 Key 时降级为手动输入） */
-const AMAP_KEY = (import.meta.env.VITE_GLOB_AMAP_KEY ?? '').trim();
-const AMAP_SECURITY_CODE = (
-  import.meta.env.VITE_GLOB_AMAP_SECURITY_CODE ?? ''
-).trim();
-const hasKey = !!AMAP_KEY;
+/** 未配置 Key 时降级为手动输入 */
+const hasKey = hasAmapKey;
 
 const DEFAULT_CENTER: [number, number] = [104.19, 35.86];
 
@@ -241,50 +239,6 @@ const pointCoordinate = computed(() =>
 const mapHeight = computed(
   () => `clamp(320px, ${props.height}px, calc(100vh - 240px))`,
 );
-
-/** 模块级脚本加载缓存：多实例共享同一次加载 */
-let amapLoader: null | Promise<AMapNamespace> = null;
-
-function loadAMap(): Promise<AMapNamespace> {
-  if (amapLoader) {
-    return amapLoader;
-  }
-  amapLoader = new Promise<AMapNamespace>((resolve, reject) => {
-    const existed = (window as unknown as { AMap?: AMapNamespace }).AMap;
-    if (existed) {
-      resolve(existed);
-      return;
-    }
-    // 安全密钥必须在 maps 脚本加载前挂到 window 上，否则 JS API 无法通过校验
-    if (AMAP_SECURITY_CODE) {
-      (
-        window as unknown as {
-          _AMapSecurityConfig?: { securityJsCode: string };
-        }
-      )._AMapSecurityConfig = { securityJsCode: AMAP_SECURITY_CODE };
-    }
-    const script = document.createElement('script');
-    script.async = true;
-    script.src = `https://webapi.amap.com/maps?v=2.0&key=${AMAP_KEY}&plugin=AMap.Geocoder,AMap.PlaceSearch,AMap.DistrictSearch`;
-    script.addEventListener('load', () => {
-      const amapNs = (window as unknown as { AMap?: AMapNamespace }).AMap;
-      if (amapNs) {
-        resolve(amapNs);
-      } else {
-        reject(new Error('高德地图初始化失败'));
-      }
-    });
-    script.addEventListener('error', () => {
-      reject(new Error('高德地图脚本加载失败，请检查网络或 Key 配置'));
-    });
-    document.head.append(script);
-  }).catch((error: unknown) => {
-    // 失败后允许下次重试
-    amapLoader = null;
-    throw error;
-  });
-  return amapLoader;
-}
 
 /** 逆地理：取地址与 adcode 更新草稿（失败静默） */
 function resolveAddress(nextLongitude: number, nextLatitude: number) {
@@ -478,7 +432,7 @@ async function initMap() {
   }
   loading.value = true;
   try {
-    amap = await loadAMap();
+    amap = (await loadAMap()) as AMapNamespace;
     map = new amap.Map(mapRef.value, {
       center:
         draft.value.longitude != null && draft.value.latitude != null

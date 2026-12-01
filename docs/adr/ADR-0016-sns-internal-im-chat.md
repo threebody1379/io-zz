@@ -112,8 +112,8 @@ erDiagram
 - 命令字沿用 box-im 语义：`1` 心跳、`3` 私聊消息、`4` 群聊消息、`5` 系统提示、`10` 撤回提示、`11` 已读、`12` 回执。入站只接受心跳与已读确认；发送 / 撤回 / 删除一律 HTTP。
 - **在线直推，离线不推**。客户端上线后调 `POST /im/message/sync`，按 `id > cursor` 拉取，**默认只拉最近 30 天且最多 500 条**（配置可改）；更早的消息走后续历史分页接口。查询必须套用 `sns_im_message_deletion` 水位，并过滤被撤回的原消息，保证「删了拉不到、撤回了看不到」。不建离线消息表。
 - 心跳：客户端每 20~30 秒发 `{"cmd":1}`，服务端回显；服务端空闲 90 秒关闭连接，客户端指数退避重连并换票。
-- **已读 / 回执**（box-im 有对应能力）：`POST /im/conversation/read` 推进 `sns_im_conversation_read.last_read_message_id`，该查询同样套用删除水位；单聊额外给对端推 `11` 已读、`12` 回执，未读数 = `id > last_read_message_id` 且 `sender_id != 自己`。群聊只推进自己的水位，**不做逐人 `receipt_ok`**（box-im 那套逐人回执首版不引入）。
-- **撤回**（box-im 有）：单聊与群聊均支持，发送者可在发出后 **5 分钟**内撤回；原消息不修改（保持 append-only），追加一条 `msg_type = RECALL` 的消息，`ext` 带 `recallOf = 原消息 id` 与撤回提示文案，前端据此隐藏原消息。超出时间窗或非发送者按 `Zssert` / `ResultCode.INVALID_PARAMS` 拒绝。若原消息已被清理任务删除，前端按 `recallOf` 找不到目标时只展示提示文案，不报错。
+- **已读 / 回执 / 撤销已读**（box-im 有对应能力）：`POST /im/conversation/read` 推进 `sns_im_conversation_read.last_read_message_id`，同时把推进前的水位存入 `previous_read_message_id`；`POST /im/conversation/unread` 回退到该水位，实现「撤销已读 / 标记未读」，单聊与群聊共用同一语义。未读数 = `id > last_read_message_id` 且 `sender_id != 自己`，并套用删除水位与撤回过滤。消息列表按各参与方的会话水位回填 `readCount / unreadCount` 给消息发送者：单聊显示「已读 / 未读」，群聊显示「已读 N · 未读 M」（参考飞书），**不做逐人 `receipt_ok` 明细**。
+- **撤回**（box-im 有）：单聊与群聊均支持，发送者可在发出后 **5 分钟**内撤回；原消息不修改（保持 append-only），追加一条 `msg_type = RECALL` 的消息，`content` JSON（`RecallContent`）带 `recallOf = 原消息 id` 与撤回提示文案，前端据此隐藏原消息。超出时间窗或非发送者按 `Zssert` / `ResultCode.INVALID_PARAMS` 拒绝。若原消息已被清理任务删除，前端按 `recallOf` 找不到目标时只展示提示文案，不报错。
 - **删除**（box-im 有 `im_message_deletion`）：只写 `sns_im_message_deletion` 水位记录（`DELETE_MESSAGE` / `DELETE_CHAT`），**不物理删消息**，仅对自己隐藏；对方会话不受影响。
 - **首版不做投递状态**：box-im 的 `PENDING` / `DELIVERED` / `READED` / `RECALL` 状态列不进表结构，WS 是 best-effort 通知，DB 是唯一真源；前端只展示「已读 / 未读」，不展示「已送达」，消息丢失由离线拉取补偿。
 
@@ -124,15 +124,15 @@ erDiagram
 | 表 | 职责与关键列 |
 | --- | --- |
 | `sns_im_conversation` | 会话：`tenant_id`、`type`（`PRIVATE` / `GROUP`）、私聊双方 `account_id`（归一化）/ 群聊 `group_id`、`last_message_id`、`last_message_time`；唯一键保证同租户同参与方只有一条会话 |
-| `sns_im_message` | append-only 消息：`tenant_id`、`conversation_id`、`sender_id` + `sender_name` 快照、`receiver_id`、`msg_type`（`TEXT` / `IMAGE` / `FILE` / `SYSTEM` / `RECALL`）、`content`、`client_msg_id`、`send_time`、`ext` JSON（文件元信息 / 撤回目标）；**唯一键 `(tenant_id, sender_id, client_msg_id)`** 做幂等；`id` 自增即拉取游标；**无 `status` 列** |
+| `sns_im_message` | append-only 消息：`tenant_id`、`conversation_id`、`sender_id` + `sender_name` 快照、`receiver_id`、`msg_type`、`content` JSON、`client_msg_id`、`send_time`。**`content` 结构由 `MsgType#getContentClass()` 决定**，每种类型一个明确实体类（`io.zz.sns.im.entity.content.*`）：`TEXT`→`TextContent{text}`、`IMAGE`→`ImageContent{fileKey,url,previewUrl,fileName,fileSize,md5,width,height}`、`FILE`→`FileContent{fileKey,url,...}`、`AUDIO`→`AudioContent{...,duration}`、`VIDEO`→`VideoContent{...,duration,width,height}`、`LINK`→`LinkContent{url,title,description}`、`LOCATION`→`LocationContent{lat,lng,address}`、`SYSTEM`→`SystemContent{tip}`、`RECALL`→`RecallContent{recallOf,tip}`。沿用 `PayChannel.config` / `Account.config` 范式：实体存 `Map<String,Object>` + `Jackson3TypeHandler`，`typedContent()` 按需反序列化，发送前按类型 `check()`；基类 `ext` 仅作通用扩展，不承载业务内容。**唯一键 `(tenant_id, sender_id, client_msg_id)`** 做幂等；`id` 自增即拉取游标；**无 `status` 列**。`SYSTEM` / `RECALL` 只由服务端生成 |
 | `sns_im_group` | 群主档：`name`、`owner_id`、`notice`、`status`、`version`；成员上限固定 10，`version` 用于并发入群 CAS |
 | `sns_im_group_member` | 群成员：`group_id`、`account_id`、`join_time`、`status`；拉人 / 加入时校验在群成员数 < 10 |
-| `sns_im_conversation_read` | 每会话每账号已读水位：`conversation_id`、`account_id`、`last_read_message_id`（upsert） |
+| `sns_im_conversation_read` | 每会话每账号已读水位：`conversation_id`、`account_id`、`last_read_message_id`、`previous_read_message_id`（撤销已读回退用，upsert） |
 | `sns_im_message_deletion` | append-only 删除水位：`tenant_id`、账号、会话、`message_id`（按会话删除时记最大 id）、`delete_type`（`MESSAGE` / `CHAT`） |
 
 - **群 10 人上限的并发控制**：仅靠 Service 层 `count < 10` 会被并发拉人击穿；入群前先按 `group_id` 加 Redis 锁或走 `sns_im_group.version` CAS（`where id = ? and version = ?`），锁内二次计数后再写 `sns_im_group_member`，影响 0 行时返回「群成员已满，请刷新后重试」。
 - **删除水位与撤回必须进入所有消息查询链路**：`message/page`、`message/sync`、`conversation/read` 统一套用同一套过滤规则，禁止只在某个接口单点实现。
-- 明确**不建**：`im_user`（用 IAM account）、`im_friend`（企业内部用账号 / 部门，不做好友关系）、`im_file_info`（文件元信息进消息 `ext`，主档在 OSS）、`im_sensitive_word`、`im_session`（在线状态只在内存）。所有查询入口先按 `tenant_id` 过滤；子表查询必须先经父会话 / 父群校验归属。
+- 明确**不建**：`im_user`（用 IAM account）、`im_friend`（企业内部用账号 / 部门，不做好友关系）、`im_file_info`（文件元信息进对应消息类型的 `content` 实体，主档在 OSS）、`im_sensitive_word`、`im_session`（在线状态只在内存）。所有查询入口先按 `tenant_id` 过滤；子表查询必须先经父会话 / 父群校验归属。
 
 ### 6. 领域事件
 
@@ -145,7 +145,7 @@ erDiagram
 ### 7. 文件与 OSS
 
 - **复用 `OssApi`，不自建文件服务、不建 `im_file_info`**。上传用 `OssApi.putByteObject(UploadByteReq)`（JSON + base64 字节，声明式客户端不支持 multipart），`bizType = "chat"`，`bizNo = conversationId`，**必须传 `fileSize`**；返回 `fileKey` / `url` / `md5`。
-- 消息表 `msg_type` 区分 `IMAGE` / `FILE`，`content` 放文字说明，`ext` 放强类型文件元信息（文件名、大小、`md5`、`fileKey` / `url`）。**不持久化带签名的预览地址**，展示时按批量 `OssApi.getObjectUrls` 换取临时可访问 URL。
+- 消息表 `msg_type` 区分 `IMAGE` / `FILE` / `AUDIO` / `VIDEO`，各自的内容实体放文件名、大小、`md5`、`fileKey` / `url`、时长 / 尺寸。**不持久化带签名的预览地址**，展示时按批量 `OssApi.getObjectUrls` 换取临时可访问 URL。
 - 上传限制：单文件默认上限 **20MB**（可配），只允许常见图片 / 文档 MIME（清单在实现时配置），Service 层前置校验；base64 编码会让请求体膨胀约 1/3，前端对大文件要提示，**分片上传不做**。
 - 不接多云存储抽象（本地 / MinIO / 阿里 OSS 由 infra 配置决定），IM 侧只认 `OssApi`。
 - `OssApi` 当前没有删除对象接口，因此消息清理与用户删除**只清 DB 记录 / 水位，不删 OSS 对象**；文件生命周期交由 infra 侧统一治理。
@@ -160,13 +160,13 @@ erDiagram
 
 ### 9. 首版范围与不做
 
-**做**：同租户内单聊 + 群聊（**群人数上限 10**，含并发保护）、文本 / 图片 / 文件（走 `OssApi`）、在线推送、上线后离线拉取（近 30 天 / 500 条）、已读与回执、单聊与群聊 5 分钟内撤回、按消息 / 按会话删除、365 天消息清理、心跳重连、领域事件、联系人取「最近会话 + 指定 accountId 添加」。
+**做**：同租户内单聊 + 群聊（**群人数上限 10**，含并发保护）、文本 / 图片 / 文件 / 语音 / 视频（附件走 `OssApi`，按类型用内容实体校验 `content`）/ 链接卡片 / 位置卡片、在线推送、上线后离线拉取（近 30 天 / 500 条）、已读与回执（飞书式已读人数展示 + 撤销已读）、单聊与群聊 5 分钟内撤回、按消息 / 按会话删除、365 天消息清理、心跳重连、领域事件、联系人取「最近会话 + 指定 accountId 添加」。前端聊天页参考 box-im 的会话栏 + 消息气泡 + 输入工具栏形态，表情按 box-im 做法作为 `TextContent.text` 中的 `[微笑]` 占位符渲染，不新增消息类型。
 
-**不做**：WebRTC 音视频、敏感词、群角色与 @、群内逐人已读回执、投递状态、分片上传、群主退群 / 群解散 / 空群清理（首版群主不可退群、群只增不删）、跨租户聊天、多节点集群、uniapp、本地 IndexedDB、**全库账号关键词搜索（后续待实现）**。
+**不做**：WebRTC 音视频通话（语音 / 视频只是可播放的消息附件）、敏感词、群角色与 @、群内逐人已读回执、投递状态、分片上传、群主退群 / 群解散 / 空群清理（首版群主不可退群、群只增不删）、跨租户聊天、多节点集群、uniapp、本地 IndexedDB、**全库账号关键词搜索（后续待实现）**。
 
 ### 10. 前端落点
 
-在 `apps/web-antd` 内扩展，不新建 app：`src/api/sns/im.ts`（HTTP 接口、换票、文件上传）、`src/views/sns/im/index.vue`（聊天页，含群成员上限提示、文件消息、撤回 / 删除入口）、Pinia store 存会话与消息（不引 IndexedDB）、WS 单例封装负责心跳 / 重连 / `cmd` 分发 / 按 id 去重，WS 地址用 `import.meta.env.VITE_SNS_IM_WS_URL` 配置并经网关 `/sns/im/ws`。菜单在 `src/router/sns-menus.ts` 登记 `/sns/im`，并在 `iam_resource` 补权限与授权 ADMIN（参照 `io-zz-fe/AGENT.md` §13）。现有菜单里「私信管理」是平台粉丝私信，新菜单建议叫「内部消息」以免混淆。
+在 `apps/web-antd` 内扩展，不新建 app：`src/api/sns/im.ts`（HTTP 接口、换票、文件上传）、`src/views/sns/im/index.vue` + `components/`（聊天页，参考 box-im 的 260px 会话栏、头像 + 昵称 + 气泡、居中时间/撤回提示、按类型渲染图片/文件/语音/视频/链接/位置、输入工具栏含表情/图片/文件/语音/视频/链接/位置、消息项只保留撤回不含复制/删除，含群成员上限提示）、复用公共组件 `src/components/map-picker/MapPicker.vue` 选点、新增只读公共组件 `MapViewer.vue` 回显位置（共用 `amap.ts` 脚本加载器与现有 `VITE_GLOB_AMAP_KEY`，未配置 Key 时降级文本 + 高德链接）；Pinia store 存会话与消息（不引 IndexedDB）、WS 单例封装负责心跳 / 重连 / `cmd` 分发 / 按 id 去重，WS 地址用 `import.meta.env.VITE_SNS_IM_WS_URL` 配置（本地缺省回落到 Vite 代理 `/api/sns/im/ws`）并经网关 `/sns/im/ws`。菜单在 `src/router/sns-menus.ts` 登记 `/sns/im`，并在 `iam_resource` 补权限与授权 ADMIN（参照 `io-zz-fe/AGENT.md` §13）。现有菜单里「私信管理」是平台粉丝私信，新菜单建议叫「内部消息」以免混淆。
 
 **接口权限范围**：IM 的 HTTP / WS 接口只要求**已登录**（网关验 token，握手验 ticket），不做角色级拦截；菜单可见性由 `iam_resource` 控制。若后续要按角色限制使用，另加权限点与网关侧校验，不在首版范围。
 
