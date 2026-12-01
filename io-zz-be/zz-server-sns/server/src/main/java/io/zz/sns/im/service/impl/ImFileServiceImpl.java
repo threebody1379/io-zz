@@ -2,7 +2,10 @@ package io.zz.sns.im.service.impl;
 
 import io.zz.infra.oss.api.OssApi;
 import io.zz.sns.im.ImProperties;
+import io.zz.sns.im.entity.Message;
+import io.zz.sns.im.entity.content.FileContent;
 import io.zz.sns.im.service.ImFileService;
+import io.zz.sns.im.service.ImMessageService;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +21,7 @@ public class ImFileServiceImpl implements ImFileService {
 
     private final OssApi ossApi;
     private final ImProperties properties;
+    private final ImMessageService messageService;
 
     @Override
     public FileDTO upload(UploadReq req) {
@@ -49,6 +53,27 @@ public class ImFileServiceImpl implements ImFileService {
                 .md5(resp.getMd5())
                 .fileName(req.getFileName())
                 .fileSize((long) req.getBytes().length)
+                .build();
+    }
+
+    @Override
+    public DownloadResp download(DownloadReq req) {
+        Zssert.notNull(req, ResultCode.INVALID_PARAMS, "下载请求不能为空");
+        ImMessageService.MessageDTO message = messageService.requireAccessible(
+                req.getMessageId(), req.getOperator());
+        Message.MsgType type = message.getMessageType();
+        Zssert.isTrue(type == Message.MsgType.FILE || type == Message.MsgType.IMAGE
+                        || type == Message.MsgType.AUDIO || type == Message.MsgType.VIDEO,
+                ResultCode.INVALID_PARAMS, "该消息不是文件类消息");
+        FileContent content = message.typedContent() instanceof FileContent file ? file : null;
+        Zssert.notNull(content, ResultCode.INVALID_PARAMS, "文件内容为空");
+        Zssert.checkStringNotEmpty(content.getUrl(), ResultCode.INVALID_PARAMS, "文件地址为空");
+
+        String fileName = org.apache.commons.lang3.StringUtils.defaultIfBlank(
+                content.getFileName(), "file-" + message.getId());
+        return DownloadResp.builder()
+                .bytes(ossApi.download(content.getUrl()))
+                .fileName(fileName)
                 .build();
     }
 }

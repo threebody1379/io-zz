@@ -48,6 +48,12 @@ public class ImMessageController {
         return messageService.send(req.toReq(operator));
     }
 
+    /** 转发：messageIds 支持单条与多条，服务端逐条重发到目标会话 */
+    @PostMapping("/forward")
+    public List<ImMessageService.MessageDTO> forward(@RequestBody ForwardReq req, WebOperator operator) {
+        return messageService.forward(req.toReq(operator));
+    }
+
     @PostMapping("/recall")
     public ImMessageService.MessageDTO recall(@RequestBody RecallReq req, WebOperator operator) {
         return messageService.recall(req.toReq(operator));
@@ -91,6 +97,8 @@ public class ImMessageController {
         Message.MsgType messageType;
         /** 按消息类型传对应的内容对象，例如 TEXT: {text: "你好"}、IMAGE: {fileKey, url, ...} */
         Map<String, Object> content;
+        /** 被引用消息 ID，服务端生成引用快照 */
+        Long quoteMessageId;
         String clientMsgId;
 
         ImMessageService.SendReq toReq(WebOperator operator) {
@@ -101,7 +109,26 @@ public class ImMessageController {
                     .receiverId(receiverId)
                     .messageType(messageType)
                     .content(content)
+                    .quoteMessageId(quoteMessageId)
                     .clientMsgId(clientMsgId)
+                    .operator(operator)
+                    .build();
+        }
+    }
+
+    @Data
+    static class ForwardReq {
+        Long targetConversationId;
+        Long receiverId;
+        List<Long> messageIds;
+
+        ImMessageService.ForwardReq toReq(WebOperator operator) {
+            Zssert.notNull(targetConversationId, ResultCode.INVALID_PARAMS, "目标会话ID不能为空");
+            Zssert.checkNotEmpty(messageIds, ResultCode.INVALID_PARAMS, "请选择要转发的消息");
+            return ImMessageService.ForwardReq.builder()
+                    .targetConversationId(targetConversationId)
+                    .receiverId(receiverId)
+                    .messageIds(messageIds)
                     .operator(operator)
                     .build();
         }

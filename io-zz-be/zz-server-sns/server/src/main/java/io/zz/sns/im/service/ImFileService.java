@@ -13,6 +13,9 @@ public interface ImFileService {
 
     FileDTO upload(UploadReq req);
 
+    /** 按消息下载文件：服务端换取可访问地址后回传字节，前端按附件保存 */
+    DownloadResp download(DownloadReq req);
+
     @Data
     @Builder
     @NoArgsConstructor
@@ -36,5 +39,23 @@ public interface ImFileService {
         String md5;
         String fileName;
         Long fileSize;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class DownloadReq {
+        Long messageId;
+        WebOperator operator;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class DownloadResp {
+        byte[] bytes;
+        String fileName;
     }
 }

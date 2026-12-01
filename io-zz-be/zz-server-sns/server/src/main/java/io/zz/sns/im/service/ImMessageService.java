@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 内部 IM 消息：append-only；发送 / 撤回 / 删除水位均经此服务落库。
+ * 内部 IM 消息：append-only；发送 / 转发 / 引用 / 撤回 / 删除水位均经此服务落库。
  */
 public interface ImMessageService {
 
@@ -33,6 +33,12 @@ public interface ImMessageService {
     List<MessageDTO> sync(SyncReq req);
 
     MessageDTO send(SendReq req);
+
+    /** 把一条或多条可见消息转发到目标会话，逐条重发并保留原内容 */
+    List<MessageDTO> forward(ForwardReq req);
+
+    /** 校验当前账号可见的消息（会话归属 + 删除水位 + 撤回过滤），不可见直接抛异常 */
+    MessageDTO requireAccessible(Long messageId, WebOperator operator);
 
     MessageDTO recall(RecallReq req);
 
@@ -102,7 +108,20 @@ public interface ImMessageService {
         Message.MsgType messageType;
         /** 结构由 MsgType#getContentClass() 决定 */
         Map<String, Object> content;
+        /** 被引用消息 ID；服务端生成 quote 快照，只支持同会话消息 */
+        Long quoteMessageId;
         String clientMsgId;
+        WebOperator operator;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    class ForwardReq {
+        Long targetConversationId;
+        Long receiverId;
+        List<Long> messageIds;
         WebOperator operator;
     }
 

@@ -237,3 +237,56 @@ Content-Type: application/json
 Authorization: Raw {}
 
 {"fileName": "hello.txt", "contentType": "text/plain", "bizNo": "1", "bytes": "aGVsbG8="}
+
+### 引用消息（服务端按被引消息生成 quote 快照，只支持同会话）
+POST {{host}}/im/message/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"conversationId": 1, "messageType": "TEXT", "content": {"text": "收到，我看看"}, "quoteMessageId": 100, "clientMsgId": "client-quote-001"}
+
+### 转发消息（messageIds 支持单条与多条，逐条重发到目标会话）
+POST {{host}}/im/message/forward
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"targetConversationId": 2, "messageIds": [100, 101]}
+
+### 我的收藏列表
+POST {{host}}/im/favorite/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"limitSize": 200}
+
+### 收藏 / 取消收藏（返回切换后是否收藏）
+POST {{host}}/im/favorite/toggle
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"messageId": 100}
+
+### 文件类消息下载（服务端鉴权后回传字节流）
+GET {{host}}/im/file/download?messageId=100
+Accept: application/octet-stream
+Authorization: Raw {}
+
+### 会话内置顶列表
+POST {{host}}/im/message/pin/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"conversationId": 1, "limitSize": 50}
+
+### 置顶 / 取消置顶（返回切换后是否置顶）
+POST {{host}}/im/message/pin/toggle
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{"messageId": 100}

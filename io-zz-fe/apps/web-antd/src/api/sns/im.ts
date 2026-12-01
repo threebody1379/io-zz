@@ -26,8 +26,21 @@ export type ImConversationType = 'GROUP' | 'PRIVATE';
 /** 群状态 */
 export type ImGroupStatus = 'DISABLE' | 'ENABLE';
 
+/** 转发消息在 content 中携带的原发送者标记（服务端写入，客户端只读展示） */
+export interface ImForwardMark {
+  forwardFrom?: string;
+}
+
+/** 引用快照（对应后端 QuoteContent） */
+export interface ImQuoteContent {
+  messageId?: number;
+  senderName?: string;
+  messageType?: ImMessageType;
+  summary?: string;
+}
+
 /** 附件类消息公共内容（对应后端 FileContent） */
-export interface ImFileContent {
+export interface ImFileContent extends ImForwardMark {
   fileKey?: string;
   url?: string;
   previewUrl?: string;
@@ -55,31 +68,31 @@ export interface ImVideoContent extends ImFileContent {
 }
 
 /** 文本内容（对应后端 TextContent） */
-export interface ImTextContent {
+export interface ImTextContent extends ImForwardMark {
   text?: string;
 }
 
 /** 链接卡片内容（对应后端 LinkContent） */
-export interface ImLinkContent {
+export interface ImLinkContent extends ImForwardMark {
   url?: string;
   title?: string;
   description?: string;
 }
 
 /** 位置内容（对应后端 LocationContent） */
-export interface ImLocationContent {
+export interface ImLocationContent extends ImForwardMark {
   lat?: number;
   lng?: number;
   address?: string;
 }
 
 /** 系统提示内容（对应后端 SystemContent，仅服务端生成） */
-export interface ImSystemContent {
+export interface ImSystemContent extends ImForwardMark {
   tip?: string;
 }
 
 /** 撤回提示内容（对应后端 RecallContent，仅服务端生成） */
-export interface ImRecallContent {
+export interface ImRecallContent extends ImForwardMark {
   recallOf?: number | string;
   tip?: string;
 }
@@ -108,6 +121,8 @@ export interface ImMessageDTO {
   receiverId?: number;
   messageType?: ImMessageType;
   content?: ImMessageContent;
+  /** 引用快照（原文删除后仍可展示） */
+  quote?: ImQuoteContent;
   clientMsgId?: string;
   sendTime?: string;
   /** 自己发出的消息：已读人数（单聊 0/1） */
@@ -225,6 +240,24 @@ export interface ImGroupMemberDTO {
 /** 成员禁言档位，与后端 ImGroupService.MuteDuration 一一对应 */
 export type ImGroupMuteDuration = 'DAY' | 'HOUR' | 'MINUTES10' | 'NONE' | 'PERMANENT';
 
+/** 收藏记录（保存消息快照，原消息删除后仍可查看） */
+export interface ImFavoriteDTO {
+  id?: number;
+  accountId?: number;
+  messageId?: number;
+  conversationId?: number;
+  senderId?: number;
+  senderName?: string;
+  messageType?: ImMessageType;
+  content?: ImMessageContent;
+  sendTime?: string;
+  status?: 'DISABLE' | 'ENABLE';
+  createTime?: string;
+}
+
+/** 置顶记录，字段与收藏快照一致（按账号隔离） */
+export type ImMessagePinDTO = ImFavoriteDTO;
+
 export interface ImFileUploadResult {
   fileKey?: string;
   url?: string;
@@ -316,9 +349,19 @@ export async function sendImMessageApi(params: {
   content: ImSendMessageContent;
   conversationId: number;
   messageType: ImSendMessageType;
+  /** 被引用消息 ID，服务端生成 quote 快照 */
+  quoteMessageId?: number;
   receiverId?: number;
 }) {
   return requestClient.post<ImMessageDTO>('/sns/im/message/upsert', params);
+}
+
+/** 转发消息：单条或多条，服务端逐条重发到目标会话 */
+export async function forwardImMessagesApi(params: {
+  messageIds: number[];
+  targetConversationId: number;
+}) {
+  return requestClient.post<ImMessageDTO[]>('/sns/im/message/forward', params);
 }
 
 export async function recallImMessageApi(messageId: number) {
@@ -403,4 +446,49 @@ export async function uploadImFileApi(params: {
   fileName: string;
 }) {
   return requestClient.post<ImFileUploadResult>('/sns/im/file/upload', params);
+}
+
+/** 我的收藏列表（按当前账号隔离，最多 200 条） */
+export async function getImFavoriteListApi(limitSize = 200) {
+  return requestClient.post<ImFavoriteDTO[]>('/sns/im/favorite/list', { limitSize });
+}
+
+/** 收藏 / 取消收藏，返回切换后是否收藏 */
+export async function toggleImFavoriteApi(messageId: number) {
+  return requestClient.post<boolean>('/sns/im/favorite/toggle', { messageId });
+}
+
+/** 当前账号在会话内的置顶消息，按置顶时间倒序 */
+export async function getImMessagePinListApi(conversationId: number, limitSize = 50) {
+  return requestClient.post<ImMessagePinDTO[]>('/sns/im/message/pin/list', {
+    conversationId,
+    limitSize,
+  });
+}
+
+/** 置顶 / 取消置顶，返回切换后是否置顶 */
+export async function toggleImMessagePinApi(messageId: number) {
+  return requestClient.post<boolean>('/sns/im/message/pin/toggle', { messageId });
+}
+
+/**
+ * 文件类消息下载：服务端按消息鉴权后回传字节流，按 Content-Disposition 的文件名保存。
+ */
+export async function downloadImFileApi(messageId: number) {
+  const resp = (await requestClient.download<Blob>('/sns/im/file/download', {
+    params: { messageId },
+    responseReturn: 'raw',
+  })) as unknown as { data: Blob; headers: Record<string, string> };
+  const cd = resp.headers?.['content-disposition'] ?? '';
+  const match = cd.match(/filename\*=UTF-8''([^;]+)/i) ?? cd.match(/filename="?([^";]+)"?/i);
+  const rawName = match?.[1];
+  const fileName = rawName ? decodeURIComponent(rawName) : `im-file-${messageId}`;
+  const url = URL.createObjectURL(resp.data);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }

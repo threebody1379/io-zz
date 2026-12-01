@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ImLocationContent } from '#/api';
+import type { ImLocationContent, ImQuoteContent } from '#/api';
 import type { MapPoint } from '#/components/map-picker/MapPicker.vue';
 
 import { ref } from 'vue';
@@ -19,10 +19,12 @@ type AttachmentType = 'AUDIO' | 'FILE' | 'IMAGE' | 'VIDEO';
 defineProps<{
   busy?: boolean;
   disabled?: boolean;
+  quote?: ImQuoteContent;
 }>();
 
 const emit = defineEmits<{
   attachment: [payload: { file: File; type: AttachmentType }];
+  clearQuote: [];
   location: [payload: ImLocationContent];
   text: [content: string];
 }>();
@@ -108,6 +110,18 @@ function submitLocation() {
 
 <template>
   <div class="border-t border-border bg-card px-4 py-3">
+    <div
+      v-if="quote"
+      class="mb-2 flex items-center justify-between gap-2 rounded-lg border-l-2 border-primary bg-muted/60 px-3 py-1.5 text-xs"
+    >
+      <div class="min-w-0">
+        <div class="font-medium text-primary">引用 {{ quote.senderName || '未知' }}</div>
+        <div class="truncate text-text-tertiary">{{ quote.summary || '消息' }}</div>
+      </div>
+      <button type="button" class="shrink-0 text-text-tertiary hover:text-primary" @click="emit('clearQuote')">
+        取消
+      </button>
+    </div>
     <div class="mb-2 flex items-center gap-1">
       <Popover v-model:open="emojiOpen" trigger="click" placement="topLeft">
         <button type="button" title="表情" class="rounded px-2 py-1 text-base hover:bg-muted">☺</button>

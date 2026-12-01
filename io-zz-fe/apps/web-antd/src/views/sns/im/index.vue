@@ -4,11 +4,14 @@ import type {
   ImAccountProfile,
   ImConversationDTO,
   ImConversationSettings,
+  ImFavoriteDTO,
   ImGroupDTO,
   ImGroupMemberDTO,
   ImGroupMuteDuration,
   ImLocationContent,
   ImMessageDTO,
+  ImMessagePinDTO,
+  ImQuoteContent,
 } from '#/api';
 
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
@@ -25,6 +28,7 @@ import {
   message,
   Menu,
   Modal,
+  Radio,
   Switch,
   Tag,
 } from 'ant-design-vue';
@@ -32,10 +36,15 @@ import {
 import {
   addImGroupMembersApi,
   clearImMessagesApi,
+  deleteImMessageApi,
+  downloadImFileApi,
+  forwardImMessagesApi,
   getImAccountOptionsApi,
   getImAccountProfileApi,
+  getImFavoriteListApi,
   getImGroupListApi,
   getImGroupMembersApi,
+  getImMessagePinListApi,
   imContentText,
   markImConversationUnreadApi,
   muteImGroupMemberApi,
@@ -44,6 +53,8 @@ import {
   removeImGroupMembersApi,
   searchImMessagesApi,
   setImGroupMutedApi,
+  toggleImFavoriteApi,
+  toggleImMessagePinApi,
   upsertImConversationSettingsApi,
   upsertImGroupApi,
 } from '#/api';
@@ -93,6 +104,20 @@ const searchKeyword = ref('');
 const searchTab = ref<'ALL' | 'AUDIO' | 'FILE' | 'IMAGE' | 'TEXT'>('ALL');
 const searchResults = ref<ImMessageDTO[]>([]);
 const searchLoading = ref(false);
+const selectionMode = ref(false);
+const selectedMessageIds = ref<Set<number>>(new Set());
+const forwardOpen = ref(false);
+const forwardTargetId = ref<number | undefined>();
+const forwarding = ref(false);
+const quoteTarget = ref<ImQuoteContent>();
+const favoriteOpen = ref(false);
+const favoriteLoading = ref(false);
+const favorites = ref<ImFavoriteDTO[]>([]);
+const favoriteIds = ref<Set<number>>(new Set());
+const contextMenu = ref<{ event: MouseEvent; message: ImMessageDTO }>();
+const pinnedMessages = ref<ImMessagePinDTO[]>([]);
+const pinnedIds = ref<Set<number>>(new Set());
+const pinnedCurrent = computed(() => pinnedMessages.value[0]);
 
 const selectedId = computed(() => imStore.activeConversationId);
 const selectedConversation = computed(() =>
@@ -192,11 +217,19 @@ onMounted(async () => {
   }
   await imStore.loadConversations();
   void imStore.loadOnlineAccounts();
+  void loadFavorites();
+  if (selectedId.value) {
+    void loadPinnedMessages();
+  }
   imStore.connect();
+  document.addEventListener('click', closeContextMenu);
+  document.addEventListener('keydown', onContextKeydown);
 });
 
 onUnmounted(() => {
   imStore.disconnect();
+  document.removeEventListener('click', closeContextMenu);
+  document.removeEventListener('keydown', onContextKeydown);
 });
 
 watch(
@@ -218,6 +251,17 @@ watch(
   },
   { immediate: true },
 );
+
+watch(selectedId, () => {
+  closeContextMenu();
+  quoteTarget.value = undefined;
+  exitSelection();
+  pinnedMessages.value = [];
+  pinnedIds.value = new Set();
+  if (selectedId.value) {
+    void loadPinnedMessages();
+  }
+});
 
 function scrollToBottom() {
   const element = messageListRef.value;
@@ -291,7 +335,8 @@ async function handleSelect(conversation: ImConversationDTO) {
 
 async function handleSendText(content: string) {
   try {
-    await imStore.sendMessage(content);
+    await imStore.sendMessage(content, quoteTarget.value?.messageId);
+    quoteTarget.value = undefined;
   } catch {
     message.error('发送失败');
   }
@@ -303,7 +348,8 @@ async function handleAttachment(payload: { file: File; type: 'AUDIO' | 'FILE' | 
     return;
   }
   try {
-    await imStore.sendAttachment(payload.file, payload.type);
+    await imStore.sendAttachment(payload.file, payload.type, quoteTarget.value?.messageId);
+    quoteTarget.value = undefined;
   } catch {
     message.error('上传或发送失败');
   }
@@ -311,7 +357,8 @@ async function handleAttachment(payload: { file: File; type: 'AUDIO' | 'FILE' | 
 
 async function handleLocation(payload: ImLocationContent) {
   try {
-    await imStore.sendLocation(payload);
+    await imStore.sendLocation(payload, quoteTarget.value?.messageId);
+    quoteTarget.value = undefined;
   } catch {
     message.error('发送位置失败');
   }
@@ -382,6 +429,331 @@ async function handleRecall(msg: ImMessageDTO) {
   } catch {
     message.error('撤回失败，请确认消息在 5 分钟内且由自己发送');
   }
+}
+
+function messageSummary(msg: ImMessageDTO) {
+  const text = imContentText(msg);
+  const labels: Record<string, string> = {
+    AUDIO: '[语音]',
+    FILE: '[文件]',
+    IMAGE: '[图片]',
+    LINK: '[链接]',
+    LOCATION: '[位置]',
+    VIDEO: '[视频]',
+  };
+  const prefix = labels[msg.messageType || ''];
+  return prefix ? `${prefix} ${text}`.trim() : text || '[消息]';
+}
+
+function handleQuote(msg: ImMessageDTO) {
+  if (!msg.id) {
+    return;
+  }
+  quoteTarget.value = {
+    messageId: msg.id,
+    messageType: msg.messageType,
+    senderName: msg.senderName || String(msg.senderId || '未知'),
+    summary: messageSummary(msg),
+  };
+}
+
+function exitSelection() {
+  selectionMode.value = false;
+  selectedMessageIds.value = new Set();
+}
+
+function toggleSelection(msg: ImMessageDTO) {
+  if (!msg.id) {
+    return;
+  }
+  const next = new Set(selectedMessageIds.value);
+  if (next.has(msg.id)) {
+    next.delete(msg.id);
+  } else {
+    next.add(msg.id);
+  }
+  selectedMessageIds.value = next;
+}
+
+function selectAllMessages() {
+  const ids = imStore.activeMessages
+    .map((item) => item.id)
+    .filter((id): id is number => Boolean(id));
+  selectedMessageIds.value =
+    ids.length === selectedMessageIds.value.size ? new Set() : new Set(ids);
+}
+
+function openForwardModal(msg?: ImMessageDTO) {
+  if (msg?.id) {
+    selectedMessageIds.value = new Set([msg.id]);
+  }
+  if (selectedMessageIds.value.size === 0) {
+    message.warning('请先选择要转发的消息');
+    return;
+  }
+  forwardTargetId.value =
+    imStore.conversations.find((item) => item.id !== selectedId.value)?.id ?? selectedId.value ?? undefined;
+  forwardOpen.value = true;
+}
+
+async function confirmForward() {
+  const messageIds = [...selectedMessageIds.value];
+  if (!forwardTargetId.value || messageIds.length === 0) {
+    message.warning('请选择转发目标会话');
+    return;
+  }
+  forwarding.value = true;
+  try {
+    await forwardImMessagesApi({
+      messageIds,
+      targetConversationId: forwardTargetId.value,
+    });
+    message.success(`已转发 ${messageIds.length} 条消息`);
+    forwardOpen.value = false;
+    exitSelection();
+  } catch {
+    message.error('转发失败');
+  } finally {
+    forwarding.value = false;
+  }
+}
+
+async function loadFavorites() {
+  try {
+    favorites.value = await getImFavoriteListApi();
+    favoriteIds.value = new Set(
+      favorites.value.map((item) => item.messageId).filter((id): id is number => Boolean(id)),
+    );
+  } catch {
+    // 收藏标识加载失败不阻塞聊天，保留已有状态
+  }
+}
+
+async function openFavorites() {
+  favoriteOpen.value = true;
+  favoriteLoading.value = true;
+  try {
+    await loadFavorites();
+  } finally {
+    favoriteLoading.value = false;
+  }
+}
+
+async function handleToggleFavorite(messageId?: number) {
+  if (!messageId) {
+    return;
+  }
+  try {
+    const favorited = await toggleImFavoriteApi(messageId);
+    const next = new Set(favoriteIds.value);
+    if (favorited) {
+      next.add(messageId);
+    } else {
+      next.delete(messageId);
+    }
+    favoriteIds.value = next;
+    message.success(favorited ? '已收藏' : '已取消收藏');
+    if (favoriteOpen.value) {
+      void loadFavorites();
+    }
+  } catch {
+    message.error('收藏操作失败');
+  }
+}
+
+async function handleDownload(msg: ImMessageDTO) {
+  if (!msg.id) {
+    return;
+  }
+  try {
+    await downloadImFileApi(msg.id);
+  } catch {
+    // 请求层已统一提示错误
+  }
+}
+
+interface ContextMenuItem {
+  action: () => void;
+  danger?: boolean;
+  key: string;
+  label: string;
+}
+
+function closeContextMenu() {
+  contextMenu.value = undefined;
+}
+
+function onContextKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') {
+    closeContextMenu();
+  }
+}
+
+function isSendableMessage(msg: ImMessageDTO) {
+  return msg.messageType !== 'SYSTEM' && msg.messageType !== 'RECALL';
+}
+
+function canRecallMessage(msg: ImMessageDTO) {
+  if (!msg.id || !isMine(msg) || !isSendableMessage(msg)) {
+    return false;
+  }
+  const sendTime = msg.sendTime ? Date.parse(msg.sendTime) : 0;
+  return !sendTime || Date.now() - sendTime <= 5 * 60 * 1000;
+}
+
+function canDownloadMessage(msg: ImMessageDTO) {
+  return ['AUDIO', 'FILE', 'IMAGE', 'VIDEO'].includes(msg.messageType || '')
+    && Boolean((msg.content as { url?: string } | undefined)?.url);
+}
+
+function handleContextMenu(payload: { event: MouseEvent; message: ImMessageDTO }) {
+  closeContextMenu();
+  contextMenu.value = payload;
+}
+
+function runContextAction(item: ContextMenuItem) {
+  closeContextMenu();
+  item.action();
+}
+
+const contextMenuItems = computed<ContextMenuItem[]>(() => {
+  const msg = contextMenu.value?.message;
+  if (!msg) {
+    return [];
+  }
+  const items: ContextMenuItem[] = [];
+  if (msg.id) {
+    items.push({ key: 'copy', label: '复制', action: () => void handleCopyMessage(msg) });
+    items.push({ key: 'multi', label: '多选', action: () => handleMultiSelectFromMenu(msg) });
+  }
+  if (canRecallMessage(msg)) {
+    items.push({ key: 'recall', label: '撤回', action: () => void handleRecall(msg) });
+  }
+  if (msg.id && isSendableMessage(msg)) {
+    items.push({ key: 'quote', label: '引用', action: () => handleQuote(msg) });
+    items.push({ key: 'forward', label: '转发', action: () => openForwardModal(msg) });
+  }
+  if (msg.id) {
+    items.push({
+      key: 'favorite',
+      label: favoriteIds.value.has(msg.id) ? '取消收藏' : '收藏',
+      action: () => void handleToggleFavorite(msg.id),
+    });
+  }
+  if (msg.id && isSendableMessage(msg)) {
+    items.push({
+      key: 'pin',
+      label: pinnedIds.value.has(msg.id) ? '取消置顶' : '置顶',
+      action: () => void handleTogglePin(msg),
+    });
+  }
+  if (canDownloadMessage(msg)) {
+    items.push({ key: 'download', label: '下载', action: () => void handleDownload(msg) });
+  }
+  if (msg.id) {
+    items.push({
+      key: 'delete',
+      label: '删除',
+      danger: true,
+      action: () => void handleDeleteMessage(msg),
+    });
+  }
+  return items;
+});
+
+const contextMenuStyle = computed(() => {
+  const event = contextMenu.value?.event;
+  if (!event) {
+    return {};
+  }
+  const menuHeight = contextMenuItems.value.length * 46 + 16;
+  return {
+    left: `${Math.max(8, Math.min(event.clientX, window.innerWidth - 188))}px`,
+    top: `${Math.max(8, Math.min(event.clientY, window.innerHeight - menuHeight - 8))}px`,
+  };
+});
+
+async function handleCopyMessage(msg: ImMessageDTO) {
+  const text = imContentText(msg) || messageSummary(msg);
+  try {
+    await navigator.clipboard.writeText(text);
+    message.success('已复制');
+  } catch {
+    message.error('复制失败');
+  }
+}
+
+function handleMultiSelectFromMenu(msg: ImMessageDTO) {
+  selectionMode.value = true;
+  selectedMessageIds.value = new Set(msg.id ? [msg.id] : []);
+}
+
+async function loadPinnedMessages() {
+  const id = selectedId.value;
+  if (!id) {
+    return;
+  }
+  try {
+    pinnedMessages.value = await getImMessagePinListApi(id);
+    pinnedIds.value = new Set(
+      pinnedMessages.value.map((item) => item.messageId).filter((id): id is number => Boolean(id)),
+    );
+  } catch {
+    // 置顶加载失败不阻塞聊天
+  }
+}
+
+async function handleTogglePin(msg: ImMessageDTO) {
+  if (!msg.id) {
+    return;
+  }
+  try {
+    const pinned = await toggleImMessagePinApi(msg.id);
+    const next = new Set(pinnedIds.value);
+    if (pinned) {
+      next.add(msg.id);
+    } else {
+      next.delete(msg.id);
+    }
+    pinnedIds.value = next;
+    message.success(pinned ? '已置顶' : '已取消置顶');
+    await loadPinnedMessages();
+  } catch {
+    message.error('置顶操作失败');
+  }
+}
+
+async function handleDeleteMessage(msg: ImMessageDTO) {
+  if (!msg.id || !msg.conversationId) {
+    return;
+  }
+  try {
+    await deleteImMessageApi({
+      conversationId: msg.conversationId,
+      deleteType: 'MESSAGE',
+      messageId: msg.id,
+    });
+    message.success('已删除');
+    await imStore.selectConversation(msg.conversationId);
+    await loadPinnedMessages();
+  } catch {
+    message.error('删除失败');
+  }
+}
+
+async function locateFavorite(item: ImFavoriteDTO) {
+  if (!item.messageId) {
+    return;
+  }
+  favoriteOpen.value = false;
+  const conversation = imStore.conversations.find((row) => row.id === item.conversationId);
+  if (conversation && conversation.id !== selectedId.value) {
+    await handleSelect(conversation);
+  }
+  await nextTick();
+  document
+    .querySelector(`[data-message-id="${item.messageId}"]`)
+    ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 async function handleUnread(conversation: ImConversationDTO) {
@@ -811,6 +1183,22 @@ function isMine(msg: ImMessageDTO) {
             </div>
             <div class="flex shrink-0 items-center gap-2">
               <button
+                type="button"
+                class="rounded px-2 py-1 text-xs text-text-tertiary hover:bg-muted hover:text-primary"
+                @click="openFavorites"
+              >
+                我的收藏
+              </button>
+              <button
+                v-if="selectedConversation"
+                type="button"
+                class="rounded px-2 py-1 text-xs hover:bg-muted"
+                :class="selectionMode ? 'text-primary' : 'text-text-tertiary'"
+                @click="selectionMode ? exitSelection() : (selectionMode = true)"
+              >
+                {{ selectionMode ? '退出多选' : '多选' }}
+              </button>
+              <button
                 v-if="selectedConversation"
                 type="button"
                 :title="selectedConversation.type === 'GROUP' ? '群聊设置' : '聊天信息'"
@@ -840,7 +1228,49 @@ function isMine(msg: ImMessageDTO) {
             {{ groupNotice }}
           </div>
 
-          <div ref="messageListRef" class="min-h-0 flex-1 space-y-2 overflow-auto bg-muted/30 px-4 py-4">
+          <div
+            v-if="selectionMode"
+            class="flex items-center gap-3 border-b border-border bg-primary/5 px-4 py-2 text-xs"
+          >
+            <span class="text-primary">已选择 {{ selectedMessageIds.size }} 条消息</span>
+            <button type="button" class="text-text-tertiary hover:text-primary hover:underline" @click="selectAllMessages">
+              全选 / 取消
+            </button>
+            <button
+              type="button"
+              class="text-primary hover:underline"
+              :disabled="selectedMessageIds.size === 0"
+              @click="openForwardModal()"
+            >
+              转发
+            </button>
+            <button type="button" class="ml-auto text-text-tertiary hover:underline" @click="exitSelection">
+              取消
+            </button>
+          </div>
+
+          <div
+            v-if="pinnedCurrent"
+            class="flex items-center gap-2 border-b border-border bg-amber-50 px-4 py-2 text-xs"
+          >
+            <span class="shrink-0 text-amber-600">📌 置顶</span>
+            <span class="min-w-0 flex-1 truncate text-text-secondary">
+              {{ pinnedCurrent.senderName }}：{{ messageSummary(pinnedCurrent as ImMessageDTO) }}
+            </span>
+            <button
+              type="button"
+              class="shrink-0 text-text-tertiary hover:text-primary hover:underline"
+              @click="handleTogglePin({ id: pinnedCurrent.messageId } as ImMessageDTO)"
+            >
+              取消置顶
+            </button>
+          </div>
+
+          <div
+            ref="messageListRef"
+            class="min-h-0 flex-1 space-y-2 overflow-auto bg-muted/30 px-4 py-4"
+            @scroll.passive="closeContextMenu"
+          >
             <ChatMessageItem
               v-for="row in messageRows"
               :key="row.message.id || row.message.clientMsgId"
@@ -849,8 +1279,14 @@ function isMine(msg: ImMessageDTO) {
               :group="selectedConversation?.type === 'GROUP'"
               :online="imStore.isOnline(row.message.senderId)"
               :show-time="row.showTime"
+              :favorited="Boolean(row.message.id && favoriteIds.has(row.message.id))"
+              :pinned="Boolean(row.message.id && pinnedIds.has(row.message.id))"
+              :menu-active="contextMenu?.message.id === row.message.id"
+              :selectable="selectionMode"
+              :selected="Boolean(row.message.id && selectedMessageIds.has(row.message.id))"
               @avatar-click="handleAvatarClick"
-              @recall="handleRecall"
+              @contextmenu="handleContextMenu"
+              @select="toggleSelection"
             />
             <Empty v-if="messageRows.length === 0" description="暂无消息，发送一条开始聊天吧" :image-size="56" />
           </div>
@@ -858,6 +1294,8 @@ function isMine(msg: ImMessageDTO) {
           <ChatComposer
             :disabled="composerDisabled"
             :busy="imStore.sending"
+            :quote="quoteTarget"
+            @clear-quote="quoteTarget = undefined"
             @text="handleSendText"
             @attachment="handleAttachment"
             @location="handleLocation"
@@ -1192,6 +1630,72 @@ function isMine(msg: ImMessageDTO) {
       </div>
     </Drawer>
 
+    <Modal
+      v-model:open="forwardOpen"
+      title="转发消息"
+      :confirm-loading="forwarding"
+      @ok="confirmForward"
+    >
+      <div class="mb-2 text-xs text-text-tertiary">
+        已选择 {{ selectedMessageIds.size }} 条消息，将逐条转发到目标会话
+      </div>
+      <Radio.Group
+        v-model:value="forwardTargetId"
+        class="flex max-h-[360px] w-full flex-col gap-1 overflow-auto"
+      >
+        <Radio
+          v-for="item in imStore.conversations"
+          :key="item.id"
+          :value="item.id"
+          class="!mr-0 rounded-lg border border-border px-3 py-2"
+        >
+          <span>{{ conversationTitle(item) }}</span>
+          <span class="ml-2 text-xs text-text-tertiary">
+            {{ item.type === 'GROUP' ? '群聊' : '单聊' }}
+          </span>
+        </Radio>
+      </Radio.Group>
+      <Empty v-if="imStore.conversations.length === 0" description="暂无会话" :image-size="40" />
+    </Modal>
+
+    <Drawer
+      v-model:open="favoriteOpen"
+      title="我的收藏"
+      placement="right"
+      :width="520"
+      :footer="null"
+    >
+      <div v-if="favoriteLoading" class="py-10 text-center text-sm text-text-tertiary">加载中...</div>
+      <div v-else class="space-y-2">
+        <div
+          v-for="item in favorites"
+          :key="item.id"
+          class="rounded-lg border border-border px-3 py-2"
+        >
+          <div class="flex items-center justify-between text-xs text-text-tertiary">
+            <span>{{ item.senderName || item.senderId }}</span>
+            <span>{{ formatDateTime(item.sendTime || '') }}</span>
+          </div>
+          <div class="mt-1 break-words text-sm">
+            {{ messageSummary(item as ImMessageDTO) }}
+          </div>
+          <div class="mt-2 flex justify-end gap-3 text-xs">
+            <button type="button" class="text-primary hover:underline" @click="locateFavorite(item)">
+              在聊天中定位
+            </button>
+            <button
+              type="button"
+              class="text-text-tertiary hover:underline"
+              @click="handleToggleFavorite(item.messageId)"
+            >
+              取消收藏
+            </button>
+          </div>
+        </div>
+        <Empty v-if="favorites.length === 0" description="暂无收藏" :image-size="48" />
+      </div>
+    </Drawer>
+
     <Modal v-model:open="profileOpen" title="账号资料" :footer="null" :width="380">
       <div v-if="profileLoading" class="py-10 text-center text-sm text-text-tertiary">加载中...</div>
       <template v-else-if="profile">
@@ -1235,5 +1739,27 @@ function isMine(msg: ImMessageDTO) {
       </template>
       <Empty v-else description="暂无资料" :image-size="48" />
     </Modal>
+
+    <Teleport to="body">
+      <div
+        v-if="contextMenu"
+        class="fixed z-[3000] w-44 rounded-2xl bg-white py-2 shadow-[0_10px_40px_rgba(0,0,0,0.2)]"
+        :style="contextMenuStyle"
+        @click.stop
+        @contextmenu.prevent
+      >
+        <div
+          v-for="item in contextMenuItems"
+          :key="item.key"
+          role="menuitem"
+          tabindex="0"
+          class="cursor-pointer select-none px-4 py-2.5 text-center text-[15px] font-medium text-gray-800 hover:bg-gray-100 focus:bg-gray-100 focus:outline-none"
+          :class="item.danger ? 'text-red-500 hover:bg-red-50 focus:bg-red-50' : ''"
+          @click="runContextAction(item)"
+        >
+          {{ item.label }}
+        </div>
+      </div>
+    </Teleport>
   </Page>
 </template>

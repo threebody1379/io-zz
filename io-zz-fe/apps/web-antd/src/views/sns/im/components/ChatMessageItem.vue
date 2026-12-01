@@ -2,6 +2,7 @@
 import type {
   ImAudioContent,
   ImFileContent,
+  ImForwardMark,
   ImImageContent,
   ImLinkContent,
   ImLocationContent,
@@ -21,16 +22,22 @@ import { formatDateTime } from '#/utils/time';
 type RichToken = { kind: 'emoji' | 'link' | 'text'; value: string };
 
 const props = defineProps<{
+  favorited?: boolean;
   group?: boolean;
+  menuActive?: boolean;
   message: ImMessageDTO;
   mine: boolean;
   online?: boolean;
+  pinned?: boolean;
+  selectable?: boolean;
+  selected?: boolean;
   showTime?: boolean;
 }>();
 
 const emit = defineEmits<{
   avatarClick: [senderId: number];
-  recall: [message: ImMessageDTO];
+  contextmenu: [payload: { event: MouseEvent; message: ImMessageDTO }];
+  select: [message: ImMessageDTO];
 }>();
 
 const EMOJI: Record<string, string> = {
@@ -69,13 +76,9 @@ const tipText = computed(() => imContentText(props.message) || '系统提示');
 const imageSrc = computed(() =>
   String(imageContent.value.previewUrl || imageContent.value.url || ''),
 );
-const canRecall = computed(() => {
-  if (!props.mine || !props.message.id || isTip.value) {
-    return false;
-  }
-  const sendTime = props.message.sendTime ? Date.parse(props.message.sendTime) : 0;
-  return !sendTime || Date.now() - sendTime <= 5 * 60 * 1000;
-});
+const forwardFrom = computed(() =>
+  (props.message.content as ImForwardMark | undefined)?.forwardFrom,
+);
 const avatarText = computed(() => {
   const name = String(props.message.senderName || props.message.senderId || '?').trim();
   return name.slice(0, 1).toUpperCase();
@@ -151,10 +154,19 @@ function linkHost(url?: string) {
 
   <div
     v-else
-    class="flex gap-2"
-    :class="mine ? 'flex-row-reverse' : ''"
+    class="group flex gap-2"
+    :class="[mine ? 'flex-row-reverse' : '', menuActive ? 'rounded-lg bg-primary/5' : '']"
     :data-message-id="message.id"
+    @contextmenu.prevent="emit('contextmenu', { event: $event, message })"
   >
+    <label v-if="selectable" class="flex shrink-0 cursor-pointer items-center" @click.stop>
+      <input
+        type="checkbox"
+        class="size-4 accent-primary"
+        :checked="selected"
+        @change="emit('select', message)"
+      />
+    </label>
     <div
       class="relative mt-1 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-sm font-medium text-white ring-offset-2 ring-offset-card hover:ring-2 hover:ring-primary"
       :style="{ backgroundColor: avatarColor }"
@@ -181,9 +193,29 @@ function linkHost(url?: string) {
       </div>
 
       <div
-        class="min-w-0 rounded-xl px-3 py-2 text-sm leading-relaxed shadow-sm"
-        :class="mine ? 'bg-primary text-white' : 'border border-border bg-card text-foreground'"
+        class="relative min-w-0 rounded-xl px-3 py-2 text-sm leading-relaxed shadow-sm"
+        :class="[
+          mine ? 'bg-primary text-white' : 'border border-border bg-card text-foreground',
+          menuActive ? 'ring-2 ring-primary' : '',
+        ]"
       >
+        <span
+          v-if="favorited || pinned"
+          class="absolute -top-2 right-2 flex gap-0.5 rounded-full bg-card px-1.5 text-[10px] shadow-sm"
+          :class="mine ? 'text-primary' : 'text-text-tertiary'"
+        >
+          <span v-if="pinned" title="已置顶">📌</span>
+          <span v-if="favorited" title="已收藏">★</span>
+        </span>
+        <div
+          v-if="message.quote"
+          class="mb-1.5 border-l-2 px-2 py-1 text-xs opacity-75"
+          :class="mine ? 'border-white/70' : 'border-primary'"
+        >
+          <div class="font-medium">{{ message.quote.senderName || '未知' }}</div>
+          <div class="line-clamp-2 break-words">{{ message.quote.summary || '消息' }}</div>
+        </div>
+        <div v-if="forwardFrom" class="mb-1 text-xs opacity-70">转发自 {{ forwardFrom }}</div>
         <div v-if="messageType === 'TEXT'" class="whitespace-pre-wrap break-words">
           <template v-for="(token, index) in richTokens" :key="index">
             <span v-if="token.kind === 'text'">{{ token.value }}</span>
@@ -216,13 +248,6 @@ function linkHost(url?: string) {
             <div class="truncate font-medium">{{ fileContent.fileName || '文件' }}</div>
             <div class="text-xs opacity-70">{{ formatFileSize(fileContent.fileSize) }}</div>
           </div>
-          <a
-            v-if="fileContent.url"
-            :href="String(fileContent.url)"
-            target="_blank"
-            rel="noreferrer"
-            class="shrink-0 text-xs underline"
-            >下载</a>
         </div>
 
         <div v-else-if="messageType === 'AUDIO'" class="flex items-center gap-2">
@@ -291,14 +316,6 @@ function linkHost(url?: string) {
           </template>
           <template v-else>{{ (message.readCount ?? 0) > 0 ? '已读' : '未读' }}</template>
         </span>
-        <button
-          v-if="canRecall"
-          type="button"
-          class="text-text-tertiary hover:underline"
-          @click="emit('recall', message)"
-        >
-          撤回
-        </button>
       </div>
     </div>
   </div>

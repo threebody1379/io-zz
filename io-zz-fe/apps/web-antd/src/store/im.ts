@@ -340,7 +340,11 @@ export const useImStore = defineStore('im', () => {
     rows.forEach(applyPush);
   }
 
-  async function sendContent(messageType: ImSendMessageType, content: ImSendMessageContent) {
+  async function sendContent(
+    messageType: ImSendMessageType,
+    content: ImSendMessageContent,
+    quoteMessageId?: number,
+  ) {
     const id = activeConversationId.value;
     if (!id) {
       return;
@@ -349,18 +353,19 @@ export const useImStore = defineStore('im', () => {
       conversationId: id,
       messageType,
       content,
+      quoteMessageId,
       clientMsgId: uuid(),
     });
   }
 
-  async function sendMessage(text: string) {
+  async function sendMessage(text: string, quoteMessageId?: number) {
     if (!text.trim()) {
       return;
     }
-    await sendContent('TEXT', { text });
+    await sendContent('TEXT', { text }, quoteMessageId);
   }
 
-  async function sendAttachment(file: File, type: AttachmentType) {
+  async function sendAttachment(file: File, type: AttachmentType, quoteMessageId?: number) {
     const id = activeConversationId.value;
     if (!id) {
       return;
@@ -390,19 +395,19 @@ export const useImStore = defineStore('im', () => {
         Object.assign(content, meta);
         content.duration = meta.duration && meta.duration > 0 ? meta.duration : 1;
       }
-      await sendContent(type, content);
+      await sendContent(type, content, quoteMessageId);
     } finally {
       sending.value = false;
     }
   }
 
   /** 兼容旧调用：普通文件 */
-  async function sendFile(file: File) {
-    await sendAttachment(file, 'FILE');
+  async function sendFile(file: File, quoteMessageId?: number) {
+    await sendAttachment(file, 'FILE', quoteMessageId);
   }
 
-  async function sendLocation(location: ImLocationContent) {
-    await sendContent('LOCATION', location);
+  async function sendLocation(location: ImLocationContent, quoteMessageId?: number) {
+    await sendContent('LOCATION', location, quoteMessageId);
   }
 
   return {

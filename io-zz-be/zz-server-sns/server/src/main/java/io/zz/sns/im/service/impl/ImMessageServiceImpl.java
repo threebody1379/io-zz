@@ -14,9 +14,16 @@ import io.zz.sns.im.entity.ConversationRead;
 import io.zz.sns.im.entity.GroupMember;
 import io.zz.sns.im.entity.Message;
 import io.zz.sns.im.entity.MessageDeletion;
+import io.zz.sns.im.entity.content.AudioContent;
+import io.zz.sns.im.entity.content.FileContent;
 import io.zz.sns.im.entity.content.IMessageContent;
+import io.zz.sns.im.entity.content.LinkContent;
+import io.zz.sns.im.entity.content.LocationContent;
+import io.zz.sns.im.entity.content.QuoteContent;
 import io.zz.sns.im.entity.content.RecallContent;
 import io.zz.sns.im.entity.content.SystemContent;
+import io.zz.sns.im.entity.content.TextContent;
+import io.zz.sns.im.entity.content.VideoContent;
 import io.zz.sns.im.event.inner.ImEventCode;
 import io.zz.sns.im.event.inner.payload.ImMessageDeletedPayload;
 import io.zz.sns.im.event.inner.payload.ImMessageInsertedPayload;
@@ -40,6 +47,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -56,6 +65,8 @@ public class ImMessageServiceImpl extends ServiceImpl<ImMessageMapper, Message> 
     private static final int CMD_SYSTEM = 5;
     private static final int CMD_RECALL = 10;
     private static final long RECALL_WINDOW_SECONDS = 5L * 60;
+    /** 单次转发上限，避免一次请求占用过多发送配额 */
+    private static final int MAX_FORWARD_COUNT = 20;
 
     private final ImConversationService conversationService;
     private final ImConversationSettingService settingService;
@@ -154,6 +165,9 @@ public class ImMessageServiceImpl extends ServiceImpl<ImMessageMapper, Message> 
             return beanConverter.fromMessage(exist);
         }
 
+        Map<String, Object> quote = req.getQuoteMessageId() == null ? null
+                : buildQuote(req.getQuoteMessageId(), req.getConversationId(), operator);
+
         LocalDateTime now = LocalDateTime.now();
         Message message = Message.builder()
                 .tenantId(operator.getTenantId())
@@ -163,6 +177,7 @@ public class ImMessageServiceImpl extends ServiceImpl<ImMessageMapper, Message> 
                 .receiverId(conversation.getType() == Conversation.Type.PRIVATE ? receiverId : 0L)
                 .messageType(req.getMessageType())
                 .content(req.getContent())
+                .quote(quote)
                 .clientMsgId(clientMsgId)
                 .sendTime(now)
                 .creatorId(operator.getOperatorId())
@@ -178,6 +193,105 @@ public class ImMessageServiceImpl extends ServiceImpl<ImMessageMapper, Message> 
                 conversation.getType() == Conversation.Type.PRIVATE ? CMD_PRIVATE : CMD_GROUP,
                 inserted);
         return inserted;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Throwable.class)
+    public List<MessageDTO> forward(ForwardReq req) {
+        Zssert.notNull(req, ResultCode.INVALID_PARAMS, "转发请求不能为空");
+        Zssert.notNull(req.getTargetConversationId(), ResultCode.INVALID_PARAMS, "目标会话ID不能为空");
+        Zssert.checkNotEmpty(req.getMessageIds(), ResultCode.INVALID_PARAMS, "请选择要转发的消息");
+        Zssert.isTrue(req.getMessageIds().size() <= MAX_FORWARD_COUNT,
+                ResultCode.INVALID_PARAMS, "单次最多转发 20 条消息");
+        WebOperator operator = req.getOperator() == null ? WebOperator.SYS : req.getOperator();
+        // 先校验所有源消息可见，避免部分成功
+        List<MessageDTO> sources = req.getMessageIds().stream().distinct()
+                .map(id -> requireAccessible(id, operator))
+                .toList();
+        List<MessageDTO> result = new ArrayList<>(sources.size());
+        for (MessageDTO source : sources) {
+            Zssert.isTrue(source.getMessageType() != null && source.getMessageType().sendable(),
+                    ResultCode.INVALID_PARAMS, "系统消息不支持转发");
+            Map<String, Object> content = source.getContent() == null
+                    ? new LinkedHashMap<>() : new LinkedHashMap<>(source.getContent());
+            content.put("forwardFrom", source.getSenderName());
+            result.add(send(SendReq.builder()
+                    .conversationId(req.getTargetConversationId())
+                    .receiverId(req.getReceiverId())
+                    .messageType(source.getMessageType())
+                    .content(content)
+                    .clientMsgId(UUID.randomUUID().toString().replace("-", ""))
+                    .operator(operator)
+                    .build()));
+        }
+        return result;
+    }
+
+    @Override
+    public MessageDTO requireAccessible(Long messageId, WebOperator operator) {
+        Zssert.notNull(messageId, ResultCode.INVALID_PARAMS, "消息ID不能为空");
+        WebOperator current = operator == null ? WebOperator.SYS : operator;
+        Message original = getById(messageId);
+        Zssert.notNull(original, ResultCode.ENTITY_NOT_FOUND, "消息不存在");
+        Conversation conversation = conversationService.detail(original.getConversationId());
+        if (conversation.getType() == Conversation.Type.GROUP) {
+            Zssert.isTrue(groupService.isMember(conversation.getGroupId(), current.getOperatorId()),
+                    ResultCode.INVALID_PARAMS, "无权访问该消息");
+        } else {
+            Zssert.isTrue(current.getOperatorId().equals(conversation.getAccountA())
+                            || current.getOperatorId().equals(conversation.getAccountB()),
+                    ResultCode.INVALID_PARAMS, "无权访问该消息");
+        }
+        List<MessageDTO> visible = list(ListReq.builder()
+                .id(messageId)
+                .conversationId(original.getConversationId())
+                .operator(current)
+                .build());
+        Zssert.checkNotEmpty(visible, ResultCode.ENTITY_NOT_FOUND, "消息不存在或已被删除/撤回");
+        return visible.getFirst();
+    }
+
+    /** 引用只允许同会话消息，快照由服务端生成，避免客户端伪造引用内容 */
+    private Map<String, Object> buildQuote(Long quotedId, Long conversationId, WebOperator operator) {
+        MessageDTO quoted = requireAccessible(quotedId, operator);
+        Zssert.isTrue(conversationId.equals(quoted.getConversationId()),
+                ResultCode.INVALID_PARAMS, "只能引用同一会话的消息");
+        Zssert.isTrue(quoted.getMessageType() != null && quoted.getMessageType().sendable(),
+                ResultCode.INVALID_PARAMS, "系统消息不支持引用");
+        QuoteContent quote = new QuoteContent(quoted.getId(), quoted.getSenderName(),
+                quoted.getMessageType(), summaryOf(quoted));
+        quote.check();
+        return JsonUtil.toMap(JsonUtil.toJsonString(quote));
+    }
+
+    /** 引用/收藏只需摘要：文本取正文，文件取文件名，其余带类型前缀 */
+    private String summaryOf(Message message) {
+        IMessageContent content = message.typedContent();
+        if (content instanceof TextContent text) {
+            return org.apache.commons.lang3.StringUtils.abbreviate(text.getText(), 200);
+        }
+        if (content instanceof FileContent file) {
+            String name = org.apache.commons.lang3.StringUtils.defaultIfBlank(
+                    file.getFileName(), file.getFileKey());
+            String prefix = switch (message.getMessageType()) {
+                case IMAGE -> "[图片]";
+                case AUDIO -> "[语音]";
+                case VIDEO -> "[视频]";
+                default -> "[文件]";
+            };
+            return prefix + " " + org.apache.commons.lang3.StringUtils.abbreviate(name, 180);
+        }
+        if (content instanceof LinkContent link) {
+            return "[链接] " + org.apache.commons.lang3.StringUtils.abbreviate(
+                    org.apache.commons.lang3.StringUtils.defaultIfBlank(link.getTitle(), link.getUrl()), 190);
+        }
+        if (content instanceof LocationContent location) {
+            return "[位置] " + org.apache.commons.lang3.StringUtils.abbreviate(location.getAddress(), 190);
+        }
+        if (content instanceof AudioContent || content instanceof VideoContent) {
+            return "[" + message.getMessageType().getDesc() + "]";
+        }
+        return "[" + (message.getMessageType() == null ? "消息" : message.getMessageType().getDesc()) + "]";
     }
 
     @Override

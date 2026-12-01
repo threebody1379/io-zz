@@ -262,6 +262,7 @@ CREATE TABLE `sns_im_message`
     `receiver_id`     bigint          not null default 0 comment '单聊接收者 IAM account_id；群聊为 0',
     `message_type`    varchar(16)     not null default 'TEXT' comment 'TEXT / IMAGE / FILE / AUDIO / VIDEO / LINK / LOCATION / SYSTEM / RECALL',
     `content`         json            null comment '内容 JSON，结构由 message_type 决定：TEXT{text} / IMAGE{fileKey,url,previewUrl,fileName,fileSize,md5,width,height} / FILE{fileKey,url,...} / AUDIO{fileKey,url,...,duration} / VIDEO{...,duration,width,height} / LINK{url,title,description} / LOCATION{lat,lng,address} / SYSTEM{tip} / RECALL{recallOf,tip}',
+    `quote`           json            null comment '引用快照 JSON：{messageId,senderName,messageType,summary}，由服务端按被引消息生成',
     `client_msg_id`   varchar(64)     not null default '' comment '客户端幂等ID',
     `send_time`       datetime(3)     not null default current_timestamp(3) comment '发送时间',
 
@@ -275,6 +276,10 @@ CREATE TABLE `sns_im_message`
     KEY `idx_sns_im_message_conversation_id` (`conversation_id`, `id`),
     KEY `idx_sns_im_message_tenant_send` (`tenant_id`, `send_time`)
 ) COMMENT ='内部 IM 消息明细（append-only，无 status 列；投递状态不做）';
+
+-- 存量库升级（建表脚本已含该列时无需重复执行）：补充引用快照列，历史消息为空不影响展示
+-- alter table `sns_im_message`
+--     add column `quote` json null comment '引用快照 JSON：{messageId,senderName,messageType,summary}，由服务端按被引消息生成' after `content`;
 
 CREATE TABLE `sns_im_group`
 (
@@ -376,3 +381,55 @@ CREATE TABLE `sns_im_message_deletion`
     KEY `idx_sns_im_message_deletion_account_conv` (`tenant_id`, `account_id`, `conversation_id`),
     KEY `idx_sns_im_message_deletion_conv_msg` (`conversation_id`, `message_id`)
 ) COMMENT ='内部 IM 删除水位（append-only，只对自己隐藏，不物理删消息）';
+
+CREATE TABLE `sns_im_favorite`
+(
+    `id`              bigint unsigned primary key auto_increment,
+    `account_id`      bigint          not null comment '收藏人 IAM account_id（隔离入口）',
+    `message_id`      bigint unsigned not null comment '原消息 sns_im_message.id',
+    `conversation_id` bigint unsigned not null comment '原消息所属会话',
+    `sender_id`       bigint          not null default 0 comment '原消息发送者',
+    `sender_name`     varchar(64)     not null default '' comment '原消息发送者姓名快照',
+    `message_type`    varchar(16)     not null default 'TEXT' comment '原消息类型，与 sns_im_message.message_type 一致',
+    `content`         json            null comment '原消息内容快照，结构同 sns_im_message.content',
+    `send_time`       datetime(3)     null default null comment '原消息发送时间',
+    `status`          varchar(16)     not null default 'ENABLE' comment 'ENABLE / DISABLE；取消收藏置 DISABLE 并保留记录',
+
+    `tenant_id`   bigint          not null default 0 comment '租户',
+    `feature`     bigint unsigned not null default 0 comment '特性标识（首期无已登记位）',
+    `ext`         json            null comment '额外信息，只放非检索扩展字段',
+    `creator_id`  bigint         not null comment '创建者id',
+    `creator`     varchar(64)    not null comment '创建者',
+    `create_time` datetime(3)    not null default current_timestamp(3),
+    `modifier_id` bigint         null comment '更新者id',
+    `modifier`    varchar(64)    null comment '更新者',
+    `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `uk_sns_im_favorite_account_msg` (`tenant_id`, `account_id`, `message_id`),
+    KEY `idx_sns_im_favorite_account_status` (`tenant_id`, `account_id`, `status`)
+) COMMENT ='内部 IM 收藏（按账号隔离，保存消息快照，原消息删除后仍可查看）';
+
+CREATE TABLE `sns_im_message_pin`
+(
+    `id`              bigint unsigned primary key auto_increment,
+    `account_id`      bigint          not null comment '置顶人 IAM account_id（隔离入口）',
+    `message_id`      bigint unsigned not null comment '原消息 sns_im_message.id',
+    `conversation_id` bigint unsigned not null comment '原消息所属会话',
+    `sender_id`       bigint          not null default 0 comment '原消息发送者',
+    `sender_name`     varchar(64)     not null default '' comment '原消息发送者姓名快照',
+    `message_type`    varchar(16)     not null default 'TEXT' comment '原消息类型，与 sns_im_message.message_type 一致',
+    `content`         json            null comment '原消息内容快照，结构同 sns_im_message.content',
+    `send_time`       datetime(3)     null default null comment '原消息发送时间',
+    `status`          varchar(16)     not null default 'ENABLE' comment 'ENABLE / DISABLE；取消置顶置 DISABLE',
+
+    `tenant_id`   bigint          not null default 0 comment '租户',
+    `feature`     bigint unsigned not null default 0 comment '特性标识（首期无已登记位）',
+    `ext`         json            null comment '额外信息，只放非检索扩展字段',
+    `creator_id`  bigint         not null comment '创建者id',
+    `creator`     varchar(64)    not null comment '创建者',
+    `create_time` datetime(3)    not null default current_timestamp(3),
+    `modifier_id` bigint         null comment '更新者id',
+    `modifier`    varchar(64)    null comment '更新者',
+    `modify_time` datetime(3)    not null default current_timestamp(3) on update current_timestamp(3),
+    UNIQUE KEY `uk_sns_im_message_pin_account_msg` (`tenant_id`, `account_id`, `message_id`),
+    KEY `idx_sns_im_message_pin_account_conv` (`tenant_id`, `account_id`, `conversation_id`)
+) COMMENT ='内部 IM 消息置顶（按账号隔离，保存消息快照，原消息删除后仍可查看）';

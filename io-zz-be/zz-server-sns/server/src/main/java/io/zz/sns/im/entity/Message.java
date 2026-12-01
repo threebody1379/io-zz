@@ -51,6 +51,10 @@ public class Message extends InsertTenantEntity {
     @TableField(typeHandler = Jackson3TypeHandler.class)
     private Map<String, Object> content;
 
+    /** 引用快照（QuoteContent 结构），由服务端按被引消息生成，原文删除后仍可展示 */
+    @TableField(typeHandler = Jackson3TypeHandler.class)
+    private Map<String, Object> quote;
+
     private String clientMsgId;
     private LocalDateTime sendTime;
 
