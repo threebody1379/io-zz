@@ -26,6 +26,11 @@ public class ImMessageServiceImpl implements ImMessageService {
     }
 
     @Override
+    public IPage<MessageDTO> auditPage(PageReq req) {
+        return registry.execute(ImMessageAction.AUDIT_PAGE, req);
+    }
+
+    @Override
     public List<MessageDTO> list(ListReq req) {
         return registry.execute(ImMessageAction.LIST, req);
     }

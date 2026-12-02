@@ -27,6 +27,9 @@ public interface ImMessageService {
 
     IPage<MessageDTO> page(PageReq req);
 
+    /** 审计分页：按会话查询原始消息，不套用当前账号的删除水位、撤回过滤与群成员校验 */
+    IPage<MessageDTO> auditPage(PageReq req);
+
     List<MessageDTO> list(ListReq req);
 
     /** 上线后按游标增量拉取，已应用删除水位与撤回过滤 */

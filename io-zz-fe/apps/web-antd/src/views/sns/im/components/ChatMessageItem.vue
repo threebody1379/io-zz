@@ -31,6 +31,8 @@ const props = defineProps<{
   pinned?: boolean;
   selectable?: boolean;
   selected?: boolean;
+  /** 审计等只读场景传 false，避免展示未装配的已读回执 */
+  showReadStatus?: boolean;
   showTime?: boolean;
 }>();
 
@@ -306,7 +308,7 @@ function linkHost(url?: string) {
 
       <div class="mt-1 flex items-center gap-3 text-xs">
         <span
-          v-if="mine && message.id"
+          v-if="mine && message.id && showReadStatus !== false"
           class="flex items-center gap-1"
           :class="(message.readCount ?? 0) > 0 ? 'text-primary' : 'text-text-tertiary'"
         >

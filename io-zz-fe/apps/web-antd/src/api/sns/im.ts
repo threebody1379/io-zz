@@ -276,6 +276,21 @@ export async function getImConversationListApi(params: { limitSize?: number } = 
   return requestClient.post<ImConversationDTO[]>('/sns/im/conversation/list', params);
 }
 
+/** 聊天审计：当前租户全部会话（不按当前账号过滤已退群会话） */
+export async function getImAuditConversationListApi(params: { limitSize?: number } = {}) {
+  return requestClient.post<ImConversationDTO[]>('/sns/im/audit/conversation/list', params);
+}
+
+/** 聊天审计：按会话分页读取原始消息，不套用账号删除水位与撤回过滤 */
+export async function getImAuditMessagePageApi(params: {
+  conversationId: number;
+  page?: number;
+  pageSize?: number;
+  sort?: string[];
+}) {
+  return requestClient.post<PageResult<ImMessageDTO>>('/sns/im/audit/message/page', params);
+}
+
 export async function getImConversationDetailApi(id: number) {
   return requestClient.post<ImConversationDTO>('/sns/im/conversation/detail', { id });
 }

@@ -25,6 +25,9 @@ public interface ImConversationService {
 
     List<ConversationDTO> list(ListReq req);
 
+    /** 审计列表：查询当前租户全部会话，不按当前账号过滤已退群会话与未读数 */
+    List<ConversationDTO> auditList(ListReq req);
+
     ConversationDTO detail(Long id);
 
     /** 确保当前账号与对端的单聊会话存在（对端账号归属由 AccountApi 在调用方校验） */

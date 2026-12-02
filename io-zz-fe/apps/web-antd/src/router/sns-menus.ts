@@ -59,6 +59,12 @@ const snsMenus: RouteRecordStringComponent[] = [
         name: 'SnsIm',
         path: '/sns/im',
       },
+      {
+        component: '/sns/im-audit/index',
+        meta: { icon: 'lucide:shield-check', title: '聊天审计', order: 7 },
+        name: 'SnsImAudit',
+        path: '/sns/im-audit',
+      },
     ],
   },
 ];

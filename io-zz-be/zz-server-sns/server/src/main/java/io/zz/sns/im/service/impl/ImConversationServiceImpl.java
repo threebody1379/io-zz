@@ -27,6 +27,11 @@ public class ImConversationServiceImpl implements ImConversationService {
     }
 
     @Override
+    public List<ConversationDTO> auditList(ListReq req) {
+        return registry.execute(ImConversationAction.AUDIT_LIST, req);
+    }
+
+    @Override
     public ConversationDTO detail(Long id) {
         return registry.execute(ImConversationAction.DETAIL, id);
     }
