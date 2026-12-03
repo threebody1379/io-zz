@@ -6,7 +6,11 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { Notification } from '@vben/layouts';
 
 import type { AnnounceDTO } from '#/api';
-import { getAnnounceListApi, viewAnnounceApi } from '#/api';
+import {
+  getAnnounceListApi,
+  subscribeAnnounceUpdates,
+  viewAnnounceApi,
+} from '#/api';
 import { formatDateTime } from '#/utils/time';
 
 import AnnounceDetailModal from './detail.vue';
@@ -37,7 +41,7 @@ const notifications = ref<NotificationItem[]>([]);
 const drawerOpen = ref(false);
 const detailOpen = ref(false);
 const detailId = ref<number>();
-let pollTimer: ReturnType<typeof setInterval> | undefined;
+let stopAnnounceStream: (() => void) | undefined;
 
 const showDot = computed(() =>
   notifications.value.some((item) => !item.isRead),
@@ -116,13 +120,13 @@ function handleDrawerRead(id: number) {
 
 onMounted(() => {
   loadUnread();
-  pollTimer = setInterval(loadUnread, 60_000);
+  stopAnnounceStream = subscribeAnnounceUpdates(() => {
+    void loadUnread();
+  });
 });
 
 onUnmounted(() => {
-  if (pollTimer) {
-    clearInterval(pollTimer);
-  }
+  stopAnnounceStream?.();
 });
 </script>
 

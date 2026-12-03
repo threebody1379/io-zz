@@ -7,7 +7,11 @@ import { AnalysisChartCard } from '@vben/common-ui';
 
 import { Badge, Button, Spin } from 'ant-design-vue';
 
-import { getAnnounceListApi, viewAnnounceApi } from '#/api';
+import {
+  getAnnounceListApi,
+  subscribeAnnounceUpdates,
+  viewAnnounceApi,
+} from '#/api';
 import { formatDateTime } from '#/utils/time';
 
 import AnnounceDetailModal from '#/layouts/announce/detail.vue';
@@ -25,10 +29,12 @@ const readingId = ref<number>();
 const drawerOpen = ref(false);
 const detailOpen = ref(false);
 const detailId = ref<number>();
-let pollTimer: ReturnType<typeof setInterval> | undefined;
+let stopAnnounceStream: (() => void) | undefined;
 
-async function loadUnread() {
-  loading.value = true;
+async function loadUnread(silent = false) {
+  if (!silent) {
+    loading.value = true;
+  }
   try {
     const list = await getAnnounceListApi({
       onlyMine: true,
@@ -38,7 +44,9 @@ async function loadUnread() {
   } catch {
     // 拉取失败静默，保留上一次数据
   } finally {
-    loading.value = false;
+    if (!silent) {
+      loading.value = false;
+    }
   }
 }
 
@@ -74,13 +82,13 @@ function handleDrawerRead(id: number) {
 
 onMounted(() => {
   loadUnread();
-  pollTimer = setInterval(loadUnread, 60_000);
+  stopAnnounceStream = subscribeAnnounceUpdates(() => {
+    void loadUnread(true);
+  });
 });
 
 onUnmounted(() => {
-  if (pollTimer) {
-    clearInterval(pollTimer);
-  }
+  stopAnnounceStream?.();
 });
 </script>
 

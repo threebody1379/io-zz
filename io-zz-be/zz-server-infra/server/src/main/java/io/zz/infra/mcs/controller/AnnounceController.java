@@ -6,18 +6,22 @@ import io.zz.infra.mcs.dao.AnnounceViewLogMapper;
 import io.zz.infra.mcs.entity.Announce;
 import io.zz.infra.mcs.entity.AnnounceViewLog;
 import io.zz.infra.mcs.service.AnnounceService;
+import io.zz.infra.mcs.sse.AnnounceSseNotifier;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.WebOption;
+import io.zz.support.web.response.IgnoreResponseWrapper;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -33,6 +37,7 @@ public class AnnounceController {
     private final AnnounceService announceService;
     private final AnnounceMapper announceMapper;
     private final AnnounceViewLogMapper announceViewLogMapper;
+    private final AnnounceSseNotifier announceSseNotifier;
 
     @PostMapping("/web-options")
     public Map<String, Object> webOptions() {
@@ -69,6 +74,18 @@ public class AnnounceController {
         return announceService.list(req);
     }
 
+    /**
+     * C 端公告 SSE 订阅：服务端只推送「公告已变更」信号，
+     * 客户端收到后按自身权限重新调用 {@code /announce/list} 获取未读列表。
+     * 使用 POST 与项目接口约定保持一致；fetch 直连，不经过响应信封。
+     */
+    @IgnoreResponseWrapper
+    @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter stream(WebOperator operator) {
+        Zssert.checkNonNull(operator.getOperatorId(), "未登录用户无法订阅公告");
+        return announceSseNotifier.subscribe();
+    }
+
     @PostMapping("/detail")
     public AnnounceService.AnnounceDTO detail(@RequestBody AnnounceService.ListReq req) {
         Zssert.checkNonNull(req.getId(), "ID不能为空");
@@ -100,7 +117,7 @@ public class AnnounceController {
                         .eq(AnnounceViewLog::getAnnounceId, announceId)
                         .eq(AnnounceViewLog::getAccountId, accountId)
                         .last("limit 1"));
-        AnnounceViewLog log = Optional.ofNullable(exist).orElseGet(() -> {
+        Optional.ofNullable(exist).orElseGet(() -> {
             AnnounceViewLog created = AnnounceViewLog.builder()
                     .announceId(announceId)
                     .accountId(accountId)
@@ -111,6 +128,8 @@ public class AnnounceController {
             announceViewLogMapper.insert(created);
             return created;
         });
+        // 已读会改变未读列表，通知所有订阅者按自身权限重新拉取
+        announceSseNotifier.notifyChanged();
     }
 
     /**
