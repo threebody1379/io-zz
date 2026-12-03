@@ -1,6 +1,6 @@
 # 项目导航（agent.md）
 
-本仓库为 monorepo，包含前端与后端两个子项目。
+本仓库为 monorepo，包含前端、后端与移动应用三个子项目。
 
 ## 项目路径
 
@@ -8,6 +8,11 @@
   - 技术栈：Vue 3 + TypeScript（Vben Admin 风格），pnpm workspace + turbo
   - 应用入口：`io-zz-fe/apps/`，内部库：`io-zz-fe/internal/`，公共包：`io-zz-fe/packages/`
   - 子项目说明详见 `io-zz-fe/AGENT.md`
+
+- 移动应用（App）：`io-zz-app/`
+  - 技术栈：Expo SDK 58 + React Native + TypeScript + Expo Router，npm 独立工程
+  - 一套代码适配 Android / iOS 手机与平板；EAS Update 热更新，原生能力通过 `src/services/native/` 适配层访问
+  - 子项目说明详见 `io-zz-app/AGENT.md`，架构决策见 `docs/adr/ADR-0017-mobile-app-expo.md`
 
 - 后端（Backend）：`io-zz-be/`
   - 技术栈：Java + Spring Boot（Maven 多模块）

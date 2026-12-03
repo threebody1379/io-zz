@@ -2,7 +2,7 @@
 
 > **以 AI 智能体（Agent）为核心的企业级开源框架**：前后端分离 monorepo，内置 Agent 编排引擎、Tool / MCP / Skill 工具生态与 RAG 知识库；同时提供电商、工单、报表等完整业务模块与开箱即用的后台管理系统。
 
-**io-zz** 是一套面向企业应用的 **AI Agent 开发平台 + 工程脚手架**。后端基于 **Java 25 + Spring Boot 4.1** 多模块架构，前端基于 **Vue 3 + Vben Admin 5**。你可以用它：
+**io-zz** 是一套面向企业应用的 **AI Agent 开发平台 + 工程脚手架**。后端基于 **Java 25 + Spring Boot 4.1** 多模块架构，前端基于 **Vue 3 + Vben Admin 5**，移动应用基于 **Expo + React Native + TypeScript**。你可以用它：
 
 - **直接构建智能体应用**：用 DSL 编排 ReAct / Flow / Supervisor 等 9 种 Agent 形态，接入自有工具、MCP 服务与 RAG 知识库；
 - **直接使用业务模块**：电商（商品 / 订单 / 支付 / 仓储物流）、工单（建单 / SLA / 分派 / 审批）、报表（数据集 / 设计器 / 大屏）开箱即用；
@@ -71,6 +71,7 @@ Agent 以 DSL 定义（`agent` 表，JSON config），按类型绑定工厂与�
 | 前端框架 | Vue 3.5 / Vite 8 / TypeScript | 组合式 API，类型安全 |
 | 前端 UI | Ant Design Vue 4 / Tailwind CSS 4 | 基于 Vben Admin 5 全家桶 |
 | 前端工程 | pnpm 11 / Turbo 2 | monorepo workspace，任务编排与增量构建 |
+| 移动应用 | Expo SDK 58 / React Native 0.88 / Expo Router | 一套代码适配 Android / iOS 手机与平板，EAS Update 热更新 |
 
 ## 其他核心能力
 
@@ -116,6 +117,7 @@ zz/
 │   ├── zz-server-sns/     # 社交：账号 / 粉丝 / 私信 / 分析 / 文章
 │   └── zz-server-report/  # 报表：数据集 / 设计器 / 大屏（润乾 SPL）
 ├── io-zz-fe/              # 前端：Vben Admin 5 monorepo（核心应用 apps/web-antd）
+├── io-zz-app/              # 移动应用：Expo + React Native（Android / iOS 手机与平板）
 ├── docs/vibe/             # AI 编程上下文资产（Agent / Rules / Skills）
 └── agent.md               # 项目导航（AI 编程工具入口）
 ```
@@ -124,6 +126,7 @@ zz/
 | --- | --- | --- |
 | [`io-zz-be`](./io-zz-be) | Java 25 / Spring Boot 4.1 / MyBatis-Plus / Spring Cloud Gateway / Nacos / RocketMQ / Spring AI / Qdrant | 多模块后端，智能体服务详见其 [README](./io-zz-be/README.md) |
 | [`io-zz-fe`](./io-zz-fe) | Vue 3 / Vite 8 / Ant Design Vue 4 / pnpm / Turbo | 管理后台前端，详见其 [README](./io-zz-fe/README.md) |
+| [`io-zz-app`](./io-zz-app) | Expo SDK 58 / React Native 0.88 / TypeScript / Expo Router | 内部移动应用，详见其 [README](./io-zz-app/README.md) |
 
 ## 快速体验
 
@@ -137,6 +140,17 @@ pnpm dev
 ```
 
 浏览器访问 `http://localhost:5666`，接口经 Vite 代理转发至本地后端；智能体接口文档可在 `http://localhost:8093/v3/api-docs` 查看。
+
+3. 启动移动应用（独立 npm 工程，适配 Android / iOS 手机与平板）：
+
+```shell
+cd io-zz-app
+npm install
+cp .env.example .env
+npm start
+```
+
+热更新发布与原生构建命令见 [`io-zz-app/README.md`](./io-zz-app/README.md)。
 
 ## 界面预览
 
@@ -176,6 +190,7 @@ pnpm dev
 
 - 后端：JDK 25、Maven 3.9+、MySQL 8.4、Redis 8；Agent RAG 需 Qdrant（可选 Nacos 3.2 / RocketMQ 5.5）。
 - 前端：Node.js `^22.18.0 || ^24.12.0`、pnpm `>= 11.0.0`。
+- 移动应用：Node.js 与前端一致、npm（独立工程）；原生调试与出包另需 Android Studio / Xcode。
 
 ## 安全提示
 

@@ -39,3 +39,4 @@
 | [ADR-0014](./master-data/ADR-0014-store-master-data.md) | 店铺主数据（ECS 门店下线，`store_id` 即 `md_store.id`） | 已接受 | 2026-11-27 |
 | [ADR-0015](./ADR-0015-sns-module-first-cut.md) | SNS 模块首版：账号配置、平台适配、内容与消息 | 提议 | 2026-11-27 |
 | [ADR-0016](./ADR-0016-sns-internal-im-chat.md) | SNS 内部 IM 简版：单服务内嵌 WebSocket，复用 IAM 账号 | 提议 | 2026-11-30 |
+| [ADR-0017](./ADR-0017-mobile-app-expo.md) | 内部移动应用 io-zz-app：Expo 单工程、EAS Update 热更新与受控原生能力 | 已接受 | 2026-12-03 |
