@@ -126,77 +126,83 @@ const formSchema = computed((): VbenFormSchema[] => {
 </script>
 
 <template>
-  <!-- 登录方式切换：账号密码 / 手机号验证码 / 邮箱验证码 -->
-  <div class="mb-6 flex items-center justify-center gap-x-8 text-sm">
-    <button
-      v-for="tab in loginTabs"
-      :key="tab.value"
-      :class="
-        loginMode === tab.value
-          ? 'border-primary text-foreground font-medium'
-          : 'border-transparent text-muted-foreground'
-      "
-      class="border-b-2 pb-1.5 transition-colors"
-      type="button"
-      @click="loginMode = tab.value"
-    >
-      {{ tab.label }}
-    </button>
-  </div>
-
-  <AuthenticationLogin
-    v-if="loginMode === 'password'"
-    :form-schema="formSchema"
-    :loading="authStore.loginLoading"
-    :show-code-login="false"
-    :show-forget-password="false"
-    :show-qrcode-login="false"
-    :show-third-party-login="false"
-    @submit="handlePasswordLogin"
-  />
-  <PhoneLogin
-    v-else-if="loginMode === 'phone'"
-    :loading="authStore.loginLoading"
-    @back="loginMode = 'password'"
-    @submit="handlePhoneLogin"
-  />
-  <EmailLogin
-    v-else
-    :loading="authStore.loginLoading"
-    @back="loginMode = 'password'"
-    @submit="handleEmailLogin"
-  />
-
-  <div
-    v-if="agreementsLoading"
-    class="mt-4 text-center text-xs text-muted-foreground"
-  >
-    协议加载中…
-  </div>
-  <div v-else-if="agreements.length" class="mt-4 text-xs">
-    <Checkbox v-model:checked="agreed">
-      <span>我已阅读并同意</span>
-      <template v-for="(item, index) in agreements" :key="item.id">
-        <button
-          class="vben-link"
-          type="button"
-          @click.stop.prevent="openPreview(item)"
-        >
-          《{{ item.name }}》
-        </button>
-        <span v-if="index < agreements.length - 1">、</span>
-      </template>
-    </Checkbox>
-  </div>
-
-  <Modal
-    v-model:open="previewOpen"
-    :footer="null"
-    :title="previewAgreement?.name"
-    width="720px"
-  >
-    <div class="max-h-[60vh] overflow-y-auto">
-      <RichTextViewer :content="previewAgreement?.content" :min-height="200" />
+  <!-- 单根节点：布局下发的 class / data-side 才能自动继承到登录页容器 -->
+  <div>
+    <!-- 登录方式切换：账号密码 / 手机号验证码 / 邮箱验证码 -->
+    <div class="mb-6 flex items-center justify-center gap-x-8 text-sm">
+      <button
+        v-for="tab in loginTabs"
+        :key="tab.value"
+        :class="
+          loginMode === tab.value
+            ? 'border-primary text-foreground font-medium'
+            : 'border-transparent text-muted-foreground'
+        "
+        class="border-b-2 pb-1.5 transition-colors"
+        type="button"
+        @click="loginMode = tab.value"
+      >
+        {{ tab.label }}
+      </button>
     </div>
-  </Modal>
+
+    <AuthenticationLogin
+      v-if="loginMode === 'password'"
+      :form-schema="formSchema"
+      :loading="authStore.loginLoading"
+      :show-code-login="false"
+      :show-forget-password="false"
+      :show-qrcode-login="false"
+      :show-third-party-login="false"
+      @submit="handlePasswordLogin"
+    />
+    <PhoneLogin
+      v-else-if="loginMode === 'phone'"
+      :loading="authStore.loginLoading"
+      @back="loginMode = 'password'"
+      @submit="handlePhoneLogin"
+    />
+    <EmailLogin
+      v-else
+      :loading="authStore.loginLoading"
+      @back="loginMode = 'password'"
+      @submit="handleEmailLogin"
+    />
+
+    <div
+      v-if="agreementsLoading"
+      class="mt-4 text-center text-xs text-muted-foreground"
+    >
+      协议加载中…
+    </div>
+    <div v-else-if="agreements.length" class="mt-4 text-xs">
+      <Checkbox v-model:checked="agreed">
+        <span>我已阅读并同意</span>
+        <template v-for="(item, index) in agreements" :key="item.id">
+          <button
+            class="vben-link"
+            type="button"
+            @click.stop.prevent="openPreview(item)"
+          >
+            《{{ item.name }}》
+          </button>
+          <span v-if="index < agreements.length - 1">、</span>
+        </template>
+      </Checkbox>
+    </div>
+
+    <Modal
+      v-model:open="previewOpen"
+      :footer="null"
+      :title="previewAgreement?.name"
+      width="720px"
+    >
+      <div class="max-h-[60vh] overflow-y-auto">
+        <RichTextViewer
+          :content="previewAgreement?.content"
+          :min-height="200"
+        />
+      </div>
+    </Modal>
+  </div>
 </template>

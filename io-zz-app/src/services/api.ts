@@ -1,15 +1,32 @@
 import { env } from '@/src/config/env';
-import { tokenStorage } from '@/src/services/native/secure-storage';
+import { secureStorage } from '@/src/services/native/secure-storage';
+
+export const SUCCESS_CODE = '0000200';
+export const AUTH_FAIL_CODE = '0004001';
 
 interface ApiEnvelope<T> {
-  code?: number;
+  code?: string;
   data?: T;
-  message?: string;
+  msg?: string;
 }
 
-export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const token = await tokenStorage.get();
-  const response = await fetch(`${env.apiBaseUrl}${path}`, {
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly code?: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+export async function apiFetch<T>(
+  path: string,
+  init?: RequestInit,
+  options?: { skipAuth?: boolean },
+): Promise<T> {
+  const token = options?.skipAuth ? null : await secureStorage.getAccessToken();
+  const response = await fetch(`${env.apiBaseUrl}${env.apiPrefix}${path}`, {
     ...init,
     headers: {
       'Content-Type': 'application/json',
@@ -18,12 +35,20 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     },
   });
 
-  const payload = (await response.json()) as ApiEnvelope<T>;
-  if (!response.ok) {
-    throw new Error(payload.message ?? `HTTP ${response.status}`);
+  const text = await response.text();
+  if (!text) {
+    if (!response.ok) {
+      throw new ApiError(`HTTP ${response.status}`, String(response.status));
+    }
+    return undefined as T;
   }
-  if (payload.code !== undefined && payload.code !== 0 && payload.code !== 200) {
-    throw new Error(payload.message ?? `业务错误 ${payload.code}`);
+
+  const payload = JSON.parse(text) as ApiEnvelope<T>;
+  if (payload.code && payload.code !== SUCCESS_CODE) {
+    throw new ApiError(payload.msg ?? `业务错误 ${payload.code}`, payload.code);
+  }
+  if (!response.ok) {
+    throw new ApiError(payload.msg ?? `HTTP ${response.status}`, String(response.status));
   }
 
   return (payload.data ?? payload) as T;

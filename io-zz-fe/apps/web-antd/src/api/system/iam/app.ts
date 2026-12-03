@@ -16,7 +16,7 @@ import { cachedWebOptions, ENABLE_STATUS_OPTIONS } from '../../common';
 /**
  * 应用（App）模块接口
  * @description 对接 iam-server /app/**（sso 模块，实体 iam_app）：
- * - 登录/刷新接口的 appCode 即 iam_app.code（如 console），详见 auth.ts
+ * - 登录/刷新接口的 appCode 即 iam_app.code（如 ops-console），详见 auth.ts
  * - 查询以 POST + JSON body 提交筛选条件，空字段不传（空字符串会触发参数校验失败）
  * - code/status 为精确匹配（EQ），名称模糊匹配需传 nameLike（LIKE）
  * - /app/web-options 返回 { loginTypes, oses, domainTypes, statuses } 等字典

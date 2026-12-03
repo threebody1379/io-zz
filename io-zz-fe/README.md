@@ -74,7 +74,7 @@ io-zz-fe
 | --- | --- | --- |
 | `VITE_PORT` | 开发服务器端口 | `5666` |
 | `VITE_GLOB_API_URL` | 接口地址前缀 | `/api` |
-| `VITE_APP_CODE` | 应用编码（对应后端 iam 的 appCode，登录/刷新必带） | `web-admin` |
+| `VITE_APP_CODE` | 应用编码（对应后端 iam 的 appCode，登录/刷新必带） | `ops-console` |
 | `VITE_NITRO_MOCK` | 是否开启本地 Mock | `false` |
 
 ## 后端代理

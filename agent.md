@@ -12,6 +12,7 @@
 - 移动应用（App）：`io-zz-app/`
   - 技术栈：Expo SDK 58 + React Native + TypeScript + Expo Router，npm 独立工程
   - 一套代码适配 Android / iOS 手机与平板；EAS Update 热更新，原生能力通过 `src/services/native/` 适配层访问
+  - 内部运营平台 appCode 为 `ops-console`，与 FE `VITE_APP_CODE` 及 IAM `iam_app.code` 一致
   - 子项目说明详见 `io-zz-app/AGENT.md`，架构决策见 `docs/adr/ADR-0017-mobile-app-expo.md`
 
 - 后端（Backend）：`io-zz-be/`

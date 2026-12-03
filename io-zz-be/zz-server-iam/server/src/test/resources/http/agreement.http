@@ -125,7 +125,7 @@ Accept: application/json
 Content-Type: application/json
 
 {
-  "appCode": "web-admin",
+  "appCode": "ops-console",
   "scene": "REGISTER"
 }
 
@@ -136,7 +136,7 @@ Content-Type: application/json
 Zz-Account: {"accountId":1,"username":"Admin","orgId":1,"orgName":"总公司","tenantId":1,"tokenType":"ACCESS"}
 
 {
-  "appCode": "web-admin",
+  "appCode": "ops-console",
   "scene": "LOGIN",
   "code": "USER"
 }
@@ -149,7 +149,7 @@ Zz-Account: {"accountId":1,"username":"Admin","orgId":1,"orgName":"总公司","t
 
 {
   "agreementId": 1,
-  "appCode": "web-admin",
+  "appCode": "ops-console",
   "version": "1.0.0",
   "fingerprint": "device-0001"
 }
@@ -161,7 +161,7 @@ Content-Type: application/json
 
 {
   "agreementId": 2,
-  "appCode": "web-admin",
+  "appCode": "ops-console",
   "version": "1.0.0",
   "fingerprint": "device-0002"
 }

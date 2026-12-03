@@ -5,6 +5,7 @@ import { useCallback } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import 'react-native-reanimated';
 
+import { AuthProvider } from '@/src/context/AuthContext';
 import { UpdateProvider } from '@/src/context/UpdateContext';
 
 export { ErrorBoundary } from 'expo-router';
@@ -18,12 +19,15 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <UpdateProvider onInitialCheckSettled={onSettled}>
-        <StatusBar style="auto" />
-        <Stack>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        </Stack>
-      </UpdateProvider>
+      <AuthProvider onReady={onSettled}>
+        <UpdateProvider onInitialCheckSettled={onSettled}>
+          <StatusBar style="auto" />
+          <Stack>
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="login" options={{ headerShown: false, gestureEnabled: false }} />
+          </Stack>
+        </UpdateProvider>
+      </AuthProvider>
     </SafeAreaProvider>
   );
 }

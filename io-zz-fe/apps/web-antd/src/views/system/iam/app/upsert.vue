@@ -290,7 +290,7 @@ defineExpose({ saving, submit });
         <Input
           v-model:value="editForm.code"
           :disabled="isEdit"
-          placeholder="请输入应用编码（如 console）"
+          placeholder="请输入应用编码（如 ops-console）"
         />
       </Form.Item>
       <Form.Item label="应用名称" name="name">

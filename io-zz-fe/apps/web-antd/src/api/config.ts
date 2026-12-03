@@ -8,7 +8,7 @@ import { APP_CODE } from './auth';
 /**
  * 应用前端配置（统一入口）
  * @description 配置项集中在「前端通用配置字典」中维护：字典编码 = 应用编码
- *   （APP_CODE，当前为 web-admin），其下每条取值即一个配置项（code = 配置项名，value = 配置值）。
+ *   （APP_CODE，当前为 ops-console），其下每条取值即一个配置项（code = 配置项名，value = 配置值）。
  *   请求：POST /infra/dict-value/list，body { dictCode: APP_CODE }；
  *   整表一次请求后缓存，各配置项（公告业务类型 / 工作台 RSS / 版权信息等）共享同一份缓存，
  *   请求失败时清空缓存以便下次重试（失败与未配置同样返回空值，调用方按空值兜底）。

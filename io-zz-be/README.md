@@ -103,7 +103,7 @@ zz-server-report/server/src/test/resources/mysql/*.sql
 | 表 | 说明 | 初始记录 |
 | --- | --- | --- |
 | `iam_tenant` | 系统租户 | `SYS`（id=1） |
-| `iam_app` | 应用 | `web-admin`（管理后台，id=1）。`allow_login_types` 为 JSON 数组：`USERNAME_PASSWORD` / `PHONE_SMS` / `EMAIL` / `REFRESH_TOKEN` |
+| `iam_app` | 应用 | `ops-console`（内部运营平台，id=1）。`allow_login_types` 为 JSON 数组：`USERNAME_PASSWORD` / `PHONE_SMS` / `EMAIL` / `REFRESH_TOKEN` |
 | `iam_app_item` | 应用发布项 | WEB 端 1.0.0（id=1） |
 | ~~`iam_org`~~ | 组织架构已迁至主数据 | `zz_mdm.md_org` 统一维护（ID 1~4：`HEAD` / `TEC` / `SALE` / `DEV`） |
 | `iam_post` | 岗位 | `CEO` / `CFO` / `COO` |

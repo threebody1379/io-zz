@@ -16,7 +16,7 @@ values
 insert into `iam_app`
     (`access_token_ttl`, `allow_login_types`, `app_secret`, `code`, `create_time`, `creator`, `creator_id`, `ext`, `feature`, `id`, `modifier`, `modifier_id`, `modify_time`, `name`, `refresh_token_ttl`, `status`, `tenant_id`)
 values
-    (7200, '["USERNAME_PASSWORD","PHONE_SMS","EMAIL","REFRESH_TOKEN"]', '5f3b8c1a2e4d6f7098a1b2c3d4e5f6071', 'web-admin', '2026-09-03 08:56:02.923', 'system', 1, NULL, 0, 1, 'admin', 1, '2026-09-15 08:05:45.793', '管理后台', 604800, 'ENABLE', 1);
+    (7200, '["USERNAME_PASSWORD","PHONE_SMS","EMAIL","REFRESH_TOKEN"]', '5f3b8c1a2e4d6f7098a1b2c3d4e5f6071', 'ops-console', '2026-09-03 08:56:02.923', 'system', 1, NULL, 0, 1, 'admin', 1, '2026-09-15 08:05:45.793', '内部运营平台', 604800, 'ENABLE', 1);
 
 -- 应用发布项（WEB 端）
 insert into `iam_app_item`

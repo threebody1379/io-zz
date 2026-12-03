@@ -74,25 +74,25 @@ const upsertId = ref<number>();
 
 /** 列表列定义 */
 const columns: TableColumnsType = [
-  { dataIndex: 'code', key: 'code', title: '应用编码', width: 120 },
-  { dataIndex: 'name', key: 'name', title: '应用名称', minWidth: 140 },
-  { dataIndex: 'domainType', key: 'domainType', title: '领域类型', width: 110 },
+  { dataIndex: 'code', key: 'code', title: '应用编码', width: 110, ellipsis: true },
+  { dataIndex: 'name', key: 'name', title: '应用名称', width: 150, ellipsis: true },
+  { dataIndex: 'domainType', key: 'domainType', title: '领域类型', width: 100 },
   {
     dataIndex: 'allowLoginTypes',
     key: 'allowLoginTypes',
     title: '允许登录方式',
-    width: 240,
+    width: 220,
   },
-  { dataIndex: 'status', key: 'status', title: '状态', width: 100 },
-  { dataIndex: 'creator', key: 'creator', title: '创建人', width: 110 },
-  { dataIndex: 'createTime', key: 'createTime', title: '创建时间', width: 180 },
-  { dataIndex: 'modifyTime', key: 'modifyTime', title: '修改时间', width: 180 },
+  { dataIndex: 'status', key: 'status', title: '状态', width: 90 },
+  { dataIndex: 'creator', key: 'creator', title: '创建人', width: 100, ellipsis: true },
+  { dataIndex: 'createTime', key: 'createTime', title: '创建时间', width: 170 },
+  { dataIndex: 'modifyTime', key: 'modifyTime', title: '修改时间', width: 170 },
   {
     dataIndex: 'operation',
     key: 'operation',
     title: '操作',
     fixed: 'right',
-    width: 130,
+    width: 120,
   },
 ];
 
@@ -279,6 +279,7 @@ onMounted(() => {
         :columns="columns"
         :data-source="records"
         :loading="loading"
+        :scroll="{ x: 'max-content' }"
         :pagination="{
           current: pager.current,
           pageSize: pager.pageSize,

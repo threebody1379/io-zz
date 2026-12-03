@@ -1,10 +1,19 @@
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 
+import { useAuth } from '@/src/context/AuthContext';
 import { useAppTheme } from '@/src/theme';
 
 export default function TabLayout() {
   const { colors } = useAppTheme();
+  const { status } = useAuth();
+
+  if (status === 'loading') {
+    return null;
+  }
+  if (status === 'guest') {
+    return <Redirect href="/login" />;
+  }
 
   return (
     <Tabs

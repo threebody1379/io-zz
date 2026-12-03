@@ -12,9 +12,9 @@ export const SUCCESS_CODE = '0000200';
 
 /**
  * 应用编码：iam-server 登录/刷新请求必带的 appCode。
- * 从环境变量 VITE_APP_CODE 注入（见 .env），未配置时回退 console。
+ * 从环境变量 VITE_APP_CODE 注入（见 .env），未配置时回退 ops-console。
  */
-export const APP_CODE = import.meta.env.VITE_APP_CODE || 'console';
+export const APP_CODE = import.meta.env.VITE_APP_CODE || 'ops-console';
 
 /**
  * 客户端版本：登录等鉴权请求携带的 version。
