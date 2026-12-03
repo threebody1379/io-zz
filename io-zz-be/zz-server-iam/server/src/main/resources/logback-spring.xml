@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<configuration scan="true" scanPeriod="30 seconds">
+<configuration>
+
+    <!-- 不要启用 Logback scan：springProperty/springProfile 扩展不支持配置扫描。 -->
 
     <springProperty scope="context" name="APP_NAME" source="spring.application.name" defaultValue="unknown"/>
     <springProperty scope="context" name="ENV" source="spring.profiles.active" defaultValue="dev"/>
@@ -15,17 +17,17 @@
 
     <!-- JSON 文件：Loki 友好格式（生产用） -->
     <appender name="JSON_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
-        <file>${LOG_PATH}/${APP_NAME}.json.log</file>
+        <file>${LOG_PATH:-logs}/${APP_NAME:-unknown}.json.log</file>
         <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
-            <fileNamePattern>${LOG_PATH}/${APP_NAME}.%d{yyyy-MM-dd}.%i.json.log.gz</fileNamePattern>
+            <fileNamePattern>${LOG_PATH:-logs}/${APP_NAME:-unknown}.%d{yyyy-MM-dd}.%i.json.log.gz</fileNamePattern>
             <maxFileSize>50MB</maxFileSize>
             <maxHistory>30</maxHistory>
             <totalSizeCap>5GB</totalSizeCap>
         </rollingPolicy>
         <encoder class="net.logstash.logback.encoder.LogstashEncoder">
             <!-- 服务名（Loki 标签用） -->
-            <customFields>{"service":"${APP_NAME}","env":"${ENV}"}</customFields>
-            <!-- MDC 字段自动包含：traceId、spanId、accountId 等 -->
+            <customFields>{"service":"${APP_NAME:-unknown}","env":"${ENV:-dev}"}</customFields>
+            <!-- MDC 字段白名单：未写入的 key 会自动省略 -->
             <includeMdcKeyName>traceId</includeMdcKeyName>
             <includeMdcKeyName>spanId</includeMdcKeyName>
             <includeMdcKeyName>accountId</includeMdcKeyName>
@@ -74,7 +76,7 @@
         </root>
     </springProfile>
 
-    <!-- 本地环境：异步 JSON 文件，关闭控制台 -->
+    <!-- 本地环境：控制台 -->
     <springProfile name="local">
         <root level="info">
             <appender-ref ref="CONSOLE"/>
