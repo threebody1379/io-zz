@@ -91,7 +91,7 @@ const APP_CONFIG_OPTIONS = [
   { label: '否', value: false },
 ];
 
-/** 加载应用列表（POST /uc/app/list，全量返回） */
+/** 加载应用列表（POST /iam/app/list，全量返回） */
 async function loadAppOptions() {
   appLoading.value = true;
   try {

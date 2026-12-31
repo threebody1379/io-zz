@@ -1,0 +1,81 @@
+### 下拉选项（features / statuses）
+POST http://127.0.0.1:8094/work-group/web-options
+Content-Type: application/json
+
+### 分页（needMembers=true 时返回成员）
+POST http://127.0.0.1:8094/work-group/page
+Content-Type: application/json
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "needMembers": true,
+  "sort": ["id__DESC"]
+}
+
+### 列表（设计器选择用：只取启用中的工作组）
+POST http://127.0.0.1:8094/work-group/list
+Content-Type: application/json
+
+{
+  "status": "ENABLE",
+  "nameLike": "财务",
+  "limitSize": 200
+}
+
+### 启用组成员（含姓名，供 ticket 自动分派）
+POST http://127.0.0.1:8094/work-group/members
+Content-Type: application/json
+
+{
+  "groupIds": [1]
+}
+
+### 新增工作组（code 不传由系统生成，成员全量覆盖）
+POST http://127.0.0.1:8094/work-group/upsert
+Content-Type: application/json
+
+{
+  "name": "财务审核组",
+  "description": "负责财务类流程复核",
+  "priority": 1,
+  "status": "ENABLE",
+  "members": [
+    { "personId": 1, "personName": "张三" },
+    { "personId": 2, "personName": "李四" }
+  ]
+}
+
+### 修改工作组（传 members 空数组表示清空成员；不传表示不改成员）
+POST http://127.0.0.1:8094/work-group/upsert
+Content-Type: application/json
+
+{
+  "id": 1,
+  "name": "财务审核组",
+  "status": "ENABLE",
+  "members": [
+    { "personId": 1, "personName": "张三" }
+  ]
+}
+
+### 详情（含成员）
+POST http://127.0.0.1:8094/work-group/detail
+Content-Type: application/json
+
+{
+  "id": 1
+}
+
+### 统计
+POST http://127.0.0.1:8094/work-group/stat
+Content-Type: application/json
+
+{
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "*", "alias": "total"}
+    ],
+    "groupByFields": ["status"]
+  }
+}

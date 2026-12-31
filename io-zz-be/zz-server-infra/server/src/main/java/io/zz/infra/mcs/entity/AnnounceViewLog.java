@@ -33,9 +33,9 @@ public class AnnounceViewLog extends InsertTenantEntity {
     private Long announceId;
 
     /**
-     * 阅读人
+     * 阅读人账户ID
      */
-    private Long userId;
+    private Long accountId;
 
     /**
      * 首次阅读时间

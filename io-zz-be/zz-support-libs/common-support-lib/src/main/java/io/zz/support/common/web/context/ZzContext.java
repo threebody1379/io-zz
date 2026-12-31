@@ -8,26 +8,26 @@ import java.util.Optional;
 
 @Getter
 public class ZzContext {
-    private static final TransmittableThreadLocal<ZzUser> CURRENT_USER = new TransmittableThreadLocal<>();
+    private static final TransmittableThreadLocal<ZzAccount> CURRENT_ACCOUNT = new TransmittableThreadLocal<>();
     private static final TransmittableThreadLocal<String> SERVERNAME = new TransmittableThreadLocal<>();
 
-    public static void init(String servername, ZzUser user) {
-        if (user != null) {
-            CURRENT_USER.set(user);
+    public static void init(String servername, ZzAccount account) {
+        if (account != null) {
+            CURRENT_ACCOUNT.set(account);
         }
         SERVERNAME.set(servername);
     }
 
-    public static ZzUser getUser() {
-        return CURRENT_USER.get();
+    public static ZzAccount getAccount() {
+        return CURRENT_ACCOUNT.get();
     }
 
-    public static Optional<ZzUser> getUserOpt() {
-        return Optional.ofNullable(CURRENT_USER.get());
+    public static Optional<ZzAccount> getAccountOpt() {
+        return Optional.ofNullable(CURRENT_ACCOUNT.get());
     }
 
-    public static ZzUser getUserOrThrow() {
-        return Optional.ofNullable(CURRENT_USER.get()).orElseThrow(ResultCode.TOKEN_INVALID::toException);
+    public static ZzAccount getAccountOrThrow() {
+        return Optional.ofNullable(CURRENT_ACCOUNT.get()).orElseThrow(ResultCode.TOKEN_INVALID::toException);
     }
 
     public static String getCallerServername() {
@@ -35,7 +35,7 @@ public class ZzContext {
     }
 
     public static void clear() {
-        CURRENT_USER.remove();
+        CURRENT_ACCOUNT.remove();
         SERVERNAME.remove();
     }
 }

@@ -1,0 +1,28 @@
+spring:
+  # 共享本地配置见后端根目录 application-local.yml（构建时打入 classpath:io/zz/config/）
+  config:
+    import: "optional:classpath:io/zz/config/application-local.yml"
+  datasource:
+    url: jdbc:mysql://localhost:3306/zz_ecs?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+
+  data:
+    redis:
+      password: zz@2026
+
+server:
+  port: 8095
+
+## 支付模块：模拟支付渠道（MOCK）开关。
+## 开启后 MockPayChannelProcessor 才装配，MOCK 渠道可下单且不必真实付款；
+## 生产环境必须为 false（缺省即 false），否则等同于「免费收银」。
+pay:
+  mock-channel:
+    enabled: true
+
+## 运输管理模块：模拟承运商（MOCK）开关。
+## 开启后 MockLogisticsProvider 才装配，可本地模拟发货取号与状态流转而不请求顺丰；
+## 生产环境必须为 false（缺省即 false），避免误建模拟运单。
+tms:
+  mock-provider:
+    enabled: true
+

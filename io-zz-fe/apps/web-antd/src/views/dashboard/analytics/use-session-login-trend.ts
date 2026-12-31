@@ -1,14 +1,14 @@
 import { computed, ref } from 'vue';
 
-import { getSessionStatApi } from '#/api';
+import { getAccountSessionStatApi } from '#/api';
 
 /**
- * 用户登录趋势统计（POST /uc/user-session/stat，按登录日期分组）
+ * 用户登录趋势统计（POST /iam/account-session/stat，按登录日期分组）
  * @description 分析页「用户登录趋势」图表使用，按 date(loginTime) 截断日期后分组、COUNT 聚合；
- * 与登录量统计（use-login-stat）同走 /user-session/stat，但此处按日期维度观察每日登录次数走势
- * - 统计参数同 /user-session/stat：stat.groupByFields=[{ field: 'loginTime', function: 'date', alias: 'loginDate' }]、
+ * 与登录量统计（use-login-stat）同走 /account-session/stat，但此处按日期维度观察每日登录次数走势
+ * - 统计参数同 /account-session/stat：stat.groupByFields=[{ field: 'loginTime', function: 'date', alias: 'loginDate' }]、
  *   items 指定 COUNT 聚合与别名
- * - 不传 userId，统计全量登录会话（即全局每日登录量）
+ * - 不传 accountId，统计全量登录会话（即全局每日登录量）
  */
 
 /** COUNT 聚合别名（显式指定，便于从返回行稳定取数） */
@@ -98,7 +98,7 @@ async function loadLoginTrend(force = false) {
   requested = true;
   loading.value = true;
   try {
-    rows.value = await getSessionStatApi({
+    rows.value = await getAccountSessionStatApi({
       stat: {
         groupByFields: [
           { field: GROUP_FIELD, function: GROUP_FUNC, alias: DATE_ALIAS },

@@ -17,7 +17,7 @@ import lombok.experimental.SuperBuilder;
 import java.util.Map;
 
 /**
- * 消息记录：发给某个用户的一条消息实例（站内信收件箱即此表，按 userId 归属）。
+ * 消息记录：发给某个账户的一条消息实例（站内信收件箱即此表，按 accountId 归属）。
  * <p>
  * 业务内容发送后只读不改（确认状态记录在 {@link McsMsgLog} 的 INBOX 渠道上），唯一例外是
  * {@link Status} 由投递流程（SendMcsMsgHandler）内部回写，故继承 {@link InsertTenantEntity}，
@@ -41,9 +41,9 @@ public class McsMsg extends InsertTenantEntity {
     private Long mcsRuleId;
 
     /**
-     * 收件人
+     * 收件人账户ID
      */
-    private Long userId;
+    private Long accountId;
 
     /**
      * 标题（渲染后快照）

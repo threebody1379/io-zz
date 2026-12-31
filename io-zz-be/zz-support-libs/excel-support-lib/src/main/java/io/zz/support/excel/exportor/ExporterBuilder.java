@@ -49,7 +49,8 @@ public interface ExporterBuilder {
                     ? "_" + DATE_TIME_FORMATTER.format(LocalDateTime.now())
                     : StringUtils.EMPTY;
 
-            return String.format("%s%s%s", name, middle, type.getValue());
+            // 取 getType() 而不是裸字段：type 未显式配置时按默认 XLSX 兜底
+            return String.format("%s%s%s", name, middle, getType().getValue());
         }
 
         public void check() {

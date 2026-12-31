@@ -8,22 +8,23 @@ import { useRoute, useRouter } from 'vue-router';
 
 import { Page } from '@vben/common-ui';
 
-import { Button, Card, Space, Spin, Table, Tag } from 'ant-design-vue';
+import { Button, Spin, Table, Tag } from 'ant-design-vue';
 
 import {
   getMcsMsgLogListApi,
   getMcsMsgLogStatusOptions,
   getMcsPushTypeOptions,
 } from '#/api';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
 const props = defineProps<{
+  /** 嵌入模式：隐藏返回按钮等页面级 UI */
+  embedded?: boolean;
   /** 所属消息 ID（嵌入模式由父组件传入；独立页面模式从路由 query 读取） */
   mcsMsgId?: number;
   /** 消息标题（可选，用于展示） */
   msgTitle?: string;
-  /** 嵌入模式：隐藏返回按钮等页面级 UI */
-  embedded?: boolean;
 }>();
 
 const route = useRoute();
@@ -92,14 +93,18 @@ function statusText(status?: McsMsgLogStatus) {
 
 function logStatusColor(status?: McsMsgLogStatus) {
   switch (status) {
-    case 'CONFIRMED':
+    case 'CONFIRMED': {
       return 'success';
-    case 'FAILED':
+    }
+    case 'FAILED': {
       return 'error';
-    case 'PUSHED':
+    }
+    case 'PUSHED': {
       return 'processing';
-    default:
+    }
+    default: {
       return 'default';
+    }
   }
 }
 
@@ -159,19 +164,18 @@ onMounted(() => {
 
 <template>
   <Page v-if="!embedded">
-    <Card>
-      <!-- 顶部：返回按钮 + 消息标题 -->
-      <div class="mb-4 flex items-center justify-between">
-        <Space>
-          <Button @click="handleBack">返回消息列表</Button>
-          <span v-if="effectiveMsgId" class="text-muted-foreground">
-            推送记录 · 消息 #{{ effectiveMsgId }}
-          </span>
-          <span v-if="effectiveMsgTitle" class="text-muted-foreground">
-            · {{ effectiveMsgTitle }}
-          </span>
-        </Space>
-      </div>
+    <TableCard>
+      <template #actions>
+        <Button @click="handleBack">返回消息列表</Button>
+      </template>
+      <template #extra>
+        <span v-if="effectiveMsgId" class="text-sm text-muted-foreground">
+          推送记录 · 消息 #{{ effectiveMsgId }}
+        </span>
+        <span v-if="effectiveMsgTitle" class="text-sm text-muted-foreground">
+          · {{ effectiveMsgTitle }}
+        </span>
+      </template>
 
       <Spin :spinning="loading">
         <Table
@@ -181,7 +185,6 @@ onMounted(() => {
           :pagination="false"
           :scroll="{ y: 500 }"
           row-key="id"
-          size="middle"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'pushType'">
@@ -217,41 +220,42 @@ onMounted(() => {
           </Button>
         </div>
       </Spin>
-    </Card>
+    </TableCard>
   </Page>
 
   <!-- 嵌入模式：仅渲染表格 -->
-  <Spin v-else :spinning="loading">
+  <TableCard v-else>
     <div v-if="effectiveMsgTitle" class="mb-3 text-sm text-muted-foreground">
       消息标题：{{ effectiveMsgTitle }}
     </div>
-    <Table
-      :columns="columns"
-      :data-source="records"
-      :pagination="false"
-      :scroll="{ y: 400 }"
-      row-key="id"
-      size="small"
-    >
-      <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'pushType'">
-          <Tag color="blue">{{ pushTypeText((record as McsMsgLog).pushType) }}</Tag>
+    <Spin :spinning="loading">
+      <Table
+        :columns="columns"
+        :data-source="records"
+        :pagination="false"
+        :scroll="{ y: 400 }"
+        row-key="id"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'pushType'">
+            <Tag color="blue">{{ pushTypeText((record as McsMsgLog).pushType) }}</Tag>
+          </template>
+          <template v-if="column.key === 'status'">
+            <Tag :color="logStatusColor((record as McsMsgLog).status)">
+              {{ statusText((record as McsMsgLog).status) }}
+            </Tag>
+          </template>
+          <template v-if="column.key === 'pushTime'">
+            {{ formatDateTime((record as McsMsgLog).pushTime) }}
+          </template>
+          <template v-if="column.key === 'confirmTime'">
+            {{ formatDateTime((record as McsMsgLog).confirmTime) }}
+          </template>
+          <template v-if="column.key === 'createTime'">
+            {{ formatDateTime((record as McsMsgLog).createTime) }}
+          </template>
         </template>
-        <template v-if="column.key === 'status'">
-          <Tag :color="logStatusColor((record as McsMsgLog).status)">
-            {{ statusText((record as McsMsgLog).status) }}
-          </Tag>
-        </template>
-        <template v-if="column.key === 'pushTime'">
-          {{ formatDateTime((record as McsMsgLog).pushTime) }}
-        </template>
-        <template v-if="column.key === 'confirmTime'">
-          {{ formatDateTime((record as McsMsgLog).confirmTime) }}
-        </template>
-        <template v-if="column.key === 'createTime'">
-          {{ formatDateTime((record as McsMsgLog).createTime) }}
-        </template>
-      </template>
-    </Table>
-  </Spin>
+      </Table>
+    </Spin>
+  </TableCard>
 </template>

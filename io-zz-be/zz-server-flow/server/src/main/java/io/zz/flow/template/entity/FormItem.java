@@ -89,7 +89,9 @@ public class FormItem extends UpsertTenantEntity {
         UPLOAD("upload", "附件"),
         DIVIDER("divider", "分割线"),
         USER_PICKER("user-picker", "用户选择"),
-        ORG_PICKER("org-picker", "组织选择");
+        ORG_PICKER("org-picker", "组织选择"),
+        REGION("region", "省市区"),
+        MAP("map", "地图");
 
         private final String code;
         private final String desc;

@@ -43,7 +43,7 @@ Authorization: Raw {}
 POST {{host}}/email/provider/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 {
   "name": "默认供应商",
@@ -57,7 +57,7 @@ Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCES
 POST {{host}}/email/provider/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 {
   "id": 1,
@@ -112,7 +112,7 @@ Authorization: Raw {}
 POST {{host}}/email/rule/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 {
   "name": "注册验证码",
@@ -130,7 +130,7 @@ Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCES
 POST {{host}}/email/rule/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 {
   "id": 1,
@@ -184,7 +184,7 @@ Authorization: Raw {}
 POST {{host}}/email/log/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 {
   "ruleId": 1,
@@ -211,7 +211,7 @@ Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCES
 POST {{host}}/email/log/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 {
   "id": 1,

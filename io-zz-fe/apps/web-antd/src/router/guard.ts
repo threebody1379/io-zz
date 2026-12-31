@@ -8,6 +8,7 @@ import { startProgress, stopProgress } from '@vben/utils';
 import { accessRoutes, coreRouteNames } from '#/router/routes';
 import agentDslBindingRoutes from '#/router/routes/modules/agent/binding';
 import agentRagRoutes from '#/router/routes/modules/agent/rag';
+import { ecsOrderPayRoute } from '#/router/routes/modules/ecs';
 import { profileRoutes } from '#/router/routes/modules/vben';
 import { useAuthStore } from '#/store';
 
@@ -137,6 +138,11 @@ function setupAccessGuard(router: Router) {
         router.addRoute('Root', route);
       }
     });
+    // 收银台支付页：下单成功后按 name 跳转，后端菜单不下发该隐藏页，需始终注册；
+    // frontend 模式下静态路由已注册，hasRoute 会跳过，避免重复添加。
+    if (!router.hasRoute('EcsOrderPay')) {
+      router.addRoute('Root', ecsOrderPayRoute);
+    }
     const redirectPath = (from.query.redirect ??
       (to.path === homePath
         ? userInfo.homePath || homePath

@@ -1,0 +1,1221 @@
+@host = http://127.0.0.1:8098/mdm
+
+### 说明：
+### 1) 编码（code）不传时由 infra 发号器生成（场景 MD_MATERIAL / MD_MATERIAL_CATEGORY / MD_UNIT / MD_MATERIAL_ATTR）
+### 2) 更新物料必须回传列表/详情返回的 version（聚合乐观锁，含仅改子表的场景）
+### 3) 条码的 unitCode 必须等于基础单位或已配置换算的辅助单位，扫码后按换算折算数量
+### 4) 分类上的必填属性在新建/更新时都会校验；未提交 attrValues 时按库中存量值校验，并清理换分类后的越界值
+
+### 物料下拉选项（materialTypes / statuses / barcodeTypes / hazardLevels）
+POST {{host}}/material/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 物料分页（需要主条码时传 needPrimaryBarcode；需要条码列表传 needBarcodes）
+POST {{host}}/material/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "needPrimaryBarcode": true
+}
+
+### 物料列表
+POST {{host}}/material/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "materialType": "FG",
+  "status": "ENABLE"
+}
+
+### 扫码反查物料（走 md_material_barcode 的 (tenant_id, code) 唯一键）
+POST {{host}}/material/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "barcode": "6900000000018",
+  "needBarcodes": true
+}
+
+### 扫码解析（条码 → 物料 + 单位 + 折算系数 + 基础单位数量；停用物料直接报错）
+POST {{host}}/material/resolve-barcode
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "barcode": "6900000000018",
+  "quantity": 3
+}
+
+### 物料详情
+POST {{host}}/material/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needPrimaryBarcode": true
+}
+
+### 新增物料（code 由发号器生成；operator 由框架注入，不放请求体）
+POST {{host}}/material/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "成品A",
+  "spec": "500ml",
+  "source": "自产",
+  "hazardLevel": "NON_HAZARDOUS",
+  "length": 100,
+  "width": 50,
+  "height": 50,
+  "volume": 250,
+  "weight": 0.5,
+  "materialType": "FG",
+  "baseUnitCode": "PCS",
+  "batchManaged": true,
+  "expiryManaged": true,
+  "shelfLifeDays": 365,
+  "barcodes": [
+    { "code": "6900000000018", "type": "EAN13", "unitCode": "PCS", "isPrimary": true },
+    { "code": "6900000000025", "type": "INTERNAL", "unitCode": "BOX", "isPrimary": false }
+  ],
+  "attrValues": [
+    { "attrId": 1, "attrValue": "示例值" }
+  ],
+  "unitConversions": [
+    { "fromUnitCode": "BOX", "factor": 24 }
+  ],
+  "attachments": [
+    { "name": "说明书", "fileType": "DOC", "url": "https://example.com/manual.pdf", "priority": 10 }
+  ]
+}
+
+### 更新物料（code 不可变；必须回传 version；基础单位已有换算行时需先清空换算）
+POST {{host}}/material/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "version": 0,
+  "name": "成品A-改",
+  "shelfLifeDays": 365
+}
+
+### 更新物料并显式置空（updateNullFields 传实体属性名，仅可空列允许）
+POST {{host}}/material/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "version": 1,
+  "updateNullFields": ["categoryId", "shelfLifeDays"]
+}
+
+
+### 物料详情（含变更日志：needLogs=true 时倒序返回，最多 10000 条）
+POST {{host}}/material/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needPrimaryBarcode": true,
+  "needLogs": true
+}
+
+### 按属性值反查物料（attrValue 为空表示该属性有值即可）
+POST {{host}}/material/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "attrId": 1,
+  "attrValue": "BOTTLE",
+  "needAttrValues": true
+}
+
+### 关键字搜索（同时匹配 code / name / spec）
+POST {{host}}/material/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "keyword": "500ml"
+}
+
+### 分类树（rootId + direction 取祖先/子孙）
+POST {{host}}/category/tree
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "type": "MATERIAL",
+  "rootId": 1,
+  "direction": "DESCENDANTS"
+}
+
+### 新增分类（上级创建后不可修改；分类不绑定属性）
+POST {{host}}/category/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "type": "MATERIAL",
+  "name": "原材料",
+  "priority": 10
+}
+
+### 分类详情
+POST {{host}}/category/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "type": "MATERIAL",
+  "id": 1
+}
+
+### 计量单位下拉选项（dimensions / statuses）
+POST {{host}}/unit/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 新增单位（换算只在物料维度维护，单位不再有 conversions）
+POST {{host}}/unit/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "G",
+  "name": "克",
+  "symbol": "g",
+  "dimension": "WEIGHT",
+  "decimalPlaces": 3
+}
+
+### 扩展属性下拉选项（types / valueTypes / statuses）
+POST {{host}}/attr/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 新增扩展属性（type 指定域；valueType=SELECT / MULTI_SELECT 必须配 options）
+POST {{host}}/attr/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "type": "MATERIAL",
+  "name": "包装形式",
+  "valueType": "SELECT",
+  "isRequired": true,
+  "priority": 10,
+  "options": [
+    { "value": "BOTTLE", "label": "瓶装" },
+    { "value": "BAG", "label": "袋装" }
+  ]
+}
+
+### 换算行 / 附件均无独立查询接口：随物料由 needUnitConversions / needAttachments 装配
+POST {{host}}/material/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needUnitConversions": true,
+  "needAttachments": true,
+  "needAttrValues": true
+}
+
+# ============================ 供应商主数据（ADR-0006） ============================
+### 说明：
+### 1) 编码不传时由 infra 发号器生成（MD_SUPPLIER / MD_SUPPLIER_CATEGORY），需先在 infra 的 seqno_scene 配置
+### 2) 更新供应商必须回传列表/详情的 version；仅改联系人 / 银行账户 / 地址 / 附件也要回传（聚合乐观锁）
+### 3) 联系人 / 银行账户 / 地址 / 附件：null 不改、空列表清空、有值全量覆盖；主联系人 / 默认账户 / 默认地址各最多一条
+### 4) taxNo / phone / email / accountNo / contactPhone 加密存储只支持等值过滤；变更日志快照自动掩码，不存明文
+
+### 供应商下拉选项（supplierTypes / accountTypes / fileTypes / statuses）
+POST {{host}}/supplier/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 供应商分页（needContacts / needBanks / needAddresses / needAttachments 按需装配；keyword 匹配 code/name/short_name）
+POST {{host}}/supplier/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "status": "ENABLE"
+}
+
+### 供应商列表（税号等值过滤，加密列走等值检索）
+POST {{host}}/supplier/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "supplierType": "GOODS",
+  "status": "ENABLE"
+}
+
+### 供应商详情（默认装配联系人 / 银行账户 / 地址 / 附件；needLogs 按需）
+POST {{host}}/supplier/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needLogs": true
+}
+
+### 新建供应商（编码省略走发号器；子表随主表一次提交；version 不传）
+POST {{host}}/supplier/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "华东金属材料有限公司",
+  "shortName": "华东金属",
+  "supplierType": "GOODS",
+  "categoryId": 1,
+  "taxNo": "91310000MA1FL0X123",
+  "address": "上海市浦东新区某某路 100 号",
+  "remark": "战略供应商",
+  "status": "ENABLE",
+  "contacts": [
+    { "name": "张三", "department": "销售部", "phone": "13800000000", "email": "zhangsan@example.com", "isPrimary": true, "priority": 0 }
+  ],
+  "banks": [
+    { "bankName": "中国银行", "bankBranch": "上海浦东支行", "accountName": "华东金属材料有限公司", "accountNo": "6222021234567890123", "accountType": "PUBLIC", "isDefault": true, "priority": 0 }
+  ],
+  "addresses": [
+    { "contactName": "张三", "contactPhone": "13800000000", "province": "上海市", "provinceCode": "31", "city": "上海市", "cityCode": "3101", "district": "浦东新区", "districtCode": "310115", "town": "张江镇", "townCode": "310115103", "detail": "某某路 100 号", "isDefault": true, "priority": 0 }
+  ],
+  "attachments": [
+    { "name": "营业执照", "fileType": "IMAGE", "url": "https://oss.example.com/license.png", "priority": 0 }
+  ]
+}
+
+### 更新供应商（必须回传 version；传子表即全量覆盖，id 为详情返回的子表 ID）
+POST {{host}}/supplier/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "version": 0,
+  "name": "华东金属材料有限公司",
+  "shortName": "华东金属",
+  "supplierType": "GOODS",
+  "categoryId": 1,
+  "taxNo": "91310000MA1FL0X123",
+  "status": "ENABLE",
+  "contacts": [
+    { "id": 1, "name": "张三", "department": "销售部", "phone": "13800000000", "email": "zhangsan@example.com", "isPrimary": true, "priority": 0 },
+    { "name": "李四", "department": "采购部", "phone": "13900000000", "email": "lisi@example.com", "isPrimary": false, "priority": 1 }
+  ]
+}
+
+### 显式置空 taxNo / categoryId（更新时也可直接传空 taxNo 清空；updateNullFields 只允许 categoryId / taxNo）
+POST {{host}}/supplier/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "version": 1,
+  "name": "华东金属材料有限公司",
+  "updateNullFields": ["categoryId", "taxNo"]
+}
+
+### 供应商分类下拉选项（statuses）
+POST {{host}}/category/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 供应商分类树（rootId + direction=DESCENDANTS/ASCENDANT；不传 direction 则按 rootId 建树）
+POST {{host}}/category/tree
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "type": "SUPPLIER",
+  "direction": "DESCENDANTS",
+  "rootId": 1
+}
+
+### 新建根分类 / 子分类（parentId 创建后不可修改；被启用供应商引用的分类禁止禁用）
+POST {{host}}/category/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "type": "SUPPLIER",
+  "name": "原材料供应商",
+  "parentId": null,
+  "priority": 10,
+  "status": "ENABLE"
+}
+
+### 更新分类（分类无可置空业务列，updateNullFields 传值会报错）
+POST {{host}}/category/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "type": "SUPPLIER",
+  "id": 1,
+  "name": "原材料供应商",
+  "priority": 20
+}
+
+# ============================ 客户主数据（ADR-0007） ============================
+### 说明：
+### 1) 编码不传时由 infra 发号器生成（MD_CUSTOMER / MD_CUSTOMER_CATEGORY），需先在 infra 的 seqno_scene 配置
+### 2) 更新客户必须回传列表/详情的 version；仅改联系人 / 银行账户 / 地址 / 附件也要回传（聚合乐观锁）
+### 3) 联系人 / 银行账户 / 地址 / 附件：null 不改、空列表清空、有值全量覆盖；主联系人 / 默认账户 / 默认地址各最多一条
+### 4) taxNo / phone / email / accountNo / contactPhone 加密存储只支持等值过滤；变更日志快照自动掩码，不存明文
+
+### 客户下拉选项（customerTypes / accountTypes / fileTypes / statuses）
+POST {{host}}/customer/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 客户分页（needContacts / needBanks / needAddresses / needAttachments 按需装配；keyword 匹配 code/name/short_name）
+POST {{host}}/customer/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "status": "ENABLE"
+}
+
+### 客户列表（税号等值过滤，加密列走等值检索）
+POST {{host}}/customer/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "customerType": "ENTERPRISE",
+  "status": "ENABLE"
+}
+
+### 客户详情（默认装配联系人 / 银行账户 / 地址 / 附件；needLogs 按需）
+POST {{host}}/customer/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needLogs": true
+}
+
+### 新建客户（编码省略走发号器；子表随主表一次提交；version 不传）
+POST {{host}}/customer/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "华东电子科技有限公司",
+  "shortName": "华东电子",
+  "customerType": "ENTERPRISE",
+  "categoryId": 1,
+  "taxNo": "91310000MA1FL0X456",
+  "address": "上海市浦东新区某某路 200 号",
+  "remark": "战略客户",
+  "status": "ENABLE",
+  "contacts": [
+    { "name": "王五", "department": "采购部", "phone": "13700000000", "email": "wangwu@example.com", "isPrimary": true, "priority": 0 }
+  ],
+  "banks": [
+    { "bankName": "工商银行", "bankBranch": "上海浦东支行", "accountName": "华东电子科技有限公司", "accountNo": "6222021234567890456", "accountType": "PUBLIC", "isDefault": true, "priority": 0 }
+  ],
+  "addresses": [
+    { "contactName": "王五", "contactPhone": "13700000000", "province": "上海市", "provinceCode": "31", "city": "上海市", "cityCode": "3101", "district": "浦东新区", "districtCode": "310115", "town": "张江镇", "townCode": "310115103", "detail": "某某路 200 号", "isDefault": true, "priority": 0 }
+  ],
+  "attachments": [
+    { "name": "营业执照", "fileType": "IMAGE", "url": "https://oss.example.com/license.png", "priority": 0 }
+  ]
+}
+
+### 更新客户（必须回传 version；传子表即全量覆盖，id 为详情返回的子表 ID）
+POST {{host}}/customer/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "version": 0,
+  "name": "华东电子科技有限公司",
+  "shortName": "华东电子",
+  "customerType": "ENTERPRISE",
+  "categoryId": 1,
+  "taxNo": "91310000MA1FL0X456",
+  "status": "ENABLE",
+  "contacts": [
+    { "id": 1, "name": "王五", "department": "采购部", "phone": "13700000000", "email": "wangwu@example.com", "isPrimary": true, "priority": 0 },
+    { "name": "赵六", "department": "财务部", "phone": "13600000000", "email": "zhaoliu@example.com", "isPrimary": false, "priority": 1 }
+  ]
+}
+
+### 显式置空 taxNo / categoryId（更新时也可直接传空 taxNo 清空；updateNullFields 只允许 categoryId / taxNo）
+POST {{host}}/customer/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "version": 1,
+  "name": "华东电子科技有限公司",
+  "updateNullFields": ["categoryId", "taxNo"]
+}
+
+### 客户分类树（rootId + direction=DESCENDANTS/ASCENDANT；不传 direction 则按 rootId 建树）
+POST {{host}}/category/tree
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "type": "CUSTOMER",
+  "direction": "DESCENDANTS",
+  "rootId": 1
+}
+
+### 新建客户根分类 / 子分类（parentId 创建后不可修改；被启用客户引用的分类禁止禁用）
+POST {{host}}/category/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "type": "CUSTOMER",
+  "name": "企业客户",
+  "parentId": null,
+  "priority": 10,
+  "status": "ENABLE"
+}
+
+### 组织下拉选项（orgTypes / statuses）
+POST {{host}}/org/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{}
+
+### 组织树（rootId + direction 取祖先链 / 子孙）
+POST {{host}}/org/tree
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "needPosts": true,
+  "limitSize": 2000
+}
+
+### 新建公司（根节点，orgType=COMPANY；idPath 由后端维护）
+POST {{host}}/org/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "ORG001",
+  "name": "示例集团",
+  "orgType": "COMPANY",
+  "parentId": null,
+  "priority": 10,
+  "status": "ENABLE"
+}
+
+### 新建部门并挂接岗位（postIds 全量覆盖：null 不改、空数组清空）
+POST {{host}}/org/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "ORG002",
+  "name": "研发部",
+  "orgType": "DEPARTMENT",
+  "parentId": 1,
+  "priority": 10,
+  "leaderId": null,
+  "postIds": [1, 2],
+  "status": "ENABLE"
+}
+
+### 组织分页 / 详情（detail 默认装配 posts）
+POST {{host}}/org/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "orgType": "DEPARTMENT"
+}
+
+POST {{host}}/org/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 2
+}
+
+### 岗位下拉选项（statuses）
+POST {{host}}/post/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{}
+
+### 新建岗位分类（通用分类 type = POST）
+POST {{host}}/category/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "type": "POST",
+  "name": "技术类",
+  "parentId": null,
+  "priority": 10,
+  "status": "ENABLE"
+}
+
+### 新建岗位（分类须为 type = POST 且启用）
+POST {{host}}/post/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "POST001",
+  "name": "高级工程师",
+  "categoryId": 1,
+  "priority": 10,
+  "status": "ENABLE"
+}
+
+### 岗位分页 / 详情
+POST {{host}}/post/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "needCategory": true
+}
+
+POST {{host}}/post/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 人员字典（genders / idTypes / statuses）
+POST {{host}}/person/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{}
+
+### 人员分页（keyword 只匹配 code / name；orgIds / postIds 经关联表反查，任一匹配；orgs / posts 批量装配）
+POST {{host}}/person/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "keyword": "张",
+  "orgIds": [1, 2],
+  "postIds": [1]
+}
+
+### 新建人员（code 留空由 MD_PERSON 场景发号；orgIds / postIds 可多选，须指向启用组织 / 岗位）
+POST {{host}}/person/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "张三",
+  "gender": "MALE",
+  "birthday": "1990-05-20",
+  "mobile": "13800138000",
+  "email": "zhangsan@example.com",
+  "idType": "ID_CARD",
+  "idNo": "110101199005201234",
+  "orgIds": [1, 2],
+  "postIds": [1, 3],
+  "status": "ENABLE"
+}
+
+### 修改人员（orgIds / postIds 全量覆盖：空数组清空；其它可选字段清空用 updateNullFields）
+POST {{host}}/person/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "name": "张三",
+  "gender": "MALE",
+  "status": "ENABLE",
+  "orgIds": [1],
+  "postIds": [],
+  "updateNullFields": ["remark"]
+}
+
+### 人员详情
+POST {{host}}/person/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 人员资料更新：预校验（ENSURE，只校验不落库；与 iam /mine/profile/update/ensure 同构）
+### action(s) 与业务字段平铺在请求体中；UPDATE_MOBILE / UPDATE_EMAIL 校验格式，UPDATE_ORG / UPDATE_POST 校验存在且启用
+POST {{host}}/person/profile/update/ensure
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "actions": ["UPDATE_MOBILE", "UPDATE_ORG"],
+  "mobile": "13900139000",
+  "orgIds": [1, 2]
+}
+
+### 人员资料更新：执行（PROCESS，可一次提交多个 action，按 priority 顺序执行；返回每个 action 的结果）
+POST {{host}}/person/profile/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "action": "UPDATE_BASIC",
+  "name": "张三",
+  "gender": "MALE",
+  "birthday": "1990-05-20",
+  "remark": "资料更新示例"
+}
+
+### 人员资料更新：多动作组合（同时改手机号 / 邮箱 / 组织 / 岗位；组织岗位全量覆盖）
+POST {{host}}/person/profile/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "actions": ["UPDATE_MOBILE", "UPDATE_EMAIL", "UPDATE_ORG", "UPDATE_POST"],
+  "mobile": "13900139000",
+  "email": "zhangsan@example.com",
+  "orgIds": [1],
+  "postIds": [2, 3]
+}
+
+### SKU 下拉选项（statuses）
+POST {{host}}/sku/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### SKU 分类树（type = SKU，属性页签同理：/attr/web-options 返回 types）
+POST {{host}}/category/tree
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "type": "SKU"
+}
+
+### SKU 属性定义列表（type = SKU）
+POST {{host}}/attr/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "type": "SKU",
+  "limitSize": 200
+}
+
+### SKU 分页（按物料过滤可查某物料的全部 SKU；materialType 命中 SKU 冗余列免 join）
+POST {{host}}/sku/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "materialId": 1,
+  "materialType": "FG"
+}
+
+### SKU 新增（code 留空由 MD_SKU 场景发号；materialId 必填且物料须启用；categoryId 为 SKU 分类）
+### materialType 由服务端从物料复制，前端不可传；deliveryMethods 不传按物料类型填缺省
+POST {{host}}/sku/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "黑色 256G",
+  "materialId": 1,
+  "categoryId": 1,
+  "brandId": 1,
+  "price": 5999.00,
+  "image": "https://example.com/img/iphone15-black.png",
+  "spec": "黑色/256G",
+  "barcode": "SKU-BLK-256G-001",
+  "deliveryMethods": ["EXPRESS", "PICKUP"],
+  "status": "ENABLE",
+  "attrValues": [
+    { "attrId": 1, "attrValue": "黑色" }
+  ],
+  "attachments": [
+    { "name": "规格书.pdf", "fileType": "DOC", "url": "https://example.com/spec.pdf", "priority": 1 }
+  ]
+}
+
+### SKU 更新（必须回传 version；清空 spec / barcode / remark 用 updateNullFields）
+POST {{host}}/sku/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "name": "黑色 512G",
+  "materialId": 1,
+  "spec": "黑色/512G",
+  "status": "ENABLE",
+  "version": 0
+}
+
+### 虚拟 SKU 新增（materialId 须指向 VIRTUAL 物料；履约方式只能 VIRTUAL，可填交付物编码）
+POST {{host}}/sku/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "会员年卡",
+  "materialId": 2,
+  "deliveryMethods": ["VIRTUAL"],
+  "deliverCode": "BR20260001",
+  "status": "ENABLE"
+}
+
+### SKU 详情
+POST {{host}}/sku/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 品牌分页（物料与 SKU 共用）
+POST {{host}}/brand/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10
+}
+
+### 品牌新增（code 留空由 MD_BRAND 场景发号）
+POST {{host}}/brand/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "示例品牌",
+  "remark": "物料与 SKU 共用"
+}
+
+# ============================ 店铺主数据 ============================
+### 说明：
+### 1) 编码不传时由 infra 发号器生成（MD_STORE / MD_STORE_CATEGORY），需先在 infra 的 seqno_scene 配置
+### 2) 更新店铺必须回传列表/详情的 version；仅改联系人 / 地址 / 附件也要回传（聚合乐观锁）
+### 3) 联系人 / 地址 / 附件：null 不改、空列表清空、有值全量覆盖；主联系人 / 默认地址各最多一条
+### 4) phone 加密存储只支持等值过滤；变更日志快照自动掩码，不存明文
+### 5) config 为类型化参数：OFFLINE = 收银终端号 + 省市区；ONLINE = 平台类型；VIRTUAL 可为空；storeType 创建后不可修改
+
+### 店铺下拉选项（storeTypes[].ext.fields 带 config 字段元数据 / fileTypes / statuses）
+POST {{host}}/store/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{}
+
+### 店铺分页（needContacts / needAddresses / needAttachments 按需装配；keyword 匹配 code/name/short_name）
+POST {{host}}/store/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "status": "ENABLE"
+}
+
+### 店铺列表（storeType / categoryId / status 等值过滤；phone 为加密列等值检索）
+POST {{host}}/store/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "storeType": "OFFLINE",
+  "status": "ENABLE"
+}
+
+### 店铺详情（默认装配联系人 / 地址 / 附件；needLogs 按需）
+POST {{host}}/store/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needLogs": true
+}
+
+### 新建店铺（编码省略走发号器；子表随主表一次提交；version 不传）
+POST {{host}}/store/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "南京路旗舰店",
+  "shortName": "南京路店",
+  "storeType": "OFFLINE",
+  "categoryId": 1,
+  "phone": "13700000000",
+  "address": "上海市黄浦区南京东路 100 号",
+  "remark": "线下旗舰店",
+  "config": {
+    "terminalNo": "POS-SH-001",
+    "province": "上海市",
+    "provinceCode": "31",
+    "city": "上海市",
+    "cityCode": "3101",
+    "district": "黄浦区",
+    "districtCode": "310101"
+  },
+  "status": "ENABLE",
+  "contacts": [
+    { "name": "店长", "phone": "13700000000", "isPrimary": true, "priority": 0 }
+  ],
+  "addresses": [
+    { "contactName": "店长", "contactPhone": "13700000000", "province": "上海市", "provinceCode": "31", "city": "上海市", "cityCode": "3101", "district": "黄浦区", "districtCode": "310101", "detail": "南京东路 100 号", "isDefault": true, "priority": 0 }
+  ],
+  "attachments": [
+    { "name": "门店照片", "fileType": "IMAGE", "url": "https://oss.example.com/store.png", "priority": 0 }
+  ]
+}
+
+### 新建线上店铺（config 必填 platformType，枚举值由 web-options 下发）
+POST {{host}}/store/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "官方旗舰店",
+  "shortName": "官方店",
+  "storeType": "ONLINE",
+  "status": "ENABLE",
+  "config": {
+    "platformType": "TAOBAO"
+  }
+}
+
+### 新建虚拟店铺（VIRTUAL 暂无专属参数，config 可省略）
+POST {{host}}/store/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "虚拟店铺",
+  "storeType": "VIRTUAL",
+  "status": "ENABLE"
+}
+
+### 更新店铺（必须回传 version；传子表即全量覆盖，id 为详情返回的子表 ID）
+POST {{host}}/store/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "version": 0,
+  "name": "南京路旗舰店",
+  "shortName": "南京路店",
+  "storeType": "OFFLINE",
+  "categoryId": 1,
+  "phone": "13800000000",
+  "status": "ENABLE",
+  "contacts": [
+    { "id": 1, "name": "店长", "phone": "13800000000", "isPrimary": true, "priority": 0 }
+  ]
+}
+
+### 显式置空 phone / categoryId（updateNullFields 只允许 categoryId / phone / shortName / address / remark）
+POST {{host}}/store/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "version": 1,
+  "name": "南京路旗舰店",
+  "updateNullFields": ["categoryId", "phone"]
+}
+
+### 店铺分类树（type = STORE；被启用店铺引用的分类禁止禁用）
+POST {{host}}/category/tree
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "type": "STORE",
+  "limitSize": 2000
+}
+
+# ============================ 合同主数据（ADR-0011） ============================
+### 说明：
+### 1) 甲方 partyAOrgId 必须为启用且 org_type = COMPANY 的组织；乙方按 partyBType 引用启用的供应商 / 客户
+### 2) 甲乙双方创建后不可修改；编码不传时由 infra 发号器生成（MD_CONTRACT），需先在 seqno_scene 配置
+### 3) 更新必须回传 version；附件 null 不改、空列表清空、有值全量覆盖（refType = CONTRACT）
+### 4) contractType 缺省 OTHER，contractNature 缺省 MASTER；originPdfUrl 必须指向 .pdf 资源，与附件分开维护
+### 5) 可置空属性仅 signDate / startDate / endDate / amount / remark / originPdfUrl（updateNullFields）
+
+### 合同下拉选项（partyBTypes / contractTypes / natures / fileTypes / statuses）
+POST {{host}}/contract/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{}
+
+### 合同分页（keyword 匹配 code / name；needAttachments / needLogs 按需装配）
+POST {{host}}/contract/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "status": "ENABLE"
+}
+
+### 合同列表（按合同类型 / 性质 / 甲方组织 / 乙方类型 / 乙方 ID 过滤）
+POST {{host}}/contract/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "contractType": "PURCHASE",
+  "contractNature": "MASTER",
+  "partyAOrgId": 1,
+  "partyBType": "SUPPLIER",
+  "status": "ENABLE"
+}
+
+### 合同详情（默认装配附件；needLogs=true 装配变更日志）
+POST {{host}}/contract/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needLogs": true
+}
+
+### 新建合同（甲方为公司组织，乙方为供应商；编码省略走发号器）
+POST {{host}}/contract/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "2026 年度原材料采购框架合同",
+  "contractType": "PURCHASE",
+  "contractNature": "FRAMEWORK",
+  "originPdfUrl": "https://oss.example.com/contracts/2026-01.pdf",
+  "partyAOrgId": 1,
+  "partyBType": "SUPPLIER",
+  "partyBId": 1,
+  "signDate": "2026-01-10",
+  "startDate": "2026-01-01",
+  "endDate": "2026-12-31",
+  "amount": 500000.00,
+  "remark": "年度框架协议",
+  "attachments": [
+    { "name": "合同扫描件", "fileType": "DOC", "url": "https://oss.example.com/contracts/2026-01.pdf", "priority": 0 }
+  ]
+}
+
+### 新建合同（乙方为客户）
+POST {{host}}/contract/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "客户销售合同",
+  "contractType": "SALE",
+  "contractNature": "MASTER",
+  "partyAOrgId": 1,
+  "partyBType": "CUSTOMER",
+  "partyBId": 1,
+  "status": "ENABLE"
+}
+
+### 更新合同（必须回传 version；传 attachments 即全量覆盖）
+POST {{host}}/contract/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "version": 0,
+  "name": "2026 年度原材料采购框架合同（补充）",
+  "contractNature": "SUPPLEMENT",
+  "originPdfUrl": "https://oss.example.com/contracts/2026-01-supplement.pdf",
+  "amount": 520000.00,
+  "attachments": []
+}
+
+### 显式置空签订日期 / 金额 / 原始 PDF
+POST {{host}}/contract/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "version": 1,
+  "name": "2026 年度原材料采购框架合同（补充）",
+  "updateNullFields": ["signDate", "amount", "originPdfUrl"]
+}

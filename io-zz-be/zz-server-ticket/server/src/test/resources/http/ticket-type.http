@@ -1,0 +1,68 @@
+@host = http://localhost:8097
+
+### 工单类型字典
+POST {{host}}/ticket/type/web-options
+Accept: application/json
+Content-Type: application/json
+
+{}
+
+### 工单类型分页
+POST {{host}}/ticket/type/page
+Accept: application/json
+Content-Type: application/json
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["sort__ASC", "id__ASC"]
+}
+
+### 工单类型列表（建单下拉用）
+POST {{host}}/ticket/type/list
+Accept: application/json
+Content-Type: application/json
+
+{
+  "status": "ENABLE",
+  "limitSize": 200
+}
+
+### 新增工单类型（绑定已发布的流程模板编码）
+POST {{host}}/ticket/type/upsert
+Accept: application/json
+Content-Type: application/json
+
+{
+  "code": "FAULT_NETWORK",
+  "name": "网络故障",
+  "description": "网络中断、无法访问等故障",
+  "categoryId": 2,
+  "flowTemplateCode": "TICKET_CLOSE_APPROVAL",
+  "defaultPriority": "HIGH",
+  "defaultWorkGroupId": 1,
+  "defaultWorkGroupName": "运维一组",
+  "defaultDispatchStrategy": "LEAST_LOAD",
+  "sort": 10,
+  "status": "ENABLE"
+}
+
+### 修改工单类型
+POST {{host}}/ticket/type/upsert
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": 1,
+  "name": "网络故障（调整）",
+  "status": "ENABLE"
+}
+
+### 详情
+POST {{host}}/ticket/type/detail
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": 1
+}

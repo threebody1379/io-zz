@@ -12,7 +12,6 @@ import io.zz.agent.skill.entity.Skill;
 import io.zz.agent.skill.entity.SkillTool;
 import io.zz.agent.skill.service.SkillBeanConverter;
 import io.zz.agent.skill.service.SkillService;
-import io.zz.agent.skill.service.SkillToolBeanConverter;
 import io.zz.agent.skill.service.SkillToolService;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
@@ -38,7 +37,6 @@ public class SkillServiceImpl extends ServiceImpl<SkillMapper, Skill> implements
     private static final String TOOL_KEY_SEPARATOR = "#";
 
     private final SkillBeanConverter beanConverter;
-    private final SkillToolBeanConverter skillToolBeanConverter;
     private final SkillToolMapper skillToolMapper;
     private final McpToolMapper mcpToolMapper;
 
@@ -184,7 +182,7 @@ public class SkillServiceImpl extends ServiceImpl<SkillMapper, Skill> implements
                         .orderByAsc(SkillTool::getPriority)
                         .orderByAsc(SkillTool::getId))
                 .stream()
-                .map(skillToolBeanConverter::fromSkillTool)
+                .map(beanConverter::fromSkillTool)
                 .collect(Collectors.groupingBy(SkillTool::getSkillId));
         records.forEach(e -> e.setTools(tools.get(e.getId())));
     }

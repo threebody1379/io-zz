@@ -1,0 +1,121 @@
+### 分页
+POST {{host}}/goods/spu/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 列表（按名称模糊 + 分类/品牌过滤）
+POST {{host}}/goods/spu/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "nameLike": "手机",
+  "categoryId": 1,
+  "brandId": 1
+}
+
+### 详情（needAttrs=true 回填属性取值，needAttachments=true 回填附件）
+POST {{host}}/goods/spu/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needAttrs": true,
+  "needAttachments": true
+}
+
+### 新增（categoryId 为 ECS 分类，brandId 为 MDM 品牌 md_brand.id；skus 绑定 MDM SKU 并单独维护销售价）
+POST {{host}}/goods/spu/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "SPU-IPHONE15",
+  "name": "iPhone 15",
+  "categoryId": 1,
+  "brandId": 1,
+  "image": "https://example.com/spu/iphone15.png",
+  "description": "Apple iPhone 15 系列",
+  "priority": 1,
+  "attrs": [
+    {"attrId": 5, "attrCode": "BRAND_SERIES", "attrName": "系列", "attrValue": "iPhone"}
+  ],
+  "skus": [
+    {
+      "mdSkuId": 1001,
+      "price": 5999.00,
+      "marketPrice": 6999.00,
+      "priority": 1,
+      "status": "ENABLE",
+      "deliveryMethods": ["EXPRESS", "PICKUP"],
+      "attrs": [
+        {"attrId": 1, "attrCode": "COLOR", "attrName": "颜色", "attrValue": "BLACK"}
+      ]
+    }
+  ]
+}
+
+### 更新
+POST {{host}}/goods/spu/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "name": "iPhone 15（更新）",
+  "status": "ENABLE"
+}
+
+### 统计（按状态分组统计 SPU 数量）
+POST {{host}}/goods/spu/stat
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "id", "distinct": true}
+    ],
+    "groupByFields": ["status"],
+    "limit": 200
+  }
+}
+
+### 下拉选项
+POST {{host}}/goods/spu/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{}
+
+### 更新（含属性/附件：attrs 存于 goods_attr_ref 全量覆盖，不传表示不修改；attachments 存于 goods_attachment 全量覆盖）
+POST {{host}}/goods/spu/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "name": "iPhone 15",
+  "attrs": [
+    {"attrId": 5, "attrCode": "BRAND_SERIES", "attrName": "系列", "attrValue": "iPhone"}
+  ],
+  "attachments": [
+    { "name": "主图", "fileType": "IMAGE", "url": "https://example.com/oss/main.png", "priority": 0 },
+    { "name": "开箱视频", "fileType": "VIDEO", "url": "https://example.com/oss/unbox.mp4", "priority": 1 }
+  ]
+}

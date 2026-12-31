@@ -33,7 +33,7 @@
             <artifactId>spring-cloud-starter-loadbalancer</artifactId>
         </dependency>
 
-        <!-- 服务发现：把 lb://infra-server / lb://uc-server 解析到真实实例 -->
+        <!-- 服务发现：把 lb://infra-server / lb://iam-server 解析到真实实例 -->
         <dependency>
             <groupId>com.alibaba.cloud</groupId>
             <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
@@ -46,7 +46,7 @@
             <version>${revision}</version>
         </dependency>
 
-        <!-- 网关统一解析 JWT：解出 ZzUser 后以 Zz-User 头下发给业务服务（common-support-lib 里为 provided） -->
+        <!-- 网关统一解析 JWT：解出 ZzAccount 后以 Zz-Account 头下发给业务服务（common-support-lib 里为 provided） -->
         <dependency>
             <groupId>io.jsonwebtoken</groupId>
             <artifactId>jjwt-api</artifactId>

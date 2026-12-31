@@ -1,0 +1,109 @@
+---
+description: io-zz-fe 列表页（index.vue）统一布局（查询卡片 + 表格卡片）、三种形态、分页与抽屉编排
+alwaysApply: false
+enabled: true
+updatedAt: 2026-11-11
+provider:
+---
+
+# 列表页（index.vue）
+
+> 证据来源：`src/components/list-page/QueryCard.vue`、`src/components/list-page/TableCard.vue`、`src/views/ecs/**/index.vue`（统一布局参照实现）、`src/views/report/**/index.vue`（已按统一布局改造）、`src/views/mdm/org/post/index.vue`（简单列表）、`src/views/system/iam/account/index.vue`（左右分栏）、`src/views/system/iam/role/index.vue`（树表 + 多抽屉）、`io-zz-fe/AGENT.md` §3。
+
+## 通用骨架（强制：查询与表格拆成两个卡片）
+
+- 容器：`<Page>` 不传 `title/description`（避免冗余页头）；页面级说明文字统一放 `QueryCard` 的 `#tip`，不再在卡片内写独立说明行。
+- 查询区：`<QueryCard :model="queryForm" @search="handleSearch" @reset="handleReset">`，条件项直接写 `<Form.Item label name>` + 控件；查询/重置按钮由组件内部渲染（条件区下方右对齐），页面**不再手写** `<Card><Form layout="inline">` 与尾部按钮 `Space`。
+- 表格区：`<TableCard>`；新增/批量删除等表格级按钮放 `#actions`（固定表格左上角），已选数量/统计等右侧信息放 `#extra`，默认插槽放表格本体。
+- 表格：原生 AntD `<Table>`（非封装组件）；`row-key="id"`，`:pagination` 含 `current/pageSize/showSizeChanger:true/showTotal:(t)=>\`共 ${t} 条\`/total`。
+- 表格**不设 `size`**（保持 AntD 默认尺寸，含树表）；只有表格内的行内按钮用 `size="small"`。
+- 分页状态：`const pager = reactive({ current: 1, pageSize: 10 })`；`handleTableChange(pagination)` 回写 `pager.current/pageSize` 后 `loadData()`。
+- 加载：`loading` ref + `try/finally`；`loadData` 内**只传有值字段**到查询参数。
+
+```vue
+<Page>
+  <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+    <template #tip>
+      <span class="text-xs text-muted-foreground">页面级筛选/业务提示</span>
+    </template>
+    <Form.Item label="名称" name="name">
+      <Input v-model:value="queryForm.name" allow-clear class="w-48" placeholder="请输入名称" @press-enter="handleSearch" />
+    </Form.Item>
+    <Form.Item label="状态" name="status">
+      <Select v-model:value="queryForm.status" allow-clear class="w-36" placeholder="请选择状态" :options="statusOptions" />
+    </Form.Item>
+  </QueryCard>
+
+  <TableCard>
+    <template #actions>
+      <Button type="primary" @click="openCreate">新增xxx</Button>
+    </template>
+    <template #extra>
+      <span class="text-sm text-muted-foreground">共 {{ total }} 条</span>
+    </template>
+    <Table ... />
+  </TableCard>
+
+  <!-- 详情 / 新增 / 修改抽屉 -->
+</Page>
+```
+
+## 两个卡片组件的用法（`#/components/list-page/`）
+
+### QueryCard
+
+- props：`model`（查询表单响应式对象，直接传给内部 `Form`）、`visibleRows`（收起时展示的条件行数，默认 2）。
+- events：`search`（点击查询）、`reset`（点击重置）——页面侧 `handleSearch` 需重置 `pager.current = 1`。
+- slots：默认（`Form.Item` 条件项）、`tip`（条件区上方的筛选提示/业务说明）。
+- 条件项按控件自身宽度自适应换行，**宽度由页面用 class 指定**（输入框 `w-40/w-44/w-48`、下拉 `w-32/w-36`、日期 `w-56`），超过 `visibleRows` 行时组件自动出现「更多 / 收起」。
+- 输入类控件保留 `allow-clear` + `@press-enter="handleSearch"`；树形筛选用 `TreeSelect`（同样可用 `class` 控制宽度）。
+
+### TableCard
+
+- slots：`actions`（表格左上角按钮组）、`extra`（右上角信息）、默认（表格本体）；两个具名插槽都为空时不渲染顶部操作行。
+- 页面对齐与间距由组件内 `mb-3` 处理，页面**不要再手写** `<div class="mb-3 flex justify-end">`、`border-t border-muted pt-3` 一类操作行。
+- **异步导出按钮放 `#actions`，统一用 `#/components/async-export/AsyncExportButton.vue`**：页面只传 `submit`（调后端「提交即返回」的导出接口），`loading`、成功文案「导出任务已提交，请稍后到下载中心查看」与「去下载中心」跳转均由组件承担；不要自写 `exporting` ref + `message.success`，也不要把表格预览的 `limitSize` 透给导出接口。
+
+```vue
+<TableCard>
+  <template #actions>
+    <AsyncExportButton :submit="submitExport" />
+    <Button type="primary" @click="openCreate">新增xxx</Button>
+  </template>
+</TableCard>
+```
+
+### 改造口径
+
+旧写法（单个 `<Card>` 内串联 `Form` 查询区 + 说明行 + 表格）属于待整改态；新增页面、以及任何被顺手改动的列表页，一律改为「`QueryCard` + `TableCard`」两卡片。`Tag` 颜色等其余细节与 ecs 参照实现保持一致（`status` 用 `<Tag :color="'success' | 'error'">`，时间用 `formatDateTime`）。
+
+### 嵌入抽屉 / 弹层的子列表
+
+同一个 `index.vue` 若同时提供「独立页」与「嵌入抽屉」两种渲染分支（`embedded` prop 或 `v-else` 分支，常见于 `oss/bucket`、`agent/model/model`、`agent/mcp/tool`、`mcs/msg-log`），**两个分支都要用两卡片**：查询区 → `QueryCard`，列表/统计/刷新 → `TableCard`（按钮进 `#actions`，条数等文字进 `#extra`），不要出现「独立页是新布局、嵌入分支还是单 Card」的半成品状态。
+
+已改造范围（新增页面直接照抄）：`views/ecs/**`、`views/report/**`、`views/flow/**`、`views/agent/**`、`views/system/{iam,infra}/**` 的 `index.vue`。
+
+## 三种形态（二选一/组合）
+
+### 1. 简单列表页（post / ecs 各域 / report 各域）
+
+无头 `<Page>` + `QueryCard` + `TableCard`；详情/编辑走右侧抽屉。
+
+### 2. 左右分栏页（user）
+
+容器不用 `Page`，改满高双栏 `<div class="h-full p-4"><Row :gutter="16" class="h-full"><Col :span="6" class="h-full">左树</Col><Col :span="18" class="h-full">右列表</Col></Row></div>`。
+- 左侧 `a-tree`：`fieldNames = { children, key:'id', title:'name' }`，`tree-data` 直接吃后端树；点选后列表以 `orgId: 节点.id` 过滤（直属精确匹配）；卡片 `#extra` 放「查看全部」。
+- 右侧卡片 `#extra` 展示当前过滤范围（用 `text-text-tertiary`）。
+
+### 3. 树表 + 多抽屉（role / goods 分类）
+
+`<Page>` 内 `QueryCard` + `TableCard`，表格为树形（`row-key="id"`、`:pagination="false"`、`:expanded-row-keys` 默认全展开）；数据量小时查询可做**本地递归过滤**（过滤后仍保留含命中子节点的父节点），此时 `handleSearch` 保留空实现即可（仅承接 `QueryCard` 事件）。
+- 每个右侧抽屉独立 `openXxx/id` ref；行内操作**平铺 `type="link"` 小按钮**（勿用 Dropdown）。
+- 详情抽屉 footer 放「修改/授权」跳转按钮，需「先关详情再开目标抽屉」（`goEditFromDetail` 模式）。
+
+## 详情 / 新增 / 修改 抽屉编排
+
+- 详情：`v-model:open="detailOpen"` + `:id="detailId"` 传给 `XxxDetail`。
+- 新增/修改：同一 `upsertOpen` + `upsertId`（undefined=新增），`v-if="upsertOpen"` 渲染 `XxxUpsert` 并 `ref`，`@success="handleUpsertSuccess"`。
+- **抽屉底栏按钮（保存/取消）放在父级 `Drawer #footer`**，不在表单子组件内；父级通过 `upsertRef.value?.submit()` 调子组件 `defineExpose` 的 `submit`，成功由子组件 `emit('success')`。
+- 从详情发起修改：`detailOpen=false` 后设 `upsertId` 再开 `upsertOpen`。

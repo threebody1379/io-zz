@@ -107,7 +107,7 @@ export interface JobLogStatRow {
  * @description POST /job-log/stat，返回按 groupByFields 分组、items 逐项聚合后的行数组；
  * 例如按来源服务统计任务量：stat.groupByFields=[{ field: 'serverName' }]、
  * items=[{ statType: 'COUNT', field: 'id', alias: 'jobLogCount' }]，
- * 返回形如 [{ serverName: 'gateway', jobLogCount: n }, { serverName: 'uc', jobLogCount: m }]
+ * 返回形如 [{ serverName: 'gateway', jobLogCount: n }, { serverName: 'iam', jobLogCount: m }]
  */
 export async function getJobLogStatApi(params: JobLogStatParams) {
   return requestClient.post<JobLogStatRow[]>('/infra/job-log/stat', params);

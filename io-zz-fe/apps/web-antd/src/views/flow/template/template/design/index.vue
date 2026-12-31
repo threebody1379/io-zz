@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { OrgTreeNode, TemplateDTO, TemplateUpsertParams } from '#/api';
+import type { MdmOrgTreeNode, TemplateDTO, TemplateUpsertParams } from '#/api';
 
 import type { SimpleFlowModel, SimpleFlowNode } from './simple/model';
 import type { OrgNameMap, WflowNode } from './wflow/model-adapter';
@@ -12,17 +12,21 @@ import { IconifyIcon } from '@vben/icons';
 
 import {
   deployTemplateApi,
-  getOrgTreeApi,
+  formItemToRule,
+  getFormDetailApi,
+  getMdmOrgTreeApi,
   getRoleListApi,
   getTemplateDetailApi,
-  getUserListApi,
+  getPersonListApi,
+  getWorkGroupListApi,
   upsertTemplateApi,
 } from '#/api';
 
 import { compileSimpleModel, parseSimpleModel } from './simple/compiler';
 import { createEmptyModel } from './simple/model';
-import ProcessDesigner from './wflow/ProcessDesigner.vue';
+import { setFormRules } from './wflow/form-interface';
 import { simpleToWflow, wflowToSimple } from './wflow/model-adapter';
+import ProcessDesigner from './wflow/ProcessDesigner.vue';
 
 /**
  * 流程设计器（简易节点串）
@@ -94,24 +98,25 @@ function collectUserIds(nodes: SimpleFlowNode[]): number[] {
 }
 
 /**
- * 回显用名称映射：用户/部门/角色 id → 名称
+ * 回显用名称映射：用户/部门/角色/工作组 id → 名称
  * @description 只查模型中实际引用的用户，避免候选人分页导致审批人回显成 id
  */
 async function loadNameMaps(model: SimpleFlowModel): Promise<OrgNameMap> {
-  const userIds = collectUserIds(model.nodes ?? []);
-  const [users, orgTree, roles] = await Promise.all([
-    userIds.length
-      ? getUserListApi({ ids: userIds }).catch(() => [])
+  const personIds = collectUserIds(model.nodes ?? []);
+  const [users, orgTree, roles, groups] = await Promise.all([
+    personIds.length
+      ? getPersonListApi({ ids: personIds }).catch(() => [])
       : Promise.resolve([]),
-    getOrgTreeApi().catch(() => []),
+    getMdmOrgTreeApi().catch(() => []),
     getRoleListApi().catch(() => []),
+    getWorkGroupListApi().catch(() => []),
   ]);
   const userMap = new Map<string, string>();
   users.forEach((user) => {
-    userMap.set(String(user.id), user.nickName || user.username);
+    userMap.set(String(user.id), user.name);
   });
   const deptMap = new Map<string, string>();
-  const walkOrg = (nodes: OrgTreeNode[]) => {
+  const walkOrg = (nodes: MdmOrgTreeNode[]) => {
     nodes.forEach((node) => {
       deptMap.set(String(node.id), node.name);
       walkOrg(node.children ?? []);
@@ -120,7 +125,9 @@ async function loadNameMaps(model: SimpleFlowModel): Promise<OrgNameMap> {
   walkOrg(orgTree);
   const roleMap = new Map<string, string>();
   roles.forEach((role) => roleMap.set(String(role.id), role.name));
-  return { dept: deptMap, role: roleMap, user: userMap };
+  const groupMap = new Map<string, string>();
+  groups.forEach((group) => groupMap.set(String(group.id), group.name));
+  return { dept: deptMap, group: groupMap, role: roleMap, user: userMap };
 }
 
 /** 简易模型 → wflow 节点树（打开流程时回填，并把审批人/部门/角色 id 补成名称） */
@@ -128,6 +135,25 @@ async function syncToWflow(model: SimpleFlowModel): Promise<void> {
   const names = await loadNameMaps(model).catch(() => undefined);
   wflowNodes.value = simpleToWflow(model, names);
   wflowWarnings.value = [];
+}
+
+/**
+ * 同步条件分支可用的表单字段
+ * @description 条件配置的「表单」类别取自 wflow 的 form-interface 字段列表，
+ * 未同步时下拉为空；字段按设计器 rule 还原后拍平，仅文本/数字类可用于条件比较
+ */
+async function syncFormFields(formId?: number): Promise<void> {
+  if (!formId) {
+    setFormRules([]);
+    return;
+  }
+  try {
+    const form = await getFormDetailApi(formId);
+    setFormRules((form.items ?? []).map(formItemToRule));
+  } catch {
+    // 表单字段加载失败不阻塞设计器，条件配置下拉为空
+    setFormRules([]);
+  }
 }
 
 watch(wflowNodes, (nodes) => syncFromWflow(nodes), { deep: true });
@@ -167,6 +193,8 @@ watch(
     try {
       const detail = await getTemplateDetailApi(id as number);
       templateDetail.value = detail;
+      // 表单字段与流程模型并行加载，条件配置面板打开时字段已就绪
+      const formFieldsTask = syncFormFields(detail.formId);
 
       const parsedModel = parseSimpleModel(detail.bpmnXml);
       if (parsedModel) {
@@ -180,6 +208,7 @@ watch(
           message.warning('该流程为旧版 BPMN 设计，无法还原为节点串，请重新设计后保存');
         }
       }
+      await formFieldsTask;
     } catch {
       message.error('流程详情加载失败');
     } finally {
@@ -257,9 +286,9 @@ async function saveDesign(): Promise<null | TemplateDTO> {
     if (detail.dataScopeIds?.length) {
       params.dataScopeIds = detail.dataScopeIds;
     }
-    if (detail.ownerId) {
-      params.ownerId = detail.ownerId;
-      params.ownerName = detail.ownerName ?? undefined;
+    if (detail.ownerPersonId) {
+      params.ownerPersonId = detail.ownerPersonId;
+      params.ownerPersonName = detail.ownerPersonName ?? undefined;
     }
     const { template } = await upsertTemplateApi(params);
     // 保存仅落库，不会部署；发布后 flowableDefId / version 才更新
@@ -371,7 +400,7 @@ defineExpose({ saving, submit });
         <Alert
           v-if="wflowWarnings.length > 0"
           class="mx-3 mt-2 shrink-0"
-          :message="`有 ${wflowWarnings.length} 处配置暂不支持编译`"
+          :message="`有 ${wflowWarnings.length} 处配置需要处理`"
           show-icon
           type="warning"
         >

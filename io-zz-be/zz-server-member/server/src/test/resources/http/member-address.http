@@ -1,0 +1,119 @@
+### 下拉选项
+POST {{host}}/address/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 新增地址
+POST {{host}}/address/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "memberId": 1,
+  "receiverName": "张三",
+  "receiverPhone": "13800000000",
+  "province": "广东省",
+  "provinceCode": "440000",
+  "city": "深圳市",
+  "cityCode": "440300",
+  "district": "南山区",
+  "districtCode": "440305",
+  "town": "粤海街道",
+  "townCode": "440305001",
+  "detail": "科技园南路 100 号",
+  "status": "ENABLE"
+}
+
+### 新增第二个地址并设为默认（会自动清掉该会员其它地址的默认位）
+POST {{host}}/address/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "memberId": 1,
+  "receiverName": "张三",
+  "receiverPhone": "13800000000",
+  "province": "广东省",
+  "city": "深圳市",
+  "district": "福田区",
+  "detail": "益田路 6001 号",
+  "status": "ENABLE",
+  "enabledFeatures": ["DEFAULT"]
+}
+
+### 更新地址
+POST {{host}}/address/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "detail": "科技园南路 200 号"
+}
+
+### 取消默认
+POST {{host}}/address/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "disabledFeatures": ["DEFAULT"]
+}
+
+### 会员的地址列表
+POST {{host}}/address/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "memberId": 1
+}
+
+### 地址详情
+POST {{host}}/address/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 地址分页
+POST {{host}}/address/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "memberId": 1
+}
+
+### 地址统计（按 status 分组统计数量）
+POST {{host}}/address/stat
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "id", "distinct": true}
+    ],
+    "groupByFields": ["status"],
+    "limit": 200
+  }
+}

@@ -16,7 +16,10 @@ import type {
   TemplateDTO,
   WebOption,
 } from '#/api';
-import type { SimpleFlowModel } from '#/views/flow/template/template/design/simple/model';
+import type {
+  SimpleFlowModel,
+  SimpleFlowNode,
+} from '#/views/flow/template/template/design/simple/model';
 
 import { computed, ref, watch } from 'vue';
 
@@ -26,7 +29,7 @@ import {
   getFormDetailApi,
   getInstanceStatusOptions,
   getTemplateDetailApi,
-  getUserPageApi,
+  getPersonPageApi,
 } from '#/api';
 import { formatDateTime } from '#/utils/time';
 import { parseSimpleModel } from '#/views/flow/template/template/design/simple/compiler';
@@ -52,7 +55,7 @@ const formItems = ref<FormItem[]>([]);
 const statusOptions = ref<WebOption[]>([]);
 
 /** 审批人ID → 姓名（批量反查） */
-const assigneeNameMap = ref<Map<number, string>>(new Map());
+const assigneePersonNameMap = ref<Map<number, string>>(new Map());
 
 /** 模板详情（流程图页签懒加载） */
 const templateDetail = ref<null | TemplateDTO>(null);
@@ -66,6 +69,9 @@ const simpleModel = computed<null | SimpleFlowModel>(() =>
   parseSimpleModel(templateDetail.value?.bpmnXml),
 );
 
+/** 抄送人ID → 姓名（流程图页签展示姓名，不展示 ID） */
+const ccNameMap = ref<Map<string, string>>(new Map());
+
 /** 审批中的任务（当前节点） */
 const pendingTask = computed<InstanceTaskDTO | undefined>(() =>
   (props.instance?.tasks ?? []).find((task) => task.status === 'PENDING'),
@@ -77,7 +83,13 @@ const taskColumns: TableColumnsType = [
   { dataIndex: 'assignee', key: 'assignee', title: '审批人', width: 120 },
   { dataIndex: 'result', key: 'result', title: '办理结果', width: 100 },
   { dataIndex: 'dealTime', key: 'dealTime', title: '办理时间', width: 170 },
-  { dataIndex: 'comment', key: 'comment', title: '审批意见', minWidth: 160 },
+  {
+    dataIndex: 'comment',
+    key: 'comment',
+    title: '审批意见',
+    width: 200,
+    ellipsis: true,
+  },
 ];
 
 /** 状态 → 标签色 */
@@ -103,13 +115,13 @@ function statusText(status?: InstanceStatus) {
 
 /** 审批人展示：姓名（办理回填）→ 反查姓名 → 公共待办兜底 */
 function assigneeText(task: InstanceTaskDTO) {
-  if (task.assigneeName) {
-    return task.assigneeName;
+  if (task.assigneePersonName) {
+    return task.assigneePersonName;
   }
-  if (!task.assigneeId) {
+  if (!task.assigneePersonId) {
     return '公共待办';
   }
-  return assigneeNameMap.value.get(task.assigneeId) ?? `#${task.assigneeId}`;
+  return assigneePersonNameMap.value.get(task.assigneePersonId) ?? `#${task.assigneePersonId}`;
 }
 
 /** 办理结果 → 标签 */
@@ -126,23 +138,67 @@ function resultTag(task: InstanceTaskDTO) {
 }
 
 /** 批量反查审批人姓名（失败回退展示 ID） */
-async function loadAssigneeNames(tasks: InstanceTaskDTO[]) {
-  const assigneeIds = [
+async function loadAssigneePersonNames(tasks: InstanceTaskDTO[]) {
+  const assigneePersonIds = [
     ...new Set(
       tasks
-        .map((task) => task.assigneeId)
+        .map((task) => task.assigneePersonId)
         .filter((id): id is number => typeof id === 'number'),
     ),
   ];
-  const missing = assigneeIds.filter((id) => !assigneeNameMap.value.has(id));
+  const missing = assigneePersonIds.filter((id) => !assigneePersonNameMap.value.has(id));
   if (missing.length === 0) {
     return;
   }
   try {
-    const pageData = await getUserPageApi({ ids: missing, page: 1, pageSize: 100 });
+    const pageData = await getPersonPageApi({ ids: missing, page: 1, pageSize: 100 });
     (pageData.records ?? []).forEach((user) =>
-      assigneeNameMap.value.set(user.id, user.nickName || user.username),
+      assigneePersonNameMap.value.set(user.id, user.name),
     );
+  } catch {
+    // 名称反查失败回退展示 ID
+  }
+}
+
+/** 收集模型中的抄送人ID（含分支递归），仅保留合法数字ID */
+function collectCcPersonIds(nodes: SimpleFlowNode[]): number[] {
+  const ids = new Set<number>();
+  const walk = (list: SimpleFlowNode[]) => {
+    list.forEach((node) => {
+      if (node.type === 'cc') {
+        (node.ccUsers ?? '').split(',').forEach((part) => {
+          const id = Number(part.trim());
+          if (Number.isInteger(id) && id > 0) {
+            ids.add(id);
+          }
+        });
+      }
+      node.branches?.forEach((branch) => walk(branch.nodes));
+    });
+  };
+  walk(nodes);
+  return [...ids];
+}
+
+/** 批量反查抄送人姓名（失败回退展示 ID） */
+async function loadCcNames(model: SimpleFlowModel) {
+  const missing = collectCcPersonIds(model.nodes ?? []).filter(
+    (id) => !ccNameMap.value.has(String(id)),
+  );
+  if (missing.length === 0) {
+    return;
+  }
+  try {
+    const pageData = await getPersonPageApi({
+      ids: missing,
+      page: 1,
+      pageSize: 100,
+    });
+    const names = new Map(ccNameMap.value);
+    (pageData.records ?? []).forEach((user) =>
+      names.set(String(user.id), user.name),
+    );
+    ccNameMap.value = names;
   } catch {
     // 名称反查失败回退展示 ID
   }
@@ -194,7 +250,7 @@ watch(
     }
     await Promise.all([
       loadFormItems(instance.formId),
-      loadAssigneeNames(instance.tasks ?? []),
+      loadAssigneePersonNames(instance.tasks ?? []),
     ]);
   },
   { immediate: true },
@@ -206,6 +262,17 @@ watch(activeTab, (key) => {
     loadTemplateDetail(props.instance?.templateId);
   }
 });
+
+/** 模型还原后反查抄送人姓名（流程图展示姓名而非 ID） */
+watch(
+  simpleModel,
+  (model) => {
+    if (model) {
+      loadCcNames(model);
+    }
+  },
+  { immediate: true },
+);
 
 getInstanceStatusOptions().then((options) => {
   statusOptions.value = options;
@@ -239,7 +306,7 @@ getInstanceStatusOptions().then((options) => {
           <div>
             <div class="text-xs text-muted-foreground">发起人</div>
             <div class="mt-1 break-all text-sm">
-              {{ instance.applicantName || '-' }}
+              {{ instance.applicantPersonName || '-' }}
             </div>
           </div>
           <div>
@@ -294,7 +361,7 @@ getInstanceStatusOptions().then((options) => {
           <div>
             <div class="text-xs text-muted-foreground">发起人</div>
             <div class="mt-1 break-all text-sm">
-              {{ instance.applicantName || '-' }}
+              {{ instance.applicantPersonName || '-' }}
             </div>
           </div>
           <div>
@@ -328,6 +395,7 @@ getInstanceStatusOptions().then((options) => {
           :columns="taskColumns"
           :data-source="instance.tasks ?? []"
           :pagination="false"
+          :scroll="{ x: 730 }"
           row-key="id"
           size="small"
         >
@@ -366,7 +434,11 @@ getInstanceStatusOptions().then((options) => {
         流程图加载中…
       </div>
       <template v-else>
-        <FlowDiagram v-if="simpleModel" :model="simpleModel" />
+        <FlowDiagram
+          v-if="simpleModel"
+          :model="simpleModel"
+          :names="ccNameMap"
+        />
         <template v-else-if="templateDetail?.bpmnXml">
           <Alert
             show-icon

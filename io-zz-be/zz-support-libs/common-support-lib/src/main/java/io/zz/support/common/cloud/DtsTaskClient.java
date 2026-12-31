@@ -18,7 +18,7 @@ public interface DtsTaskClient {
     @AllArgsConstructor
     class SubmitReq{
         /**
-         * 业务场景（如 user_import）
+         * 业务场景（如 account_import）
          */
         String scene;
         /**
@@ -78,7 +78,7 @@ public interface DtsTaskClient {
         class UpsertReq {
             Long id;
             /**
-             * 业务场景（如 user_import）
+             * 业务场景（如 account_import）
              */
             String scene;
             /**

@@ -1,0 +1,38 @@
+---
+description: io-zz-fe 接口封装规范（POST+JSON、函数命名、类型体系、web-options 字典、信封剥离、审计字段不回传、空值过滤）
+alwaysApply: false
+enabled: true
+updatedAt: 2026-10-23
+provider:
+---
+
+# API 风格
+
+> 证据来源：`src/api/request.ts`、`src/api/common.ts`、`src/api/system/iam/account.ts`、`io-zz-fe/AGENT.md` §6。
+
+## URL 与动词
+
+- 全部 POST，资源语义路径：`/{domain}/page`、`/list`、`/tree`、`/detail`、`/upsert`、`/web-options`。
+- upsert 幂等：带 id 更新、不带新增。
+- 函数命名：`getXxxPageApi` / `getXxxListApi` / `getXxxTreeApi` / `getXxxDetailApi(id)` / `upsertXxxApi` / `getXxxXxxOptions`。
+
+## 类型体系（继承公共基类）
+
+- `XxxDTO extends BaseDTO`、`XxxPageQuery extends PageParams`、`XxxUpsertParams extends BaseUpsertParams`（仅 `id?`）。
+- 每个字段配中文 JSDoc，注明枚举 / 后端行为（精确 / 模糊匹配等）。
+
+## 取数规则（关键）
+
+- `requestClient.post<T>(...)` 的返回值**已是剥离信封的 `data`**（成功码 `0000200` 由 `defaultResponseInterceptor` 剥离，`codeField:'code'` / `dataField:'data'` / `successCode:'0000200'`），不要再取 `.data` / `res.data`——信封已由请求层剥离，再取会得到 `undefined`。
+- 失败由 `errorMessageResponseInterceptor` 取 `response.data.msg` 统一 `message.error`，业务代码一般无需自行 catch。
+- 字典：`cachedWebOptions(path, loader)` 同路径全局只请求一次、失败自动移除缓存以便重试；获取函数形如 `getXxxStatusOptions()`，命中后端组（`groups.statuses`）否则用内置 `*_OPTIONS` 兜底，`.catch(兜底)`。
+- 页面字典统一转 AntD：`{ label: item.name, value: item.code }`。
+
+## 审计字段与请求体
+
+- 新增 / 修改请求**只含业务字段 + 可选 id**，严禁回传 `creator/createTime/modifier/modifyTime/WebOperator` 等（后端登录上下文注入；见 `src/api/common.ts` 顶部审计字段规范）。
+- 多对多关联（xxxIds）为全量覆盖语义（传空数组表示清空）；单值关联（如 `orgId`）为按需覆盖（缺省表示不更新）。
+
+## 参数发送（页面侧）
+
+- 空字符串 / 空数组会触发后端参数校验失败；查询 / 保存前**过滤空值**，仅拼有值字段（参考 `post/index.vue` 的 `loadData()`：逐个 `if (x) params.x = x`）。

@@ -1,0 +1,76 @@
+### 下拉选项（actions[].ext 带 direction，前端按方向过滤可选动作）
+POST {{host}}/pay/request-log/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 分页（全部日志）
+POST {{host}}/pay/request-log/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 列表-我方请求渠道（下单 / 关单 / 退款）
+POST {{host}}/pay/request-log/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "direction": "REQUEST",
+  "refType": "PAY",
+  "refNo": "PAY20261025120000123ABCD"
+}
+
+### 列表-渠道通知我方（支付 / 退款回调）
+POST {{host}}/pay/request-log/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "direction": "CALLBACK",
+  "action": "PAY_CALLBACK",
+  "refType": "PAY",
+  "status": "SUCCESS"
+}
+
+### 列表-退款相关（下单退款 / 退款回调）
+POST {{host}}/pay/request-log/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "refType": "REFUND",
+  "refNo": "RFD20261025121000123ABCD"
+}
+
+### 按日志流水号查（CALLBACK 方向即渠道通知ID，回调幂等排查）
+POST {{host}}/pay/request-log/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "logNo": "MOCK-CALLBACK-0001"
+}
+
+### 详情（查看渠道请求 / 响应报文或通知原文）
+POST {{host}}/pay/request-log/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}

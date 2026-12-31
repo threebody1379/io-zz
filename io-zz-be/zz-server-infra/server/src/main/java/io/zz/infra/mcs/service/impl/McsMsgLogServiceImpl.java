@@ -51,9 +51,9 @@ public class McsMsgLogServiceImpl extends ServiceImpl<McsMsgLogMapper, McsMsgLog
             McsMsgLog stored = getById(log.getId());
             Zssert.checkNonNull(stored, ResultCode.ENTITY_NOT_FOUND, "消息日志不存在: {0}", log.getId());
             if (log.getStatus() == McsMsgLog.Status.CONFIRMED) {
-                Long currentUserId = req.getOperator().getOperatorId();
-                Zssert.checkNonNull(currentUserId, "未登录用户无法确认消息");
-                Zssert.check(stored.getUserId().equals(currentUserId), ResultCode.INVALID_PARAMS,
+                Long currentAccountId = req.getOperator().getOperatorId();
+                Zssert.checkNonNull(currentAccountId, "未登录用户无法确认消息");
+                Zssert.check(stored.getAccountId().equals(currentAccountId), ResultCode.INVALID_PARAMS,
                         "无权确认他人的消息");
                 // 改为 CONFIRMED 时同步写入确认时间
                 log.setConfirmTime(LocalDateTime.now());

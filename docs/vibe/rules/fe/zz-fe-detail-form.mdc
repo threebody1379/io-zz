@@ -1,0 +1,47 @@
+---
+description: io-zz-fe 详情抽屉（分组色条 + 信息块）与表单抽屉（props/emit、校验、候选并发加载、编辑态禁用）约定
+alwaysApply: false
+enabled: true
+updatedAt: 2026-10-23
+provider:
+---
+
+# 详情展示与表单（detail.vue / upsert.vue）
+
+> 证据来源：`src/views/system/iam/role/detail.vue`（分组展示）、`src/views/mdm/org/post/upsert.vue`（表单）、`io-zz-fe/AGENT.md` §4–§5。
+
+## 详情抽屉（detail.vue）
+
+- 子组件形态：`defineProps<{ id?: number }>()`，`watch(() => props.id, async (id) => {...}, { immediate: true })` 自加载；`id` 非法（undefined/非正整数）时清空 `detailData`。
+- 外层 `<Spin :spinning="loading">`，主数据 `ref<null | DTO>(null)`。
+- **不再使用 `a-descriptions` 表格样式**，改用「分组 section + 信息块」：
+
+```vue
+<section>
+  <div class="mb-3 flex items-center gap-2">
+    <span class="inline-block h-3.5 w-1 rounded-sm bg-primary"></span>
+    <span class="text-sm font-semibold">业务信息</span>
+  </div>
+  <div class="grid grid-cols-2 gap-x-6 gap-y-4">
+    <div>
+      <div class="text-xs text-muted-foreground">字段名</div>
+      <div class="mt-1 break-all text-sm">{{ xxx || '-' }}</div>
+    </div>
+  </div>
+</section>
+```
+
+- 分组间用虚线分隔（首个分组前不加）；常见顺序：业务信息 → 授权/关联 → **系统信息**。
+- 枚举不裸展示 code：状态用 `a-tag`（`ENABLE→success`/`DISABLE→error`），其余映射为字典中文（如 `statusText()` / `typeName()` 用 `OPTIONS.find(...).name ?? code ?? '-'`）。
+- 关联名称展示：加载树/列表建 `Map<id, name>` 反查（参考 `role/detail.vue` 的 `roleNameById` / `orgNameById` + `fillNameMap`），查不到回退 `#id` 或 `-`。
+- 时间一律 `formatDateTime(...)`；空值 `-`；不展示 ID / 租户；系统信息固定 创建人/创建时间/修改人/修改时间。
+
+## 表单抽屉（upsert.vue）
+
+- 子组件形态：`defineProps<{ id?: number }>()` + `defineEmits<{ success: [] }>()`；`watch(() => props.id, ...)` 判断 `isEdit`（`id 合法正整数`）→ 编辑时拉 `getXxxDetailApi(id)` 回填，新增 `resetForm()`。
+- **不在子组件内渲染底栏按钮**；`defineExpose({ saving, submit })`，父级抽屉 footer 调 `submit()` 并监听 `@success` 关闭+刷新。
+- `<Form ref="editFormRef" :label-col="{ span: 5 }" :wrapper-col="{ span: 19 }" :rules="editRules" :model="editForm">`；`editRules: Record<string, RuleObject | RuleObject[]>`（`required` + `trigger:'blur'/'change'`）。
+- 业务标识字段（编码/用户名等）**编辑模式禁用**（`:disabled="isEdit"`），并 `#extra` 说明「创建后不可修改」。
+- 说明性文字：`Alert` show-icon info + `#description` 无序列表（如 post 的岗位说明）。
+- 候选数据（状态/机构树/岗位/角色下拉）在 `watch` 内或 `onMounted` 用 `Promise.all` 并发加载，各自 `try/catch` 或 `.catch(()=>[])`，失败不影响主流程；加载中给 `Select :loading`。
+- 保存：`await editFormRef.value?.validate()` 失败返回 false；审计字段不传；编辑态才带 `id`：`...(isEdit.value && editForm.id ? { id: editForm.id } : {})`；成功 `message.success` + `emit('success')`。

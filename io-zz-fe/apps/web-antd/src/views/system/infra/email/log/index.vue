@@ -12,9 +12,11 @@ import { onMounted, reactive, ref } from 'vue';
 
 import { Page } from '@vben/common-ui';
 
-import { Button, Card, Drawer, Form, Input, Select, Space, Table, Tag } from 'ant-design-vue';
+import { Button, Drawer, Form, Input, Select, Space, Table, Tag } from 'ant-design-vue';
 
 import { getEmailLogFeatureOptions, getEmailLogPageApi, getEmailLogStatusOptions } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
 import EmailLogDetail from './detail.vue';
@@ -64,16 +66,21 @@ function statusText(code?: string) {
 
 function statusColor(code?: string) {
   switch (code) {
-    case 'SENT':
-      return 'success';
-    case 'FAILED':
+    case 'FAILED': {
       return 'error';
-    case 'SENDING':
-      return 'processing';
-    case 'PENDING':
+    }
+    case 'PENDING': {
       return 'warning';
-    default:
+    }
+    case 'SENDING': {
+      return 'processing';
+    }
+    case 'SENT': {
+      return 'success';
+    }
+    default: {
       return 'default';
+    }
   }
 }
 
@@ -157,36 +164,28 @@ onMounted(() => {
 
 <template>
   <Page>
-    <Card>
-      <!-- 查询区 -->
-      <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
-        <Form.Item label="规则编码" name="ruleCode">
-          <Input v-model:value="queryForm.ruleCode" allow-clear class="w-44" placeholder="规则编码" />
-        </Form.Item>
-        <Form.Item label="状态" name="status">
-          <Select
-            v-model:value="queryForm.status"
-            allow-clear
-            class="w-36"
-            placeholder="请选择状态"
-            :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
-          />
-        </Form.Item>
-        <Form.Item label="业务类型" name="bizType">
-          <Input v-model:value="queryForm.bizType" allow-clear class="w-36" placeholder="业务类型" />
-        </Form.Item>
-        <Form.Item label="业务单号" name="bizNo">
-          <Input v-model:value="queryForm.bizNo" allow-clear class="w-44" placeholder="业务单号" />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <Form.Item label="规则编码" name="ruleCode">
+        <Input v-model:value="queryForm.ruleCode" allow-clear class="w-44" placeholder="规则编码" />
+      </Form.Item>
+      <Form.Item label="状态" name="status">
+        <Select
+          v-model:value="queryForm.status"
+          allow-clear
+          class="w-36"
+          placeholder="请选择状态"
+          :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
+        />
+      </Form.Item>
+      <Form.Item label="业务类型" name="bizType">
+        <Input v-model:value="queryForm.bizType" allow-clear class="w-36" placeholder="业务类型" />
+      </Form.Item>
+      <Form.Item label="业务单号" name="bizNo">
+        <Input v-model:value="queryForm.bizNo" allow-clear class="w-44" placeholder="业务单号" />
+      </Form.Item>
+    </QueryCard>
 
-      <!-- 数据表格 -->
+    <TableCard>
       <Table
         :columns="columns"
         :data-source="records"
@@ -236,7 +235,7 @@ onMounted(() => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <!-- 详情抽屉 -->
     <Drawer v-model:open="detailOpen" placement="right" title="邮件日志详情" width="720px">

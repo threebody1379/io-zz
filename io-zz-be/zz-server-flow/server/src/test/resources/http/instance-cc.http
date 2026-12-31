@@ -1,0 +1,42 @@
+### 抄送我的（ccPersonId=当前登录用户ID，needInstance=true 返回申请单摘要）
+POST http://127.0.0.1:8094/instance-cc/page
+Content-Type: application/json
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "ccPersonId": 1,
+  "needInstance": true
+}
+
+### 抄送我的（按申请标题 / 状态过滤，后端按所属申请单预过滤）
+POST http://127.0.0.1:8094/instance-cc/page
+Content-Type: application/json
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "ccPersonId": 1,
+  "titleLike": "报销",
+  "status": "RUNNING",
+  "needInstance": true
+}
+
+### 某申请单的抄送记录
+POST http://127.0.0.1:8094/instance-cc/list
+Content-Type: application/json
+
+{
+  "instanceId": 1,
+  "limitSize": 100
+}
+
+### 抄送记录详情（needInstance=true 返回申请单信息）
+POST http://127.0.0.1:8094/instance-cc/detail
+Content-Type: application/json
+
+{
+  "id": 1,
+  "needInstance": true
+}

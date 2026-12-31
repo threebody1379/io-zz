@@ -1,0 +1,23 @@
+# spring配置
+spring:
+  application:
+    name: mdm-server
+    ## 应用编码, 自定义属性, 注入到appRuntime
+    code: "007"
+    version: 1.0.0
+    description: '主数据服务（mdm）：物料、分类、计量单位、条码、扩展属性、单位换算与行政区划'
+  profiles:
+    active: local
+  datasource:
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      connection-test-query: SELECT 1
+      validation-timeout: 5000
+      leak-detection-threshold: 60000
+      initialization-fail-timeout: 1
+      auto-commit: true
+      read-only: false

@@ -1,0 +1,8 @@
+### 注册中心后端服务列表（config / seqno 等模块的归属服务下拉共用）
+POST {{host}}/be/server/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}

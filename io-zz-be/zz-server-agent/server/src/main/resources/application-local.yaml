@@ -1,9 +1,9 @@
 spring:
+  # 共享本地配置见后端根目录 application-local.yml（构建时打入 classpath:io/zz/config/）
+  config:
+    import: "optional:classpath:io/zz/config/application-local.yml"
   datasource:
     url: jdbc:mysql://localhost:3306/zz_agent?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
-    username: root
-    password: zz@2026
-    driver-class-name: com.mysql.cj.jdbc.Driver
 
   ## 模型（OpenAI 兼容协议）：默认走阿里云百炼 DashScope，换模型只需改 base-url / model
   ## 可通过环境变量覆盖：AI_OPENAI_API_KEY / AI_OPENAI_BASE_URL / AI_OPENAI_MODEL
@@ -24,28 +24,6 @@ server:
 io:
   zz:
     support:
-      dao:
-        encrypt:
-          enable: true
-          ## 本地调试用 AES-256 密钥(Base64)；其它环境必须由配置中心/环境变量覆盖，切勿复用
-          key: DaSBN/1xWrso06cI0mJcL8YnjbDFK1IvxwKF1UCk+no=
-      event:
-        enabled: true
-        event-supplier: LOCAL
-      cloud:
-        ## 本地无 Nacos：改用静态服务列表，使 ServerCenter / OplogClient 生效
-        ## 生产环境改为 mode: NACOS 并去掉 servers（需引入 spring-cloud-starter-alibaba-nacos-discovery）
-        mode: local
-        servers:
-          - servername: infra-server
-            instances:
-              - url: http://127.0.0.1:8091
-          - servername: uc-server
-            instances:
-              - url: http://127.0.0.1:8092
-          - servername: agent-server
-            instances:
-              - url: http://127.0.0.1:8093
       web:
         context:
           exclude-path-patterns:

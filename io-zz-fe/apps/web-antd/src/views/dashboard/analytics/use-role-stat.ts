@@ -5,10 +5,10 @@ import { computed, ref } from 'vue';
 import { getRoleStatApi, getRoleStatusOptions } from '#/api';
 
 /**
- * 角色量统计（POST /uc/role/stat）
+ * 角色量统计（POST /iam/role/stat）
  * @description 与用户量统计（use-user-stat）同构：分析页「角色量」指标卡与「角色量统计」图表共用
  * 同一份数据，仅请求一次
- * - 统计参数同 /user-session/stat：stat.groupByFields=['status']、items 指定 COUNT 聚合与别名
+ * - 统计参数同 /account-session/stat：stat.groupByFields=['status']、items 指定 COUNT 聚合与别名
  * - 不传过滤字段，统计全量角色（即全局角色量）
  */
 

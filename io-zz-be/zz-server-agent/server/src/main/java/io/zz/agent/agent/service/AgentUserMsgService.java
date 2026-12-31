@@ -26,8 +26,8 @@ import java.util.Set;
 /**
  * 用户会话消息：对话过程中旁路落库的消息流水，按 sessionId 恢复聊天记录。
  * <p>
- * 消息归属（agentId / userId / threadId）由 {@link AgentUserSessionService} 的会话承载，
- * 这里只存 sessionId；按智能体 / 用户 / thread 查消息时先取 sessionIds 再按 {@code sessionIds} 过滤。
+ * 消息归属（agentId / accountId / threadId）由 {@link AgentUserSessionService} 的会话承载，
+ * 这里只存 sessionId；按智能体 / 账号 / thread 查消息时先取 sessionIds 再按 {@code sessionIds} 过滤。
  */
 public interface AgentUserMsgService {
 
@@ -46,7 +46,7 @@ public interface AgentUserMsgService {
      * 旁路批量追加会话消息（供对话流使用）。
      * <p>
      * 只需填与 {@link AgentMessage} 对齐的字段：{@code sessionId / role / threadId / agentCode /
-     * agentType / outputKey / finalOutputKey / msgs}。归属信息（agentId / userId）由 sessionId 反查回填，
+     * agentType / outputKey / finalOutputKey / msgs}。归属信息（agentId / accountId）由 sessionId 反查回填，
      * {@code msgs} 里多模态分片的 type 按 mimeType 推导、丢弃无引用的脏分片，msgs 为空的消息自动跳过。
      * <p>
      * 不参与模型上下文，仅用于恢复聊天记录；<b>实现内已兜底，失败只告警、不抛异常</b>。

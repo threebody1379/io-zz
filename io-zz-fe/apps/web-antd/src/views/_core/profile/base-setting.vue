@@ -4,7 +4,7 @@ import type { RuleObject } from 'ant-design-vue/es/form';
 import type {
   EnableStatus,
   GenderType,
-  MineUserDTO,
+  MineAccountDTO,
   OssUploadResp,
   WebOption,
 } from '#/api';
@@ -19,7 +19,7 @@ import {
   ENABLE_STATUS_OPTIONS,
   GENDER_OPTIONS,
   getMineUserApi,
-  getUserGenderOptions,
+  getAccountGenderOptions,
   updateMineBasicApi,
 } from '#/api';
 import { useAuthStore } from '#/store';
@@ -28,7 +28,7 @@ import { formatDateTime } from '#/utils/time';
 import CropBackendUploader from '#/components/uploader/CropBackendUploader.vue';
 
 /** /mine 返回的当前登录用户信息 */
-const mineUser = ref<null | MineUserDTO>(null);
+const mineUser = ref<null | MineAccountDTO>(null);
 const loading = ref(false);
 
 /** 是否处于基本信息编辑态 */
@@ -86,7 +86,7 @@ function statusText(status?: EnableStatus) {
 }
 
 /** 所属机构名称（/mine 附带 org 对象，优先用后端机构名） */
-function orgText(user: MineUserDTO): string {
+function orgText(user: MineAccountDTO): string {
   return user.org?.name || (user.orgId ? `#${user.orgId}` : '-');
 }
 
@@ -161,7 +161,7 @@ onMounted(async () => {
   loading.value = true;
   try {
     mineUser.value = await getMineUserApi();
-    getUserGenderOptions().then((options) => {
+    getAccountGenderOptions().then((options) => {
       genderOptions.value = options;
     });
   } catch {
@@ -201,7 +201,7 @@ onMounted(async () => {
           :wrapper-col="{ span: 18 }"
         >
           <Form.Item label="用户名">
-            <span class="text-sm">{{ mineUser.username }}</span>
+            <span class="text-sm">{{ mineUser.accountName }}</span>
           </Form.Item>
           <Form.Item label="头像" name="avatar">
             <div class="flex items-center gap-3">
@@ -258,7 +258,7 @@ onMounted(async () => {
         <div v-else class="grid grid-cols-2 gap-x-6 gap-y-4">
           <div>
             <div class="text-xs text-muted-foreground">用户名</div>
-            <div class="mt-1 break-all text-sm">{{ mineUser.username }}</div>
+            <div class="mt-1 break-all text-sm">{{ mineUser.accountName }}</div>
           </div>
           <div>
             <div class="text-xs text-muted-foreground">昵称</div>
@@ -311,7 +311,7 @@ onMounted(async () => {
             <div class="mt-1">
               <template v-if="mineUser.posts?.length">
                 <div class="flex flex-wrap gap-1">
-                  <Tag v-for="post in mineUser.posts" :key="post.id" color="cyan">
+                  <Tag v-for="post in mineUser.posts" :key="post.code ?? post.id" color="cyan">
                     {{ post.name }}
                   </Tag>
                 </div>

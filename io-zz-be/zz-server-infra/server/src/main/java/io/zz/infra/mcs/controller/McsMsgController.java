@@ -10,7 +10,7 @@ import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.context.ZzContext;
-import io.zz.support.common.web.context.ZzUser;
+import io.zz.support.common.web.context.ZzAccount;
 import io.zz.support.web.context.IgnoreAuth;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -66,7 +66,7 @@ public class McsMsgController implements McsMsgApi {
     @Override
     @PostMapping("/send")
     public void send(SendReq req) {
-        WebOperator operator = ZzContext.getUserOpt().map(ZzUser::toOperator).orElse(WebOperator.SYS);
+        WebOperator operator = ZzContext.getAccountOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS);
         McsRuleService.McsRuleDTO rule = mcsRuleService.list(McsRuleService.ListReq.builder()
                         .code(req.getRuleCode())
                         .build()).stream().findFirst()
@@ -75,7 +75,7 @@ public class McsMsgController implements McsMsgApi {
         mcsMsgService.upsert(McsMsgService.UpsertReq.builder()
                 .msg(McsMsg.builder()
                         .mcsRuleId(rule.getId())
-                        .userId(req.getUserId())
+                        .accountId(req.getAccountId())
                         .params(req.getParams())
                         .bizType(req.getBizType())
                         .bizNo(req.getBizNo())
@@ -91,7 +91,7 @@ public class McsMsgController implements McsMsgApi {
     static class UpsertReq {
         Long id;
         Long mcsRuleId;
-        Long userId;
+        Long accountId;
         String title;
         String content;
         Map<String, Object> params;
@@ -103,7 +103,7 @@ public class McsMsgController implements McsMsgApi {
                     .msg(McsMsg.builder()
                             .id(id)
                             .mcsRuleId(mcsRuleId)
-                            .userId(userId)
+                            .accountId(accountId)
                             .title(title)
                             .content(content)
                             .params(params)

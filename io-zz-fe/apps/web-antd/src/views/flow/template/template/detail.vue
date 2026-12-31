@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type {
   CategoryTreeNode,
-  OrgTreeNode,
+  MdmOrgTreeNode,
   StartScope,
   TemplateDTO,
   TemplateFeature,
@@ -17,11 +17,11 @@ import { formatDateTime } from '#/utils/time';
 import {
   getCategoryTreeApi,
   getFormListApi,
-  getOrgTreeApi,
+  getMdmOrgTreeApi,
   getStartScopeOptions,
   getTemplateDetailApi,
   getTemplateStatusOptions,
-  getUserPageApi,
+  getPersonPageApi,
 } from '#/api';
 
 /** 详情 ID，undefined 时清空 */
@@ -115,9 +115,9 @@ async function loadDataScopeNames(
   dataScopeNames.value = [];
   try {
     if (startScope === 'CUSTOM_ORG') {
-      const tree = await getOrgTreeApi();
+      const tree = await getMdmOrgTreeApi();
       const nameMap = new Map<number, string>();
-      const walk = (nodes: OrgTreeNode[]) => {
+      const walk = (nodes: MdmOrgTreeNode[]) => {
         nodes.forEach((node) => {
           nameMap.set(node.id, node.name);
           walk(node.children ?? []);
@@ -128,14 +128,14 @@ async function loadDataScopeNames(
       return;
     }
     if (startScope === 'CUSTOM_USER') {
-      const pageData = await getUserPageApi({
+      const pageData = await getPersonPageApi({
         ids: dataScopeIds,
         page: 1,
         pageSize: 100,
       });
       const nameMap = new Map<number, string>();
       (pageData.records ?? []).forEach((user) =>
-        nameMap.set(user.id, user.nickName || user.username),
+        nameMap.set(user.id, user.name),
       );
       dataScopeNames.value = dataScopeIds.map(
         (id) => nameMap.get(id) ?? `#${id}`,
@@ -228,7 +228,7 @@ Promise.all([getTemplateStatusOptions(), getStartScopeOptions()])
           <div>
             <div class="text-xs text-muted-foreground">流程管理员</div>
             <div class="mt-1 break-all text-sm">
-              {{ detailData.ownerName || '-' }}
+              {{ detailData.ownerPersonName || '-' }}
             </div>
           </div>
           <div>

@@ -1,3 +1,11 @@
+### 流程模板：按编码查询已启用模板（供工单类型解析 templateId）
+POST http://127.0.0.1:8094/template/by-code
+Content-Type: application/json
+
+{
+  "code": "TICKET_CLOSE_APPROVAL"
+}
+
 ### 流程模板：保存设计（带 bpmnXml 时自动发布到 Flowable）
 POST http://127.0.0.1:8094/template/upsert
 Content-Type: application/json

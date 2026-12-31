@@ -7,7 +7,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import io.zz.flow.template.dao.TemplateCategoryMapper;
 import io.zz.flow.template.entity.TemplateCategory;
-import io.zz.flow.template.service.TemplateCategoryBeanConverter;
+import io.zz.flow.template.service.TemplateBeanConverter;
 import io.zz.flow.template.service.TemplateCategoryService;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
@@ -50,7 +50,7 @@ import java.util.stream.Collectors;
 public class TemplateCategoryServiceImpl
         extends ServiceImpl<TemplateCategoryMapper, TemplateCategory> implements TemplateCategoryService {
 
-    private final TemplateCategoryBeanConverter beanConverter;
+    private final TemplateBeanConverter beanConverter;
 
     @Override
     @Transactional(rollbackFor = Throwable.class)

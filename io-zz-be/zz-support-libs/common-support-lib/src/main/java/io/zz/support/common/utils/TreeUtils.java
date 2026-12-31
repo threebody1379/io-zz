@@ -1,6 +1,7 @@
 package io.zz.support.common.utils;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -142,6 +143,24 @@ public class TreeUtils {
             result.add(targetNode);
         }
         return result;
+    }
+
+    /**
+     * 递归排序整棵树：每一层节点都按同一比较器排序（如 priority 升序、id 升序）
+     * <p>
+     * 只调整顺序、不改变树结构；空树 / 空子集直接返回。
+     */
+    public static <T extends TreeNode<T, R>, R> void sortTree(List<T> treeList, Comparator<? super T> comparator) {
+        if (treeList == null || treeList.isEmpty()) {
+            return;
+        }
+        treeList.sort(comparator);
+        for (T node : treeList) {
+            List<T> children = node.getChildren();
+            if (children != null && !children.isEmpty()) {
+                sortTree(children, comparator);
+            }
+        }
     }
 
     /**

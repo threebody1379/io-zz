@@ -1,0 +1,233 @@
+### 下拉选项（明细商品类型 / 来源平台 / 交易场景 / 履约方式 / 状态 / 支付状态 / 币种 / 特性 / 优惠类型 / 承担方 / 行履约状态）
+POST {{host}}/order/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 下单（action=CREATE：只传 skuId + quantity + 收货地址ID，商品 / 地址快照与金额全部由后端计算）
+### 履约方式可在 items[].deliveryType 逐行指定，不传则按整单 deliveryType / 收货地址兜底；虚拟商品恒 VIRTUAL
+### 快递行可用 items[].supplierType 指定物流供应商类型（SF / MOCK）；不指定时后端按「启用且适配器已装配」的 tms_supplier 档案解析（priority/id 升序），写入 order_item.deliver_code
+POST {{host}}/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "CREATE",
+  "memberId": 1,
+  "storeId": 1,
+  "receiverAddressId": 1,
+  "buyerRemark": "请下午送达",
+  "items": [
+    {
+      "skuId": 1,
+      "quantity": 2
+    }
+  ]
+}
+
+### 下单（混合履约不拆单：整单 EXPRESS 为实物行默认，虚拟商品自动 VIRTUAL，实物行可逐行覆盖）
+### 仍是一张订单 / 一个支付单；任一行 EXPRESS 时 receiverAddressId 必填。skuId 需替换为库中已存在的 SKU
+POST {{host}}/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "CREATE",
+  "memberId": 1,
+  "storeId": 1,
+  "deliveryType": "EXPRESS",
+  "receiverAddressId": 1,
+  "items": [
+    {
+      "skuId": 1,
+      "quantity": 1
+    },
+    {
+      "skuId": 2,
+      "quantity": 1,
+      "deliveryType": "PICKUP"
+    },
+    {
+      "skuId": 3,
+      "quantity": 2
+    }
+  ]
+}
+
+### 发起支付（action=PAY：按订单待付金额建支付单并唤起渠道；同渠道同金额未关闭的支付单会复用）
+POST {{host}}/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "PAY",
+  "orderNo": "OD1810000000000000001",
+  "channelCode": "mock-native",
+  "clientIp": "127.0.0.1"
+}
+
+### 部分金额扫码支付（action=PAY + amount：只收本次金额，剩余金额可继续用现金 / 其它渠道收）
+POST {{host}}/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "PAY",
+  "orderNo": "OD1810000000000000001",
+  "channelCode": "mock-native",
+  "amount": 100.00,
+  "clientIp": "127.0.0.1"
+}
+
+### 现金渠道收款（action=PAY + 现金渠道 pay_channel.type=CASH：下单即收款成功，amount 不传即收清剩余待收）
+POST {{host}}/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "PAY",
+  "orderNo": "OD1810000000000000001",
+  "channelCode": "cash",
+  "amount": 30.00
+}
+
+### 取消订单（action=CANCEL：仅待支付 / 部分支付可取消；关闭未支付支付单、生成 CANCEL 售后单(APPLYING)、订单置 CANCELLED）
+### 售后单的审核 / 实际退款统一走 /order/after-sale/process，本动作不再自动推进
+POST {{host}}/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "CANCEL",
+  "orderNo": "OD1810000000000000001",
+  "reason": "不想要了",
+  "reasonType": "NOT_WANT"
+}
+
+### 主动查单（action=QUERY：把订单关联支付单状态与支付中心对齐并补回写，解决回调丢失 / 事件延迟）
+POST {{host}}/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "QUERY",
+  "orderNo": "OD1810000000000000001"
+}
+
+### 申请仅退款（action=REFUND：生成 REFUND 售后单 + 订单置 REFUNDING；不直接出款，审核 / 实际退款在售后单动作层）
+### refundAmount 不传默认整单剩余可退额度；返回的 data.afterSaleNo / afterSaleId 用于后续售后动作
+POST {{host}}/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "REFUND",
+  "orderNo": "OD1810000000000000001",
+  "reason": "用户申请仅退款",
+  "reasonType": "NOT_WANT",
+  "refundAmount": 64.00
+}
+
+### 申请退货退款（action=RETURN：生成 RETURN_REFUND 售后单 + 订单置 REFUNDING；寄回 / 实际退款在售后单动作层）
+POST {{host}}/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "RETURN",
+  "orderNo": "OD1810000000000000001",
+  "reason": "质量问题",
+  "reasonType": "QUALITY",
+  "refundAmount": 64.00
+}
+
+### 申请换货（action=EXCHANGE：生成 EXCHANGE 售后单 + 0 元免支付换货单；审核 / 寄回 / 换货发货在售后单动作层）
+### 不传 exchangeSkuId 为同款同数量换货；返回的 data.exchangeOrderNo 即新生成的换货单号
+POST {{host}}/order/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "EXCHANGE",
+  "orderNo": "OD1810000000000000001",
+  "reason": "尺码不符",
+  "reasonType": "SIZE"
+}
+
+### 订单分页（按下单时间倒序，含门店名称回填）
+POST {{host}}/order/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "statuses": ["PENDING", "PAID"],
+  "needStore": true
+}
+
+### 订单列表（带明细 / 优惠 / 收款记录）
+POST {{host}}/order/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "needItems": true,
+  "needDiscounts": true,
+  "needPayments": true,
+  "needStore": true,
+  "limitSize": 50
+}
+
+### 按订单号模糊查询
+POST {{host}}/order/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "orderNoLike": "OD1810"
+}
+
+### 订单详情
+POST {{host}}/order/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 订单统计（按状态分组统计订单数与应付金额）
+POST {{host}}/order/stat
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "id", "distinct": true},
+      {"statType": "SUM", "field": "payAmount", "alias": "pay_total"}
+    ],
+    "groupByFields": ["status"],
+    "limit": 200
+  }
+}

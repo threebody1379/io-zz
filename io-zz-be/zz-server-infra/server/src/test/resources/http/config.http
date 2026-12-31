@@ -52,15 +52,6 @@ Authorization: Raw {}
 {
 }
 
-### 后端服务列表（系统参数配置归属的后端服务下拉）
-POST {{host}}/config/owner/list
-Accept: application/json
-Content-Type: application/json
-Authorization: Raw {}
-
-{
-}
-
 ### 新增配置（后端服务系统参数：servername 即服务名）
 POST {{host}}/config/upsert
 Accept: application/json

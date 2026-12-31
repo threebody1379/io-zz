@@ -1,0 +1,128 @@
+@host = http://127.0.0.1:8098/mdm
+
+### 行政区划（md_region，按租户隔离；导入数据归属租户 1）
+### 1) code 为租户内业务身份（uk(tenant_id, code)），创建后不可修改，业务表冗余存 code
+### 2) id 为库内自增代理键，不再等于行政区划代码；parentId 指向同租户父节点 id
+### 3) geoHash 由 lng/lat 自动计算，不接受外部传入；变更不发领域事件，不做上下级状态级联
+
+### 分页
+POST {{host}}/region/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__ASC"]
+}
+
+### 列表（按父级查下级，如 parentId=0 查顶级）
+POST {{host}}/region/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "parentId": 0,
+  "status": "ENABLE"
+}
+
+### 列表（名称模糊查询）
+POST {{host}}/region/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "nameLike": "北京",
+  "limitSize": 50
+}
+
+### 详情
+POST {{host}}/region/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 11
+}
+
+### 树查询（rootId 为空时自动识别根节点；支持 level/parentId/status 等过滤）
+POST {{host}}/region/tree
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "level": 1,
+  "status": "ENABLE"
+}
+
+### 新增省级区划（code 沿用国家标准行政区划代码）
+POST {{host}}/region/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "11",
+  "name": "北京市",
+  "parentId": 0,
+  "level": 1,
+  "lng": 116.407394,
+  "lat": 39.904211,
+  "status": "ENABLE"
+}
+
+### 新增租户自定义镇（code 在租户内唯一即可）
+POST {{host}}/region/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "code": "1101019999",
+  "name": "租户自建片区",
+  "parentId": 110101,
+  "level": 4
+}
+
+### 更新（code 不可变；lng/lat 为空时不重算 geoHash）
+POST {{host}}/region/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 11,
+  "code": "11",
+  "name": "北京市（示例）"
+}
+
+### 下拉选项（status / levels）
+POST {{host}}/region/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 统计（按 level 分组统计各层级区划数量）
+POST {{host}}/region/stat
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "status": "ENABLE",
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "id", "alias": "regionCount"}
+    ],
+    "groupByFields": ["level"],
+    "limit": 200
+  }
+}

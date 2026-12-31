@@ -7,7 +7,10 @@ import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.WebOption;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -61,6 +64,28 @@ public class TemplateController {
             @RequestBody TemplateService.ListReq req) {
         Zssert.checkNonNull(req.getId(), "ID不能为空");
         return templateService.list(req).stream().findFirst()
+                .orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);
+    }
+
+    /** 按流程编码查询已启用模板，供工单类型绑定后跨服务解析 templateId */
+    @PostMapping("/by-code")
+    public TemplateVO getByCode(@RequestBody ByCodeReq req) {
+        Zssert.checkStringNotEmpty(req.getCode(), "流程编码不能为空");
+        return templateService.list(TemplateService.ListReq.builder()
+                        .code(req.getCode())
+                        .status(Template.Status.ENABLED)
+                        .limitSize(1)
+                        .build())
+                .stream()
+                .findFirst()
+                .map(e -> TemplateVO.builder()
+                        .id(e.getId())
+                        .code(e.getCode())
+                        .name(e.getName())
+                        .status(e.getStatus() == null ? null : e.getStatus().name())
+                        .flowableDefId(e.getFlowableDefId())
+                        .version(e.getVersion())
+                        .build())
                 .orElseThrow(ResultCode.ENTITY_NOT_FOUND::toException);
     }
 
@@ -123,9 +148,9 @@ public class TemplateController {
         /** 自定义数据范围ID列表（startScope 为 CUSTOM_ORG/CUSTOM_USER 时必填） */
         List<Long> dataScopeIds;
         /** 流程管理员ID */
-        Long ownerId;
+        Long ownerPersonId;
         /** 流程管理员姓名 */
-        String ownerName;
+        String ownerPersonName;
         /** 本次置位的特性位 */
         Set<Template.Feature> enabledFeatures;
         /** 本次清除的特性位 */
@@ -149,8 +174,8 @@ public class TemplateController {
                             .status(status)
                             .startScope(startScope)
                             .dataScopeIds(dataScopeIds)
-                            .ownerId(ownerId)
-                            .ownerName(ownerName)
+                            .ownerPersonId(ownerPersonId)
+                            .ownerPersonName(ownerPersonName)
                             .bpmnXml(bpmnXml)
                             .build())
                     .enableFeatures(enabledFeatures)
@@ -159,5 +184,23 @@ public class TemplateController {
                     .operator(operator)
                     .build();
         }
+    }
+
+    @Data
+    static class ByCodeReq {
+        private String code;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    static class TemplateVO {
+        private Long id;
+        private String code;
+        private String name;
+        private String status;
+        private String flowableDefId;
+        private Integer version;
     }
 }

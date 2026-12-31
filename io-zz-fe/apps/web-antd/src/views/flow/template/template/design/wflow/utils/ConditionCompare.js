@@ -1,20 +1,23 @@
-//流程条件比较设置选项
+// 流程条件比较设置选项
 export const CompareOptions = {
   number: [
+    {name: '等于', symbol: 'EQ'},
+    {name: '不等于', symbol: 'NEQ'},
     {name: '大于', symbol: 'GT'},
     {name: '小于', symbol: 'LT'},
-    {name: '等于', symbol: 'EQ'},
     {name: '大于等于', symbol: 'GT_EQ'},
     {name: '小于等于', symbol: 'LT_EQ'},
-    {name: '不等于', symbol: 'NEQ'},
-    {name: '包含在', symbol: 'IN'},
-    {name: '介于两者间', symbol: 'BT'},
   ],
   string: [
-    {name: '含有字符串', symbol: 'HAS'},
-    {name: '包含在', symbol: 'IN'},
     {name: '等于', symbol: 'EQ'},
-    {name: '不等于', symbol: 'NEQ'}
+    {name: '不等于', symbol: 'NEQ'},
+    {name: '包含', symbol: 'HAS'},
+    {name: '不包含', symbol: 'NHAS'},
+  ],
+  //单选/下拉：值即选项编码，只保留等值比较
+  select: [
+    {name: '等于', symbol: 'EQ'},
+    {name: '不等于', symbol: 'NEQ'},
   ],
   array: [
     {name: '含有', symbol: 'HAS'},
@@ -49,7 +52,7 @@ const getCdName = (cd) => {
   return (options[index] || {}).name || '?'
 }
 
-//流程条件支持对象
+// 流程条件支持对象
 export const ProcessCondition = {
   INITIATOR: {
     Org: {
@@ -76,6 +79,12 @@ export const ProcessCondition = {
       type: 'number',
       desc(cd) {
         return `${cd.name[1]} ${getCdName(cd)} ${cd.compareVal.join('、')}`
+      }
+    },
+    SelectInput: {
+      type: 'select',
+      desc(cd) {
+        return `${cd.name[1]} ${getCdName(cd)} ${(cd.compareVal || []).join('、')}`
       }
     },
   }

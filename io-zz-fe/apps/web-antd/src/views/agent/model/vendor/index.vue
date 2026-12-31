@@ -15,7 +15,6 @@ import { Page } from '@vben/common-ui';
 
 import {
   Button,
-  Card,
   Drawer,
   Form,
   Input,
@@ -26,16 +25,18 @@ import {
 } from 'ant-design-vue';
 
 import { getVendorPageApi, getVendorProtocolTypeOptions } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
 import VendorDetail from './detail.vue';
 import VendorUpsert from './upsert.vue';
 
 const queryForm = reactive<{
-  status?: EnableStatus;
-  protocolType?: VendorProtocolType;
   code?: string;
   nameLike?: string;
+  protocolType?: VendorProtocolType;
+  status?: EnableStatus;
 }>({
   status: undefined,
   protocolType: undefined,
@@ -215,75 +216,62 @@ onMounted(() => {
 
 <template>
   <Page>
-    <Card>
-      <!-- 查询区 -->
-      <Form
-        class="mb-4 flex flex-wrap gap-3"
-        layout="inline"
-        :model="queryForm"
-      >
-        <Form.Item label="名称" name="nameLike">
-          <Input
-            v-model:value="queryForm.nameLike"
-            allow-clear
-            class="w-44"
-            placeholder="厂商名称模糊匹配"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="编码" name="code">
-          <Input
-            v-model:value="queryForm.code"
-            allow-clear
-            class="w-44"
-            placeholder="厂商编码"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="协议类型" name="protocolType">
-          <Select
-            v-model:value="queryForm.protocolType"
-            allow-clear
-            class="w-44"
-            placeholder="请选择协议类型"
-            :options="
-              protocolTypeOptions.map((item) => ({
-                label: item.name,
-                value: item.code,
-              }))
-            "
-            @change="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="状态" name="status">
-          <Select
-            v-model:value="queryForm.status"
-            allow-clear
-            class="w-36"
-            placeholder="请选择状态"
-            :options="
-              statusOptions.map((item) => ({
-                label: item.name,
-                value: item.code,
-              }))
-            "
-            @change="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <Form.Item label="名称" name="nameLike">
+        <Input
+          v-model:value="queryForm.nameLike"
+          allow-clear
+          class="w-44"
+          placeholder="厂商名称模糊匹配"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="编码" name="code">
+        <Input
+          v-model:value="queryForm.code"
+          allow-clear
+          class="w-44"
+          placeholder="厂商编码"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="协议类型" name="protocolType">
+        <Select
+          v-model:value="queryForm.protocolType"
+          allow-clear
+          class="w-44"
+          placeholder="请选择协议类型"
+          :options="
+            protocolTypeOptions.map((item) => ({
+              label: item.name,
+              value: item.code,
+            }))
+          "
+          @change="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="状态" name="status">
+        <Select
+          v-model:value="queryForm.status"
+          allow-clear
+          class="w-36"
+          placeholder="请选择状态"
+          :options="
+            statusOptions.map((item) => ({
+              label: item.name,
+              value: item.code,
+            }))
+          "
+          @change="handleSearch"
+        />
+      </Form.Item>
+    </QueryCard>
 
-      <!-- 表头新增 -->
-      <div class="mb-3 flex justify-end">
+    <TableCard>
+      <template #actions>
         <Button type="primary" @click="openCreate">新增厂商</Button>
-      </div>
+      </template>
 
-      <!-- 数据表格 -->
       <Table
         :columns="columns"
         :data-source="records"
@@ -345,7 +333,7 @@ onMounted(() => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <!-- 详情抽屉 -->
     <Drawer
@@ -378,9 +366,9 @@ onMounted(() => {
       />
       <template #footer>
         <Space class="flex w-full justify-end">
-          <Button :disabled="!!upsertRef?.saving" @click="handleUpsertCancel"
-            >取消</Button
-          >
+          <Button :disabled="!!upsertRef?.saving" @click="handleUpsertCancel">
+取消
+</Button>
           <Button
             :loading="!!upsertRef?.saving"
             type="primary"

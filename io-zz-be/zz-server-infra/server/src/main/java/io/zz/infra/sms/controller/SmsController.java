@@ -5,7 +5,7 @@ import io.zz.infra.sms.entity.SmsMsg;
 import io.zz.infra.sms.service.SmsService;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.context.ZzContext;
-import io.zz.support.common.web.context.ZzUser;
+import io.zz.support.common.web.context.ZzAccount;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -36,7 +36,7 @@ public class SmsController implements SmsApi {
     }
 
     private void fillOperator(SendReq sendReq) {
-        WebOperator operator = ZzContext.getUserOpt().map(ZzUser::toOperator).orElse(WebOperator.SYS);
+        WebOperator operator = ZzContext.getAccountOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS);
         sendReq.setOperator(operator);
     }
 

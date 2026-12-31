@@ -1,6 +1,6 @@
 // agent 业务域模块（对接 agent-server，请求走 /api/agent/** 代理到 http://localhost:8093）
 // @description 与 /agent/** 页面一一对应（agent 与 system 平级）。请求路径以 /agent 开头，
-//   代理层剥掉 /api/agent 后转发 agent-server；鉴权复用 uc 登录令牌。
+//   代理层剥掉 /api/agent 后转发 agent-server；鉴权复用 iam 登录令牌。
 // 模型域（model）：模型厂商（vendor）→ 凭证（credential，原 provider）→ 模型（model）三级从属；
 // 凭证配置单一 apiKey，不再有独立密钥模块。
 // MCP Server（mcp-server）及其挂载的工具（mcp-tool）。

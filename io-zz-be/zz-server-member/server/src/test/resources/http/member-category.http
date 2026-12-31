@@ -1,0 +1,113 @@
+### 下拉选项
+POST {{host}}/category/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 分页
+POST {{host}}/category/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["priority__ASC", "id__DESC"]
+}
+
+### 列表（只查启用的分类）
+POST {{host}}/category/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "status": "ENABLE"
+}
+
+### 全量分类树
+POST {{host}}/category/tree
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "limitSize": 2000
+}
+
+### 子树（rootId + direction=DESCENDANTS）
+POST {{host}}/category/tree
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "rootId": 1,
+  "direction": "DESCENDANTS"
+}
+
+### 详情
+POST {{host}}/category/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增顶级分类（code 留空由后端生成）
+POST {{host}}/category/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "普通会员",
+  "priority": 1,
+  "status": "ENABLE"
+}
+
+### 新增下级分类（parentId 创建后不可修改）
+POST {{host}}/category/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "白银会员",
+  "parentId": 1,
+  "priority": 2,
+  "status": "ENABLE"
+}
+
+### 更新名称/排序/状态
+POST {{host}}/category/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "name": "普通会员（调整）",
+  "priority": 3,
+  "status": "ENABLE"
+}
+
+### 会员主档引用分类（member.core/upsert）
+POST {{host}}/core/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "nickname": "测试会员",
+  "phone": "13800138000",
+  "source": "ADMIN",
+  "status": "ENABLE",
+  "categoryId": 1
+}

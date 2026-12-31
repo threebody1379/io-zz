@@ -1,0 +1,79 @@
+### 分析字典（指标类型 / 指标键 / 平台）
+POST {{host}}/analysis/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{}
+
+### 分析快照分页（按统计日期倒序）
+POST {{host}}/analysis/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 20,
+  "accountId": 1,
+  "metricType": "ACCOUNT_OVERVIEW",
+  "sort": ["statDate__DESC", "collectTime__DESC"]
+}
+
+### 分析快照列表（供趋势图使用）
+POST {{host}}/analysis/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "accountId": 1,
+  "metricType": "ACCOUNT_OVERVIEW",
+  "statDateFrom": "2026-11-01",
+  "statDateTo": "2026-11-30",
+  "limitSize": 200
+}
+
+### 每种指标类型的最新快照
+POST {{host}}/analysis/latest
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "accountId": 1
+}
+
+### 快照详情
+POST {{host}}/analysis/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 手动同步昨日分析数据（默认 T+1）
+POST {{host}}/analysis/sync
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "accountId": 1,
+  "metricType": "ACCOUNT_OVERVIEW"
+}
+
+### 手动同步指定日期区间（最多 7 天）
+POST {{host}}/analysis/sync
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "accountId": 1,
+  "metricType": "FAN",
+  "statDate": "2026-11-20",
+  "endDate": "2026-11-26"
+}

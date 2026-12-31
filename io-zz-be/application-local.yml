@@ -1,0 +1,64 @@
+# 本地开发共享配置（profile=local）
+# 各业务服务的 application-local.yaml 通过 spring.config.import 引入本文件；
+# 这里只维护所有服务完全一致的项，数据库名、端口、业务开关等差异项留在各服务自身文件中。
+spring:
+  datasource:
+    username: root
+    password: zz@2026
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+io:
+  zz:
+    # JWT 签名/验签密钥：网关与业务服务必须一致，统一由 JWT_SECRET 环境变量覆盖
+    jwt:
+      secret: ${JWT_SECRET:2T1-CKz98S28VWrLfauasbuTQPvgGVsKND2loIihi-U}
+    support:
+      web:
+        context:
+          secret: ${io.zz.jwt.secret}
+      dao:
+        encrypt:
+          enable: true
+          ## 本地调试用 AES-256 密钥(Base64)；其它环境必须由配置中心/环境变量覆盖，切勿复用
+          key: DaSBN/1xWrso06cI0mJcL8YnjbDFK1IvxwKF1UCk+no=
+      event:
+        enabled: true
+        event-supplier: LOCAL
+      cloud:
+        ## 本地无 Nacos：改用静态服务列表，使 ServerCenter / OplogClient 生效
+        ## 生产环境改为 mode: NACOS 并去掉 servers（需引入 spring-cloud-starter-alibaba-nacos-discovery）
+        mode: local
+        servers:
+          - servername: infra-server
+            instances:
+              - url: http://127.0.0.1:8091
+          - servername: iam-server
+            instances:
+              - url: http://127.0.0.1:8092
+          - servername: agent-server
+            instances:
+              - url: http://127.0.0.1:8093
+          - servername: flow-server
+            instances:
+              - url: http://127.0.0.1:8094
+          - servername: ecs-server
+            instances:
+              - url: http://127.0.0.1:8095
+          - servername: report-server
+            instances:
+              - url: http://127.0.0.1:8096
+          - servername: ticket-server
+            instances:
+              - url: http://127.0.0.1:8097
+          - servername: mdm-server
+            instances:
+              - url: http://127.0.0.1:8098
+          - servername: wms-server
+            instances:
+              - url: http://127.0.0.1:8099
+          - servername: member-server
+            instances:
+              - url: http://127.0.0.1:8100
+          - servername: sns-server
+            instances:
+              - url: http://127.0.0.1:8101

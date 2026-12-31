@@ -1,0 +1,65 @@
+@host = http://localhost:8097
+
+### 沟通记录字典（方式 / 方向）
+POST {{host}}/ticket/communication/web-options
+Accept: application/json
+Content-Type: application/json
+
+{}
+
+### 分页（按工单）
+POST {{host}}/ticket/communication/page
+Accept: application/json
+Content-Type: application/json
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"],
+  "ticketId": 1
+}
+
+### 列表（工单详情沟通记录）
+POST {{host}}/ticket/communication/list
+Accept: application/json
+Content-Type: application/json
+
+{
+  "ticketId": 1,
+  "limitSize": 200
+}
+
+### 详情
+POST {{host}}/ticket/communication/detail
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": 1
+}
+
+### 新增（客户来电）
+POST {{host}}/ticket/communication/upsert
+Accept: application/json
+Content-Type: application/json
+
+{
+  "ticketId": 1,
+  "type": "PHONE",
+  "direction": "IN",
+  "content": "客户反馈设备无法开机，已远程指导重启",
+  "contact": "张先生",
+  "communicateTime": "2026-11-17T10:30:00"
+}
+
+### 修改（客服回访）
+POST {{host}}/ticket/communication/upsert
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": 1,
+  "content": "客服回访确认设备已恢复正常",
+  "direction": "OUT",
+  "type": "EMAIL"
+}

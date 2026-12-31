@@ -17,8 +17,8 @@ import java.time.LocalDateTime;
  * 消息推送日志：一条消息 × 一种渠道一行，记录该渠道的推送/确认状态。
  * <p>
  * 只写不改（状态流转用 updateById 覆盖），继承 {@link InsertTenantEntity}。
- * 冗余 mcsRuleId / userId：规则或收件人信息变化后日志仍可独立追溯；站内信"未读数"
- * 可按 userId + pushType + status 直接统计，避免回查 mcs_msg。
+ * 冗余 mcsRuleId / accountId：规则或收件人信息变化后日志仍可独立追溯；站内信"未读数"
+ * 可按 accountId + pushType + status 直接统计，避免回查 mcs_msg。
  */
 @Data
 @SuperBuilder(toBuilder = true)
@@ -41,9 +41,9 @@ public class McsMsgLog extends InsertTenantEntity {
     private Long mcsRuleId;
 
     /**
-     * 收件人（快照冗余）
+     * 收件人账户ID（快照冗余）
      */
-    private Long userId;
+    private Long accountId;
 
     /**
      * 推送渠道

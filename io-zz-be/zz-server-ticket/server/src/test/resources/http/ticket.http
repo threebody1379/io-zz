@@ -1,0 +1,188 @@
+@host = http://localhost:8097
+
+### 字典（优先级/状态/特性位/SLA等级；分类见 ticket-category.http）
+POST {{host}}/ticket/ticket/web-options
+Accept: application/json
+Content-Type: application/json
+
+{}
+
+### 分页
+POST {{host}}/ticket/ticket/page
+Accept: application/json
+Content-Type: application/json
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["id__DESC"]
+}
+
+### 列表
+POST {{host}}/ticket/ticket/list
+Accept: application/json
+Content-Type: application/json
+
+{
+  "limitSize": 200
+}
+
+### 列表（按发起业务查：订单上的工单）
+POST {{host}}/ticket/ticket/list
+Accept: application/json
+Content-Type: application/json
+
+{
+  "bizType": "ORDER",
+  "bizNo": "SO202611170001"
+}
+
+### 详情
+POST {{host}}/ticket/ticket/detail
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": 1
+}
+
+### 新增
+POST {{host}}/ticket/ticket/upsert
+Accept: application/json
+Content-Type: application/json
+
+{
+  "code": "T20261115001",
+  "title": "无法登录后台",
+  "content": "点击登录无响应",
+  "bizType": "ORDER",
+  "bizNo": "SO202611170001",
+  "typeId": 2,
+  "categoryId": 2,
+  "priority": "HIGH",
+  "status": "PENDING",
+  "contact": "张三",
+  "phone": "13800000000"
+}
+
+### 更新
+POST {{host}}/ticket/ticket/upsert
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": 1,
+  "status": "PROCESSING",
+  "assigneePersonName": "李四"
+}
+
+### 提交结单审批（工单有类型时自动按类型绑定的流程编码解析模板）
+POST {{host}}/ticket/ticket/submit-approval
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": 1
+}
+
+### 提交结单审批（无类型或未绑定流程时，手工指定模板ID）
+POST {{host}}/ticket/ticket/submit-approval
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": 1,
+  "templateId": 1
+}
+
+### 审批流进度（含审批任务流水）
+POST {{host}}/ticket/ticket/flow-progress
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": 1
+}
+
+### 同步审批状态（LOCAL 无 MQ 时的手动回写入口）
+POST {{host}}/ticket/ticket/sync-flow-status
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": 1
+}
+
+### 撤销审批（取消 flow 实例并恢复工单为 PROCESSING）
+POST {{host}}/ticket/ticket/cancel-approval
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": 1
+}
+
+### 分派到工作组（待认领，assignee 为空；组ID来自 /flow/work-group/list）
+POST {{host}}/ticket/ticket/assign
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": 1,
+  "handleWorkGroupId": 1,
+  "handleWorkGroupName": "运维一组"
+}
+
+### 直接指派到人
+POST {{host}}/ticket/ticket/assign
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": 1,
+  "assigneePersonId": 2,
+  "assigneePersonName": "李四"
+}
+
+### 自动分配（按最少工单优先从启用工作组选择处理人）
+POST {{host}}/ticket/ticket/auto-assign
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": 1,
+  "handleWorkGroupId": 1,
+  "handleWorkGroupName": "运维一组",
+  "strategy": "LEAST_LOAD"
+}
+
+### 认领（启用工作组成员认领，回填处理人）
+POST {{host}}/ticket/ticket/claim
+Accept: application/json
+Content-Type: application/json
+
+{
+  "id": 1
+}
+
+### SLA 配置列表
+POST {{host}}/ticket/sla-config/list
+Accept: application/json
+Content-Type: application/json
+
+{}
+
+### 新增/修改 SLA 配置（categoryId/priority 留空为兜底；默认已按优先级插入 4 条 + 1 条全默认）
+POST {{host}}/ticket/sla-config/upsert
+Accept: application/json
+Content-Type: application/json
+
+{
+  "categoryId": 2,
+  "priority": "URGENT",
+  "responseMinutes": 30,
+  "resolveMinutes": 240,
+  "warnPercent": 70,
+  "escalatePercent": 90,
+  "status": "ENABLE"
+}

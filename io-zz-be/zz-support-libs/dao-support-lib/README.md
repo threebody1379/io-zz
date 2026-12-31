@@ -1,6 +1,6 @@
 # dao-support-lib
 
-MyBatis-Plus 支撑库：多租户 / 组织数据隔离、敏感字段加密、查询防护、查询条件构造与分页转换、位掩码与 JSON 查询等能力都在这里，业务服务（infra / uc）只依赖本模块并按需配置即可。
+MyBatis-Plus 支撑库：多租户 / 组织数据隔离、敏感字段加密、查询防护、查询条件构造与分页转换、位掩码与 JSON 查询等能力都在这里，业务服务（infra / iam）只依赖本模块并按需配置即可。
 
 - 自动装配入口：`io.zz.support.dao.config.MybatisPlusConfig`
   （`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`）
@@ -28,8 +28,8 @@ InsertEntity            feature / ext / creatorId / creator / createTime
 @NoArgsConstructor
 @AllArgsConstructor
 @EqualsAndHashCode(callSuper = true)
-@TableName(value = "uc_user", autoResultMap = true)
-public class User extends UpsertTenantEntity {
+@TableName(value = "iam_account", autoResultMap = true)
+public class Account extends UpsertTenantEntity {
     @TableId(type = IdType.AUTO)
     private Long id;
 }
@@ -133,7 +133,7 @@ private String email;
 `CriteriaWrapper` + `@CriteriaField` 是与 ORM 解耦的中间层，最终由 `QueryWrapperHelper` 转成 MP 的 `QueryWrapper`：
 
 ```java
-QueryWrapper<User> wrapper = QueryWrapperHelper.fromBean(req, User.class);
+QueryWrapper<Account> wrapper = QueryWrapperHelper.fromBean(req, Account.class);
 ```
 
 - 操作符：`EQ / NE / GT / GE / LT / LE / IN / NOT_IN / LIKE / BETWEEN / IS_NULL / IS_NOT_NULL / SW / EW / JSON / JSON_QUERY / ORDER / OR / AND / SELECT` 等（`FS`、`CONTAIN_ALL`、`NOT` 未实现，用到会抛 `UnsupportedOperationException`）。
@@ -166,7 +166,7 @@ QueryWrapper<User> wrapper = QueryWrapperHelper.fromBean(req, User.class);
 | P1 | 隔离上下文基于 ThreadLocal | `@Async` / 线程池内上下文为 null（退化为 `tenant_id = -1`、组织不过滤） | 异步入口重新设置上下文 |
 | P1 | `RepairDataHelper` 会真写库 | 默认 `onlyPrint=true`；置 false 后若查询缩了字段，`updateById` 会把未查出的字段回写为 null | 只在明确需要时关闭 onlyPrint，且查全字段 |
 | P1 | 加密字段重复挂载 typeHandler | 再配 `@TableField(typeHandler = ...)` 会二次加密 | 只标 `@EncryptField` |
-| P2 | `dataScope` 缺省为 `SELF` | 登录后未显式设范围的用户，大多数查询被加成 `creator_id = ?`；且 `SELF` 依赖 `creator_id` 列，缺列会直接报错 | 登录后显式设置数据范围 |
+| P2 | `dataScope` 缺省为 `SELF` | 登录后未显式设范围的账户，大多数查询被加成 `creator_id = ?`；且 `SELF` 依赖 `creator_id` 列，缺列会直接报错 | 登录后显式设置数据范围 |
 | P2 | 组织受控表快照只计算一次 | 晚于首个 SQL 注册的实体不会被组织隔离 | 新增实体后调用 `addOrgTables()` |
 | P2 | 排序方向静默降级 | 方向只认精确 `DESC`，拼错或小写按 ASC 处理，不报错 | 用常量而非手写字符串 |
 | P2 | 静态缓存永不失效 | `converters`、CriteriaWrapper 注解缓存、加密的三个 `Class` / `MappedStatement` 缓存均常驻 | 热部署 / 多 ClassLoader 场景注意内存回收 |

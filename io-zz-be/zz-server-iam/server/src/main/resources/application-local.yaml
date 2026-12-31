@@ -1,0 +1,16 @@
+spring:
+  # 共享本地配置见后端根目录 application-local.yml（构建时打入 classpath:io/zz/config/）
+  config:
+    import: "optional:classpath:io/zz/config/application-local.yml"
+  datasource:
+    url: jdbc:mysql://localhost:3306/zz_iam?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+
+server:
+  port: 8092
+
+
+# 如果需要分组参考这个
+#springdoc:
+#  group-configs:
+#    - group: user
+#      packages-to-scan: io.zz.iam.account.controller

@@ -15,7 +15,6 @@ import { Page } from '@vben/common-ui';
 
 import {
   Button,
-  Card,
   Drawer,
   Form,
   Input,
@@ -26,14 +25,15 @@ import {
   TreeSelect,
 } from 'ant-design-vue';
 
-import { formatDateTime } from '#/utils/time';
-
 import {
   getCategoryTreeApi,
   getFormListApi,
   getTemplatePageApi,
   getTemplateStatusOptions,
 } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
+import { formatDateTime } from '#/utils/time';
 
 import TemplateDesign from './design/index.vue';
 import TemplateDetail from './detail.vue';
@@ -90,7 +90,13 @@ const designRef = ref<InstanceType<typeof TemplateDesign>>();
 
 /** 列表列定义 */
 const columns: TableColumnsType = [
-  { dataIndex: 'name', key: 'name', title: '流程名称', minWidth: 160 },
+  {
+    dataIndex: 'name',
+    key: 'name',
+    title: '流程名称',
+    width: 200,
+    ellipsis: true,
+  },
   { dataIndex: 'code', key: 'code', title: '流程编码', width: 160 },
   { dataIndex: 'categoryId', key: 'categoryId', title: '所属分类', width: 140 },
   { dataIndex: 'formId', key: 'formId', title: '关联表单', width: 140 },
@@ -106,7 +112,7 @@ const columns: TableColumnsType = [
     key: 'operation',
     title: '操作',
     fixed: 'right',
-    width: 140,
+    width: 190,
   },
 ];
 
@@ -317,63 +323,56 @@ onMounted(async () => {
 
 <template>
   <Page>
-    <Card>
-      <!-- 查询区 -->
-      <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
-        <Form.Item label="流程名称" name="nameLike">
-          <Input
-            v-model:value="queryForm.nameLike"
-            allow-clear
-            class="w-48"
-            placeholder="请输入流程名称"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="流程编码" name="code">
-          <Input
-            v-model:value="queryForm.code"
-            allow-clear
-            class="w-48"
-            placeholder="请输入流程编码"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="流程分类" name="categoryId">
-          <TreeSelect
-            v-model:value="queryForm.categoryId"
-            allow-clear
-            class="w-56"
-            :loading="categoryLoading"
-            placeholder="请选择流程分类"
-            :tree-data="categoryTree"
-            tree-node-filter-prop="title"
-          />
-        </Form.Item>
-        <Form.Item label="状态" name="status">
-          <Select
-            v-model:value="queryForm.status"
-            allow-clear
-            class="w-36"
-            placeholder="请选择状态"
-            :options="
-              statusOptions.map((item) => ({ label: item.name, value: item.code }))
-            "
-          />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
+    <!-- 查询区 -->
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <Form.Item label="流程名称" name="nameLike">
+        <Input
+          v-model:value="queryForm.nameLike"
+          allow-clear
+          class="w-48"
+          placeholder="请输入流程名称"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="流程编码" name="code">
+        <Input
+          v-model:value="queryForm.code"
+          allow-clear
+          class="w-48"
+          placeholder="请输入流程编码"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="流程分类" name="categoryId">
+        <TreeSelect
+          v-model:value="queryForm.categoryId"
+          allow-clear
+          class="w-56"
+          :loading="categoryLoading"
+          placeholder="请选择流程分类"
+          :tree-data="categoryTree"
+          tree-node-filter-prop="title"
+        />
+      </Form.Item>
+      <Form.Item label="状态" name="status">
+        <Select
+          v-model:value="queryForm.status"
+          allow-clear
+          class="w-36"
+          placeholder="请选择状态"
+          :options="
+            statusOptions.map((item) => ({ label: item.name, value: item.code }))
+          "
+        />
+      </Form.Item>
+    </QueryCard>
 
-      <!-- 表头新增 -->
-      <div class="mb-3 flex justify-end">
+    <!-- 数据表格 -->
+    <TableCard>
+      <template #actions>
         <Button type="primary" @click="openCreate">新增流程</Button>
-      </div>
+      </template>
 
-      <!-- 数据表格 -->
       <Table
         :columns="columns"
         :data-source="records"
@@ -385,8 +384,8 @@ onMounted(async () => {
           showTotal: (t: number) => `共 ${t} 条`,
           total,
         }"
+        :scroll="{ x: 1660 }"
         row-key="id"
-        size="small"
         @change="handleTableChange"
       >
         <template #bodyCell="{ column, record }">
@@ -433,7 +432,7 @@ onMounted(async () => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <!-- 详情抽屉 -->
     <Drawer

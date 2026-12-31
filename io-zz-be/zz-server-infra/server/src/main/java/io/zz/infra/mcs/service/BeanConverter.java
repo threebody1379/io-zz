@@ -8,7 +8,10 @@ import org.mapstruct.BeanMapping;
 import org.mapstruct.Builder;
 import org.mapstruct.Mapper;
 
-@Mapper(componentModel = "spring")
+/**
+ * 注意：implementationName 指定唯一实现类名，避免与其它模块的 MapStruct 实现类冲突。
+ */
+@Mapper(componentModel = "spring", implementationName = "McsBeanConverterImpl")
 public interface BeanConverter {
 
     /**

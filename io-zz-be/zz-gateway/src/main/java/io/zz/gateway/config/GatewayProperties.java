@@ -25,7 +25,7 @@ public class GatewayProperties {
     /**
      * 网关鉴权配置，对应 {@code io.zz.support.gateway.auth} 前缀。
      * <p>
-     * 密钥必须与业务服务的 {@code io.zz.support.web.context.secret} 保持一致，否则网关解不开 uc 签发的令牌。
+     * 密钥必须与业务服务的 {@code io.zz.support.web.context.secret} 保持一致，否则网关解不开 iam 签发的令牌。
      * {@code ignoreAuthPaths} 是「匿名可访问」的外部路径（含服务前缀），等价于各业务服务上 {@code @IgnoreAuth}
      * 里对外暴露的那部分；业务服务内的服务间契约（/oplog、/job-log、/config 等）走 {@code lb://} 直连不经过网关，
      * 因此不需要在此放行。
@@ -38,8 +38,8 @@ public class GatewayProperties {
          * 注意列表属性被外部配置覆盖时不合并，调整时需要在 yaml 里写全量。
          */
         private static final List<String> DEFAULT_IGNORE_AUTH_PATHS = List.of(
-                // uc LoginController：/auth 下全部接口均标注 @IgnoreAuth（登录、验证码、刷新令牌）
-                "/uc/auth/**",
+                // iam LoginController：/auth 下全部接口均标注 @IgnoreAuth（登录、验证码、刷新令牌）
+                "/iam/auth/**",
                 // API 文档
                 "/infra/swagger-ui/**",
                 "/infra/swagger-ui.html",
@@ -47,19 +47,21 @@ public class GatewayProperties {
                 "/infra/v3/api-docs",
                 "/infra/doc.html",
                 "/infra/webjars/**",
-                "/uc/swagger-ui/**",
-                "/uc/swagger-ui.html",
-                "/uc/v3/api-docs/**",
-                "/uc/v3/api-docs",
-                "/uc/doc.html",
-                "/uc/webjars/**",
+                "/iam/swagger-ui/**",
+                "/iam/swagger-ui.html",
+                "/iam/v3/api-docs/**",
+                "/iam/v3/api-docs",
+                "/iam/doc.html",
+                "/iam/webjars/**",
                 // 网关自身：健康检查、路由查看
-                "/actuator/**");
+                "/actuator/**",
+                // 报表对外分享：免登录公开预览/执行（令牌自包含参数，preview 时解码校验）
+                "/report/share/public/**");
 
         /**
          * JWT 密钥，默认值与 WebProperties.ContextProperties#secret 相同
          */
-        private String secret = "io-zz-web-jwt-secret-key-copyright-at-zengxiaobo";
+        private String secret = "2T1-CKz98S28VWrLfauasbuTQPvgGVsKND2loIihi-U";
 
         private List<String> ignoreAuthPaths = DEFAULT_IGNORE_AUTH_PATHS;
 

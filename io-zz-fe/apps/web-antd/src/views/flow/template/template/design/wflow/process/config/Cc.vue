@@ -14,13 +14,10 @@ const orgPicker = ref()
 const orgPickerType = ref('org')
 //选中的组织架构属性
 const selectedOrg = ref([])
-//抄送规则类型定义
+//抄送规则类型定义：抄送节点编译为无副作用服务任务，抄送人需在设计态确定，
+//因此只开放「指定人员」；部门主管 / 系统角色等运行期解析规则待后端提供抄送人解析后开放
 const types = [
-  {label: '指定人员', type: 'ASSIGN_USER'},
-  {label: '发起人自选', type: 'ROOT_SELECT'},
-  {label: '直属主管', type: 'LEADER'},
-  {label: '指定部门主管', type: 'ASSIGN_DEPT'},
-  {label: '系统角色', type: 'ASSIGN_ROLE'}
+  {label: '指定人员', type: 'ASSIGN_USER'}
 ]
 
 
@@ -55,28 +52,9 @@ function selectOk(orgs) {
               </el-button>
               <w-org-tags v-model="_value.props.assignUser"/>
             </template>
-            <el-form-item v-else-if="_value.props.ruleType === 'ROOT_SELECT'" label="选择方式">
-              <el-radio-group v-model="_value.props.rootSelect.multiple">
-                <el-radio :value="false" label="自选一个人"></el-radio>
-                <el-radio :value="true" label="自选多个人"></el-radio>
-              </el-radio-group>
-            </el-form-item>
-            <template v-else-if="_value.props.ruleType === 'ASSIGN_DEPT'">
-              <el-button style="margin-bottom: 5px" @click="showOrgPicker(_value.props.assignDept.dept, 'dept')"
-                         size="small"
-                         type="primary" icon="plus" plain>选择部门
-              </el-button>
-              <w-org-tags v-model="_value.props.assignDept.dept"/>
-            </template>
-            <template v-else-if="_value.props.ruleType === 'ASSIGN_ROLE'">
-              <el-button style="margin-bottom: 5px" @click="showOrgPicker(_value.props.assignRole, 'role')" size="small"
-                         type="primary" icon="plus" plain>选择系统角色
-              </el-button>
-              <w-org-tags v-model="_value.props.assignRole"/>
-            </template>
-            <template v-else-if="_value.props.ruleType === 'LEADER'">
-              <el-text>抄送发起人的直属主管</el-text>
-            </template>
+            <el-text v-else size="small" type="info">
+              抄送规则「{{ _value.props.ruleType }}」暂不支持，请改选指定人员后再保存
+            </el-text>
           </div>
         </div>
       </el-form>

@@ -13,6 +13,8 @@ import FlowDiagramNode from './flow-diagram-node.vue';
 defineProps<{
   /** 简易流程模型（由模板 bpmnXml 还原） */
   model: SimpleFlowModel;
+  /** 用户ID → 姓名（抄送人等节点展示姓名，缺省回退 ID） */
+  names?: Map<string, string>;
 }>();
 </script>
 
@@ -29,7 +31,11 @@ defineProps<{
     <div class="h-6 w-px bg-border"></div>
 
     <!-- 节点串（无节点时直接连接结束） -->
-    <FlowDiagramNode v-if="model.nodes.length > 0" :nodes="model.nodes" />
+    <FlowDiagramNode
+      v-if="model.nodes.length > 0"
+      :names="names"
+      :nodes="model.nodes"
+    />
 
     <div v-if="model.nodes.length > 0" class="h-6 w-px bg-border"></div>
 

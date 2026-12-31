@@ -8,7 +8,7 @@ public class EventHeaders {
     /** eventCode */
     public static final String EVENT_CODE = "eventCode";
 
-    /** 指定消费者的handlerKey. 多个逗号分割, eg: CreateUserHandler,UpdateUserHandler */
+    /** 指定消费者的handlerKey. 多个逗号分割, eg: CreateAccountHandler,UpdateAccountHandler */
     public static final String TRIGGER_HANDLER_KEYS = "triggerHandlerKeys";
 
     /** 重试次数, 数字 */

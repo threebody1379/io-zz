@@ -46,12 +46,16 @@
     "ant-design-vue": "catalog:",
     "dayjs": "catalog:",
     "element-plus": "catalog:",
+    "html2canvas": "^1.4.1",
+    "jspdf": "^4.2.1",
     "pinia": "catalog:",
+    "qrcode": "catalog:",
     "vue": "catalog:",
     "vue-router": "catalog:"
   },
   "devDependencies": {
     "@element-plus/icons-vue": "2.3.2",
+    "@types/qrcode": "catalog:",
     "bpmn-moddle": "10.3.1",
     "less": "4.9.0"
   }

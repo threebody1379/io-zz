@@ -1,14 +1,14 @@
 import { computed, ref } from 'vue';
 
-import { getSessionStatApi } from '#/api';
+import { getAccountSessionStatApi } from '#/api';
 
 /**
- * 月登录量统计（POST /uc/user-session/stat，按登录月份分组）
+ * 月登录量统计（POST /iam/account-session/stat，按登录月份分组）
  * @description 分析页「月登录量」图表使用，按 month(loginTime) 截断月份后分组、COUNT 聚合；
- * 与登录趋势（use-session-login-trend）同走 /user-session/stat，但此处按月份维度观察各月登录次数
+ * 与登录趋势（use-session-login-trend）同走 /account-session/stat，但此处按月份维度观察各月登录次数
  * - 统计参数：stat.groupByFields=[{ field: 'loginTime', function: 'month', alias: 'loginMonth' }]、
  *   items 指定 COUNT 聚合与别名
- * - 不传 userId，统计全量登录会话（即全局各月登录量，按月份 1-12 聚合）
+ * - 不传 accountId，统计全量登录会话（即全局各月登录量，按月份 1-12 聚合）
  */
 
 /** COUNT 聚合别名（显式指定，便于从返回行稳定取数） */
@@ -76,7 +76,7 @@ async function loadLoginMonth(force = false) {
   requested = true;
   loading.value = true;
   try {
-    rows.value = await getSessionStatApi({
+    rows.value = await getAccountSessionStatApi({
       stat: {
         groupByFields: [
           { field: GROUP_FIELD, function: GROUP_FUNC, alias: MONTH_ALIAS },

@@ -7,7 +7,8 @@
  */
 
 import type { SimpleBranch, SimpleFlowModel, SimpleFlowNode } from './model';
-import { isGatewayNode } from './model';
+
+import { isGatewayNode, toDelayTimeUnit } from './model';
 
 /** 内嵌模型标记（documentation 前缀） */
 export const SIMPLE_MODEL_MARKER = 'ZZ_SIMPLE_MODEL:';
@@ -62,6 +63,64 @@ function decodeBase64(encoded: string): string {
   const binary = atob(encoded);
   const bytes = Uint8Array.from(binary, (char) => char.codePointAt(0) ?? 0);
   return new TextDecoder().decode(bytes);
+}
+
+/**
+ * 延迟器配置 → 定时器定义
+ * @description 固定时长编译为 timeDuration（PT2H / P1D），固定时间编译为 timeDate（ISO-8601）；
+ * 配置缺失/非法时兜底 1 小时，避免产出无法部署的 XML（设计器已做必填校验）
+ */
+function delayTimerOf(node: SimpleFlowNode): { tag: string; value: string } {
+  const delay = node.delay;
+  if (delay?.mode === 'DATETIME') {
+    const dateTime = (delay.dateTime ?? '').trim();
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(dateTime)) {
+      return { tag: 'timeDate', value: dateTime };
+    }
+    return { tag: 'timeDuration', value: 'PT1H' };
+  }
+  const duration = Math.trunc(Number(delay?.duration));
+  if (!Number.isFinite(duration) || duration <= 0) {
+    return { tag: 'timeDuration', value: 'PT1H' };
+  }
+  const unit = toDelayTimeUnit(delay?.timeUnit);
+  return {
+    tag: 'timeDuration',
+    value: unit === 'D' ? `P${duration}D` : `PT${duration}${unit}`,
+  };
+}
+
+/**
+ * 审批策略 → approvalPolicy 扩展字段值
+ * @description 只序列化非默认项（或签 / 无需签字 / 自动通过 / 本人审批 / 不限时都不写），
+ * 后端按节点读取后决定会签计数、无人处理、限时等运行时行为；空串表示无策略
+ */
+function approvalPolicyOf(node: SimpleFlowNode): string {
+  const policy: Record<string, unknown> = {};
+  if (node.taskMode && node.taskMode.type !== 'OR') {
+    policy.taskMode = { type: node.taskMode.type };
+  }
+  if (node.needSign === true) {
+    policy.needSign = true;
+  }
+  if (node.noUserHandler) {
+    policy.noUserHandler = {
+      assigned: node.noUserHandler.assigned ?? '',
+      type: node.noUserHandler.type,
+    };
+  }
+  if (node.sameRoot) {
+    policy.sameRoot = { type: node.sameRoot.type };
+  }
+  if (node.timeout?.enable === true) {
+    policy.timeout = {
+      enable: true,
+      time: node.timeout.time ?? 1,
+      timeUnit: node.timeout.timeUnit ?? 'M',
+      type: node.timeout.type ?? 'TO_PASS',
+    };
+  }
+  return Object.keys(policy).length > 0 ? JSON.stringify(policy) : '';
 }
 
 /** 条件表达式：用户未写 ${} 时自动包裹 */
@@ -159,26 +218,53 @@ export function compileSimpleModel(
     return id;
   };
 
-  /** 普通节点（审批人 / 抄送人） */
+  /** 普通节点（审批人 / 抄送人 / 延迟器） */
   const createTaskEl = (
     node: SimpleFlowNode,
     cx: number,
     y: number,
   ): LayoutEl => {
     const id = toElementId(node.id, 'task');
-    if (node.type === 'cc') {
-      // 抄送暂无后端实现：用无副作用的表达式占位，保证 Flowable 部署校验通过，
-      // 抄送人信息随模型保存在 documentation 中，后续接通知服务时替换此表达式
+    if (node.type === 'delay') {
+      // 延迟器：定时器中间捕获事件，引擎到点后自动向后流转（无需人工处理）
+      const timer = delayTimerOf(node);
       body.push(
-        `    <serviceTask id="${id}" name="${escapeXml(node.name || '抄送人')}" flowable:expression="\${execution}" />`,
+        `    <intermediateCatchEvent id="${id}" name="${escapeXml(node.name || '延迟器')}">`,
+        `      <timerEventDefinition>`,
+        `        <${timer.tag}>${escapeXml(timer.value)}</${timer.tag}>`,
+        `      </timerEventDefinition>`,
+        `    </intermediateCatchEvent>`,
+      );
+    } else if (node.type === 'cc') {
+      // 抄送不产生人工任务：无副作用表达式服务任务，引擎执行后自动流转。
+      // 抄送人写入 Flowable field 扩展（本节点流经后即生效），后端据此生成「抄送我的」记录；
+      // 同一份抄送人也随模型保存在 documentation 中，供设计态还原
+      const ccUsers = (node.ccUsers ?? '').trim();
+      body.push(
+        `    <serviceTask id="${id}" name="${escapeXml(node.name || '抄送人')}" flowable:expression="\${execution}">`,
+        `      <extensionElements>`,
+        `        <flowable:field name="ccUsers" stringValue="${escapeXml(ccUsers)}" />`,
+        `      </extensionElements>`,
+        `    </serviceTask>`,
       );
     } else if (node.autoMode) {
-      // 自动通过 / 自动驳回：不需要人工，生成服务任务由后端 Bean 决定流转结果
-      const bean =
-        node.autoMode === 'refuse' ? 'wflowAutoRefuse' : 'wflowAutoApprove';
-      body.push(
-        `    <serviceTask id="${id}" name="${escapeXml(node.name || '审批人')}" flowable:delegateExpression="\${${bean}}" />`,
-      );
+      // 自动通过 / 自动驳回：无需人工，且不依赖任何 Java Bean（避免部署后 Bean 缺失导致启动失败）
+      if (node.autoMode === 'refuse') {
+        // 自动驳回：先写标记变量，再用终止结束事件结束整个流程实例
+        body.push(
+          `    <endEvent id="${id}" name="${escapeXml(node.name || '自动驳回')}">`,
+          `      <extensionElements>`,
+          `        <flowable:executionListener event="start" expression="\${execution.setVariable('wflowAutoResult','REFUSE')}" />`,
+          `      </extensionElements>`,
+          `      <terminateEventDefinition />`,
+          `    </endEvent>`,
+        );
+      } else {
+        // 自动通过：空表达式服务任务，引擎执行后自动流转到下一节点
+        body.push(
+          `    <serviceTask id="${id}" name="${escapeXml(node.name || '自动通过')}" flowable:expression="\${execution}" />`,
+        );
+      }
     } else {
       // 发起人自选：变量名约定为 rootSelect_<节点id>，发起时由前端选人写入同名流程变量
       const rootSelectVar = node.rootSelect
@@ -198,13 +284,69 @@ export function compileSimpleModel(
             : ` flowable:assignee="${escapeXml(rootSelectVar)}"`
           : '',
       ].join('');
-      body.push(
-        `    <userTask id="${id}" name="${escapeXml(node.name || '审批人')}"${attrs} />`,
-      );
+      // 扩展字段：办理人的字段权限 + 审批策略（会签 / 无人处理 / 同人处理 / 限时 / 签字），
+      // 都挂在 flowable:field 上，后端按 activityId 从 BpmnModel 读取
+      const extensions: string[] = [];
+      const permissions = node.formPermissions ?? {};
+      if (node.handler && Object.keys(permissions).length > 0) {
+        extensions.push(
+          `        <flowable:field name="formPermissions" stringValue="${escapeXml(JSON.stringify(permissions))}" />`,
+        );
+      }
+      const policy = approvalPolicyOf(node);
+      if (policy) {
+        extensions.push(
+          `        <flowable:field name="approvalPolicy" stringValue="${escapeXml(policy)}" />`,
+        );
+      }
+      if (extensions.length > 0) {
+        body.push(
+          `    <userTask id="${id}" name="${escapeXml(node.name || '审批人')}"${attrs}>`,
+          `      <extensionElements>`,
+          ...extensions,
+          `      </extensionElements>`,
+          `    </userTask>`,
+        );
+      } else {
+        body.push(
+          `    <userTask id="${id}" name="${escapeXml(node.name || '审批人')}"${attrs} />`,
+        );
+      }
     }
     const element: LayoutEl = { h: NODE_H, id, w: NODE_W, x: cx - NODE_W / 2, y };
     addShape(element);
     return element;
+  };
+
+  /** 网关元素（布局 + DI，不含 element 定义行） */
+  const gatewayElement = (
+    node: SimpleFlowNode,
+    cx: number,
+    y: number,
+    suffix: string,
+  ): LayoutEl => {
+    const element: LayoutEl = {
+      h: NODE_H,
+      id: `${toElementId(node.id, 'gateway')}_${suffix}`,
+      w: NODE_W,
+      x: cx - NODE_W / 2,
+      y,
+    };
+    addShape(element);
+    return element;
+  };
+
+  /** 网关元素定义行（条件网关的默认流出线通过 default 属性指定） */
+  const gatewayLine = (
+    node: SimpleFlowNode,
+    element: LayoutEl,
+    defaultFlow?: string,
+  ): string => {
+    const tag =
+      node.type === 'parallel' ? 'parallelGateway' : 'exclusiveGateway';
+    const name =
+      node.name || (node.type === 'parallel' ? '并行分支' : '条件分支');
+    return `    <${tag} id="${element.id}" name="${escapeXml(name)}"${defaultFlow ? ` default="${defaultFlow}"` : ''} />`;
   };
 
   /** 网关（拆分 / 汇聚） */
@@ -214,14 +356,8 @@ export function compileSimpleModel(
     y: number,
     suffix: string,
   ): LayoutEl => {
-    const id = `${toElementId(node.id, 'gateway')}_${suffix}`;
-    const tag =
-      node.type === 'parallel' ? 'parallelGateway' : 'exclusiveGateway';
-    body.push(
-      `    <${tag} id="${id}" name="${escapeXml(node.name || (node.type === 'parallel' ? '并行分支' : '条件分支'))}" />`,
-    );
-    const element: LayoutEl = { h: NODE_H, id, w: NODE_W, x: cx - NODE_W / 2, y };
-    addShape(element);
+    const element = gatewayElement(node, cx, y, suffix);
+    body.push(gatewayLine(node, element));
     return element;
   };
 
@@ -237,11 +373,17 @@ export function compileSimpleModel(
     startY: number,
     cx: number,
     previous: LayoutEl | null,
-  ): { bottom: number; first: LayoutEl | null; last: LayoutEl | null } => {
+  ): {
+    bottom: number;
+    first: LayoutEl | null;
+    last: LayoutEl | null;
+    terminated: boolean;
+  } => {
     let y = startY;
     let prev = previous;
     let first: LayoutEl | null = null;
     let last: LayoutEl | null = null;
+    let terminated = false;
 
     for (const node of nodes) {
       if (!isGatewayNode(node)) {
@@ -250,14 +392,22 @@ export function compileSimpleModel(
           connect(prev, element);
         }
         first ??= element;
-        prev = element;
         last = element;
+        // 自动驳回是终止节点：后续节点不可达，不再生成（也不能有出线）
+        if (node.autoMode === 'refuse') {
+          terminated = true;
+          break;
+        }
+        prev = element;
         y += NODE_H + GAP_Y;
         continue;
       }
 
-      // 拆分网关
-      const split = createGatewayEl(node, cx, y, 'split');
+      // 拆分网关：条件分支的 default 要等连线生成后才知道 flow id，
+      // 先占位、分支连完再回填，保证网关仍写在它的出线之前
+      const splitSlot = body.length;
+      body.push('');
+      const split = gatewayElement(node, cx, y, 'split');
       if (prev) {
         connect(prev, split);
       }
@@ -269,6 +419,7 @@ export function compileSimpleModel(
         // 没有任何分支时直连汇聚网关，避免出现悬空的拆分网关
         const emptyJoin = createGatewayEl(node, cx, branchTop, 'join');
         connect(split, emptyJoin);
+        body[splitSlot] = gatewayLine(node, split);
         prev = emptyJoin;
         last = emptyJoin;
         y = branchTop + NODE_H + GAP_Y;
@@ -284,31 +435,62 @@ export function compileSimpleModel(
         ...laidBranches.map((item) => item.bottom),
       );
 
-      // 汇聚网关：放在所有分支下方
+      // 默认分支：条件分支中最后一个未配表达式的分支（与设计器「默认条件固定在最后」一致），
+      // 编译为网关 default 流出线，其余分支只能靠条件命中，避免无条件流出线抢走流转
+      const conditions =
+        node.type === 'condition'
+          ? branches.map(
+              (branch) => normalizeExpression(branch.expression) || undefined,
+            )
+          : [];
+      const defaultIndex =
+        node.type === 'condition' ? conditions.lastIndexOf(undefined) : -1;
+
+      // 全部分支都以终止结束事件收尾时汇聚网关不可达：不再生成，流程在此终结
+      const allTerminated = laidBranches.every((item) => item.terminated);
       const joinY = maxBottom + GAP_Y;
-      const join = createGatewayEl(node, cx, joinY, 'join');
+      const join = allTerminated
+        ? null
+        : createGatewayEl(node, cx, joinY, 'join');
+      let defaultFlow: string | undefined;
 
       branches.forEach((branch, index) => {
         const laid = laidBranches[index];
         const target = laid?.first ?? join;
-        connect(split, target, {
-          condition:
-            node.type === 'condition'
-              ? normalizeExpression(branch.expression) || undefined
-              : undefined,
+        if (!target) {
+          return;
+        }
+        const flowId = connect(split, target, {
+          condition: conditions[index],
           name: branch.name,
         });
-        if (laid?.last) {
+        if (index === defaultIndex) {
+          defaultFlow = flowId;
+        }
+        // 终止结束事件不能有出线：该分支已结束整个流程实例，不再连汇聚网关
+        if (join && laid?.last && !laid.terminated) {
           connect(laid.last, join);
         }
       });
+      body[splitSlot] = gatewayLine(node, split, defaultFlow);
+
+      if (!join) {
+        // 全部分支终止：整条链到此结束，外层不再补结束节点
+        terminated = true;
+        last = laidBranches.reduce<LayoutEl | null>(
+          (acc, item) =>
+            item.last && (!acc || item.last.y > acc.y) ? item.last : acc,
+          null,
+        );
+        break;
+      }
 
       prev = join;
       last = join;
       y = joinY + NODE_H + GAP_Y;
     }
 
-    return { bottom: last ? last.y + last.h : startY, first, last };
+    return { bottom: last ? last.y + last.h : startY, first, last, terminated };
   };
 
   // 发起人
@@ -329,18 +511,20 @@ export function compileSimpleModel(
   // 主链
   const chain = layoutChain(model.nodes, START_Y + NODE_H + GAP_Y, CENTER_X, startEl);
 
-  // 结束
-  const endY = (chain.last ? chain.last.y + chain.last.h : START_Y + NODE_H) + GAP_Y;
-  const endEl: LayoutEl = {
-    h: END_H,
-    id: 'endEvent1',
-    w: END_W,
-    x: CENTER_X - END_W / 2,
-    y: endY,
-  };
-  body.push('    <endEvent id="endEvent1" name="结束" />');
-  addShape(endEl);
-  connect(chain.last ?? startEl, endEl);
+  // 结束：链尾是自动驳回（终止结束事件）时不再补主结束节点
+  if (!chain.terminated) {
+    const endY = (chain.last ? chain.last.y + chain.last.h : START_Y + NODE_H) + GAP_Y;
+    const endEl: LayoutEl = {
+      h: END_H,
+      id: 'endEvent1',
+      w: END_W,
+      x: CENTER_X - END_W / 2,
+      y: endY,
+    };
+    body.push('    <endEvent id="endEvent1" name="结束" />');
+    addShape(endEl);
+    connect(chain.last ?? startEl, endEl);
+  }
 
   const documentation = `    <documentation>${SIMPLE_MODEL_MARKER}${encodeBase64(JSON.stringify(model))}</documentation>`;
 

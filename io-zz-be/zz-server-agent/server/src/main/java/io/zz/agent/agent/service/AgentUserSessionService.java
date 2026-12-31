@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 用户-智能体会话关联。
+ * 账号-智能体会话关联（只关联 IAM 账号，不关联人员主数据）。
  */
 public interface AgentUserSessionService {
 
@@ -31,7 +31,7 @@ public interface AgentUserSessionService {
     UpsertDTO upsert(UpsertReq upsertReq);
 
     /**
-     * 取会话：已存在（命中 LoadingCache，不会回表）直接返回，不存在则按 (agentId, userId, threadId) 创建。
+     * 取会话：已存在（命中 LoadingCache，不会回表）直接返回，不存在则按 (agentId, accountId, threadId) 创建。
      * <p>
      * 首次发起对话时用；已存在的会话<b>不回写标题</b>，{@code title} 只在创建时生效
      * （长度截取与表情符处理由实现内完成）。
@@ -44,7 +44,8 @@ public interface AgentUserSessionService {
     @AllArgsConstructor
     class GetOrCreateReq {
         Long agentId;
-        Long userId;
+        /** IAM 账号 ID（iam_account.id） */
+        Long accountId;
         String threadId;
 
         /**
@@ -69,10 +70,11 @@ public interface AgentUserSessionService {
         @CriteriaField(field = "agent_id", operator = Operator.IN)
         Set<Long> agentIds;
 
-        Long userId;
+        /** IAM 账号 ID（iam_account.id） */
+        Long accountId;
 
-        @CriteriaField(field = "user_id", operator = Operator.IN)
-        Set<Long> userIds;
+        @CriteriaField(field = "account_id", operator = Operator.IN)
+        Set<Long> accountIds;
 
         String threadId;
 

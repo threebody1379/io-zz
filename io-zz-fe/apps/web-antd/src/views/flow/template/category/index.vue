@@ -9,7 +9,6 @@ import { Page } from '@vben/common-ui';
 
 import {
   Button,
-  Card,
   Drawer,
   Form,
   Input,
@@ -20,6 +19,8 @@ import {
 } from 'ant-design-vue';
 
 import { getCategoryStatusOptions, getCategoryTreeApi } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 
 import CategoryDetail from './detail.vue';
 import CategoryUpsert from './upsert.vue';
@@ -55,7 +56,7 @@ const presetParentId = ref<number>();
 
 /** 列表列定义（树形表格，首列为分类名称） */
 const columns: TableColumnsType = [
-  { dataIndex: 'name', key: 'name', title: '分类名称', minWidth: 200 },
+  { dataIndex: 'name', key: 'name', title: '分类名称', width: 240 },
   { dataIndex: 'code', key: 'code', title: '分类编码', width: 160 },
   { dataIndex: 'priority', key: 'priority', title: '排序', width: 80 },
   { dataIndex: 'status', key: 'status', title: '状态', width: 100 },
@@ -213,49 +214,42 @@ onMounted(async () => {
 
 <template>
   <Page>
-    <Card>
-      <!-- 查询区 -->
-      <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
-        <Form.Item label="分类名称" name="name">
-          <Input
-            v-model:value="queryForm.name"
-            allow-clear
-            class="w-56"
-            placeholder="请输入分类名称"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="状态" name="status">
-          <Select
-            v-model:value="queryForm.status"
-            allow-clear
-            class="w-40"
-            placeholder="请选择状态"
-            :options="statusOptions"
-          />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
+    <!-- 查询区 -->
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <Form.Item label="分类名称" name="name">
+        <Input
+          v-model:value="queryForm.name"
+          allow-clear
+          class="w-56"
+          placeholder="请输入分类名称"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="状态" name="status">
+        <Select
+          v-model:value="queryForm.status"
+          allow-clear
+          class="w-40"
+          placeholder="请选择状态"
+          :options="statusOptions"
+        />
+      </Form.Item>
+    </QueryCard>
 
-      <!-- 表头新增 -->
-      <div class="mb-3 flex justify-end">
+    <!-- 树形表格（不分页） -->
+    <TableCard>
+      <template #actions>
         <Button type="primary" @click="openCreate">新增分类</Button>
-      </div>
+      </template>
 
-      <!-- 树形表格（不分页） -->
       <Table
         :columns="columns"
         :data-source="filteredTreeData"
         :expanded-row-keys="expandedRowKeys"
         :loading="loading"
         :pagination="false"
+        :scroll="{ x: 800 }"
         row-key="id"
-        size="small"
         @expanded-rows-change="handleExpandedRowsChange"
       >
         <template #bodyCell="{ column, record }">
@@ -297,7 +291,7 @@ onMounted(async () => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <!-- 详情抽屉 -->
     <Drawer

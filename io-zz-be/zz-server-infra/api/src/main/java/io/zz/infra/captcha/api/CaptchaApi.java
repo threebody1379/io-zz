@@ -15,7 +15,7 @@ import java.time.LocalDateTime;
 import java.util.Map;
 
 /**
- * 验证码发送/校验对外契约（供 uc 等其它服务引用）。
+ * 验证码发送/校验对外契约（供 iam 等其它服务引用）。
  * 规则（captcha_rule）与模板（sms_template / email_rule）预先在 server-infra 配置，
  * 调用方只需传 规则编码 + 接收方。
  */

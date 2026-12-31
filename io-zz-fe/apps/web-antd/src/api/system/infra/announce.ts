@@ -191,6 +191,184 @@ export async function getAnnounceListApi(params?: AnnounceListQuery) {
   );
 }
 
+type AnnounceStreamListener = () => void;
+
+const announceStreamListeners = new Set<AnnounceStreamListener>();
+let abortAnnounceStream: (() => void) | undefined;
+let announceReconnectTimer: ReturnType<typeof setTimeout> | undefined;
+let announceStreamConnecting = false;
+let announceRetryCount = 0;
+
+/** 按 SSE 帧分隔符（LF / CRLF）拆帧，跨 chunk 的半帧留存到下一次 */
+function splitSseFrames(buffer: string): { frames: string[]; rest: string } {
+  const frames: string[] = [];
+  let rest = buffer;
+  for (;;) {
+    const lfIndex = rest.indexOf('\n\n');
+    const crlfIndex = rest.indexOf('\r\n\r\n');
+    let index: number;
+    let separatorLength: number;
+    if (crlfIndex >= 0 && (lfIndex < 0 || crlfIndex < lfIndex)) {
+      index = crlfIndex;
+      separatorLength = 4;
+    } else if (lfIndex >= 0) {
+      index = lfIndex;
+      separatorLength = 2;
+    } else {
+      break;
+    }
+    frames.push(rest.slice(0, index));
+    rest = rest.slice(index + separatorLength);
+  }
+  return { frames, rest };
+}
+
+/** 复用 requestClient 的请求拦截器注入鉴权头，避免在这里直接读 token 存储 */
+async function buildAnnounceSseHeaders() {
+  const axiosConfig: any = {
+    url: '/infra/announce/stream',
+    method: 'post',
+    headers: {},
+  };
+  const handlers =
+    (requestClient.instance.interceptors.request as any)?.handlers ?? [];
+  for (const handler of handlers) {
+    if (typeof handler?.fulfilled === 'function') {
+      const next = await handler.fulfilled(axiosConfig);
+      if (next) {
+        Object.assign(axiosConfig, next);
+      }
+    }
+  }
+
+  const headers = new Headers();
+  Object.entries((axiosConfig.headers ?? {}) as Record<string, string>).forEach(
+    ([key, value]) => headers.set(key, String(value)),
+  );
+  headers.set('accept', 'text/event-stream');
+  headers.set('content-type', 'application/json');
+  return headers;
+}
+
+function notifyAnnounceStreamListeners() {
+  announceStreamListeners.forEach((listener) => {
+    try {
+      listener();
+    } catch {
+      // 单个订阅者异常不影响其他订阅者
+    }
+  });
+}
+
+function scheduleAnnounceStreamReconnect() {
+  if (announceReconnectTimer || announceStreamListeners.size === 0) {
+    return;
+  }
+  const delay = Math.min(30_000, 1_000 * 2 ** announceRetryCount);
+  announceRetryCount = Math.min(announceRetryCount + 1, 5);
+  announceReconnectTimer = setTimeout(() => {
+    announceReconnectTimer = undefined;
+    void openAnnounceStream();
+  }, delay);
+}
+
+/**
+ * 使用 XMLHttpRequest 而非 requestClient.postSSE(fetch) 建立公告 SSE：
+ * 当前 fetch + ReadableStream 在 Vite 代理下 reader.read() 不会返回分片，XHR 的 onprogress 可正常流式读取。
+ */
+async function openAnnounceStream() {
+  if (announceStreamConnecting || announceStreamListeners.size === 0) {
+    return;
+  }
+  announceStreamConnecting = true;
+
+  try {
+    const headers = await buildAnnounceSseHeaders();
+    const baseUrl = (requestClient.getBaseUrl() ?? '').replace(/\/+$/, '');
+    const url = `${baseUrl}/infra/announce/stream`;
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', url, true);
+    headers.forEach((value, key) => xhr.setRequestHeader(key, value));
+
+    let buffer = '';
+    let processed = 0;
+    let finished = false;
+    const abort = () => xhr.abort();
+    abortAnnounceStream = abort;
+
+    const consume = () => {
+      const text = xhr.responseText;
+      const chunk = text.slice(processed);
+      if (!chunk) {
+        return;
+      }
+      processed = text.length;
+      buffer += chunk;
+      const { frames, rest } = splitSseFrames(buffer);
+      buffer = rest;
+      for (const frame of frames) {
+        const eventName = frame
+          .split('\n')
+          .map((line) => line.trim())
+          .find((line) => line.startsWith('event:'))
+          ?.slice(6)
+          .trim();
+        // ready 用于补偿连接建立前错过的变化；announce-changed 为服务端变更信号
+        if (eventName === 'ready' || eventName === 'announce-changed') {
+          announceRetryCount = 0;
+          notifyAnnounceStreamListeners();
+        }
+      }
+    };
+
+    const finish = () => {
+      if (finished) {
+        return;
+      }
+      finished = true;
+      consume();
+      if (abortAnnounceStream === abort) {
+        abortAnnounceStream = undefined;
+      }
+      announceStreamConnecting = false;
+      scheduleAnnounceStreamReconnect();
+    };
+
+    xhr.onprogress = consume;
+    xhr.onload = finish;
+    xhr.onerror = finish;
+    xhr.onabort = finish;
+    xhr.ontimeout = finish;
+    xhr.send('{}');
+  } catch {
+    announceStreamConnecting = false;
+    scheduleAnnounceStreamReconnect();
+  }
+}
+
+/**
+ * 订阅公告变更（SSE）。多个订阅者共用一条连接，最后一个取消订阅时自动断开；
+ * 服务端只推送变更信号，收到后请按自身权限重新调用 getAnnounceListApi。
+ */
+export function subscribeAnnounceUpdates(listener: AnnounceStreamListener) {
+  announceStreamListeners.add(listener);
+  void openAnnounceStream();
+
+  return () => {
+    announceStreamListeners.delete(listener);
+    if (announceStreamListeners.size > 0) {
+      return;
+    }
+    if (announceReconnectTimer) {
+      clearTimeout(announceReconnectTimer);
+      announceReconnectTimer = undefined;
+    }
+    announceRetryCount = 0;
+    abortAnnounceStream?.();
+    abortAnnounceStream = undefined;
+  };
+}
+
 /** 公告详情（POST /announce/detail） */
 export async function getAnnounceDetailApi(id: number) {
   return requestClient.post<AnnounceDTO>('/infra/announce/detail', { id });

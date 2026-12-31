@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import type { InnerToolInfo } from '#/api';
 import type { TableColumnsType } from 'ant-design-vue';
+
+import type { InnerToolInfo } from '#/api';
 
 import { onMounted, reactive, ref } from 'vue';
 
@@ -9,14 +10,14 @@ import { Page } from '@vben/common-ui';
 import {
   Alert,
   Button,
-  Card,
   Drawer,
   Table,
-  Tabs,
   TabPane,
+  Tabs,
 } from 'ant-design-vue';
 
 import { getInnerToolPageApi } from '#/api';
+import TableCard from '#/components/list-page/TableCard.vue';
 
 import McpToolTool from '../mcp/tool/index.vue';
 import RegisteredTool from './registered-upsert.vue';
@@ -127,12 +128,12 @@ onMounted(() => {
 </script>
 
 <template>
-  <Page
-    title="工具管理"
-    description="查看 agent 运行时注册的内置工具与 MCP 工具"
-  >
-    <Card>
-      <Tabs v-model:activeKey="activeTab">
+  <Page>
+    <TableCard>
+      <div class="mb-3 text-xs text-muted-foreground">
+        查看 agent 运行时注册的内置工具与 MCP 工具
+      </div>
+      <Tabs v-model:active-key="activeTab">
         <!-- 内置工具 -->
         <TabPane key="inner" tab="内置工具">
           <Alert
@@ -245,6 +246,6 @@ onMounted(() => {
           <RegisteredTool v-if="activeTab === 'registered'" />
         </TabPane>
       </Tabs>
-    </Card>
+    </TableCard>
   </Page>
 </template>

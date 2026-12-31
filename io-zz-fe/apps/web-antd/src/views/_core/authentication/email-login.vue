@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import type { AuthApi } from '#/api';
+
 import { computed, onBeforeUnmount, ref } from 'vue';
 
 import { $t } from '@vben/locales';
@@ -6,17 +8,19 @@ import { $t } from '@vben/locales';
 import { message } from 'ant-design-vue';
 
 import { sendEmailCaptchaApi } from '#/api';
-import { useAuthStore } from '#/store';
 
-const emit = defineEmits<{ back: [] }>();
+defineProps<{ loading?: boolean }>();
+
+const emit = defineEmits<{
+  back: [];
+  submit: [params: AuthApi.EmailLoginParams];
+}>();
 
 /** 邮箱格式校验（仅做基本格式判断，真实有效性由服务端发送结果校验） */
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** 验证码重发倒计时（秒），0 表示可发送 */
 const COUNTDOWN_SECONDS = 60;
-
-const authStore = useAuthStore();
 
 const email = ref('');
 const code = ref('');
@@ -73,16 +77,13 @@ async function handleSendCode() {
   }
 }
 
-/** 邮箱验证码登录 */
-async function handleLogin() {
+/** 邮箱验证码登录：交由父组件校验协议同意状态后统一提交 */
+function handleLogin() {
   if (!canSubmit.value) {
     message.warning('请输入邮箱与验证码');
     return;
   }
-  await authStore.authEmailLogin({
-    code: code.value.trim(),
-    email: email.value.trim(),
-  });
+  emit('submit', { code: code.value.trim(), email: email.value.trim() });
 }
 
 onBeforeUnmount(() => {
@@ -128,8 +129,8 @@ onBeforeUnmount(() => {
       </div>
 
       <button
-        :class="{ 'cursor-wait': authStore.loginLoading }"
-        :disabled="authStore.loginLoading"
+        :class="{ 'cursor-wait': loading }"
+        :disabled="loading"
         class="h-10 w-full rounded-md bg-primary text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
         type="button"
         @click="handleLogin"

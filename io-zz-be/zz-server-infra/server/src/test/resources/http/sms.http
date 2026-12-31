@@ -43,7 +43,7 @@ Authorization: Raw {}
 POST {{host}}/sms/provider/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 {
   "name": "默认供应商",
@@ -58,7 +58,7 @@ Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCES
 POST {{host}}/sms/provider/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 {
   "name": "阿里云短信",
@@ -74,7 +74,7 @@ Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCES
 POST {{host}}/sms/provider/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 {
   "id": 1,
@@ -129,7 +129,7 @@ Authorization: Raw {}
 POST {{host}}/sms/template/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 {
   "name": "注册验证码",
@@ -159,7 +159,7 @@ Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCES
 POST {{host}}/sms/template/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 {
   "id": 1,
@@ -213,7 +213,7 @@ Authorization: Raw {}
 POST {{host}}/sms/msg/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 {
   "templateId": 1,
@@ -238,7 +238,7 @@ Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCES
 POST {{host}}/sms/msg/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 {
   "id": 1,
@@ -250,7 +250,7 @@ Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCES
 POST {{host}}/sms/msg/batch-send
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 {
   "ids": [1, 2, 3]
@@ -260,7 +260,7 @@ Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCES
 POST {{host}}/sms/sync-send
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 {
   "code": "register-captcha",
@@ -276,7 +276,7 @@ Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCES
 POST {{host}}/sms/async-send
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 {
   "code": "register-captcha",

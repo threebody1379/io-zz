@@ -14,7 +14,7 @@ import { onMounted, reactive, ref } from 'vue';
 
 import { Page } from '@vben/common-ui';
 
-import { Button, Card, Drawer, Form, Input, Select, Space, Table, Tag } from 'ant-design-vue';
+import { Button, Drawer, Form, Input, Select, Space, Table, Tag } from 'ant-design-vue';
 
 import {
   getKnowledgeCollectionDistanceOptions,
@@ -22,6 +22,8 @@ import {
   getKnowledgeCollectionStatusOptions,
   getKnowledgeListApi,
 } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
 import KnowledgeCollectionDetail from './detail.vue';
@@ -183,52 +185,43 @@ onMounted(() => {
 
 <template>
   <Page>
-    <Card>
-      <!-- 查询区 -->
-      <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
-        <Form.Item label="名称" name="nameLike">
-          <Input
-            v-model:value="queryForm.nameLike"
-            allow-clear
-            class="w-44"
-            placeholder="集合名称模糊匹配"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="知识库" name="knowledgeId">
-          <Select
-            v-model:value="queryForm.knowledgeId"
-            allow-clear
-            class="w-44"
-            placeholder="请选择知识库"
-            :options="[...knowledgeMap].map(([value, label]) => ({ label, value }))"
-            @change="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="状态" name="status">
-          <Select
-            v-model:value="queryForm.status"
-            allow-clear
-            class="w-36"
-            placeholder="请选择状态"
-            :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
-            @change="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <Form.Item label="名称" name="nameLike">
+        <Input
+          v-model:value="queryForm.nameLike"
+          allow-clear
+          class="w-44"
+          placeholder="集合名称模糊匹配"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="知识库" name="knowledgeId">
+        <Select
+          v-model:value="queryForm.knowledgeId"
+          allow-clear
+          class="w-44"
+          placeholder="请选择知识库"
+          :options="[...knowledgeMap].map(([value, label]) => ({ label, value }))"
+          @change="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="状态" name="status">
+        <Select
+          v-model:value="queryForm.status"
+          allow-clear
+          class="w-36"
+          placeholder="请选择状态"
+          :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
+          @change="handleSearch"
+        />
+      </Form.Item>
+    </QueryCard>
 
-      <!-- 表头操作 -->
-      <div class="mb-3 flex justify-end">
+    <TableCard>
+      <template #actions>
         <Button type="primary" @click="openCreate()">新增集合</Button>
-      </div>
+      </template>
 
-      <!-- 数据表格 -->
       <Table
         :columns="columns"
         :data-source="records"
@@ -277,7 +270,7 @@ onMounted(() => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <!-- 详情抽屉 -->
     <Drawer v-model:open="detailOpen" placement="right" title="集合详情" width="720px">

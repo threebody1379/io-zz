@@ -1,6 +1,9 @@
 # 本地开发：通常没有 Nacos，关闭服务发现，routes 用静态地址直连各服务
 # （YAML 列表属性不会被合并，这里整体替换 application.yml 中的路由定义）
 spring:
+  # 共享本地配置（含 JWT 密钥）见后端根目录 application-local.yml（构建时打入 classpath:io/zz/config/）
+  config:
+    import: "optional:classpath:io/zz/config/application-local.yml"
   cloud:
     nacos:
       discovery:
@@ -15,16 +18,64 @@ spring:
                 - Path=/infra/**
               filters:
                 - StripPrefix=1
-            - id: uc-server
+            - id: iam-server
               uri: http://127.0.0.1:8092
               predicates:
-                - Path=/uc/**
+                - Path=/iam/**
               filters:
                 - StripPrefix=1
             - id: flow-server
               uri: http://127.0.0.1:8094
               predicates:
                 - Path=/flow/**
+              filters:
+                - StripPrefix=1
+            - id: ecs-server
+              uri: http://127.0.0.1:8095
+              predicates:
+                - Path=/ecs/**
+              filters:
+                - StripPrefix=1
+            - id: report-server
+              uri: http://127.0.0.1:8096
+              predicates:
+                - Path=/report/**
+              filters:
+                - StripPrefix=1
+            - id: ticket-server
+              uri: http://127.0.0.1:8097
+              predicates:
+                - Path=/ticket/**
+              filters:
+                - StripPrefix=1
+            - id: mdm-server
+              uri: http://127.0.0.1:8098
+              predicates:
+                - Path=/mdm/**
+              filters:
+                - StripPrefix=1
+            - id: wms-server
+              uri: http://127.0.0.1:8099
+              predicates:
+                - Path=/wms/**
+              filters:
+                - StripPrefix=1
+            - id: member-server
+              uri: http://127.0.0.1:8100
+              predicates:
+                - Path=/member/**
+              filters:
+                - StripPrefix=1
+            - id: sns-server-ws
+              uri: ws://127.0.0.1:8101
+              predicates:
+                - Path=/sns/im/ws
+              filters:
+                - StripPrefix=1
+            - id: sns-server
+              uri: http://127.0.0.1:8101
+              predicates:
+                - Path=/sns/**
               filters:
                 - StripPrefix=1
 logging:

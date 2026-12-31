@@ -9,21 +9,26 @@ import io.zz.infra.oplog.entity.Oplog;
 import io.zz.infra.oplog.service.OplogService;
 import io.zz.infra.oss.api.OssApi;
 import io.zz.infra.oss.service.OssService;
+import io.zz.infra.seqno.SeqnoApi;
+import io.zz.infra.seqno.service.SeqnoSceneService;
 import io.zz.support.cloud.clients.impl.ConfigClientImpl;
 import io.zz.support.cloud.clients.impl.DtsTaskClientImpl;
 import io.zz.support.cloud.clients.impl.JobLogClientImpl;
 import io.zz.support.cloud.clients.impl.OplogClientImpl;
 import io.zz.support.cloud.clients.impl.OssClientImpl;
+import io.zz.support.cloud.clients.impl.SeqnoClientImpl;
+import io.zz.support.cloud.config.CloudProperties;
 import io.zz.support.common.cloud.ConfigClient;
 import io.zz.support.common.cloud.DtsTaskClient;
 import io.zz.support.common.cloud.JobLogClient;
 import io.zz.support.common.cloud.OplogClient;
 import io.zz.support.common.cloud.OssClient;
+import io.zz.support.common.cloud.SeqnoClient;
 import io.zz.support.common.cloud.vo.JobLogVO;
 import io.zz.support.common.context.AppRuntime;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.context.ZzContext;
-import io.zz.support.common.web.context.ZzUser;
+import io.zz.support.common.web.context.ZzAccount;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -146,7 +151,7 @@ public class Config {
                     .build();
             DtsTaskService.UpsertDTO dto = dtsTaskService.upsert(DtsTaskService.UpsertReq.builder()
                     .dtsTask(dtsTask)
-                    .operator(ZzContext.getUserOpt().map(ZzUser::toOperator).orElse(WebOperator.SYS))
+                    .operator(ZzContext.getAccountOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS))
                     .build());
             return dto.getDtsTask().getId();
         };
@@ -174,7 +179,7 @@ public class Config {
                     .bizNo(req.getBizNo())
                     .build();
             OssApi.UploadResp resp = ossService.putStreamObject(byteReq,
-                    ZzContext.getUserOpt().map(ZzUser::toOperator).orElse(WebOperator.SYS));
+                    ZzContext.getAccountOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS));
             return OssClient.UploadResp.builder()
                     .bucketAlias(resp.getBucketAlias())
                     .fileKey(resp.getFileKey())
@@ -184,5 +189,42 @@ public class Config {
                     .build();
         };
         return new OssClientImpl(consumer);
+    }
+
+    /**
+     * 发号器客户端：infra 内部直接走 {@link SeqnoSceneService#generate} 批量发号（无 HTTP 自调用）。
+     * <p>
+     * 逻辑与 {@code SeqnoController#generate} 对齐：操作人取当前登录上下文（无则系统），调用方服务名取当前服务名
+     * （等价于 HTTP 自调用时 {@code RequestHeaderInterceptor} 写入的 Zz-Servername，用于场景 owner 白名单校验）。
+     * 仅替换 {@link SeqnoClient.BatchSupplier} 的传输层，仍由 {@link SeqnoClientImpl} 保留批量取号、本地缓存与后台补充；
+     * 本 Bean 会让 {@code CloudConfig} 里 {@code @ConditionalOnMissingBean(SeqnoClient.class)} 的 HTTP 版本不再注册。
+     */
+    @Bean
+    public SeqnoClient seqnoClient(ScheduledThreadPoolExecutor cloudScheduledExecutor,
+                                   SeqnoSceneService seqnoSceneService,
+                                   CloudProperties cloudProperties,
+                                   AppRuntime appRuntime) {
+        SeqnoClient.BatchSupplier supplier = (sceneCode, count, params) -> {
+            SeqnoApi.GenerateResp resp = seqnoSceneService.generate(SeqnoApi.GenerateReq.builder()
+                            .sceneCode(sceneCode)
+                            .count(count)
+                            .params(params)
+                            .build(),
+                    ZzContext.getAccountOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS),
+                    appRuntime.getServername());
+            return SeqnoClient.GenerateResp.builder()
+                    .sceneCode(resp.getSceneCode())
+                    .seqValue(resp.getSeqValue())
+                    .bizDate(resp.getBizDate())
+                    .codes(resp.getCodes())
+                    .build();
+        };
+        CloudProperties.Endpoint endpoint = cloudProperties.getEndpoints()
+                .getOrDefault(CloudProperties.EndpointType.seqno, CloudProperties.EndpointType.seqno.getDefaultEndpoint());
+        return SeqnoClientImpl.builder()
+                .endpoint(endpoint)
+                .executor(cloudScheduledExecutor)
+                .supplier(supplier)
+                .build();
     }
 }

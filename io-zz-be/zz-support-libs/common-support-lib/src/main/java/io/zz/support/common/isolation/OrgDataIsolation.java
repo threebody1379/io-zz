@@ -9,14 +9,14 @@ import lombok.experimental.SuperBuilder;
 import java.util.Set;
 
 /**
- * 完整的隔离上下文 用户+租户+org
+ * 完整的隔离上下文 账户+租户+org
  */
 @Data
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
 public class OrgDataIsolation extends TenantDataIsolation{
-    private Long userId;
+    private Long accountId;
     private DataScopeEnum dataScope;
     private Long orgId;
     private Set<Long> allowOrgIds;

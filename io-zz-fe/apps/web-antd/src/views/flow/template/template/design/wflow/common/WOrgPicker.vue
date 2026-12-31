@@ -124,7 +124,7 @@ function toParentDept() {
 function doSearch() {
   if (showSearch.value) {
     loading.value = true
-    orgApi.getUserByName({userName: search.value}).then(rsp => {
+    orgApi.getUserByName({personName: search.value}).then(rsp => {
       loading.value = false
       searchData.value = rsp.data
       reloadStatus(searchData.value)
@@ -212,7 +212,7 @@ function getValues(){
             <OfficeBuilding/>
           </el-icon>
           <el-scrollbar>
-            <div class="w-org-list-path" v-if="type !== 'role'">
+            <div class="w-org-list-path" v-if="type !== 'group' && type !== 'role'">
               <template v-for="(org, i) in orgPath">
                 <span v-if="i > 1"> > </span>
                 <el-text size="small" style="cursor: pointer" @click="jumpDept(org, i)"

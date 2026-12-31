@@ -1,0 +1,23 @@
+# spring配置
+spring:
+  application:
+    name: report-server
+    ## 应用编码, 自定义属性, 注入到appRuntime
+    code: "006"
+    version: 1.0.0
+    description: '报表服务：报表定义与润乾 SPL 数据集执行'
+  profiles:
+    active: local
+  datasource:
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+      connection-test-query: SELECT 1
+      validation-timeout: 5000
+      leak-detection-threshold: 60000
+      initialization-fail-timeout: 1
+      auto-commit: true
+      read-only: false

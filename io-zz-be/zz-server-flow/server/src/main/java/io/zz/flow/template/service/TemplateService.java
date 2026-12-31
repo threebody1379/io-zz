@@ -64,7 +64,7 @@ public interface TemplateService {
         String nameLike;
         Template.Status status;
         Template.StartScopeEnum startScope;
-        Long ownerId;
+        Long ownerPersonId;
 
         // 非数据库字段必须 ignore，否则会被拼进 SQL
         @CriteriaField(ignore = true)

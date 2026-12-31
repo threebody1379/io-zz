@@ -6,8 +6,8 @@ import type {
   AnnounceScope,
   AnnounceStatus,
   AnnounceUpsertParams,
-  OrgTreeNode,
-  UserDTO,
+  MdmOrgTreeNode,
+  AccountDTO,
   WebOption,
 } from '#/api';
 
@@ -31,8 +31,8 @@ import {
   getAnnounceDetailApi,
   getAnnounceScopeOptions,
   getAnnounceStatusOptions,
-  getOrgTreeApi,
-  getUserPageApi,
+  getMdmOrgTreeApi,
+  getAccountPageApi,
   upsertAnnounceApi,
 } from '#/api';
 import { DATE_TIME_FORMAT, DATE_TIME_FORMAT_ISO } from '#/utils/time';
@@ -113,7 +113,7 @@ const editRules = computed<Record<string, RuleObject | RuleObject[]>>(() => ({
 }));
 
 /** 递归转换组织树为 a-tree-select 数据结构 */
-function toTreeData(nodes: OrgTreeNode[]): {
+function toTreeData(nodes: MdmOrgTreeNode[]): {
   children?: unknown[];
   title: string;
   value: number;
@@ -189,7 +189,7 @@ watch(
 async function loadOrgTree() {
   orgLoading.value = true;
   try {
-    orgTreeData.value = toTreeData(await getOrgTreeApi());
+    orgTreeData.value = toTreeData(await getMdmOrgTreeApi());
   } catch {
     orgTreeData.value = [];
   } finally {
@@ -201,9 +201,9 @@ async function loadOrgTree() {
 async function loadUsers() {
   userLoading.value = true;
   try {
-    const res = await getUserPageApi({ page: 1, pageSize: 100 });
-    userOptions.value = (res.records ?? []).map((item: UserDTO) => ({
-      label: item.nickName || item.username,
+    const res = await getAccountPageApi({ page: 1, pageSize: 100 });
+    userOptions.value = (res.records ?? []).map((item: AccountDTO) => ({
+      label: item.nickName || item.accountName,
       value: item.id,
     }));
   } catch {

@@ -72,7 +72,7 @@ public class McsMsgServiceImpl extends ServiceImpl<McsMsgMapper, McsMsg> impleme
         boolean isChanged;
         if (msg.getId() == null) {
             // ---- 新增（发送）----
-            Zssert.checkNonNull(msg.getUserId(), "收件人不能为空");
+            Zssert.checkNonNull(msg.getAccountId(), "收件人不能为空");
 
             // 按规则渲染标题/正文；非规则直发则 title/content 必须由调用方提供（直发仅站内信）
             McsRule rule = resolveRule(msg.getMcsRuleId());

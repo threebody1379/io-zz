@@ -23,7 +23,7 @@ import io.zz.agent.agent.service.AgentUserSessionService;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.json.JsonUtil;
-import io.zz.support.common.web.context.ZzUser;
+import io.zz.support.common.web.context.ZzAccount;
 import io.zz.support.web.context.IgnoreAuth;
 import io.zz.support.web.response.IgnoreResponseWrapper;
 import lombok.Data;
@@ -81,7 +81,7 @@ public class AgentChatController {
     @IgnoreAuth
     @IgnoreResponseWrapper
     @PostMapping(value = "/stream/debug", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public Flux<ServerSentEvent<String>> stream(@RequestBody ChatReq req, ZzUser user) {
+    public Flux<ServerSentEvent<String>> stream(@RequestBody ChatReq req, ZzAccount account) {
         Zssert.checkStringNotEmpty(req.getAgentCode(), ResultCode.INVALID_PARAMS, "agentCode 不能为空");
         Zssert.check(StringUtils.hasText(req.getMessage()) || !CollectionUtils.isEmpty(req.getMedia()),
                 ResultCode.INVALID_PARAMS, "message 与 media 不能同时为空");
@@ -96,14 +96,14 @@ public class AgentChatController {
         Agent agent = agentDTO.getAgent();
 
         // 会话：已存在则命中缓存直接返回，不存在时创建（标题取首条消息，截取在 AgentUserSessionServiceImpl 内完成）
-        AgentUserSessionService.AgentUserSessionDTO session = user == null
+        AgentUserSessionService.AgentUserSessionDTO session = account == null
                 ? null
                 : agentUserSessionService.getOrCreate(AgentUserSessionService.GetOrCreateReq.builder()
                 .agentId(agentDsl.getId())
-                .userId(user.getId())
+                .accountId(account.getAccountId())
                 .threadId(threadId)
                 .title(req.getMessage())
-                .operator(user.toOperator())
+                .operator(account.toOperator())
                 .build());
         // 旁路采集器：用户消息 / 助手增量文本 / 助手多模态 / 工具结果都在流中攒着，对话结束后统一落库
         AgentMessageBuilder messageBuilder = AgentMessageBuilder.of(threadId,
@@ -170,7 +170,7 @@ public class AgentChatController {
                                 msgs.add(userMsg(session.getId(), threadId, agentDsl.getType(), agentDTO.getAgentCode(), req));
                                 msgs.addAll(recorder.toMsgs(session.getId()));
                                 agentUserMsgService.append(AgentUserMsgService.AppendReq.builder()
-                                        .operator(user.toOperator())
+                                        .operator(account.toOperator())
                                         .msgs(msgs)
                                         .build());
                             }

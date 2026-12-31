@@ -5,8 +5,8 @@ CREATE TABLE `announce`
     `title`        VARCHAR(128) NOT NULL DEFAULT '' COMMENT '标题',
     `content`      TEXT NULL COMMENT '内容',
     `status`       VARCHAR(16)  NOT NULL DEFAULT 'DRAFT' COMMENT '状态：DRAFT 草稿 / PUBLISHED 已发布 / CANCELLED 已撤销',
-    `scope`        VARCHAR(16)  NOT NULL DEFAULT 'ALL' COMMENT '可见范围：ALL 全体 / ORG 指定部门 / USER 指定用户',
-    `scope_ids`    varchar(1024) null comment '可见范围 id 集合（JSON 数组）：ORG 时为部门 id，USER 时为用户 id',
+    `scope`        VARCHAR(16)  NOT NULL DEFAULT 'ALL' COMMENT '可见范围：ALL 全体 / ORG 指定部门 / ACCOUNT 指定账户',
+    `scope_ids`    varchar(1024) null comment '可见范围 id 集合（JSON 数组）：ORG 时为部门 id，ACCOUNT 时为账户 id',
     `publish_time` datetime(3) null comment '发布时间：首次发布时写入',
     `expire_time`  datetime(3) null comment '过期时间：为空表示长期有效',
     `priority`     int not null default 100 comment '排序值，越小越靠前（置顶为 0）',
@@ -28,7 +28,7 @@ CREATE TABLE `announce_view_log`
 (
     `id`            bigint unsigned primary key auto_increment,
     `announce_id`   bigint unsigned not null default 0 comment '所属公告（announce.id）',
-    `user_id`       bigint unsigned not null default 0 comment '阅读人',
+    `account_id`    bigint unsigned not null default 0 comment '阅读人账户ID',
     `view_time`     datetime(3) not null default current_timestamp(3) comment '首次阅读时间',
 
     `tenant_id`     bigint not null default 0 comment '租户',
@@ -38,13 +38,13 @@ CREATE TABLE `announce_view_log`
     `creator`       varchar(64) not null comment '创建者',
     `create_time`   datetime(3) not null default current_timestamp(3),
     KEY `idx_announce_view_log_announce_id` (`announce_id`),
-    KEY `idx_announce_view_log_user_id` (`user_id`),
-    UNIQUE KEY `uk_announce_view_log` (`announce_id`, `user_id`, `tenant_id`)
+    KEY `idx_announce_view_log_account_id` (`account_id`),
+    UNIQUE KEY `uk_announce_view_log` (`announce_id`, `account_id`, `tenant_id`)
 ) COMMENT ='公告阅读记录';
 
 -- ----------------------------------------------------------------------------
 -- 消息中心：规则 / 消息 / 渠道推送日志
--- 三表均不带 org_id（消息跨部门按收件人 userId 投递），避免被 org 数据权限插件接管
+-- 三表均不带 org_id（消息跨部门按收件人 accountId 投递），避免被 org 数据权限插件接管
 -- ----------------------------------------------------------------------------
 CREATE TABLE `mcs_rule`
 (
@@ -73,7 +73,7 @@ CREATE TABLE `mcs_msg`
 (
     `id`          bigint unsigned primary key auto_increment,
     `mcs_rule_id` bigint unsigned not null default 0 comment '来源消息规则（mcs_rule.id）',
-    `user_id`     bigint unsigned not null default 0 comment '收件人',
+    `account_id`  bigint unsigned not null default 0 comment '收件人账户ID',
     `title`       varchar(128) NOT NULL DEFAULT '' COMMENT '标题（渲染后快照）',
     `params`      text null comment '模板渲染参数（JSON 留档）',
     `content`     text null comment '正文（渲染后快照）',
@@ -87,7 +87,7 @@ CREATE TABLE `mcs_msg`
     `creator_id`   bigint not null comment '创建者id',
     `creator`      varchar(64) not null comment '创建者',
     `create_time`  datetime(3) not null default current_timestamp(3),
-    KEY `idx_mcs_msg_user_id` (`user_id`),
+    KEY `idx_mcs_msg_account_id` (`account_id`),
     KEY `idx_mcs_msg_rule_id` (`mcs_rule_id`),
     KEY `idx_mcs_msg_biz` (`biz_type`, `biz_no`),
     KEY `idx_mcs_msg_status` (`status`)
@@ -98,11 +98,11 @@ CREATE TABLE `mcs_msg_log`
     `id`          bigint unsigned primary key auto_increment,
     `mcs_msg_id`  bigint unsigned not null default 0 comment '所属消息（mcs_msg.id）',
     `mcs_rule_id` bigint unsigned not null default 0 comment '来源消息规则（冗余快照）',
-    `user_id`     bigint unsigned not null default 0 comment '收件人（冗余快照，便于按人统计未读数）',
+    `account_id`  bigint unsigned not null default 0 comment '收件人账户ID（冗余快照，便于按账户统计未读数）',
     `push_type`   varchar(16) NOT NULL DEFAULT '' COMMENT '推送渠道：SMS 短信 / INBOX 站内信 / PUSH App推送 / FEI_SHU 飞书',
     `push_time`   datetime(3) null comment '实际推送成功时间：站内信入库即置位，外部渠道由渠道侧回写',
     `status`      varchar(16) NOT NULL DEFAULT 'PENDING' COMMENT '状态：PENDING 待推送 / PUSHED 已发送 / CONFIRMED 已确认',
-    `confirm_time` datetime(3) null comment '确认时间：站内信为用户已读确认时间',
+    `confirm_time` datetime(3) null comment '确认时间：站内信为账户已读确认时间',
 
     `tenant_id`    bigint not null default 0 comment '租户',
     `feature`      bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
@@ -111,5 +111,5 @@ CREATE TABLE `mcs_msg_log`
     `creator`      varchar(64) not null comment '创建者',
     `create_time`  datetime(3) not null default current_timestamp(3),
     UNIQUE KEY `uk_mcs_msg_log` (`mcs_msg_id`, `push_type`, `tenant_id`),
-    KEY `idx_mcs_msg_log_user` (`user_id`, `push_type`, `status`)
+    KEY `idx_mcs_msg_log_account` (`account_id`, `push_type`, `status`)
 ) COMMENT ='消息推送日志';

@@ -11,7 +11,9 @@ import { IconifyIcon } from '@vben/icons';
 
 import { nodeSummary } from '#/views/flow/template/template/design/simple/model';
 
-defineProps<{
+const props = defineProps<{
+  /** 用户ID → 姓名（抄送人展示姓名，缺省回退 ID） */
+  names?: Map<string, string>;
   /** 节点串（顶层模型 nodes 或分支内 nodes） */
   nodes?: SimpleFlowNode[];
 }>();
@@ -21,12 +23,30 @@ const NODE_STYLE: Record<SimpleFlowNode['type'], { bg: string; icon: string }> =
   approval: { bg: 'bg-blue-50 text-blue-500', icon: 'lucide:user' },
   cc: { bg: 'bg-green-50 text-green-500', icon: 'lucide:send' },
   condition: { bg: 'bg-orange-50 text-orange-500', icon: 'lucide:git-branch' },
+  delay: { bg: 'bg-sky-50 text-sky-500', icon: 'lucide:timer' },
   parallel: { bg: 'bg-violet-50 text-violet-500', icon: 'lucide:git-fork' },
 };
 
 /** 节点样式（未知类型回退审批样式） */
 function styleOf(node: SimpleFlowNode) {
   return NODE_STYLE[node.type] ?? NODE_STYLE.approval;
+}
+
+/** 抄送人摘要：ID 串反查姓名（未反查到回退 ID，空配置提示未设置） */
+function ccSummary(node: SimpleFlowNode) {
+  const ids = (node.ccUsers ?? '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean);
+  if (ids.length === 0) {
+    return '未设置抄送人';
+  }
+  return `抄送: ${ids.map((id) => props.names?.get(id) ?? id).join('、')}`;
+}
+
+/** 节点摘要（抄送人展示姓名，其余沿用通用摘要） */
+function summaryOf(node: SimpleFlowNode) {
+  return node.type === 'cc' ? ccSummary(node) : nodeSummary(node);
 }
 </script>
 
@@ -47,7 +67,7 @@ function styleOf(node: SimpleFlowNode) {
           <div class="min-w-0 flex-1">
             <div class="text-sm font-medium">{{ node.name }}</div>
             <div class="mt-0.5 truncate text-xs text-muted-foreground">
-              {{ nodeSummary(node) }}
+              {{ summaryOf(node) }}
             </div>
           </div>
         </div>
@@ -69,7 +89,7 @@ function styleOf(node: SimpleFlowNode) {
               （{{ branch.expression }}）
             </span>
           </div>
-          <FlowDiagramNode :nodes="branch.nodes" />
+          <FlowDiagramNode :names="names" :nodes="branch.nodes" />
         </div>
       </div>
 

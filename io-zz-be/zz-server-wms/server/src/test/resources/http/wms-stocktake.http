@@ -1,0 +1,129 @@
+@host = http://127.0.0.1:8099
+
+### 盘点下拉选项（checkTypes / scopeTypes / statuses）
+POST {{host}}/stock-check/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+### 盘点单分页
+POST {{host}}/stock-check/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "warehouseId": 1,
+  "sort": ["id__DESC"]
+}
+
+### 盘点单详情（装配明细与差异调整流水）
+POST {{host}}/stock-check/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增全仓动态盘点单
+POST {{host}}/stock-check/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "checkType": "DYNAMIC",
+  "scopeType": "WAREHOUSE",
+  "warehouseId": 1,
+  "remark": "月度全仓盘点"
+}
+
+### 生成盘点明细（按 LPN 开账，静态盘点需先加盘点锁）
+POST {{host}}/stock-check/generate
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "checkId": 1,
+  "version": 0
+}
+
+### 录入实盘数量（只改作业结果，不改库存）
+POST {{host}}/stock-check/count
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "checkId": 1,
+  "version": 1,
+  "items": [
+    {"itemId": 11, "version": 0, "qty": 9.000, "remark": "实盘 9 件"}
+  ]
+}
+
+### 实时差异（bookQty 取 LPN.totalQty，不落快照）
+POST {{host}}/stock-check/diff
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 复盘（动态盘点有差异时确认前必须执行）
+POST {{host}}/stock-check/recount
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "checkId": 1,
+  "version": 2,
+  "items": [
+    {"itemId": 11, "version": 1, "qty": 9.000}
+  ]
+}
+
+### 差异确认（按实时账面差额写 ADJUST 流水）
+POST {{host}}/stock-check/confirm
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "checkId": 1,
+  "version": 3,
+  "items": [
+    {"itemId": 11, "lpnVersion": 2}
+  ],
+  "reason": "月度盘点盘亏"
+}
+
+### 完成盘点
+POST {{host}}/stock-check/complete
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "checkId": 1,
+  "version": 4
+}
+
+### 取消未确认的盘点单
+POST {{host}}/stock-check/cancel
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "checkId": 2,
+  "version": 1
+}

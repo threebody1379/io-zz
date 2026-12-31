@@ -13,7 +13,7 @@ import type http from 'node:http';
  * @description 三处后端共用同一套规则：
  *   - changeOrigin 改写 Host 指向后端；rewrite 剥掉前缀；
  *   - 同源代理下剥掉浏览器 Origin，避免下游 Spring 应用做 CORS 校验
- *     返 403 "Invalid CORS request"（uc/infra 当前放宽，剥掉亦无害，统一处理规避差异）
+ *     返 403 "Invalid CORS request"（iam/infra 当前放宽，剥掉亦无害，统一处理规避差异）
  */
 function createServerProxy(prefix: string, target: string): ProxyOptions {
   return {
@@ -94,8 +94,8 @@ export default defineConfig(async () => {
       plugins: [rssDevProxyPlugin()],
       server: {
         proxy: {
-          // 对接本地 uc-server 后端（uc 业务域，前缀 /api/uc）
-          '/api/uc': createServerProxy('/api/uc', 'http://localhost:8092'),
+          // 对接本地 iam-server 后端（iam 业务域，前缀 /api/iam）
+          '/api/iam': createServerProxy('/api/iam', 'http://localhost:8092'),
 
           // 对接本地 infra-server 后端（infra 业务域，前缀 /api/infra）
           '/api/infra': createServerProxy('/api/infra', 'http://localhost:8091'),
@@ -105,6 +105,27 @@ export default defineConfig(async () => {
 
           // 对接本地 flow-server 后端（流程业务域，前缀 /api/flow）
           '/api/flow': createServerProxy('/api/flow', 'http://localhost:8094'),
+
+          // 对接本地 ecs-server 后端（电商业务域，前缀 /api/ecs）
+          '/api/ecs': createServerProxy('/api/ecs', 'http://localhost:8095'),
+
+          // 对接本地 report-server 后端（报表业务域，前缀 /api/report）
+          '/api/report': createServerProxy('/api/report', 'http://localhost:8096'),
+
+          // 对接本地 ticket-server 后端（工单系统业务域，前缀 /api/ticket）
+          '/api/ticket': createServerProxy('/api/ticket', 'http://localhost:8097'),
+
+          // 对接本地 mdm-server 后端（主数据业务域，前缀 /api/mdm）
+          '/api/mdm': createServerProxy('/api/mdm', 'http://localhost:8098'),
+
+          // 对接本地 wms-server 后端（仓储业务域，前缀 /api/wms）
+          '/api/wms': createServerProxy('/api/wms', 'http://localhost:8099'),
+
+          // 对接本地 member-server 后端（会员中心，前缀 /api/member）
+          '/api/member': createServerProxy('/api/member', 'http://localhost:8100'),
+
+          // 对接本地 sns-server 后端（SNS 业务域，前缀 /api/sns）
+          '/api/sns': createServerProxy('/api/sns', 'http://localhost:8101'),
         },
       },
     },

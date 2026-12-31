@@ -23,11 +23,11 @@ create table `mcp_server`
 
     `feature`               bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
     `ext`                   json null comment '额外信息, 使用json便于查询',
-    `creator_id`            bigint       not null comment '创建者id',
-    `creator`               varchar(64)  not null comment '创建者',
+    `creator_id`            bigint       not null comment '创建账号ID（iam_account.id）',
+    `creator`               varchar(64)  not null comment '创建账号名（登录昵称/账号名）',
     `create_time`           datetime(3)         not null default current_timestamp(3),
-    `modifier_id`           bigint null comment '更新者id',
-    `modifier`              varchar(64) null comment '更新者',
+    `modifier_id`           bigint null comment '更新账号ID（iam_account.id）',
+    `modifier`              varchar(64) null comment '更新账号名（登录昵称/账号名）',
     `modify_time`           datetime(3)         not null default current_timestamp(3) on update current_timestamp(3),
     UNIQUE KEY `mcp_server_code` (`code`, `tenant_id`)
 ) default charset = utf8mb4 collate = utf8mb4_general_ci comment = 'MCP服务器';
@@ -56,11 +56,11 @@ create table `mcp_tool`
 
     `feature`       bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
     `ext`           json null comment '额外信息, 使用json便于查询',
-    `creator_id`    bigint       not null comment '创建者id',
-    `creator`       varchar(64)  not null comment '创建者',
+    `creator_id`    bigint       not null comment '创建账号ID（iam_account.id）',
+    `creator`       varchar(64)  not null comment '创建账号名（登录昵称/账号名）',
     `create_time`   datetime(3)         not null default current_timestamp(3),
-    `modifier_id`   bigint null comment '更新者id',
-    `modifier`      varchar(64) null comment '更新者',
+    `modifier_id`   bigint null comment '更新账号ID（iam_account.id）',
+    `modifier`      varchar(64) null comment '更新账号名（登录昵称/账号名）',
     `modify_time`   datetime(3)         not null default current_timestamp(3) on update current_timestamp(3),
     UNIQUE KEY `mcp_tool_unique` (`mcp_server_id`, `type`, `name`, `tenant_id`),
     KEY `idx_mcp_tool_server_id` (`mcp_server_id`)

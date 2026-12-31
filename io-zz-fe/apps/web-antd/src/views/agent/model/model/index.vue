@@ -15,13 +15,15 @@ import { useRoute } from 'vue-router';
 
 import { Page } from '@vben/common-ui';
 
-import { Button, Card, Drawer, Form, Input, Select, Space, Table, Tag } from 'ant-design-vue';
+import { Button, Drawer, Form, Input, Select, Space, Table, Tag } from 'ant-design-vue';
 
 import {
   getProviderModelFeatureOptions,
   getProviderModelPageApi,
   getProviderModelTypeOptions,
 } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
 import ModelDetail from './detail.vue';
@@ -218,40 +220,36 @@ onMounted(() => {
 
 <template>
   <Page v-if="!embedded">
-    <Card>
-      <!-- 查询区 -->
-      <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
-        <Form.Item label="模型名称" name="nameLike">
-          <Input
-            v-model:value="queryForm.nameLike"
-            allow-clear
-            class="w-44"
-            placeholder="模型名称模糊匹配"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="类型" name="type">
-          <Select
-            v-model:value="queryForm.type"
-            allow-clear
-            class="w-40"
-            placeholder="模型类型"
-            :options="typeOptions.map((item) => ({ label: item.name, value: item.code }))"
-            @change="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <Form.Item label="模型名称" name="nameLike">
+        <Input
+          v-model:value="queryForm.nameLike"
+          allow-clear
+          class="w-44"
+          placeholder="模型名称模糊匹配"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="类型" name="type">
+        <Select
+          v-model:value="queryForm.type"
+          allow-clear
+          class="w-40"
+          placeholder="模型类型"
+          :options="typeOptions.map((item) => ({ label: item.name, value: item.code }))"
+          @change="handleSearch"
+        />
+      </Form.Item>
+    </QueryCard>
 
-      <div class="mb-3 flex items-center justify-between">
-        <span class="text-sm text-muted-foreground">模型管理 · 凭证 #{{ effectiveCredentialId }}</span>
+    <TableCard>
+      <template #actions>
         <Button type="primary" @click="openCreate">新增模型</Button>
-      </div>
+      </template>
+      <template #extra>
+        <span class="text-sm text-muted-foreground">模型管理 · 凭证 #{{ effectiveCredentialId }}</span>
+      </template>
+
       <Table
         :columns="columns"
         :data-source="records"
@@ -302,63 +300,64 @@ onMounted(() => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
   </Page>
 
   <!-- 嵌入模式 -->
   <div v-else>
-    <div class="mb-3 flex items-center justify-between">
-      <span class="text-sm text-muted-foreground">共 {{ total }} 个模型</span>
-      <Space>
-        <Button size="small" type="primary" @click="openCreate">新增模型</Button>
-        <Button size="small" @click="loadData">刷新</Button>
-      </Space>
-    </div>
-    <Table
-      :columns="columns"
-      :data-source="records"
-      :loading="loading"
-      :pagination="{ current: pager.current, pageSize: pager.pageSize, showSizeChanger: true, total }"
-      :scroll="{ x: 1150 }"
-      size="small"
-      row-key="id"
-      @change="handleTableChange"
-    >
-      <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'type'">
-          {{ typeText((record as ProviderModelDTO).type) }}
-        </template>
-        <template v-if="column.key === 'status'">
-          <Tag :color="(record as ProviderModelDTO).status === 'ENABLE' ? 'success' : 'default'">
-            {{ statusText((record as ProviderModelDTO).status) }}
-          </Tag>
-        </template>
-        <template v-if="column.key === 'weight'">
-          {{ (record as ProviderModelDTO).weight ?? '-' }}
-        </template>
-        <template v-if="column.key === 'maxContextTokens'">
-          {{ (record as ProviderModelDTO).maxContextTokens ?? '-' }}
-        </template>
-        <template v-if="column.key === 'features'">
-          <span :title="featureTexts((record as ProviderModelDTO).features)">
-            {{ featureTexts((record as ProviderModelDTO).features) }}
-          </span>
-        </template>
-        <template v-if="column.key === 'createTime'">
-          {{ formatDateTime((record as ProviderModelDTO).createTime) }}
-        </template>
-        <template v-if="column.key === 'operation'">
-          <Space>
-            <Button size="small" type="link" @click="openDetail(record as ProviderModelDTO)">
-              详情
-            </Button>
-            <Button size="small" type="link" @click="openEdit(record as ProviderModelDTO)">
-              修改
-            </Button>
-          </Space>
-        </template>
+    <TableCard>
+      <template #actions>
+        <Button type="primary" @click="openCreate">新增模型</Button>
+        <Button @click="loadData">刷新</Button>
       </template>
-    </Table>
+      <template #extra>
+        <span class="text-sm text-muted-foreground">共 {{ total }} 个模型</span>
+      </template>
+      <Table
+        :columns="columns"
+        :data-source="records"
+        :loading="loading"
+        :pagination="{ current: pager.current, pageSize: pager.pageSize, showSizeChanger: true, total }"
+        :scroll="{ x: 1150 }"
+        row-key="id"
+        @change="handleTableChange"
+      >
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'type'">
+            {{ typeText((record as ProviderModelDTO).type) }}
+          </template>
+          <template v-if="column.key === 'status'">
+            <Tag :color="(record as ProviderModelDTO).status === 'ENABLE' ? 'success' : 'default'">
+              {{ statusText((record as ProviderModelDTO).status) }}
+            </Tag>
+          </template>
+          <template v-if="column.key === 'weight'">
+            {{ (record as ProviderModelDTO).weight ?? '-' }}
+          </template>
+          <template v-if="column.key === 'maxContextTokens'">
+            {{ (record as ProviderModelDTO).maxContextTokens ?? '-' }}
+          </template>
+          <template v-if="column.key === 'features'">
+            <span :title="featureTexts((record as ProviderModelDTO).features)">
+              {{ featureTexts((record as ProviderModelDTO).features) }}
+            </span>
+          </template>
+          <template v-if="column.key === 'createTime'">
+            {{ formatDateTime((record as ProviderModelDTO).createTime) }}
+          </template>
+          <template v-if="column.key === 'operation'">
+            <Space>
+              <Button size="small" type="link" @click="openDetail(record as ProviderModelDTO)">
+                详情
+              </Button>
+              <Button size="small" type="link" @click="openEdit(record as ProviderModelDTO)">
+                修改
+              </Button>
+            </Space>
+          </template>
+        </template>
+      </Table>
+    </TableCard>
   </div>
 
   <!-- 详情抽屉 -->

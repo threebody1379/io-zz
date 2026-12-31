@@ -29,8 +29,8 @@ import { useResourceStat } from './use-resource-stat';
 import { useRoleStat } from './use-role-stat';
 import { useUserStat } from './use-user-stat';
 
-// 用户量取自 /uc/user/stat、应用量取自 /uc/app/stat、角色量取自 /uc/role/stat、
-// 权限量取自 /uc/resource/stat（均全局聚合）
+// 用户量取自 /iam/account/stat、应用量取自 /iam/app/stat、角色量取自 /iam/role/stat、
+// 权限量取自 /iam/resource/stat（均全局聚合）
 const { enabledCount, loadUserStat, totalCount } = useUserStat();
 const { enabledCount: enabledAppCount, loadAppStat, totalCount: totalAppCount } =
   useAppStat();

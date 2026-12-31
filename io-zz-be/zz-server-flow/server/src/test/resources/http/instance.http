@@ -6,7 +6,7 @@ Content-Type: application/json
 POST http://127.0.0.1:8094/instance/startable
 Content-Type: application/json
 
-### 我的申请（分页；applicantId 为当前登录用户ID）
+### 我的申请（分页；applicantPersonId 为当前登录用户ID）
 POST http://127.0.0.1:8094/instance/page
 Content-Type: application/json
 
@@ -14,7 +14,7 @@ Content-Type: application/json
   "page": 1,
   "pageSize": 10,
   "sort": ["id__DESC"],
-  "applicantId": 1
+  "applicantPersonId": 1
 }
 
 ### 申请单列表（按标题模糊 + 状态过滤）

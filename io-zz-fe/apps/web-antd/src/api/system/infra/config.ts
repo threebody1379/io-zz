@@ -6,9 +6,10 @@ import type {
   WebOption,
   WebOptionGroup,
 } from '../../common';
-import { cachedWebOptions, ENABLE_STATUS_OPTIONS } from '../../common';
 
 import { requestClient } from '#/api/request';
+
+import { cachedWebOptions, ENABLE_STATUS_OPTIONS } from '../../common';
 
 /**
  * 服务配置（Config）模块接口
@@ -37,8 +38,8 @@ import { requestClient } from '#/api/request';
  *   status 启用状态、remark 备注、watermark 变更水位（其下配置项每次 upsert +1）
  * - 接口：POST /config/web-options 下拉字典（{ status, types }）、
  *   /config/page 分页、/config/list、/config/detail 详情（传 { id }）、
- *   /config/upsert 新增/修改、/config/owner/list 后端服务名列表
- *   （返回注册中心全部服务名）；
+ *   /config/upsert 新增/修改；后端服务名列表已抽到 foundation 模块
+ *   （POST /be/server/list，见 foundation.ts）；
  *   无删除入口；查询/保存不传审计字段，操作人由后端从登录上下文注入
  * - 与 dict 的关系：dict 为纯业务字典（code/name/type/status），不含归属；
  *   带归属（servername）的服务级配置在本模块维护
@@ -141,15 +142,6 @@ export async function getConfigDetailApi(id: number) {
 /** 服务配置新增/修改（POST /config/upsert，幂等） */
 export async function upsertConfigApi(params: ConfigUpsertParams) {
   return requestClient.post<ConfigDTO>('/infra/config/upsert', params);
-}
-
-/**
- * 后端服务名选项（POST /config/owner/list）
- * @description 返回注册中心全部后端服务名（WebOption，code = name = 服务名），
- *   作为 config.servername 的可选值
- */
-export async function getConfigOwnerOptionsApi(): Promise<WebOption[]> {
-  return requestClient.post<WebOption[]>('/infra/config/owner/list', {});
 }
 
 /* ============================ 服务配置项（config-value） ============================ */

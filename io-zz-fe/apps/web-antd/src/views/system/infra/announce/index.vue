@@ -14,8 +14,8 @@ import { onMounted, reactive, ref } from 'vue';
 import { Page } from '@vben/common-ui';
 
 import {
+  Alert,
   Button,
-  Card,
   Drawer,
   Dropdown,
   Form,
@@ -27,6 +27,7 @@ import {
   Table,
   Tag,
 } from 'ant-design-vue';
+import dayjs from 'dayjs';
 
 import {
   getAnnounceBizTypeOptions,
@@ -36,9 +37,9 @@ import {
   getAnnounceStatusOptions,
   upsertAnnounceApi,
 } from '#/api';
-import { formatDateTime, DATE_TIME_FORMAT_ISO } from '#/utils/time';
-
-import dayjs from 'dayjs';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
+import { DATE_TIME_FORMAT_ISO, formatDateTime } from '#/utils/time';
 
 import AnnounceDetail from './detail.vue';
 import AnnounceUpsert from './upsert.vue';
@@ -109,11 +110,13 @@ function statusText(status?: AnnounceStatus) {
 }
 
 function statusColor(status?: AnnounceStatus) {
-  return status === 'PUBLISHED'
-    ? 'success'
-    : status === 'CANCELLED'
-      ? 'error'
-      : 'default';
+  if (status === 'PUBLISHED') {
+    return 'success';
+  }
+  if (status === 'CANCELLED') {
+    return 'error';
+  }
+  return 'default';
 }
 
 function scopeText(scope?: AnnounceScope) {
@@ -293,88 +296,78 @@ onMounted(() => {
 
 <template>
   <Page>
-    <Card>
-      <Alert
-        class="mb-4 [&_.ant-alert-description]:text-xs"
-        message="公告管理"
-        show-icon
-        type="info"
-      >
-        <template #description>
-          维护系统公告/通知：支持草稿、发布、取消三态；可见范围可指定全部用户、指定机构或指定用户；
-          支持置顶与弹窗特性，并可设置发布与过期时间。
-        </template>
-      </Alert>
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <template #tip>
+        <Alert
+          class="[&_.ant-alert-description]:text-xs"
+          message="公告管理"
+          show-icon
+          type="info"
+        >
+          <template #description>
+            维护系统公告/通知：支持草稿、发布、取消三态；可见范围可指定全部用户、指定机构或指定用户；
+            支持置顶与弹窗特性，并可设置发布与过期时间。
+          </template>
+        </Alert>
+      </template>
 
-      <!-- 查询区 -->
-      <Form
-        class="mb-4 flex flex-wrap gap-3"
-        layout="inline"
-        :model="queryForm"
-      >
-        <Form.Item label="标题" name="titleLike">
-          <Input
-            v-model:value="queryForm.titleLike"
-            allow-clear
-            class="w-48"
-            placeholder="请输入公告标题"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="业务类型" name="bizType">
-          <Select
-            v-model:value="queryForm.bizType"
-            allow-clear
-            class="w-44"
-            placeholder="请选择业务类型"
-            :options="
-              bizTypeOptions.map((item) => ({
-                label: item.name,
-                value: item.code,
-              }))
-            "
-          />
-        </Form.Item>
-        <Form.Item label="状态" name="status">
-          <Select
-            v-model:value="queryForm.status"
-            allow-clear
-            class="w-36"
-            placeholder="请选择状态"
-            :options="
-              statusOptions.map((item) => ({
-                label: item.name,
-                value: item.code,
-              }))
-            "
-          />
-        </Form.Item>
-        <Form.Item label="可见范围" name="scope">
-          <Select
-            v-model:value="queryForm.scope"
-            allow-clear
-            class="w-36"
-            placeholder="请选择范围"
-            :options="
-              scopeOptions.map((item) => ({
-                label: item.name,
-                value: item.code,
-              }))
-            "
-          />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
+      <Form.Item label="标题" name="titleLike">
+        <Input
+          v-model:value="queryForm.titleLike"
+          allow-clear
+          class="w-48"
+          placeholder="请输入公告标题"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="业务类型" name="bizType">
+        <Select
+          v-model:value="queryForm.bizType"
+          allow-clear
+          class="w-44"
+          placeholder="请选择业务类型"
+          :options="
+            bizTypeOptions.map((item) => ({
+              label: item.name,
+              value: item.code,
+            }))
+          "
+        />
+      </Form.Item>
+      <Form.Item label="状态" name="status">
+        <Select
+          v-model:value="queryForm.status"
+          allow-clear
+          class="w-36"
+          placeholder="请选择状态"
+          :options="
+            statusOptions.map((item) => ({
+              label: item.name,
+              value: item.code,
+            }))
+          "
+        />
+      </Form.Item>
+      <Form.Item label="可见范围" name="scope">
+        <Select
+          v-model:value="queryForm.scope"
+          allow-clear
+          class="w-36"
+          placeholder="请选择范围"
+          :options="
+            scopeOptions.map((item) => ({
+              label: item.name,
+              value: item.code,
+            }))
+          "
+        />
+      </Form.Item>
+    </QueryCard>
 
-      <!-- 表头新增 -->
-      <div class="mb-3 flex justify-end">
+    <TableCard>
+      <template #actions>
         <Button type="primary" @click="openCreate">新增公告</Button>
-      </div>
+      </template>
 
       <!-- 数据表格 -->
       <Table
@@ -457,7 +450,7 @@ onMounted(() => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <!-- 详情抽屉 -->
     <Drawer
@@ -490,9 +483,7 @@ onMounted(() => {
       />
       <template #footer>
         <Space class="flex w-full justify-end">
-          <Button :disabled="!!upsertRef?.saving" @click="handleUpsertCancel"
-            >取消</Button
-          >
+          <Button :disabled="!!upsertRef?.saving" @click="handleUpsertCancel">取消</Button>
           <Button
             :loading="!!upsertRef?.saving"
             type="primary"

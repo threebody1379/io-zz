@@ -28,7 +28,7 @@
             <scope>provided</scope>
         </dependency>
 
-        <!-- 线程池上下文透传：ZzContext 借助 TTL 在异步线程中保留 ZzUser / servername -->
+        <!-- 线程池上下文透传：ZzContext 借助 TTL 在异步线程中保留 ZzAccount / servername -->
         <dependency>
             <groupId>com.alibaba</groupId>
             <artifactId>transmittable-thread-local</artifactId>

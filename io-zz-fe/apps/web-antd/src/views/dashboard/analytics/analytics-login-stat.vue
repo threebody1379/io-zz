@@ -5,9 +5,9 @@ import { onMounted, ref } from 'vue';
 
 import { EchartsUI, useEcharts } from '@vben/plugins/echarts';
 
-import { getSessionLoginTypeOptions, getSessionStatApi } from '#/api';
+import { getAccountSessionLoginTypeOptions, getAccountSessionStatApi } from '#/api';
 
-const props = defineProps<{ userId?: number }>();
+const props = defineProps<{ accountId?: number }>();
 
 const chartRef = ref<EchartsUIType>();
 const { renderEcharts } = useEcharts(chartRef);
@@ -17,16 +17,16 @@ const loginTypeMap = ref<Record<string, string>>({});
 
 /** 加载登录方式字典（失败回退编码直显） */
 async function loadLoginTypeOptions() {
-  const options = await getSessionLoginTypeOptions();
+  const options = await getAccountSessionLoginTypeOptions();
   loginTypeMap.value = Object.fromEntries(
     options.map((item) => [item.code, item.name]),
   );
 }
 
-/** 按登录方式分组统计登录次数（不传 userId 为全局统计，传入则仅统计该用户） */
+/** 按登录方式分组统计登录次数（不传 accountId 为全局统计，传入则仅统计该账号） */
 async function loadStat() {
-  const rows = await getSessionStatApi({
-    ...(props.userId ? { userId: props.userId } : {}),
+  const rows = await getAccountSessionStatApi({
+    ...(props.accountId ? { accountId: props.accountId } : {}),
     stat: {
       groupByFields: [{ field: 'loginType' }],
       items: [{ statType: 'COUNT', field: 'loginType' }],

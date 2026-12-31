@@ -12,7 +12,7 @@ import lombok.Getter;
 @AllArgsConstructor
 public enum AgentEventCode implements IEventCode {
     AGENT_UPSERTED("agent-upserted", "智能体变更"),
-    AGENT_USER_SESSION_UPSERTED("agent-user-session-upserted", "用户会话关联变更"),
+    AGENT_USER_SESSION_UPSERTED("agent-user-session-upserted", "账号会话关联变更"),
     ;
 
     private final String eventName;

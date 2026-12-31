@@ -12,9 +12,16 @@
         <module>zz-gateway</module>
         <module>zz-support-libs</module>
         <module>zz-server-infra</module>
-        <module>zz-server-uc</module>
+        <module>zz-server-iam</module>
         <module>zz-server-flow</module>
         <module>zz-server-agent</module>
+        <module>zz-server-ecs</module>
+        <module>zz-server-ticket</module>
+        <module>zz-server-report</module>
+        <module>zz-server-mdm</module>
+        <module>zz-server-wms</module>
+        <module>zz-server-member</module>
+        <module>zz-server-sns</module>
     </modules>
 
     <properties>
@@ -52,6 +59,20 @@
     </dependencyManagement>
 
     <build>
+        <!-- 本地共享配置：构建时把后端根目录的 application-local.yml 打到 classpath，
+             各服务 application-local.yaml 直接 import，避免依赖启动工作目录 -->
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <resource>
+                <directory>${maven.multiModuleProjectDirectory}</directory>
+                <includes>
+                    <include>application-local.yml</include>
+                </includes>
+                <targetPath>io/zz/config</targetPath>
+            </resource>
+        </resources>
         <pluginManagement>
             <plugins>
                 <plugin>

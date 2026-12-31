@@ -101,8 +101,8 @@
             "id": "module",
             "type": "pickString",
             "description": "选择后端模块",
-            "options": ["uc", "infra", "flow", "agent"],
-            "default": "uc"
+            "options": ["iam", "infra", "flow", "agent"],
+            "default": "iam"
         }
     ]
 }

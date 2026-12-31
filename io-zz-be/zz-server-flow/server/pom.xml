@@ -24,7 +24,13 @@
         </dependency>
         <dependency>
             <groupId>io.zz</groupId>
-            <artifactId>zz-uc-api</artifactId>
+            <artifactId>zz-iam-api</artifactId>
+            <version>${revision}</version>
+        </dependency>
+        <!-- 组织主数据契约：部门主管 / 组织树由 mdm-server 提供 -->
+        <dependency>
+            <groupId>io.zz</groupId>
+            <artifactId>zz-mdm-api</artifactId>
             <version>${revision}</version>
         </dependency>
         <dependency>
@@ -40,6 +46,18 @@
         <dependency>
             <groupId>io.zz</groupId>
             <artifactId>dao-support-lib</artifactId>
+            <version>${revision}</version>
+        </dependency>
+        <!-- 流程运行时事件（EventProducer / EventConsumer） -->
+        <dependency>
+            <groupId>io.zz</groupId>
+            <artifactId>event-support-lib</artifactId>
+            <version>${revision}</version>
+        </dependency>
+        <!-- @JobWatcher 任务调度（运行时补偿任务）+ 分布式锁 -->
+        <dependency>
+            <groupId>io.zz</groupId>
+            <artifactId>redis-support-lib</artifactId>
             <version>${revision}</version>
         </dependency>
 

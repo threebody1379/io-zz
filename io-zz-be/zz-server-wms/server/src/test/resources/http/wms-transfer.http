@@ -1,0 +1,126 @@
+@host = http://127.0.0.1:8099
+
+### 调拨下拉选项（types / statuses）
+POST {{host}}/transfer/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+### 调拨单分页
+POST {{host}}/transfer/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "fromWarehouseId": 1,
+  "sort": ["id__DESC"]
+}
+
+### 调拨单详情（装配明细与两端流水）
+POST {{host}}/transfer/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 新增调拨单（TransferItem 计划明细）
+POST {{host}}/transfer/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "transferType": "INTER_WAREHOUSE",
+  "fromWarehouseId": 1,
+  "toWarehouseId": 2,
+  "sourceOrderNo": "REQ-2026-001",
+  "remark": "跨仓调拨",
+  "items": [
+    {
+      "lineNo": 1,
+      "skuId": 1001,
+      "skuCode": "SKU-1001",
+      "skuName": "示例物料",
+      "batchNo": "B20261125",
+      "planQty": 10.000,
+      "remark": "计划 10 件"
+    }
+  ]
+}
+
+### 调拨发运（扣调出仓 + 建调入仓在途 LPN，两端流水同事务）
+POST {{host}}/transfer/ship
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "orderId": 1,
+  "version": 0,
+  "items": [
+    {
+      "itemId": 11,
+      "lines": [
+        {"lpnId": 50, "lpnVersion": 2, "qty": 10.000, "remark": "整托发运"}
+      ]
+    }
+  ]
+}
+
+### 确认在途
+POST {{host}}/transfer/transit
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "orderId": 1,
+  "version": 1
+}
+
+### 调入确认（在途 LPN 上架，写 PUTAWAY 流水）
+POST {{host}}/transfer/receive
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "orderId": 1,
+  "version": 2,
+  "items": [
+    {
+      "itemId": 11,
+      "lines": [
+        {"lpnId": 51, "targetLocationId": 20, "remark": "上架 A-01-01"}
+      ]
+    }
+  ]
+}
+
+### 完成调拨（实收足且无在途 LPN）
+POST {{host}}/transfer/complete
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "orderId": 1,
+  "version": 3
+}
+
+### 取消未发运调拨单
+POST {{host}}/transfer/cancel
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "orderId": 2,
+  "version": 0
+}

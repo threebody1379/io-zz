@@ -13,13 +13,15 @@ import { onMounted, reactive, ref } from 'vue';
 
 import { Page } from '@vben/common-ui';
 
-import { Button, Card, Drawer, Dropdown, Form, Input, Menu, Select, Space, Table, Tag } from 'ant-design-vue';
+import { Button, Drawer, Dropdown, Form, Input, Menu, Select, Space, Table, Tag } from 'ant-design-vue';
 
 import {
   getConfigPageApi,
   getConfigStatusOptions,
   getConfigTypeOptions,
 } from '#/api';
+import QueryCard from '#/components/list-page/QueryCard.vue';
+import TableCard from '#/components/list-page/TableCard.vue';
 import { formatDateTime } from '#/utils/time';
 
 import ConfigDetail from './detail.vue';
@@ -182,48 +184,40 @@ onMounted(() => {
 
 <template>
   <Page>
-    <Card>
-      <!-- 查询区 -->
-      <Form class="mb-4 flex flex-wrap gap-3" layout="inline" :model="queryForm">
-        <Form.Item label="服务名称" name="servernameLike">
-          <Input
-            v-model:value="queryForm.servernameLike"
-            allow-clear
-            class="w-48"
-            placeholder="请输入服务名称"
-            @press-enter="handleSearch"
-          />
-        </Form.Item>
-        <Form.Item label="结构类型" name="type">
-          <Select
-            v-model:value="queryForm.type"
-            allow-clear
-            class="w-36"
-            placeholder="请选择类型"
-            :options="typeOptions.map((item) => ({ label: item.name, value: item.code }))"
-          />
-        </Form.Item>
-        <Form.Item label="状态" name="status">
-          <Select
-            v-model:value="queryForm.status"
-            allow-clear
-            class="w-36"
-            placeholder="请选择状态"
-            :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
-          />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" @click="handleSearch">查询</Button>
-            <Button @click="handleReset">重置</Button>
-          </Space>
-        </Form.Item>
-      </Form>
+    <QueryCard :model="queryForm" @reset="handleReset" @search="handleSearch">
+      <Form.Item label="服务名称" name="servernameLike">
+        <Input
+          v-model:value="queryForm.servernameLike"
+          allow-clear
+          class="w-48"
+          placeholder="请输入服务名称"
+          @press-enter="handleSearch"
+        />
+      </Form.Item>
+      <Form.Item label="结构类型" name="type">
+        <Select
+          v-model:value="queryForm.type"
+          allow-clear
+          class="w-36"
+          placeholder="请选择类型"
+          :options="typeOptions.map((item) => ({ label: item.name, value: item.code }))"
+        />
+      </Form.Item>
+      <Form.Item label="状态" name="status">
+        <Select
+          v-model:value="queryForm.status"
+          allow-clear
+          class="w-36"
+          placeholder="请选择状态"
+          :options="statusOptions.map((item) => ({ label: item.name, value: item.code }))"
+        />
+      </Form.Item>
+    </QueryCard>
 
-      <!-- 表头新增 -->
-      <div class="mb-3 flex justify-end">
+    <TableCard>
+      <template #actions>
         <Button type="primary" @click="openCreate">新增配置</Button>
-      </div>
+      </template>
 
       <!-- 数据表格 -->
       <Table
@@ -291,7 +285,7 @@ onMounted(() => {
           </template>
         </template>
       </Table>
-    </Card>
+    </TableCard>
 
     <!-- 详情抽屉 -->
     <Drawer v-model:open="detailOpen" placement="right" title="配置详情" width="720px">

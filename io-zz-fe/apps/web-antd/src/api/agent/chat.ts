@@ -12,7 +12,7 @@ import { useAccessStore } from '@vben/stores';
  *   其中 msgs 为片段列表（type=delta 为增量文本，文本内容取 content.message；mimeType 非 text/plain 时按源码展示）
  *   ——无法按信封解析时（老协议纯文本增量）自动回退，保证新旧协议都能正常渲染
  * - 浏览器 EventSource 只支持 GET，故本模块改用 fetch + ReadableStream 手动解析 SSE 帧，
- *   并复用 uc 登录令牌（后端 @IgnoreAuth，可匿名访问，携带令牌无副作用）
+ *   并复用 iam 登录令牌（后端 @IgnoreAuth，可匿名访问，携带令牌无副作用）
  * - 两个端点的请求体各取所需（本类型为并集，多余字段后端忽略）：
  *   智能体 `/agent/chat/stream/debug`：threadId（会话线程标识，续聊回传原值）+ message + agentCode
  *   凭证 `/model/chat/stream/debug`：sessionId + message + credentialCode + modelCode + systemPrompt

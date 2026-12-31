@@ -9,7 +9,7 @@ import io.zz.agent.skill.dao.SkillMapper;
 import io.zz.agent.skill.dao.SkillToolMapper;
 import io.zz.agent.skill.entity.Skill;
 import io.zz.agent.skill.entity.SkillTool;
-import io.zz.agent.skill.service.SkillToolBeanConverter;
+import io.zz.agent.skill.service.SkillBeanConverter;
 import io.zz.agent.skill.service.SkillToolService;
 import io.zz.support.common.enums.EnableEnum;
 import io.zz.support.common.exception.ResultCode;
@@ -32,7 +32,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class SkillToolServiceImpl extends ServiceImpl<SkillToolMapper, SkillTool> implements SkillToolService {
 
-    private final SkillToolBeanConverter beanConverter;
+    private final SkillBeanConverter beanConverter;
     private final SkillMapper skillMapper;
     private final McpToolMapper mcpToolMapper;
 

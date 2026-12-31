@@ -69,14 +69,14 @@ const configWidth = computed(() => {
   return activeNode.value.type === "Exclusive" ? 600 : 500
 })
 
+//当前节点的配置面板；未注册面板的节点由抽屉内的通用说明兜底
+const activeNodeConfig = computed(() => NodeComponentConfigs[activeNode.value.type])
+
 function selectNode(node) {
   activeNode.value = node
-  if (NodeComponentConfigs[activeNode.value.type]){
-    nodeConfVisible.value = true
-  }else {
-    ElMessage.warning('本节点无配置项')
-  }
-  console.log('选中', node)
+  //切换节点时退出抽屉标题的编辑态，避免输入框残留
+  showInput.value = false
+  nodeConfVisible.value = true
 }
 
 function doZoom(sc) {
@@ -150,7 +150,15 @@ function validate(){
           </el-link>
         </div>
       </template>
-      <component v-model="activeNode" :formItems="formItems" :is="NodeComponentConfigs[activeNode.type]"/>
+      <component v-if="activeNodeConfig" v-model="activeNode" :formItems="formItems" :is="activeNodeConfig" />
+      <div v-else class="w-node-config-empty">
+        <el-empty description="该节点无需额外配置，可在此修改名称" :image-size="72" />
+        <el-form label-position="top">
+          <el-form-item label="节点名称">
+            <el-input v-model="activeNode.name" clearable placeholder="请输入节点名称" />
+          </el-form-item>
+        </el-form>
+      </div>
     </el-drawer>
   </div>
 </template>

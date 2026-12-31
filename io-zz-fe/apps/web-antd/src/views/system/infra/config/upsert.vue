@@ -15,9 +15,9 @@ import { Alert, Form, Input, message, Select, Spin } from 'ant-design-vue';
 
 import {
   getConfigDetailApi,
-  getConfigOwnerOptionsApi,
   getConfigStatusOptions,
   getConfigTypeOptions,
+  getFoundationOwnerOptionsApi,
   upsertConfigApi,
 } from '#/api';
 
@@ -78,7 +78,7 @@ const editRules: Record<string, RuleObject | RuleObject[]> = {
 
 const typeOptions = ref<WebOption[]>([]);
 const statusOptions = ref<WebOption[]>([]);
-/** 后端服务列表（POST /config/owner/list） */
+/** 后端服务列表（POST /be/server/list） */
 const ownerOptions = ref<WebOption[]>([]);
 const ownerLoading = ref(false);
 
@@ -106,7 +106,7 @@ function resetForm() {
 async function loadOwnerOptions() {
   ownerLoading.value = true;
   try {
-    const list = await getConfigOwnerOptionsApi();
+    const list = await getFoundationOwnerOptionsApi();
     ownerOptions.value = list;
     if (!list.length) {
       message.warning('未获取到可用后端服务列表');

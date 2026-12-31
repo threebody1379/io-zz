@@ -9,7 +9,7 @@ import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.web.WebOperator;
 import io.zz.support.common.web.context.ZzContext;
-import io.zz.support.common.web.context.ZzUser;
+import io.zz.support.common.web.context.ZzAccount;
 import io.zz.support.web.context.IgnoreAuth;
 import io.zz.support.web.log.ApiOplog;
 import io.zz.support.web.log.IgnoreApiConsoleLog;
@@ -59,7 +59,7 @@ public class ShortUrlController implements ShortUrlApi {
     @Override
     @PostMapping("/get")
     public GetResp get(@RequestBody @Validated GetReq req) {
-        return shortUrlService.get(req, ZzContext.getUserOpt().map(ZzUser::toOperator).orElse(WebOperator.SYS));
+        return shortUrlService.get(req, ZzContext.getAccountOpt().map(ZzAccount::toOperator).orElse(WebOperator.SYS));
     }
 
     @IgnoreAuth

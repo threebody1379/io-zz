@@ -1,0 +1,128 @@
+### 分类树（全量；needAttrs / needAttachments 为 true 时节点回填属性 / 附件）
+POST {{host}}/goods/category/tree
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "needAttrs": true,
+  "needAttachments": true
+}
+
+### 分类树（某节点的子孙）
+POST {{host}}/goods/category/tree
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "rootId": 1,
+  "direction": "DESCENDANTS"
+}
+
+### 分类树（某节点的祖先）
+POST {{host}}/goods/category/tree
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "rootId": 2,
+  "direction": "ASCENDANT"
+}
+
+### 分页
+POST {{host}}/goods/category/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 10,
+  "sort": ["idPath__ASC", "priority__ASC"]
+}
+
+### 列表
+POST {{host}}/goods/category/list
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{}
+
+### 详情（needAttrs=true 回填属性取值，needAttachments=true 回填附件）
+POST {{host}}/goods/category/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1,
+  "needAttrs": true,
+  "needAttachments": true
+}
+
+### 新增顶级分类
+POST {{host}}/goods/category/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "家用电器",
+  "icon": "https://example.com/icons/appliance.png",
+  "priority": 1
+}
+
+### 新增子分类（挂在顶级分类下）
+POST {{host}}/goods/category/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "name": "大家电",
+  "parentId": 1,
+  "priority": 1
+}
+
+### 更新（上级分类不可修改，parentId 需传创建时的值；attrs 存于 goods_attr_ref，不传表示不修改）
+POST {{host}}/goods/category/upsert
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 2,
+  "name": "大家电",
+  "parentId": 1,
+  "status": "ENABLE",
+  "attrs": [
+    {"attrId": 9, "attrCode": "CATEGORY_TAG", "attrName": "分类标签", "attrValue": "HOME_APPLIANCE"}
+  ]
+}
+
+### 统计（按 status 分组统计分类数量）
+POST {{host}}/goods/category/stat
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "stat": {
+    "items": [
+      {"statType": "COUNT", "field": "id", "distinct": true}
+    ],
+    "groupByFields": ["status"],
+    "limit": 200
+  }
+}
+
+### 下拉选项
+POST {{host}}/goods/category/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{}

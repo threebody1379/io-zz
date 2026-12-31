@@ -1,0 +1,209 @@
+### 售后下拉选项（类型 / 状态 / 原因类型 / 特性 / 动作）
+POST {{host}}/order/after-sale/web-options
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+}
+
+### 申请售后：仅退款（type=REFUND，需传关联订单与明细；退款金额由明细汇总）
+POST {{host}}/order/after-sale/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "APPLY",
+  "type": "REFUND",
+  "orderId": 1,
+  "orderNo": "OD1810000000000000001",
+  "memberId": 1,
+  "reasonType": "NOT_WANT",
+  "reason": "不想要了",
+  "items": [
+    {
+      "orderItemId": 1,
+      "skuId": 1,
+      "productName": "测试商品",
+      "price": 10.00,
+      "quantity": 1,
+      "refundAmount": 10.00
+    }
+  ]
+}
+
+### 申请售后：退货退款（type=RETURN_REFUND，买家需寄回实物）
+POST {{host}}/order/after-sale/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "APPLY",
+  "type": "RETURN_REFUND",
+  "orderId": 1,
+  "orderNo": "OD1810000000000000001",
+  "memberId": 1,
+  "reasonType": "QUALITY",
+  "reason": "质量问题",
+  "items": [
+    {
+      "orderItemId": 1,
+      "skuId": 1,
+      "productName": "测试商品",
+      "price": 10.00,
+      "quantity": 1,
+      "refundAmount": 10.00
+    }
+  ]
+}
+
+### 申请售后：换货（type=EXCHANGE，发同/异款新货，无退款金额）
+POST {{host}}/order/after-sale/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "APPLY",
+  "type": "EXCHANGE",
+  "orderId": 1,
+  "orderNo": "OD1810000000000000001",
+  "memberId": 1,
+  "reasonType": "SIZE",
+  "reason": "尺码不符",
+  "items": [
+    {
+      "orderItemId": 1,
+      "skuId": 1,
+      "productName": "测试商品",
+      "price": 10.00,
+      "quantity": 1,
+      "exchangeSkuId": 2,
+      "exchangeQuantity": 1
+    }
+  ]
+}
+
+### 审核通过（APPLYING → APPROVED；订单动作 / 手工申请建出的售后单都从这里开始推进）
+### 取消订单未付款时自动完成，已付款停在 APPROVED 等 REFUND；仅退款 / 退货退款停在 APPROVED
+### 换货单由订单动作 EXCHANGE 预生成并回写 exchangeOrderNo，仅历史 / 手工申请在此补建
+POST {{host}}/order/after-sale/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "APPROVE",
+  "id": 1,
+  "auditRemark": "同意"
+}
+
+### 审核拒绝（APPLYING → REJECTED，必须填拒绝原因）
+POST {{host}}/order/after-sale/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "REJECT",
+  "id": 1,
+  "reason": "不符合售后政策"
+}
+
+### 要求寄回（APPROVED → WAITING_RETURN，仅 RETURN_REFUND / EXCHANGE）
+POST {{host}}/order/after-sale/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "WAITING_RETURN",
+  "id": 1,
+  "remark": "请寄回门店，运费到付"
+}
+
+### 买家登记退回物流（状态不变，仅回写退回物流与寄回时间）
+POST {{host}}/order/after-sale/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "RETURN",
+  "id": 1,
+  "returnLogisticsCompany": "SF",
+  "returnLogisticsNo": "SF1234567890"
+}
+
+### 确认收到退货（WAITING_RETURN → RETURNED；可在此补录退回物流）
+POST {{host}}/order/after-sale/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "RETURNED",
+  "id": 1
+}
+
+### 发起退款（取消 / 仅退款从 APPROVED、退货退款从 RETURNED → REFUNDING）
+### 退款单 bizNo = 售后单号，退款成功事件按该单号回写累计实退并完成售后单
+POST {{host}}/order/after-sale/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "REFUND",
+  "id": 1,
+  "reason": "退货已入库，同意退款"
+}
+
+### 换货发货（RETURNED → EXCHANGING → COMPLETED；确认 0 元换货单并触发履约发出新货）
+POST {{host}}/order/after-sale/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "EXCHANGE_SEND",
+  "id": 1,
+  "exchangeLogisticsCompany": "SF",
+  "exchangeLogisticsNo": "SF0987654321"
+}
+
+### 撤销售后（非终态 → CLOSED；取消订单售后单由订单取消动作闭环，不允许撤销）
+POST {{host}}/order/after-sale/process
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "action": "CLOSE",
+  "id": 1,
+  "cancelReason": "用户自行撤销售后申请"
+}
+
+### 售后详情（含明细）
+POST {{host}}/order/after-sale/detail
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "id": 1
+}
+
+### 售后分页查询
+POST {{host}}/order/after-sale/page
+Accept: application/json
+Content-Type: application/json
+Authorization: Raw {}
+
+{
+  "page": 1,
+  "pageSize": 20,
+  "statuses": ["APPLYING", "APPROVED", "WAITING_RETURN"]
+}

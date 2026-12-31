@@ -21,11 +21,11 @@ create table `agent`
 
     `feature`          bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
     `ext`              json null comment '额外信息, 使用json便于查询',
-    `creator_id`       bigint       not null comment '创建者id',
-    `creator`          varchar(64)  not null comment '创建者',
+    `creator_id`       bigint       not null comment '创建账号ID（iam_account.id）',
+    `creator`          varchar(64)  not null comment '创建账号名（登录昵称/账号名）',
     `create_time`      datetime(3)         not null default current_timestamp(3),
-    `modifier_id`      bigint null comment '更新者id',
-    `modifier`         varchar(64) null comment '更新者',
+    `modifier_id`      bigint null comment '更新账号ID（iam_account.id）',
+    `modifier`         varchar(64) null comment '更新账号名（登录昵称/账号名）',
     `modify_time`      datetime(3)         not null default current_timestamp(3) on update current_timestamp(3),
     UNIQUE KEY `agent_code` (`code`, `tenant_id`)
 ) default charset = utf8mb4 collate = utf8mb4_general_ci comment = '智能体配置';
@@ -43,11 +43,11 @@ create table `agent_skill`
 
     `feature`       bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
     `ext`           json null comment '额外信息, 使用json便于查询',
-    `creator_id`    bigint       not null comment '创建者id',
-    `creator`       varchar(64)  not null comment '创建者',
+    `creator_id`    bigint       not null comment '创建账号ID（iam_account.id）',
+    `creator`       varchar(64)  not null comment '创建账号名（登录昵称/账号名）',
     `create_time`   datetime(3)         not null default current_timestamp(3),
-    `modifier_id`   bigint null comment '更新者id',
-    `modifier`      varchar(64) null comment '更新者',
+    `modifier_id`   bigint null comment '更新账号ID（iam_account.id）',
+    `modifier`      varchar(64) null comment '更新账号名（登录昵称/账号名）',
     `modify_time`   datetime(3)         not null default current_timestamp(3) on update current_timestamp(3),
     UNIQUE KEY `agent_skill_unique` (`agent_id`, `skill_id`, `tenant_id`),
     KEY `idx_agent_skill_skill_id` (`skill_id`)
@@ -69,11 +69,11 @@ create table `agent_tool`
 
     `feature`    bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
     `ext`        json null comment '额外信息, 使用json便于查询',
-    `creator_id` bigint       not null comment '创建者id',
-    `creator`    varchar(64)  not null comment '创建者',
+    `creator_id` bigint       not null comment '创建账号ID（iam_account.id）',
+    `creator`    varchar(64)  not null comment '创建账号名（登录昵称/账号名）',
     `create_time` datetime(3)  not null default current_timestamp(3),
-    `modifier_id` bigint null comment '更新者id',
-    `modifier`   varchar(64) null comment '更新者',
+    `modifier_id` bigint null comment '更新账号ID（iam_account.id）',
+    `modifier`   varchar(64) null comment '更新账号名（登录昵称/账号名）',
     `modify_time` datetime(3)  not null default current_timestamp(3) on update current_timestamp(3),
     UNIQUE KEY `agent_tool_unique` (`agent_id`, `type`, `tool_name`, `tenant_id`),
     KEY `idx_agent_tool_mcp_tool_id` (`mcp_tool_id`),
@@ -94,22 +94,22 @@ create table `agent_knowledge`
 
     `feature`        bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
     `ext`            json null comment '额外信息, 使用json便于查询',
-    `creator_id`     bigint       not null comment '创建者id',
-    `creator`        varchar(64)  not null comment '创建者',
+    `creator_id`     bigint       not null comment '创建账号ID（iam_account.id）',
+    `creator`        varchar(64)  not null comment '创建账号名（登录昵称/账号名）',
     `create_time`    datetime(3)         not null default current_timestamp(3),
-    `modifier_id`    bigint null comment '更新者id',
-    `modifier`       varchar(64) null comment '更新者',
+    `modifier_id`    bigint null comment '更新账号ID（iam_account.id）',
+    `modifier`       varchar(64) null comment '更新账号名（登录昵称/账号名）',
     `modify_time`    datetime(3)         not null default current_timestamp(3) on update current_timestamp(3),
     UNIQUE KEY `agent_knowledge_unique` (`agent_id`, `knowledge_id`, `tenant_id`),
     KEY `idx_agent_knowledge_knowledge_id` (`knowledge_id`)
 ) default charset = utf8mb4 collate = utf8mb4_general_ci comment = '智能体-知识库关联';
 
--- 用户-智能体会话关联（子表，主表为 agent）
+-- 账号-智能体会话关联（子表，主表为 agent；只关联 iam_account，不关联 md_person）
 create table `agent_user_session`
 (
     `id`          bigint unsigned primary key auto_increment,
     `agent_id`    bigint unsigned not null comment '所属智能体 agent.id',
-    `user_id`     bigint unsigned not null comment '用户 id（WebOperator.operatorId）',
+    `account_id`  bigint unsigned not null comment '所属账号 ID（iam_account.id，ZzAccount.accountId / WebOperator.operatorId）',
     `thread_id`   varchar(64)     not null default '' comment '会话 id（对话框架 threadId，通常为 UUID）',
     `title`       varchar(255)    not null default '' comment '会话名称（对话标题）',
 
@@ -117,19 +117,19 @@ create table `agent_user_session`
 
     `feature`     bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性',
     `ext`         json null comment '额外信息, 使用json便于查询',
-    `creator_id`  bigint       not null comment '创建者id',
-    `creator`     varchar(64)  not null comment '创建者',
+    `creator_id`  bigint       not null comment '创建账号ID（iam_account.id）',
+    `creator`     varchar(64)  not null comment '创建账号名（ZzAccount.nickName / accountName）',
     `create_time` datetime(3)          not null default current_timestamp(3),
-    UNIQUE KEY `agent_user_session_unique` (`agent_id`, `user_id`, `thread_id`, `tenant_id`),
-    KEY `idx_agent_user_session_user_id` (`user_id`)
-) default charset = utf8mb4 collate = utf8mb4_general_ci comment = '用户-智能体会话关联';
+    UNIQUE KEY `agent_user_session_unique` (`agent_id`, `account_id`, `thread_id`, `tenant_id`),
+    KEY `idx_agent_user_session_account_id` (`account_id`)
+) default charset = utf8mb4 collate = utf8mb4_general_ci comment = '账号-智能体会话关联';
 
 -- 用户会话消息（子表，主表为 agent_user_session）：对话过程旁路落库的消息流水，
 -- 存储结构与 AgentMessage 一一对齐（role / threadId / agent 元信息 / msgs），历史记录可直接按 AgentMessage 渲染
 create table `agent_user_msg`
 (
     `id`               bigint unsigned primary key auto_increment,
-    `session_id`       bigint unsigned not null comment '所属会话 agent_user_session.id（消息归属 agentId/userId/threadId 全部由会话承载）',
+    `session_id`       bigint unsigned not null comment '所属会话 agent_user_session.id（消息归属 agentId/accountId/threadId 全部由会话承载）',
     `role`             varchar(16)     not null default 'user' comment '消息角色（= AgentMessage.role）：user / assistant / tool / system',
     `thread_id`        varchar(64) null comment '对话线程 id（= AgentMessage.threadId）',
     `agent_code`       varchar(64) null comment '归属智能体编码（= AgentMessage.agent.agentCode）',
@@ -143,14 +143,20 @@ create table `agent_user_msg`
 
     `feature`          bigint unsigned not null default 0 comment '特性标识。bit 位标识不同的特性（HAS_MEDIA=含多模态）',
     `ext`              json null comment '额外信息, 使用json便于查询',
-    `creator_id`       bigint       not null comment '创建者id',
-    `creator`          varchar(64)  not null comment '创建者',
+    `creator_id`       bigint       not null comment '创建账号ID（iam_account.id）',
+    `creator`          varchar(64)  not null comment '创建账号名（登录昵称/账号名）',
     `create_time`      datetime(3)          not null default current_timestamp(3),
-    `modifier_id`      bigint null comment '更新者id',
-    `modifier`         varchar(64) null comment '更新者',
+    `modifier_id`      bigint null comment '更新账号ID（iam_account.id）',
+    `modifier`         varchar(64) null comment '更新账号名（登录昵称/账号名）',
     `modify_time`      datetime(3)          not null default current_timestamp(3) on update current_timestamp(3),
     KEY `idx_agent_user_msg_session` (`session_id`)
 ) default charset = utf8mb4 collate = utf8mb4_general_ci comment = '用户会话消息';
+
+-- 存量库升级（建表脚本已含该列时无需重复执行）：会话归属由用户 ID 改为 IAM 账号 ID，数据不变，仅改列名/注释
+-- alter table `agent_user_session`
+--     change column `user_id` `account_id` bigint unsigned not null comment '所属账号 ID（iam_account.id，ZzAccount.accountId / WebOperator.operatorId）';
+-- alter table `agent_user_session`
+--     rename index `idx_agent_user_session_user_id` to `idx_agent_user_session_account_id`;
 
 -- 存量库升级（建表脚本已含该列时无需重复执行）：补充知识库引用列
 -- alter table `agent_user_msg`

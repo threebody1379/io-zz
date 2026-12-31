@@ -11,8 +11,8 @@ import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
 /**
- * 用户-智能体会话关联：记录用户在某个智能体下的聊天会话（thread）。
- * 与 agent 为子表关系；同一用户对同一智能体可有多条会话（不同 threadId）。
+ * 账号-智能体会话关联：记录 IAM 账号在某个智能体下的聊天会话（thread）。
+ * 与 agent 为子表关系；同一账号对同一智能体可有多条会话（不同 threadId）。
  */
 @Data
 @SuperBuilder(toBuilder = true)
@@ -31,12 +31,12 @@ public class AgentUserSession extends InsertTenantEntity {
     private Long agentId;
 
     /**
-     * 用户 id（{@code WebOperator#getOperatorId()}）
+     * 所属账号 ID（iam_account.id；登录上下文 {@code ZzAccount#getAccountId()} / {@code WebOperator#getOperatorId()}）
      */
-    private Long userId;
+    private Long accountId;
 
     /**
-     * 会话 id（对话框架 threadId，通常为 UUID；同一用户对同一智能体可有多条）
+     * 会话 id（对话框架 threadId，通常为 UUID；同一账号对同一智能体可有多条）
      */
     private String threadId;
 

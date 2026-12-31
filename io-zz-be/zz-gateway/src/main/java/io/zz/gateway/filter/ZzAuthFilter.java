@@ -6,7 +6,7 @@ import io.zz.support.common.exception.BusinessException;
 import io.zz.support.common.exception.ResultCode;
 import io.zz.support.common.json.JsonUtil;
 import io.zz.support.common.web.ZzHeaders;
-import io.zz.support.common.web.context.ZzUser;
+import io.zz.support.common.web.context.ZzAccount;
 import io.zz.support.common.web.resp.ApiResp;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -34,10 +34,10 @@ import java.util.List;
  * <p>
  * 处理流程：
  * <ol>
- *     <li>解析 {@code Authorization: Bearer <accessToken>} 得到 {@link ZzUser}（验签、过期校验由 jjwt 完成）；</li>
+ *     <li>解析 {@code Authorization: Bearer <accessToken>} 得到 {@link ZzAccount}（验签、过期校验由 jjwt 完成）；</li>
  *     <li>令牌类型必须是 ACCESS，刷新令牌不能访问业务接口；</li>
  *     <li>没有合法令牌时，匿名路径放行，其它路径直接回 {@code TOKEN_EXPIRED}；</li>
- *     <li>把用户以 base64 编码写入 {@code Zz-User} 头下发给业务服务（下游 ZzContextInterceptor
+ *     <li>把账户以 base64 编码写入 {@code Zz-Account} 头下发给业务服务（下游 ZzContextInterceptor
  *         headerMode=ALL 时会优先读取该头，从而不再重复解析 JWT），同时写入 {@code Zz-Servername}。</li>
  * </ol>
  * 安全要点：客户端自带的三类内部头一律先剥离再注入，否则可以直接伪造身份 / 调用方 / 数据隔离范围绕过鉴权。
@@ -46,7 +46,7 @@ import java.util.List;
 @Component
 public class ZzAuthFilter implements GlobalFilter, Ordered {
 
-    private static final String HEADER_USER = ZzHeaders.ZZ_USER_HEADER.getHeader();
+    private static final String HEADER_ACCOUNT = ZzHeaders.ZZ_ACCOUNT_HEADER.getHeader();
     private static final String HEADER_SERVER = ZzHeaders.ZZ_SERVER_HEADER.getHeader();
     private static final String HEADER_DATA_ISOLATION = ZzHeaders.ZZ_DATA_ISOLATION.getHeader();
 
@@ -71,26 +71,26 @@ public class ZzAuthFilter implements GlobalFilter, Ordered {
             return chain.filter(exchange);
         }
 
-        ZzUser zzUser;
+        ZzAccount account;
         try {
-            zzUser = ZzUser.ofJwtAuthorization(request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION), gatewayProperties.getAuth().buildSecretKey());
+            account = ZzAccount.ofJwtAuthorization(request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION), gatewayProperties.getAuth().buildSecretKey());
         } catch (BusinessException e) {
             log.debug("拒绝请求, path = {}, code = {}, msg = {}", request.getURI().getPath(), e.getCode(), e.getMsg());
             return writeError(exchange, e.getCode(), e.getMsg());
         }
 
-        if (zzUser == null && !isIgnoreAuth(request)) {
+        if (account == null && !isIgnoreAuth(request)) {
             return writeError(exchange, ResultCode.TOKEN_EXPIRED);
         }
 
-        ZzUser finalUser = zzUser;
+        ZzAccount finalAccount = account;
         ServerHttpRequest mutatedRequest = request.mutate()
                 .headers(headers -> {
-                    headers.remove(HEADER_USER);
+                    headers.remove(HEADER_ACCOUNT);
                     headers.remove(HEADER_SERVER);
                     headers.remove(HEADER_DATA_ISOLATION);
-                    if (finalUser != null) {
-                        headers.set(HEADER_USER, ZzHeaders.ZZ_USER_HEADER.encode(finalUser));
+                    if (finalAccount != null) {
+                        headers.set(HEADER_ACCOUNT, ZzHeaders.ZZ_ACCOUNT_HEADER.encode(finalAccount));
                     }
                     headers.set(HEADER_SERVER, appRuntime.getServername());
                 })

@@ -33,7 +33,7 @@ Authorization: Raw {}
 POST {{host}}/demo/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 {
   "sValue": "Demo999",
@@ -49,7 +49,7 @@ Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCES
 POST {{host}}/demo/upsert
 Accept: application/json
 Content-Type: application/json
-Zz-User: {"id":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
+Zz-Account: {"accountId":1,"username":"Demo","orgId":1,"orgName":"Demo","tokenType":"ACCESS"}
 
 {
   "id": 1,

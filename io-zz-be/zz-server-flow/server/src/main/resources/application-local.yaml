@@ -1,36 +1,16 @@
 # 本地开发配置（profile=local）：直连本地 MySQL，关闭 Nacos 走静态服务列表
 spring:
+  # 共享本地配置见后端根目录 application-local.yml（构建时打入 classpath:io/zz/config/）
+  config:
+    import: "optional:classpath:io/zz/config/application-local.yml"
   datasource:
     url: jdbc:mysql://localhost:3306/zz_flow?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
-    username: root
-    password: zz@2026
-    driver-class-name: com.mysql.cj.jdbc.Driver
+
+  # @JobWatcher 分布式锁依赖 Redisson（与 ecs-server / infra-server 共用本地实例）
+  data:
+    redis:
+      password: zz@2026
 
 server:
   port: 8094
 
-io:
-  zz:
-    support:
-      dao:
-        encrypt:
-          enable: true
-          ## 本地调试用 AES-256 密钥(Base64)；其它环境必须由配置中心/环境变量覆盖，切勿复用
-          key: DaSBN/1xWrso06cI0mJcL8YnjbDFK1IvxwKF1UCk+no=
-      cloud:
-        ## 本地无 Nacos：改用静态服务列表，使 ServerCenter / OplogClient 生效
-        ## 生产环境改为 mode: NACOS 并去掉 servers（需引入 spring-cloud-starter-alibaba-nacos-discovery）
-        mode: local
-        servers:
-          - servername: infra-server
-            instances:
-              - url: http://127.0.0.1:8091
-          - servername: uc-server
-            instances:
-              - url: http://127.0.0.1:8092
-          - servername: agent-server
-            instances:
-              - url: http://127.0.0.1:8093
-          - servername: flow-server
-            instances:
-              - url: http://127.0.0.1:8094

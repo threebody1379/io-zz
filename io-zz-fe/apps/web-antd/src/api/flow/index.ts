@@ -2,5 +2,7 @@
 export * from './category';
 export * from './form';
 export * from './instance';
+export * from './instance-cc';
 export * from './instance-task';
 export * from './template';
+export * from './work-group';

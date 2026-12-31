@@ -84,8 +84,8 @@ export interface AgentUserMsgDTO extends BaseDTO {
 export interface AgentUserSessionDTO extends BaseDTO {
   /** 所属智能体 ID */
   agentId?: number;
-  /** 所属用户 ID */
-  userId?: number;
+  /** 所属账号 ID（iam_account.id） */
+  accountId?: number;
   /** 运行时线程标识：与对话接口 ChatReq.sessionId 对应，续聊时回传 */
   threadId?: string;
   /** 会话标题 */

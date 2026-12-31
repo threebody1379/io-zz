@@ -8,7 +8,7 @@ import { getOplogStatApi } from '#/api';
  * 操作量统计（POST /infra/oplog/stat，按来源服务分组）
  * @description 与用户量/角色量/权限量统计（use-user-stat 等）同构：
  * 分析页「访问来源」图表共用同一份数据，仅请求一次
- * - 统计参数同 /user-session/stat：stat.groupByFields=['serverName']、items 指定 COUNT 聚合与别名
+ * - 统计参数同 /account-session/stat：stat.groupByFields=['serverName']、items 指定 COUNT 聚合与别名
  * - 不传过滤字段，统计全量操作日志（即全局操作量，按来源服务名分组）
  */
 

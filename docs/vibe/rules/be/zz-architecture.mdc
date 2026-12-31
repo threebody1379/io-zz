@@ -1,0 +1,80 @@
+---
+description: 分层架构、包结构、类职责与调用方向约定，新增或调整模块时阅读
+alwaysApply: false
+enabled: true
+updatedAt: 2026-08-28T00:00:00.000Z
+provider:
+---
+
+# 分层架构
+
+## 调用方向（严格单向）
+
+```
+controller  →  service(接口)  →  service/impl  →  mapper  →  entity(DB)
+     ↑                ↓
+   api 契约      event(生产/消费)
+```
+
+- Controller **只依赖 Service 接口**，不注入 Mapper、不写 SQL、不做业务判断。
+- Service 接口**不出现任何 Web 类型**（`HttpServletRequest`、`@RequestParam` 等）。
+- ServiceImpl 通过 `ServiceImpl<XxxMapper, Xxx>` 获得基础 CRUD，需要操作子表时再注入子表 Mapper。
+- 事件 Handler 是独立入口，可以调 Service，**不要反向被 Service 直接调用方法**（要触发就发事件）。
+
+## 每个类的职责
+
+| 类 | 放在哪 | 职责 | 禁止 |
+| --- | --- | --- | --- |
+| `XxxController` | `controller/` | 接收 `XxxReq`、参数校验、转 `toReq()`、调 Service | 业务逻辑、注入 Mapper |
+| `XxxService` | `service/` | 声明方法；内部静态类声明 `ListReq`/`PageReq`/`UpsertReq`/`UpsertDTO`/`XxxDTO` | 写实现 |
+| `XxxServiceImpl` | `service/impl/` | 全部业务逻辑、事务边界、事件发送 | 暴露 Web 类型 |
+| `BeanConverter` | `service/` | MapStruct 实体→DTO 转换 | 手写 get/set 拷贝 |
+| `XxxMapper` | `dao/` | 继承 `BaseMapper<Xxx>`，复杂 SQL 才加方法 | 写业务 |
+| `Xxx` / `XxxItem` | `entity/` | 表映射、特性位枚举 | 放 DTO/查询条件 |
+| `XxxEventCode` | `event/inner/` | 事件码枚举，`implements IEventCode` | - |
+| `XxxHandler` | `event/inner/handler/` | 消费事件，`@PostConstruct` 注册 | 在 Service 里直接调 |
+| `XxxUpsertedPayload` | `event/inner/payload/` | 事件体，含 `newValue`/`oldValue` | 放非序列化对象 |
+| `XxxApi` | **api 模块** `controller/` | `@HttpExchange` 对外契约 | 依赖 server 模块 |
+
+## 请求/返回模型的放置规则（容易写错）
+
+**Service 接口内**定义（因为这些是领域模型，跨 Controller 复用，还可能被事件 payload 引用）：
+
+```java
+public interface XxxService {
+    IPage<XxxDTO> page(PageReq pageReq);
+    List<XxxDTO> list(ListReq listReq);
+    UpsertDTO upsert(UpsertReq upsertReq);
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    class ListReq { /* 查询条件 + @CriteriaField */ }
+
+    @Data
+    class PageReq extends ListReq implements IPageReq { /* page/pageSize/sort */ }
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    class UpsertReq { /* demo / items / enableFeatures / disableFeatures / scene / operator */ }
+
+    @Data @Builder @NoArgsConstructor @AllArgsConstructor
+    class UpsertDTO { XxxDTO xxx; }
+
+    @Data @SuperBuilder @NoArgsConstructor @EqualsAndHashCode(callSuper = true)
+    class XxxDTO extends Xxx { /* 额外组装字段 + 特性位解析 */ }
+}
+```
+
+**Controller 内**只定义 HTTP 形态的请求体（`static class XxxReq`），并提供 `toReq()` 转成 Service 模型：
+
+- HTTP 层字段用"前端友好"命名（`enabledFeatures` / `disabledFeatures`），Service 层用领域命名（`enableFeatures` / `disableFeatures`）。
+- 需要固定业务参数时在 `toReq()` 里补（如 `.scene("更新Demo")`）。
+- **操作人不进 HTTP 请求体**：Controller 写接口方法声明 `WebOperator operator` 入参，由 `WebOperatorResolver` 从登录上下文注入，`toReq()` 带上该参数传给 Service（Service 的 `UpsertReq` 仍含 `operator` 字段）。
+
+## 目录命名
+
+- 包名全小写单数：`entity` / `dao` / `service` / `controller` / `event`。
+- 主子表：主表 `Xxx`，子表 `XxxItem`（表 `xxx` / `xxx_item`）。
+- 事件目录固定 `event/inner/{,handler/,payload/}`。
+
+## 新增一个业务模块的最小文件集
+
+见 `docs/vibe/rules/be/zz-new-module/RULE.mdc`，模板在 `docs/vibe/skills/be/*.tpl`。

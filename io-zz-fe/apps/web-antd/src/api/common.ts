@@ -1,5 +1,5 @@
 /**
- * uc-server 通用类型与工具
+ * iam-server 通用类型与工具
  * @description 供 post/user/role 等模块共用：
  * - 枚举类型与字典选项（与后端 EnableEnum/GenderEnum/OrderEnum/DeletedEnum 等对应）
  * - 分页请求/响应泛型（PageParams / PageResult<T>）
@@ -173,7 +173,7 @@ export interface PageParams {
   pageSize?: number;
 }
 
-/** 通用分页响应（uc-server IPage*DTO 结构） */
+/** 通用分页响应（iam-server IPage*DTO 结构） */
 export interface PageResult<T> {
   /** 当前页码 */
   current: number;
@@ -199,7 +199,7 @@ export interface BaseUpsertParams {
   id?: number;
 }
 
-/** uc-server 实体公共字段（各模块 DTO 继承） */
+/** iam-server 实体公共字段（各模块 DTO 继承） */
 export interface BaseDTO {
   /** 创建人 */
   creator?: null | string;

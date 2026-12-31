@@ -6,7 +6,7 @@ import io.zz.support.common.exception.Zssert;
 import io.zz.support.common.utils.TokenUtils;
 import io.zz.support.common.web.ZzHeaders;
 import io.zz.support.common.web.context.ZzContext;
-import io.zz.support.common.web.context.ZzUser;
+import io.zz.support.common.web.context.ZzAccount;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.Builder;
@@ -22,10 +22,10 @@ import javax.crypto.SecretKey;
 import java.lang.annotation.Annotation;
 
 /**
- * 用户上下文拦截器：
- * 1. preHandle 阶段解析当前用户（JWT / 网关下发的 Zz-User Header）放入 ZzContext，
- * 保证 Controller 执行期间可获取到用户；
- * 2. afterCompletion 清理 ThreadLocal，避免线程复用导致用户串号。
+ * 账户上下文拦截器：
+ * 1. preHandle 阶段解析当前账户（JWT / 网关下发的 Zz-Account Header）放入 ZzContext，
+ * 保证 Controller 执行期间可获取到账户；
+ * 2. afterCompletion 清理 ThreadLocal，避免线程复用导致账户串号。
  */
 @Slf4j
 public class ZzContextInterceptor implements HandlerInterceptor {
@@ -53,8 +53,8 @@ public class ZzContextInterceptor implements HandlerInterceptor {
         IgnoreAuth ignoreAuth = getAnnotation((HandlerMethod) handler, IgnoreAuth.class);
 
         String servername = request.getHeader(ZzHeaders.ZZ_SERVER_HEADER.getHeader());
-        ZzUser zzUser = from(request);
-        if (zzUser == null) {
+        ZzAccount account = from(request);
+        if (account == null) {
             if (ignoreAuth == null) {
                 throw ResultCode.TOKEN_EXPIRED.toException();
             }
@@ -62,8 +62,8 @@ public class ZzContextInterceptor implements HandlerInterceptor {
             return true;
         }
 
-        Zssert.check(zzUser.getTokenType() == ZzUser.TokenType.ACCESS, ResultCode.TOKEN_INVALID);
-        ZzContext.init(servername, zzUser);
+        Zssert.check(account.getTokenType() == ZzAccount.TokenType.ACCESS, ResultCode.TOKEN_INVALID);
+        ZzContext.init(servername, account);
         return true;
     }
 
@@ -73,31 +73,31 @@ public class ZzContextInterceptor implements HandlerInterceptor {
         ZzContext.clear();
     }
 
-    private ZzUser from(HttpServletRequest request) {
+    private ZzAccount from(HttpServletRequest request) {
         if (headerSourceMode == HeaderSourceMode.HEADER) {
             return fromHeader(request);
         }
         if (headerSourceMode == HeaderSourceMode.JWT) {
-            return ZzUser.ofJwtAuthorization(request.getHeader("Authorization"), secretKey);
+            return ZzAccount.ofJwtAuthorization(request.getHeader("Authorization"), secretKey);
         }
         if (headerSourceMode == HeaderSourceMode.ALL) {
-            ZzUser zzUser = fromHeader(request);
-            if (zzUser != null) {
-                return zzUser;
+            ZzAccount account = fromHeader(request);
+            if (account != null) {
+                return account;
             }
             if (secretKey != null) {
-                return ZzUser.ofJwtAuthorization(request.getHeader("Authorization"), secretKey);
+                return ZzAccount.ofJwtAuthorization(request.getHeader("Authorization"), secretKey);
             }
         }
         return null;
     }
 
-    private ZzUser fromHeader(HttpServletRequest request) {
-        String userJson = request.getHeader(ZzHeaders.ZZ_USER_HEADER.getHeader());
-        if (Strings.isNullOrEmpty(userJson)) {
+    private ZzAccount fromHeader(HttpServletRequest request) {
+        String accountJson = request.getHeader(ZzHeaders.ZZ_ACCOUNT_HEADER.getHeader());
+        if (Strings.isNullOrEmpty(accountJson)) {
             return null;
         }
-        return ZzHeaders.ZZ_USER_HEADER.decode(userJson);
+        return ZzHeaders.ZZ_ACCOUNT_HEADER.decode(accountJson);
     }
 
     private <T extends Annotation> T getAnnotation(HandlerMethod handlerMethod, Class<T> clazz) {
